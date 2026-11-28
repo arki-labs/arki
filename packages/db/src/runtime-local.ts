@@ -12,8 +12,10 @@ import { debugInit } from './debug.js';
 import { acquireOwnerLock, classifyLocalRuntimeFailure, lockableDataDir } from './owner-lock.js';
 import { LocalRuntimeCleanupFailed } from './runtime-local-failures.js';
 import { observeDbOperation } from './runtime-local-telemetry.js';
+import { pinSessionToUtc } from './session-time-zone.js';
 
 export * from './runtime-local-failures.js';
+export { pinSessionToUtc } from './session-time-zone.js';
 
 export type PgliteInitOptions = {
   /** Path to the PGlite data directory. Defaults to `./.local/db`. */
@@ -119,6 +121,9 @@ export async function initDbRuntimeLocal<TRelations extends AnyRelations>(
       }
       pglite = new LockedPGlite(url, pgliteOptions, release ?? (() => Promise.resolve()));
       await pglite.waitReady;
+      // PGlite starts in the process zone; `now()` defaults must agree with `instant` columns.
+      await pinSessionToUtc(pglite);
+      debugInit.debug('[runtime-local] PGlite ready at {url} (session pinned to UTC)', { url });
       const db = drizzle<TRelations>({
         client: pglite,
         relations: config.relations,

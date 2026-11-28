@@ -7,6 +7,7 @@ import { drizzle } from 'drizzle-orm/bun-sql/postgres';
 
 import { debugInit } from './debug.js';
 import { env } from './env.js';
+import { UTC_STARTUP_PARAMETERS } from './session-time-zone.js';
 
 /**
  * Initialize database with Bun's native SQL driver.
@@ -19,7 +20,8 @@ export const initDb = <TRelations extends AnyRelations>(
 ): BunSQLDatabase<TRelations> => {
   debugInit.debug('[bun] Initializing database with connection string (logger: {logger})', { logger: !!config.logger });
 
-  const client = new SQL(connectionString);
+  // Every connection opens in UTC, so `now()` defaults agree with `instant` columns.
+  const client = new SQL(connectionString, { connection: UTC_STARTUP_PARAMETERS });
 
   const db = drizzle<TRelations>({ ...config, client });
 

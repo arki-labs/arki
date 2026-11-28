@@ -79,6 +79,7 @@ import { resolveDirectUrl } from './hosts.js';
 import { migrateDb, pendingMigrations } from './migrate.js';
 import { runTransactionOnce } from './owned-transaction.js';
 import { initDbRuntimeLocal } from './runtime-local.js';
+import { withUtcSessions } from './session-time-zone.js';
 
 export { DB_PLUGIN_ERROR_CODES } from './dot-errors.js';
 
@@ -217,7 +218,7 @@ function createPgPlugin<TRelations extends AnyRelations>(options: PgDbDotOptions
         // Never throws for a pooled URL: an app that uses no session feature must still boot.
         const direct = resolveDirectUrl({ url: readUrl('pg', options.url), directUrl: options.directUrl?.() ?? env.DB_DIRECT_URL });
         if (isFailure(direct)) return refusingPool(direct);
-        return new pg.Pool({ connectionString: direct, max: SESSION_POOL_MAX });
+        return new pg.Pool(withUtcSessions({ connectionString: direct, max: SESSION_POOL_MAX }));
       },
     },
     async dispose({ db: handle, sessionPool }) {
