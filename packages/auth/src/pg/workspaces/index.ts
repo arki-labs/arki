@@ -13,6 +13,7 @@ export {
   registerWorkspaceResource,
   resetWorkspaceRegistry,
   resolveWriteScope,
+  workspaceReadersOf,
   workspaceReadFilter,
 } from './kernel.js';
 export type { WorkspaceResourceConfig } from './kernel.js';

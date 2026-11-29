@@ -1,6 +1,7 @@
 import type { SQL } from 'drizzle-orm';
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
-import { and, eq, inArray, isNull, or } from 'drizzle-orm';
+import { and, eq, exists, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import { QueryBuilder } from 'drizzle-orm/pg-core';
 
 import { isFailure } from '@arki/failure';
 
@@ -15,6 +16,8 @@ import { roleAtLeast, scopeLevel, WorkspaceScopeError } from '../../workspaces.j
  * 1. READ — {@link workspaceReadFilter} builds the single 3-level visibility
  *    predicate every scoped query must AND into its WHERE, so the tenant
  *    predicate is defined in exactly one place and can't drift per query.
+ *    {@link workspaceReadersOf} is the same rule turned around, from a row to
+ *    the people who can see it; both build on one description of the levels.
  * 2. WRITE — {@link resolveWriteScope} is the gate every create/move passes
  *    through: it validates the actor's rights at the *target* scope and returns
  *    the scope columns to persist (or throws). {@link reassignScope} sequences a
@@ -77,6 +80,50 @@ export function resetWorkspaceRegistry(): void {
 }
 
 /**
+ * How one way of naming the reader answers the three questions of D-WS-007 about a row: do they own
+ * it, do they belong to its organization, are they on its team. `undefined` means "never" for this
+ * reader, so that level is left out.
+ */
+type ReaderTests = {
+  readonly owns: SQL;
+  readonly inOrganization: SQL | undefined;
+  readonly onTeam: SQL | undefined;
+};
+
+/**
+ * The three visibility levels (D-WS-007), written once for both read builders:
+ *
+ *   personal  : organization_id IS NULL AND the reader owns the row
+ *   org-wide  : the reader is in the row's organization AND team_id IS NULL
+ *   team      : the reader is in the row's organization AND on the row's team
+ *
+ * Org-only resources (no team column) collapse "org-wide" to "the reader is in the row's
+ * organization", and have no team level.
+ */
+function visibilityLevels(config: WorkspaceResourceConfig, reader: ReaderTests): SQL {
+  const { orgColumn, teamColumn } = config;
+
+  const personal = and(isNull(orgColumn), reader.owns);
+
+  const orgWide = reader.inOrganization
+    ? teamColumn
+      ? and(reader.inOrganization, isNull(teamColumn))
+      : reader.inOrganization
+    : undefined;
+
+  const team =
+    reader.inOrganization && teamColumn && reader.onTeam ? and(reader.inOrganization, reader.onTeam) : undefined;
+
+  // `or` drops undefined branches; at least `personal` is always present.
+  const filter = or(personal, orgWide, team);
+  if (!filter) {
+    // Unreachable — `personal` is always defined — but keeps the return type SQL.
+    throw new WorkspaceScopeError('Failed to build workspace read filter.');
+  }
+  return filter;
+}
+
+/**
  * Build the 3-level visibility predicate for `ctx` (D-WS-007):
  *
  *   personal  : organization_id IS NULL AND user_id = :me
@@ -92,27 +139,75 @@ export function resetWorkspaceRegistry(): void {
  */
 export function workspaceReadFilter(config: WorkspaceResourceConfig, ctx: WorkspaceContext): SQL {
   const { userColumn, orgColumn, teamColumn } = config;
+  return visibilityLevels(config, {
+    owns: eq(userColumn, ctx.userId),
+    inOrganization: ctx.activeOrganizationId ? eq(orgColumn, ctx.activeOrganizationId) : undefined,
+    onTeam: teamColumn && ctx.memberTeamIds.length > 0 ? inArray(teamColumn, ctx.memberTeamIds) : undefined,
+  });
+}
 
-  const personal = and(isNull(orgColumn), eq(userColumn, ctx.userId));
+/** Builds the team subquery of {@link workspaceReadersOf} with no database handle; it runs inside the caller's query. */
+const subqueries = new QueryBuilder();
 
-  const orgWide = ctx.activeOrganizationId
-    ? teamColumn
-      ? and(eq(orgColumn, ctx.activeOrganizationId), isNull(teamColumn))
-      : eq(orgColumn, ctx.activeOrganizationId)
+/**
+ * The same visibility rule as {@link workspaceReadFilter}, turned around: from each row of a
+ * registered resource to the people who can see it. For work with no session that needs every
+ * reader of each row (a job that scores or notifies per person), or one person's rows in every
+ * organization they belong to.
+ *
+ * The kernel does not know the app's tables, so `membership` passes the workspace tables
+ * (`createWorkspaceTables` makes them): `Member` (`userId`, `organizationId`), `Team` (`id`,
+ * `organizationId`) and `TeamMember` (`userId`, `teamId`).
+ *
+ * A query uses the pieces together: LEFT JOIN `members` ON `joinOn` (one row per member of the
+ * row's organization; none for a personal row), select `readerId` (the joined member, or the
+ * row's owner on a personal row), and AND `visible` into the WHERE: it keeps the members who may
+ * see the row under the three levels. For one person's rows, also AND `eq(readerId, theirId)`.
+ *
+ * @example
+ * const readers = workspaceReadersOf(getWorkspaceResource(notes), { Member, Team, TeamMember });
+ * const pairs = await db
+ *   .select({ noteId: notes.id, readerId: readers.readerId })
+ *   .from(notes)
+ *   .leftJoin(readers.members, readers.joinOn)
+ *   .where(readers.visible);
+ */
+export function workspaceReadersOf<
+  TMembership extends {
+    readonly Member: PgTable & { readonly userId: PgColumn; readonly organizationId: PgColumn };
+    readonly Team: PgTable & { readonly id: PgColumn; readonly organizationId: PgColumn };
+    readonly TeamMember: PgTable & { readonly userId: PgColumn; readonly teamId: PgColumn };
+  },
+>(config: WorkspaceResourceConfig, membership: TMembership) {
+  const { userColumn, orgColumn, teamColumn } = config;
+  const { Member, Team, TeamMember } = membership;
+  const onTeam = teamColumn
+    ? exists(
+        subqueries
+          .select({ one: sql`1` })
+          .from(TeamMember)
+          .innerJoin(Team, eq(Team.id, TeamMember.teamId))
+          .where(
+            and(
+              eq(TeamMember.teamId, teamColumn),
+              eq(Team.organizationId, orgColumn),
+              eq(TeamMember.userId, Member.userId),
+            ),
+          ),
+      )
     : undefined;
-
-  const team =
-    ctx.activeOrganizationId && teamColumn && ctx.memberTeamIds.length > 0
-      ? and(eq(orgColumn, ctx.activeOrganizationId), inArray(teamColumn, ctx.memberTeamIds))
-      : undefined;
-
-  // `or` drops undefined branches; at least `personal` is always present.
-  const filter = or(personal, orgWide, team);
-  if (!filter) {
-    // Unreachable — `personal` is always defined — but keeps the return type SQL.
-    throw new WorkspaceScopeError('Failed to build workspace read filter.');
-  }
-  return filter;
+  return {
+    members: Member,
+    joinOn: eq(Member.organizationId, orgColumn),
+    /** The joined member on a shared row; the row's owner on a personal row (no member joins it). */
+    readerId: sql<string>`coalesce(${Member.userId}, ${userColumn})`,
+    // The reader is the joined member: in the organization when one joined, the owner when none did.
+    visible: visibilityLevels(config, {
+      owns: isNull(Member.userId),
+      inOrganization: isNotNull(Member.userId),
+      onTeam,
+    }),
+  };
 }
 
 /**
