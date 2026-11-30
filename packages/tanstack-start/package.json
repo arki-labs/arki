@@ -93,6 +93,11 @@
       "import": "./dist/src/sentry-client.js",
       "browser": "./dist/src/sentry-client.js"
     },
+    "./sentry/browser": {
+      "types": "./dist/src/sentry-browser.d.ts",
+      "import": "./dist/src/sentry-browser.js",
+      "browser": "./dist/src/sentry-browser.js"
+    },
     "./sentry/server": {
       "types": "./dist/src/sentry-server.d.ts",
       "import": "./dist/src/sentry-server.js",

@@ -1,0 +1,67 @@
+// @vitest-environment jsdom
+/**
+ * initSentryClient loads the real `@sentry/react` SDK late (after load and an idle moment) and must
+ * not lose what fails before that. The SDK sends to a local server through a real DSN, so these
+ * tests read the envelopes Sentry itself sends.
+ */
+import { createServer } from 'node:http';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { invariant } from '@arki/failure';
+
+import { captureException } from './sentry-bridge.js';
+import { initSentryClient } from './sentry-client.js';
+
+const envelopes: string[] = [];
+const server = createServer((request, response) => {
+  let body = '';
+  request.on('data', (chunk: Buffer) => (body += chunk.toString('utf8')));
+  request.on('end', () => {
+    envelopes.push(body);
+    response.writeHead(200, { 'access-control-allow-origin': '*' }).end('{}');
+  });
+});
+let dsn = '';
+
+beforeAll(async () => {
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  invariant(address !== null && typeof address !== 'string', 'The envelope server must have an IP port.');
+  dsn = `http://public@127.0.0.1:${String(address.port)}/1`;
+});
+afterAll(() => new Promise<void>((resolve) => server.close(() => resolve())));
+
+async function until(condition: () => boolean, timeoutMs = 4000): Promise<void> {
+  const start = Date.now();
+  while (!condition()) {
+    if (Date.now() - start > timeoutMs) throw new Error('timed out waiting for Sentry');
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+}
+
+const sent = (text: string): boolean => envelopes.some((body) => body.includes(text));
+
+describe('initSentryClient', () => {
+  // Runs first: once the SDK is on, it stays on for the rest of this file.
+  it('without a DSN, sends nothing and never loads the SDK', async () => {
+    initSentryClient({ dsn: '  ' });
+    captureException(new Error('no-dsn-error'));
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(envelopes).toHaveLength(0);
+  });
+
+  it('sends the errors that happened before the SDK loaded, once it has', async () => {
+    initSentryClient({ dsn, environment: 'test', tracesSampleRate: 0 });
+
+    // Both happen in the same task as init, before the SDK can have loaded.
+    captureException(new Error('early-bridge-error'), { tags: { area: 'test' } });
+    globalThis.dispatchEvent(new ErrorEvent('error', { error: new Error('early-uncaught-error'), message: 'early-uncaught-error' }));
+    expect(envelopes).toHaveLength(0);
+
+    await until(() => sent('early-bridge-error') && sent('early-uncaught-error'));
+
+    // After it loads, the bridge goes straight to Sentry.
+    captureException(new Error('late-bridge-error'));
+    await until(() => sent('late-bridge-error'));
+  });
+});

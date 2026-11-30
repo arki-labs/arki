@@ -37,7 +37,7 @@ The entries are split by where they run, as the `exports` map says.
 
 | Runs in           | Entries                                                                                                                               |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| browser           | `.`, `./router`, `./orpc/client`, `./orpc/query`, `./scripts`, `./error`, `./devtools`, `./sentry/client`, `./pwa/sw`, `./pwa/client` |
+| browser           | `.`, `./router`, `./orpc/client`, `./orpc/query`, `./scripts`, `./error`, `./devtools`, `./sentry/client`, `./sentry/browser`, `./pwa/sw`, `./pwa/client` |
 | Node server       | `./config`, `./server`, `./dot`, `./orpc/server`, `./sentry/server`, `./server-error-overlay`                                         |
 | build time (Vite) | `./vite`, `./pwa`                                                                                                                     |
 | anywhere          | `./sentry/bridge`                                                                                                                     |
@@ -74,7 +74,8 @@ The devtools render nothing in production. `useKeysetQuery` and `useOptimisticMu
 | `@arki/tanstack-start/scripts`              | `AnalyticsScript`.                                                                 |
 | `@arki/tanstack-start/error`                | `RootErrorComponent`.                                                              |
 | `@arki/tanstack-start/devtools`             | `DevTools`.                                                                        |
-| `@arki/tanstack-start/sentry/client`        | `initSentryClient`: opt-in by DSN.                                                 |
+| `@arki/tanstack-start/sentry/client`        | `initSentryClient`: opt-in by DSN; loads the SDK once the page is idle.            |
+| `@arki/tanstack-start/sentry/browser`       | `Sentry`: the full browser SDK, loaded with the page.                              |
 | `@arki/tanstack-start/sentry/server`        | `initSentryServer`: opt-in by DSN.                                                 |
 | `@arki/tanstack-start/sentry/bridge`        | `captureException` without importing `@sentry/*`.                                  |
 | `@arki/tanstack-start/server-error-overlay` | `withServerErrorOverlay`.                                                          |

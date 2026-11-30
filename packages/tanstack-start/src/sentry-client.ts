@@ -2,9 +2,14 @@
  * Browser-side Sentry initialization for TanStack Start apps.
  *
  * Call once at the top of `src/entry-client.tsx`, BEFORE importing the
- * router. Order matters: Sentry instruments globals (fetch, history,
- * unhandled errors) when `init()` runs, and anything imported earlier
- * is missed.
+ * router.
+ *
+ * The SDK loads late, on purpose. `initSentryClient` returns at once and
+ * imports `@sentry/react` only after the page's `load` event and an idle
+ * moment, so the SDK (about 100 KB) never competes with the page's own first
+ * requests, and a page without a DSN never downloads it. Until it loads,
+ * errors sent through `captureException` (`./sentry/bridge`) and uncaught
+ * errors and rejections are kept, up to 50, and sent once Sentry is ready.
  *
  * Sentry is **opt-in via DSN**. When `dsn` is missing, empty, whitespace-only,
  * or causes `Sentry.init` to throw (e.g. malformed URL), `initSentryClient`
@@ -13,10 +18,14 @@
  * with Sentry activating only when a valid DSN is actually set.
  */
 import type { Integration } from '@sentry/core';
-import * as Sentry from '@sentry/react';
+import type * as SentryReact from '@sentry/react';
 
+import type { CaptureHint } from './sentry-bridge.js';
 import { registerSentryCapture } from './sentry-bridge.js';
 import { sentryDataCollection } from './sentry-data-collection.js';
+
+/** How many errors are kept while the SDK loads. Past this, the oldest are dropped. */
+const EARLY_ERROR_LIMIT = 50;
 
 export type InitSentryClientOptions = {
   /**
@@ -73,32 +82,70 @@ export function initSentryClient(options: InitSentryClientOptions): void {
   const normalizedDsn = typeof dsn === 'string' ? dsn.trim() : '';
   if (!normalizedDsn) return;
 
-  const integrations: Integration[] = [
-    Sentry.browserTracingIntegration(),
-    ...extraIntegrations,
-  ];
-
-  try {
-    Sentry.init({
-      dsn: normalizedDsn,
-      environment,
-      release,
-      integrations,
-      tracesSampleRate,
-      replaysSessionSampleRate,
-      replaysOnErrorSampleRate,
-      dataCollection: sentryDataCollection,
+  // Until the SDK is ready, keep what fails: errors sent through the bridge, and uncaught ones.
+  const early: { error: unknown; hint?: CaptureHint }[] = [];
+  const keep = (error: unknown, hint?: CaptureHint): void => {
+    if (early.length === EARLY_ERROR_LIMIT) early.shift();
+    early.push({ error, hint });
+  };
+  const keepUncaught = (event: ErrorEvent): void => keep(event.error ?? event.message);
+  const keepRejection = (event: PromiseRejectionEvent): void => keep(event.reason);
+  registerSentryCapture(keep);
+  globalThis.addEventListener('error', keepUncaught);
+  globalThis.addEventListener('unhandledrejection', keepRejection);
+  // Sentry installs its own global handlers in `init()`; ours stop just before it.
+  const stopKeeping = (): void => {
+    globalThis.removeEventListener('error', keepUncaught);
+    globalThis.removeEventListener('unhandledrejection', keepRejection);
+  };
+  const stayOff = (reason: string, error: unknown): void => {
+    stopKeeping();
+    early.length = 0;
+    registerSentryCapture(() => {
+      // From now on a capture goes nowhere, as with no DSN.
     });
-  } catch (error) {
-    // Malformed DSN or other init failure — stay off rather than crash the app.
     // eslint-disable-next-line no-console
-    console.warn('[arki/tanstack-start] Sentry disabled — init failed:', error);
-    return;
-  }
+    console.warn(`[arki/tanstack-start] Sentry disabled — ${reason}:`, error);
+  };
 
-  registerSentryCapture((error, hint) => {
-    Sentry.captureException(error, hint as Parameters<typeof Sentry.captureException>[1]);
+  afterLoadAndIdle(() => {
+    void import('@sentry/react').then(
+      (Sentry) => {
+        stopKeeping();
+        try {
+          Sentry.init({
+            dsn: normalizedDsn,
+            environment,
+            release,
+            integrations: [Sentry.browserTracingIntegration(), ...extraIntegrations],
+            tracesSampleRate,
+            replaysSessionSampleRate,
+            replaysOnErrorSampleRate,
+            dataCollection: sentryDataCollection,
+          });
+        } catch (error) {
+          // Malformed DSN or other init failure — stay off rather than crash the app.
+          stayOff('init failed', error);
+          return;
+        }
+        const send = (error: unknown, hint?: CaptureHint): void => {
+          Sentry.captureException(error, hint as Parameters<typeof SentryReact.captureException>[1]);
+        };
+        registerSentryCapture(send);
+        for (const kept of early.splice(0)) send(kept.error, kept.hint);
+      },
+      (error: unknown) => stayOff('the SDK failed to load', error),
+    );
   });
 }
 
-export * as Sentry from '@sentry/react';
+/** Runs `run` after the page's `load` event, at the browser's next idle moment (at most 3 s later). */
+function afterLoadAndIdle(run: () => void): void {
+  const whenIdle = (): void => {
+    if ('requestIdleCallback' in globalThis) requestIdleCallback(() => run(), { timeout: 3000 });
+    else setTimeout(run, 1);
+  };
+  if (document.readyState === 'complete') whenIdle();
+  else globalThis.addEventListener('load', whenIdle, { once: true });
+}
+

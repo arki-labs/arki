@@ -52,7 +52,7 @@ console.log(withForwardedProto(proxied).url);
 
 ### Start Sentry
 
-1. Call `initSentryClient({ dsn })` at the top of the client entry, before the router import.
+1. Call `initSentryClient({ dsn })` at the top of the client entry, before the router import. It returns at once: the SDK loads after the page's `load` event and an idle moment, and errors from before that (through `captureException` or uncaught) are kept, up to 50, and sent when it loads.
 2. Call `initSentryServer({ dsn })` at the top of the server entry, before other imports.
 
 ## Rules that bite
