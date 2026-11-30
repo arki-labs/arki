@@ -13,6 +13,7 @@ import { isFailure } from '@arki/failure';
 import { is, recordSchema } from '@arki/schema';
 import type { AuthDefinition, AuthMethod, IdTokenMethodsOf, ResolvedDefinition, SocialMethod } from '../definition.js';
 import type { AuthErrorCode } from '../errors.js';
+import type { AuthCapabilities } from '../react/capabilities.js';
 import type { PrincipalVia, SessionIdOf, UserIdOf, UserRow } from '../principal.js';
 import type { SocialProviders } from './assemble.js';
 import type { AuthEngine } from './engine.js';
@@ -34,6 +35,7 @@ import type {
 import { ID_TOKEN_METHODS, isIdTokenMethod, isSocialMethod, resolveDefinition } from '../definition.js';
 import { AUTH_ERROR_CODES, AuthError, isAuthError } from '../errors.js';
 import { log } from '../log.js';
+import { authCapabilities } from '../react/capabilities.js';
 import { isUserId, toPrincipal, toPrincipalSession, toUserRow } from '../principal.js';
 import { engineOptions } from './assemble.js';
 import {
@@ -67,6 +69,12 @@ import { ENGINE_SESSION_COLUMNS, GOOGLE_ACCESS_TYPES } from './types.js';
 /** A working auth. Build it with {@link createAuth}. */
 export type Auth<D extends AuthDefinition, T extends AuthTables> = {
   readonly definition: D;
+  /**
+   * What this server serves, as flags for UI. Unlike `authClient.capabilities`, `social` leaves out
+   * the providers the runtime turned off with `providers.<name>: null`. Plain data: send it to the
+   * browser (a loader, a server function) so the UI offers only what works here.
+   */
+  readonly capabilities: AuthCapabilities<D>;
   /** Serves the engine's routes under `/api/auth`. */
   readonly handler: (request: Request) => Promise<Response>;
   /** Who is calling, or `null` for a guest. A cookie and a bearer token together are `ARKI_AUTH_E401`. */
@@ -97,6 +105,13 @@ const invalid = (message: string): never => {
 };
 
 const googleAccessTypeSchema = z.enum(GOOGLE_ACCESS_TYPES);
+
+/** `runtime().providers.<name>: null`: the provider is declared, but off in this environment. */
+const providerOffSchema = z.null();
+
+function isProviderOff(providers: unknown, method: SocialMethod): boolean {
+  return is(providers, recordSchema) && is(Reflect.get(providers, method), providerOffSchema);
+}
 
 const nonEmptyText = (value: unknown): value is string => typeof value === 'string' && value.trim() !== '';
 
@@ -378,7 +393,20 @@ export function buildAuth<D extends AuthDefinition, T extends AuthTables>(
     );
   }
   const providers: unknown = runtime.providers;
-  const socialProviders = socialProvidersFor(resolved.methods, providers);
+  const offProviders = resolved.methods.filter(
+    (method): method is SocialMethod => isSocialMethod(method) && isProviderOff(providers, method),
+  );
+  for (const method of offProviders) {
+    log.warn('Auth "{app}" boots without {method}: `runtime().providers.{method}` is null, so it is off here.', {
+      app: resolved.app.name,
+      method,
+    });
+  }
+  const socialProviders = socialProvidersFor(
+    resolved.methods.filter(method => !(isSocialMethod(method) && offProviders.includes(method))),
+    providers,
+  );
+  const capabilities = authCapabilities(definition, offProviders);
   const additionalFields = additionalFieldsFromColumns(tables.User, resolved.fields, resolved.signUpFields);
 
   const emit = createEmitter(bindings.on);
@@ -602,7 +630,7 @@ export function buildAuth<D extends AuthDefinition, T extends AuthTables>(
   }
 
   const supportsIdToken = (provider: SocialMethod): provider is IdTokenMethodsOf<D> =>
-    isIdTokenMethod(provider) && resolved.methods.includes(provider);
+    isIdTokenMethod(provider) && resolved.methods.includes(provider) && !offProviders.includes(provider);
 
   async function signInWithIdToken(input: IdTokenSignIn<D>): Promise<IdTokenSession<P> | null> {
     const { provider, idToken, nonce, headers, clientAddress } = input;
@@ -721,6 +749,7 @@ export function buildAuth<D extends AuthDefinition, T extends AuthTables>(
 
   return {
     definition,
+    capabilities,
     handler: request => observeAuth('auth.handler', () => handler(request)),
     principal: headers => observeAuth('auth.principal', () => principal(headers)),
     sessions,

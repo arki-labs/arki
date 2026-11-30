@@ -152,6 +152,8 @@ export type Principal = PrincipalOf<Auth>;
 
 An app that calls Google APIs for the user after sign-in (a nightly read of their mail, their YouTube subscriptions) sets `providers.google.accessType: 'offline'`. Google then sends a refresh token when the user consents, and the app keeps access after the one-hour access token expires. Without it, Google sends no refresh token. Any other value fails at boot with `ARKI_AUTH_E001`.
 
+An environment without a provider's OAuth client (a laptop, a preview) turns it off with `providers.google: null`. The auth boots without Google and logs a warning. Missing or empty credentials still fail at boot with `ARKI_AUTH_E001`, so only a deliberate `null` turns a provider off. `auth.capabilities` is what the server serves: its `social` list leaves out the providers turned off. Send it to the browser (a loader or a server function) and build the sign-in buttons from it, because `authClient.capabilities` lists every declared provider.
+
 The app adds the unit after its database and mail units. `database` here comes from [the docs fixture](docs/examples/fixture.ts), which holds an in-memory database for the examples; use your own database unit.
 
 ```ts continue

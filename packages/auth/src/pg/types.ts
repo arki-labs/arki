@@ -106,11 +106,16 @@ export type ProviderCredentials<K extends SocialMethod> = ProviderCredentialsMap
  */
 type DisabledProviders<D> = Readonly<Partial<Record<Exclude<SocialMethod, SocialMethodsOf<D>>, never>>>;
 
-/** `providers` holds exactly the enabled social methods; without any, it may be left out. */
+/**
+ * `providers` holds exactly the enabled social methods; without any, it may be left out. `null`
+ * turns an enabled provider off in this environment: boot goes on without it and logs a warning,
+ * and `auth.capabilities.social` leaves it out. Credentials that are missing or empty are still
+ * `ARKI_AUTH_E001`, so only a deliberate `null` turns a provider off.
+ */
 type ProvidersFor<D> = [SocialMethodsOf<D>] extends [never]
   ? { readonly providers?: DisabledProviders<D> }
   : {
-      readonly providers: { readonly [K in SocialMethodsOf<D>]: ProviderCredentials<K> } & DisabledProviders<D>;
+      readonly providers: { readonly [K in SocialMethodsOf<D>]: ProviderCredentials<K> | null } & DisabledProviders<D>;
     };
 
 /**

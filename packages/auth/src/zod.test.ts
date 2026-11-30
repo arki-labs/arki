@@ -6,7 +6,8 @@ import { orThrow, UnexpectedDefect } from '@arki/failure';
 
 import type { AccountId, SessionId, UserId, VerificationId } from './ids.js';
 import { createAccountId, createSessionId, createUserId, createVerificationId } from './ids.js';
-import { teamIdSchema, userIdSchema } from './zod.js';
+import type { SocialMethod } from './definition.js';
+import { socialMethodSchema, teamIdSchema, userIdSchema } from './zod.js';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -52,5 +53,19 @@ describe('@arki/auth/zod id schemas', () => {
     const result = createUserId();
     expect(UnexpectedDefect.is(result) && result.cause).toBe(cause);
     expect(JSON.stringify(result)).not.toContain(cause.message);
+  });
+});
+
+// An app returns `auth.capabilities.social` from an oRPC procedure; its output schema must hold
+// exactly the provider names `defineAuth` takes, or a new provider would be cut from the wire.
+describe('socialMethodSchema', () => {
+  it('is locked to `SocialMethod` both ways', () => {
+    expectTypeOf<z.output<typeof socialMethodSchema>>().toEqualTypeOf<SocialMethod>();
+    expectTypeOf<z.input<typeof socialMethodSchema>>().toEqualTypeOf<SocialMethod>();
+  });
+
+  it('takes a provider name and refuses anything else', () => {
+    expect(socialMethodSchema.parse('google')).toBe('google');
+    expect(socialMethodSchema.safeParse('password').success).toBe(false);
   });
 });

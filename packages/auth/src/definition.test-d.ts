@@ -4,7 +4,7 @@
  */
 import { describe, expectTypeOf, it } from 'vitest';
 
-import type { AuthRuntime } from './pg/types.js';
+import type { AuthRuntime, ProviderCredentials } from './pg/types.js';
 import type { AnyPrincipal } from './principal.js';
 import { defineAuth } from './definition.js';
 
@@ -57,13 +57,21 @@ describe('defineAuth', () => {
 describe('runtime.providers', () => {
   it('requires the credentials of every enabled social method', () => {
     const ok: AuthRuntime<typeof withGoogle> = { ...base, providers: { google: credentials } };
-    expectTypeOf(ok.providers.google).toHaveProperty('clientSecret');
+    expectTypeOf(ok.providers.google).exclude<null>().toHaveProperty('clientSecret');
     // @ts-expect-error -- google is enabled, so its credentials are required
     const missing: AuthRuntime<typeof withGoogle> = { ...base, providers: {} };
     // @ts-expect-error -- providers itself is required
     const absent: AuthRuntime<typeof withGoogle> = { ...base };
     expectTypeOf(missing).not.toBeNever();
     expectTypeOf(absent).not.toBeNever();
+  });
+
+  it('turns an enabled method off with an explicit null, never by leaving it out', () => {
+    const off: AuthRuntime<typeof withGoogle> = { ...base, providers: { google: null } };
+    expectTypeOf(off.providers.google).toEqualTypeOf<ProviderCredentials<'google'> | null>();
+    // @ts-expect-error -- undefined is not "off": a forgotten env var must not turn a provider off
+    const unset: AuthRuntime<typeof withGoogle> = { ...base, providers: { google: undefined } };
+    expectTypeOf(unset).not.toBeNever();
   });
 
   it('rejects credentials for a method that is not enabled', () => {
@@ -73,6 +81,9 @@ describe('runtime.providers', () => {
       providers: { google: credentials, github: credentials },
     };
     expectTypeOf(extra).not.toBeNever();
+    // @ts-expect-error -- null turns off an enabled method; a method that is not enabled takes nothing
+    const offExtra: AuthRuntime<typeof withGoogle> = { ...base, providers: { google: null, github: null } };
+    expectTypeOf(offExtra).not.toBeNever();
   });
 
   it('needs no providers without social methods', () => {

@@ -1,5 +1,5 @@
 /**
- * `@arki/auth/zod` — Zod schemas for the auth ids and an email address, for apps that validate
+ * `@arki/auth/zod` — Zod schemas for the auth ids, an email address and a social provider name, for apps that validate
  * input with Zod. Every other entry is schema-library free.
  *
  * Each id schema takes a plain `string` and gives the id type (`` `usr_${string}` ``), as these
@@ -19,6 +19,7 @@ import {
   userId,
   verificationId,
 } from './id-declarations.js';
+import { SOCIAL_METHODS } from './definition.js';
 
 /** A schema that takes a string and gives the declaration's id type, or fails with the prefix it wanted. */
 function idSchema<const P extends string>(declaration: IdDeclaration<NoInfer<P>> & { readonly prefix: P }) {
@@ -42,3 +43,6 @@ export const teamIdSchema = idSchema(teamId);
 
 /** An email address. */
 export const emailSchema = z.email();
+
+/** A social sign-in provider name (`'google'`, `'apple'`, …), from the same list `defineAuth` takes. */
+export const socialMethodSchema = z.enum(SOCIAL_METHODS);

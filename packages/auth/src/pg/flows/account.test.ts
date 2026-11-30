@@ -176,7 +176,7 @@ describe('account linking', () => {
   // that reads the user's Google data on their behalf fails. `accessType: 'offline'` must reach Google.
   describe('Google `accessType`', () => {
     const socialOnly = defineAuth({ app: { name: 'Notes', key: 'notes' }, methods: ['google'] });
-    const googleAuth = async (google: ProviderCredentialsMap['google']) => {
+    const googleAuth = async (google: ProviderCredentialsMap['google'] | null) => {
       const client = new PGlite('memory://');
       const db = drizzle({ client });
       // The push creates only the Postgres schemas it is given; the auth tables live in the app's (`notes`).
@@ -230,6 +230,32 @@ describe('account linking', () => {
         }),
       );
       await close();
+    });
+
+    // An app that declares Google but has no OAuth client in this environment (a laptop, a preview)
+    // must still boot, and must not offer Google: a button that fails on click is worse than none.
+    it('`providers.google: null` boots without Google, leaves it out of `capabilities`, and refuses its sign-in', async () => {
+      const { build, close } = await googleAuth(null);
+      try {
+        const auth = build();
+        expect(auth.capabilities.social).toEqual([]);
+        expect(auth.supportsIdToken('google')).toBe(false);
+        const started = await post(auth, '/sign-in/social', { provider: 'google', callbackURL: '/settings' });
+        expect(started.ok).toBe(false);
+      } finally {
+        await close();
+      }
+    });
+
+    it('lists Google in `capabilities` when its credentials are set', async () => {
+      const { build, close } = await googleAuth({ clientId: 'id', clientSecret: 'secret' });
+      try {
+        const auth = build();
+        expect(auth.capabilities.social).toEqual(['google']);
+        expect(auth.supportsIdToken('google')).toBe(true);
+      } finally {
+        await close();
+      }
     });
   });
 });
