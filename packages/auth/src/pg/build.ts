@@ -6,6 +6,7 @@ import { APIError } from 'better-auth/api';
 import { makeSignature } from 'better-auth/crypto';
 import { getTableColumns } from 'drizzle-orm';
 
+import { z } from '@arki/contracts';
 import { dialectOf } from '@arki/db/dialect';
 import { isFailure } from '@arki/failure';
 
@@ -61,7 +62,7 @@ import {
 import { kvRateLimitStorage } from './security/kv-storage.js';
 import { createSessions } from './sessions.js';
 import { observeAuth } from './telemetry.js';
-import { ENGINE_SESSION_COLUMNS } from './types.js';
+import { ENGINE_SESSION_COLUMNS, GOOGLE_ACCESS_TYPES } from './types.js';
 
 /** A working auth. Build it with {@link createAuth}. */
 export type Auth<D extends AuthDefinition, T extends AuthTables> = {
@@ -95,6 +96,8 @@ const invalid = (message: string): never => {
   throw new AuthError(AUTH_ERROR_CODES.invalidConfig, `[@arki/auth] ${message}`);
 };
 
+const googleAccessTypeSchema = z.enum(GOOGLE_ACCESS_TYPES);
+
 const nonEmptyText = (value: unknown): value is string => typeof value === 'string' && value.trim() !== '';
 
 /** Reads one provider's credentials from the runtime values; anything missing is `ARKI_AUTH_E001`. */
@@ -124,7 +127,11 @@ function socialProvidersFor(methods: readonly AuthMethod[], providers: unknown):
     };
     switch (method) {
       case 'google': {
-        result.google = credentials;
+        const accessType = field('accessType');
+        if (accessType !== undefined && !is(accessType, googleAccessTypeSchema)) {
+          invalid(`\`runtime().providers.google.accessType\` must be one of ${GOOGLE_ACCESS_TYPES.join(', ')}.`);
+        }
+        result.google = { ...credentials, ...(is(accessType, googleAccessTypeSchema) && { accessType }) };
         break;
       }
       case 'apple': {

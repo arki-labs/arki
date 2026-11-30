@@ -150,6 +150,8 @@ export type Auth = AuthOf<typeof authn>;
 export type Principal = PrincipalOf<Auth>;
 ```
 
+An app that calls Google APIs for the user after sign-in (a nightly read of their mail, their YouTube subscriptions) sets `providers.google.accessType: 'offline'`. Google then sends a refresh token when the user consents, and the app keeps access after the one-hour access token expires. Without it, Google sends no refresh token. Any other value fails at boot with `ARKI_AUTH_E001`.
+
 The app adds the unit after its database and mail units. `database` here comes from [the docs fixture](docs/examples/fixture.ts), which holds an in-memory database for the examples; use your own database unit.
 
 ```ts continue

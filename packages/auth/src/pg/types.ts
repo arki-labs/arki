@@ -73,9 +73,19 @@ type ClientCredentials = {
   readonly scope?: readonly string[];
 };
 
+/** Google's `access_type` values. */
+export const GOOGLE_ACCESS_TYPES = ['offline', 'online'] as const;
+
 /** Credentials per social provider. */
 export type ProviderCredentialsMap = {
-  readonly google: ClientCredentials;
+  readonly google: ClientCredentials & {
+    /**
+     * `'offline'` asks Google for a refresh token, so the app can call Google APIs on the user's
+     * behalf after the access token expires (about an hour), such as a nightly mailbox read.
+     * Google sends one when the user consents to a scope set. Default: Google's (`'online'`).
+     */
+    readonly accessType?: (typeof GOOGLE_ACCESS_TYPES)[number];
+  };
   readonly apple: ClientCredentials & {
     /**
      * The native app's bundle id. Native Apple id tokens name it as their audience, so

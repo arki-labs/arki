@@ -5,17 +5,22 @@
  * session behind.
  */
 import { PGlite } from '@electric-sql/pglite';
+import { pushSchema } from 'drizzle-kit/api-postgres';
 import { eq } from 'drizzle-orm';
+import { pgSchema } from 'drizzle-orm/pg-core';
 import { drizzle } from 'drizzle-orm/pglite';
 import { describe, expect, it } from 'vitest';
 
+import { z } from '@arki/contracts';
 import { verifyEmail } from '@arki/mail/templates/auth';
+import { ensure } from '@arki/schema';
 
+import type { ProviderCredentialsMap } from '../types.js';
 import { get, PASSWORD, post } from '../../__fixtures__/http.js';
 import { authTables } from '../../__fixtures__/tables.js';
 import { defineAuth } from '../../definition.js';
 import { AUTH_ERROR_CODES } from '../../errors.js';
-import { actingAs, lastLink, testAuth } from '../../testing/index.js';
+import { actingAs, lastLink, TEST_AUTH_SECRET, testAuth } from '../../testing/index.js';
 import { createAuth } from '../index.js';
 
 const closed = defineAuth({ app: { name: 'Notes', key: 'notes' }, methods: ['password', 'google'] });
@@ -165,5 +170,66 @@ describe('account linking', () => {
     } finally {
       await dispose();
     }
+  });
+
+  // WHY: without a refresh token an app loses Google access an hour after consent, so a nightly job
+  // that reads the user's Google data on their behalf fails. `accessType: 'offline'` must reach Google.
+  describe('Google `accessType`', () => {
+    const socialOnly = defineAuth({ app: { name: 'Notes', key: 'notes' }, methods: ['google'] });
+    const googleAuth = async (google: ProviderCredentialsMap['google']) => {
+      const client = new PGlite('memory://');
+      const db = drizzle({ client });
+      // The push creates only the Postgres schemas it is given; the auth tables live in the app's (`notes`).
+      const { apply } = await pushSchema({ 'schema:notes': pgSchema('notes'), ...authTables }, db);
+      await apply();
+      const build = () =>
+        createAuth(socialOnly, {
+          db,
+          tables: authTables,
+          rateLimit: false,
+          runtime: () => ({
+            url: 'http://localhost:3000',
+            secret: TEST_AUTH_SECRET,
+            production: false,
+            providers: { google },
+          }),
+        });
+      return { build, close: () => client.close() };
+    };
+    const consentUrl = async (google: ProviderCredentialsMap['google']) => {
+      const { build, close } = await googleAuth(google);
+      try {
+        const started = await post(build(), '/sign-in/social', { provider: 'google', callbackURL: '/settings' });
+        const body: unknown = await started.json();
+        return new URL(ensure(body, z.object({ url: z.string() })).url);
+      } finally {
+        await close();
+      }
+    };
+
+    it("asks Google for a refresh token (`access_type=offline`) only when the app sets `accessType: 'offline'`", async () => {
+      const offline = await consentUrl({ clientId: 'id', clientSecret: 'secret', accessType: 'offline' });
+      expect(offline.hostname).toBe('accounts.google.com');
+      expect(offline.searchParams.get('access_type')).toBe('offline');
+
+      const unset = await consentUrl({ clientId: 'id', clientSecret: 'secret' });
+      expect(unset.searchParams.get('access_type')).toBeNull();
+    });
+
+    it('refuses an unknown `accessType` at boot (invalid config): a typo must not silently drop the refresh token', async () => {
+      const { build, close } = await googleAuth({
+        clientId: 'id',
+        clientSecret: 'secret',
+        // @ts-expect-error -- the type refuses the typo; a runtime built from env or JS can still send it.
+        accessType: 'Offline',
+      });
+      expect(build).toThrow(
+        expect.objectContaining({
+          code: AUTH_ERROR_CODES.invalidConfig,
+          message: expect.stringContaining('accessType'),
+        }),
+      );
+      await close();
+    });
   });
 });
