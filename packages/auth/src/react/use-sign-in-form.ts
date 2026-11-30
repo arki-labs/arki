@@ -1,13 +1,14 @@
 'use client';
 
 import type { FormEvent } from 'react';
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 
 import { isFailure } from '@arki/failure';
 
 import type { SignInRefused } from '../boundary-failures.js';
 import type { AuthDefinition, SocialMethod } from '../definition.js';
 import { authCapabilities } from './capabilities.js';
+import { thrownMessage, useFocusOnMount, useResendCountdown } from './form-helpers.js';
 
 /** Async actions the form delegates to (wired per-app to the auth client). */
 export type SignInHandlers = {
@@ -98,9 +99,6 @@ const DEFAULT_LOCALIZATION: SignInLocalization = {
 type Mode = 'magic-link' | 'password';
 type Status = 'idle' | 'submitting' | 'social' | 'sent';
 
-/** Cooldown before a magic link can be resent, mirroring the design prototype. */
-const RESEND_COOLDOWN_SECONDS = 30;
-
 /** The ids of the email and password inputs. Give them to your inputs and labels. */
 const FIELD_IDS = { email: 'sign-in-email', password: 'sign-in-password' } as const;
 
@@ -139,14 +137,11 @@ export function useSignInForm({ definition, handlers, localization, initialMode 
   const [status, setStatus] = useState<Status>('idle');
   const [error, setError] = useState<string | null>(null);
   const [socialPending, setSocialPending] = useState<SocialMethod | null>(null);
-  const [resendIn, setResendIn] = useState(0);
-  const [resent, setResent] = useState(false);
+  const countdown = useResendCountdown(status === 'sent');
 
   const busy = status === 'submitting' || status === 'social';
 
-  function resolveErrorMessage(err: unknown): string {
-    return err instanceof Error && err.message ? err.message : l.genericError;
-  }
+  const resolveErrorMessage = (err: unknown) => thrownMessage(err, l.genericError);
 
   /** The text for a refusal a handler returned: by its reason, never the server's own words. */
   function refusalMessage(refusal: SignInRefusal): string {
@@ -159,15 +154,8 @@ export function useSignInForm({ definition, handlers, localization, initialMode 
     return messages[refusal.data.reason];
   }
 
-  // Tick the resend cooldown down while the "check your inbox" state is shown.
-  useEffect(() => {
-    if (status !== 'sent' || resent || resendIn <= 0) return;
-    const timer = setTimeout(() => setResendIn(seconds => seconds - 1), 1000);
-    return () => clearTimeout(timer);
-  }, [status, resent, resendIn]);
-
   // The heading only mounts in the "sent" view, so focusing it on mount announces the change.
-  const sentHeadingRef = useCallback((node: HTMLElement | null) => node?.focus(), []);
+  const sentHeadingRef = useFocusOnMount();
 
   function switchMode(next: Mode) {
     if (busy) return;
@@ -206,8 +194,7 @@ export function useSignInForm({ definition, handlers, localization, initialMode 
         setStatus('idle');
         return;
       }
-      setResent(false);
-      setResendIn(RESEND_COOLDOWN_SECONDS);
+      countdown.start();
       setStatus('sent');
     } catch (error_) {
       setError(resolveErrorMessage(error_));
@@ -239,8 +226,7 @@ export function useSignInForm({ definition, handlers, localization, initialMode 
     setStatus('idle');
     setError(null);
     setPassword('');
-    setResent(false);
-    setResendIn(0);
+    countdown.clear();
   }
 
   async function resend() {
@@ -250,7 +236,7 @@ export function useSignInForm({ definition, handlers, localization, initialMode 
         setError(refusalMessage(refused));
         return;
       }
-      setResent(true);
+      countdown.markResent();
     } catch (error_) {
       setError(resolveErrorMessage(error_));
     }
@@ -282,9 +268,9 @@ export function useSignInForm({ definition, handlers, localization, initialMode 
     /** The provider whose sign-in is running, or `null`. */
     socialPending,
     /** Seconds left before a resend is allowed; `0` shows the resend action. */
-    resendIn,
+    resendIn: countdown.resendIn,
     /** The link was sent again: show the confirmation instead of the resend action. */
-    resent,
+    resent: countdown.resent,
     ids: FIELD_IDS,
     sentHeadingRef,
     /** Form submit handler: sends the magic link or signs in with the password. */

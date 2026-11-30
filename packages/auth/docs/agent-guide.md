@@ -80,6 +80,14 @@ export type Principal = PrincipalOf<Auth>;
 4. Give `ids.email`/`ids.password` to inputs and labels, and `sentHeadingRef` to the heading of the inbox view, so focus moves there.
 5. Pass `errorTo` to `createSignInHandlers` so a failed magic link or social sign-in returns to your sign-in page with `?error=…`.
 
+### Draw sign-up and password reset forms
+
+1. Build the handlers once: `createSignUpHandlers(authClient, { redirectTo, onSignedUp? })` and `createPasswordResetHandlers(authClient, { resetTo })` from `@arki/auth/react` (`src/react/account-handlers.ts`). `resetTo` is the app page the mailed link opens; it gets `?token=…`.
+2. Sign-up page: `useSignUpForm({ handlers, localization?, minPasswordLength? })`. Show `error` at the `errorField` input with `aria-invalid`; a `null` field is a form-wide error. `status: 'done'` means "check your inbox" (verification comes first).
+3. Forgot page: `useForgotPasswordForm({ handlers, localization? })`. `status: 'sent'` shows the inbox view with `resendIn`/`resent`/`resend`/`changeEmail` and `sentHeadingRef`, like sign-in.
+4. Reset page: `useResetPasswordForm({ handlers, token, localization?, minPasswordLength? })` with `token` from the page's search params. `tokenMissing` shows the "link is incomplete" texts instead of the form; `status: 'done'` shows a link to sign in.
+5. Refusals come back as `SignUpRefused` / `PasswordResetRefused` with a `reason`; the hooks turn each reason into text. Never show the server's message.
+
 ### Protect a procedure or a route
 
 1. oRPC: `import { authed, verified, role } from '@arki/auth'` (`src/steps.ts`), then `impl.x.use(step(authed))` with `step` from `@arki/dot/orpc`. Each step narrows `context.principal` to non-null and keeps the app's own principal type.

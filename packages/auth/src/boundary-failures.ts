@@ -84,6 +84,38 @@ export const SignInRefused = /* @__PURE__ */ defineFailure('auth.sign_in_refused
   message: 'Sign-in was refused.',
 });
 
+/** Why a sign-up was refused. The one list behind the failure data and the form's texts. */
+export const SIGN_UP_FAILURE_REASONS = ['emailTaken', 'notInvited', 'weakPassword', 'rateLimited', 'unknown'] as const;
+
+/**
+ * A sign-up was refused: the email has an account, the app is invite-only, the password is too
+ * short or too long, or too many attempts. The reason is the only detail; the server's own text
+ * never reaches the form.
+ * @fix Show the reason to the person signing up: sign in instead, ask for an invite, pick another password, or wait.
+ * @verify bun run test -- src/react/account-handlers.test.ts
+ */
+export const SignUpRefused = /* @__PURE__ */ defineFailure('auth.sign_up_refused', {
+  status: 400,
+  data: z.object({ reason: z.enum(SIGN_UP_FAILURE_REASONS) }),
+  message: 'Sign-up was refused.',
+});
+
+/** Why a password reset was refused. The one list behind the failure data and the forms' texts. */
+export const PASSWORD_RESET_FAILURE_REASONS = ['invalidToken', 'weakPassword', 'rateLimited', 'unknown'] as const;
+
+/**
+ * A password reset was refused: the link is wrong, expired or used, the new password is too short
+ * or too long, or too many attempts. Asking for a reset for an unknown email is not refused, so the
+ * answer never tells whether an account exists.
+ * @fix Show the reason: ask for a new link, pick another password, or wait.
+ * @verify bun run test -- src/react/account-handlers.test.ts
+ */
+export const PasswordResetRefused = /* @__PURE__ */ defineFailure('auth.password_reset_refused', {
+  status: 400,
+  data: z.object({ reason: z.enum(PASSWORD_RESET_FAILURE_REASONS) }),
+  message: 'Password reset was refused.',
+});
+
 /** Definitions for route.failures, errorMap and client revival. */
 export const AUTH_FAILURES = [
   AuthenticationRequired,

@@ -20,8 +20,8 @@ import { cn } from '@arki/ui/cn';
 import { Input } from '@arki/ui/input';
 import { Label } from '@arki/ui/label';
 
-import type { AuthDefinition, SocialMethod } from '../definition.js';
-import type { AuthClient } from './client.js';
+import type { SocialMethod } from '../definition.js';
+import type { engineClient } from './form-helpers.js';
 import type { SignInFormOptions, SignInHandlers, SignInRefusal } from './use-sign-in-form.js';
 import { SignInRefused } from '../boundary-failures.js';
 import { useSignInForm } from './use-sign-in-form.js';
@@ -335,13 +335,7 @@ export function SignInForm({ forgotPasswordTo, header, footer, className, ...opt
  * cannot drift from it: `null` on success, else `status` (the HTTP status) and `code` (the
  * engine's error code, such as `EMAIL_NOT_VERIFIED`). The server's `message` is not read.
  */
-type EngineSignInError = Awaited<ReturnType<typeof _engineClient.signIn.email<{ throw: false }>>>['error'];
-
-/**
- * Type-only: names the engine client so its generic `email` can be instantiated. `ReturnType` of
- * the uninstantiated method is `any`, which would accept every shape and check nothing.
- */
-declare const _engineClient: AuthClient<AuthDefinition>;
+type EngineSignInError = Awaited<ReturnType<typeof engineClient.signIn.email<{ throw: false }>>>['error'];
 
 /** The part of a sign-in call result the adapter reads. */
 type AuthClientResult = { readonly error: EngineSignInError };
