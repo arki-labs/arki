@@ -197,16 +197,18 @@ export async function signInWithApple(request: Request, idToken: string, nonce: 
 
 `on` takes plain functions. They run after the fact and never change the response. A throwing observer is logged. Events never carry tokens, cookies, headers or bodies.
 
-| Event              | When                                                                                                        | Carries                                                                                 |
-| ------------------ | ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `beforeUserCreate` | Before a user row is written. Throw an `AuthError` to refuse.                                               | `email`, `method`, `request`                                                            |
-| `userCreated`      | After a user row is written.                                                                                | `user`, `method`                                                                        |
-| `sessionCreating`  | Before every session row is written. Returns the app's own session columns. Throw an `AuthError` to refuse. | `userId`, `request`                                                                     |
-| `sessionCreated`   | After every session row is written.                                                                         | `userId`, `session` (`id`, dates, `ipAddress`, `userAgent`; no token)                   |
-| `signIn`           | After a sign-in that set a session.                                                                         | `principal`, `method`, `requestId`                                                      |
-| `signInFailed`     | After a sign-in that did not.                                                                               | `method`, `reason` (`credentials`, `unverified`, `rateLimited`, `unknown`), `requestId` |
-| `passwordChanged`  | After a change or a reset.                                                                                  | `userId`, `reason`                                                                      |
-| `signOut`          | After a sign-out.                                                                                           | `principal`                                                                             |
+| Event                   | When                                                                                                                    | Carries                                                                                 |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `beforeUserCreate`      | Before a user row is written. Throw an `AuthError` to refuse.                                                           | `email`, `method`, `request`                                                            |
+| `userCreated`           | After a user row is written.                                                                                            | `user`, `method`                                                                        |
+| `sessionCreating`       | Before every session row is written. Returns the app's own session columns. Throw an `AuthError` to refuse.             | `userId`, `request`                                                                     |
+| `sessionCreated`        | After every session row is written.                                                                                     | `userId`, `session` (`id`, dates, `ipAddress`, `userAgent`; no token)                   |
+| `signIn`                | After a sign-in that set a session.                                                                                     | `principal`, `method`, `requestId`                                                      |
+| `signInFailed`          | After a sign-in that did not.                                                                                           | `method`, `reason` (`credentials`, `unverified`, `rateLimited`, `unknown`), `requestId` |
+| `passwordChanged`       | After a change or a reset.                                                                                              | `userId`, `reason`                                                                      |
+| `signOut`               | After a sign-out.                                                                                                       | `principal`                                                                             |
+| `beforeWorkspaceDelete` | Before a workspace is deleted, once the caller may delete it. Erase what the app keeps in it. A throw stops the delete. | `organizationId` (the engine's id, as a string)                                         |
+| `beforeTeamDelete`      | Before one team of a workspace is deleted. As `beforeWorkspaceDelete`.                                                  | `organizationId`, `teamId`                                                              |
 
 Most events come from a wrapper around the engine's handler. It reads the route, the status and the session cookie of each answer.
 
@@ -341,6 +343,8 @@ if (await verifyPassword({ hash, password: 'wrong' })) throw new Error('should n
 ## Workspaces
 
 `workspaces: { teams: true }` turns on organizations and teams. The tables come from `createWorkspaceTables` in `@arki/auth/pg/workspaces`. `principal.workspace` holds the selected organization and team. It is a selection, not proof of membership: re-check membership before you trust it. The client from `createAuthClient` adds the organization API itself; do not pass `organizationClient()`.
+
+The engine deletes a workspace in several steps, outside one transaction. A row of the app that still points into the workspace (a `restrict` foreign key) fails the last step and leaves the workspace with no members. So erase what the app keeps in a workspace in `on.beforeWorkspaceDelete`, and in a team in `on.beforeTeamDelete`, in one transaction of your own. A throw there stops the delete before anything is deleted.
 
 The scoping kernel in `@arki/auth/pg/workspaces` builds read filters (`workspaceReadFilter`), the same rule from a row to the people who can see it (`workspaceReadersOf`, for jobs with no session that work per person), checks writes (`resolveWriteScope`) and moves rows between scopes (`reassignScope`, which checks the row's current scope first). A refused write returns `AccessDenied` (403) and a move of a row the actor cannot see returns `ResourceMissing` (404); neither throws, and the reason goes to the DEBUG log (`DEBUG=arki:auth`). `WorkspaceScopeError` is kept for bugs in the caller: an illegal scope shape, an unregistered table, a team scope on a resource without a team column. Register each scoped table once with `registerWorkspaceResource`.
 

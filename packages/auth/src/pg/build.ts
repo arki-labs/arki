@@ -431,6 +431,8 @@ export function buildAuth<D extends AuthDefinition, T extends AuthTables>(
       methodOfSource,
       plugins: bindings.plugins ?? [],
       callbacks: {
+        beforeWorkspaceDelete: bindings.on?.beforeWorkspaceDelete,
+        beforeTeamDelete: bindings.on?.beforeTeamDelete,
         beforeUserCreate:
           bindings.on?.beforeUserCreate === undefined
             ? undefined

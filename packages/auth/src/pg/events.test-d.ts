@@ -17,3 +17,12 @@ expectTypeOf<string>().not.toExtend<AuthRequestId>();
 expectTypeOf<SessionId>().not.toExtend<AuthRequestId>();
 
 expectTypeOf<z.output<typeof authRequestIdSchema>>().toEqualTypeOf<AuthRequestId>();
+
+// The delete hooks get the engine's ids as plain strings: each app's workspace tables choose the prefixes.
+expectTypeOf<Parameters<NonNullable<AuthEvents<unknown, unknown>['beforeWorkspaceDelete']>>[0]>().toEqualTypeOf<{
+  readonly organizationId: string;
+}>();
+expectTypeOf<Parameters<NonNullable<AuthEvents<unknown, unknown>['beforeTeamDelete']>>[0]>().toEqualTypeOf<{
+  readonly organizationId: string;
+  readonly teamId: string;
+}>();

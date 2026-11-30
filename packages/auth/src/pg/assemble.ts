@@ -15,7 +15,7 @@ import type { AuthMethod, ResolvedDefinition } from '../definition.js';
 import type { AdditionalFields } from './fields.js';
 import type { AuthMail, AuthMailKind } from './mail.js';
 import type { RateLimitStorage } from './security/kv-storage.js';
-import type { AuthDb, AuthTable, AuthTables } from './types.js';
+import type { AuthDb, AuthEvents, AuthTable, AuthTables } from './types.js';
 import { PASSWORD_MIN_LENGTH } from '../constants.js';
 import { AUTH_ERROR_CODES, AuthError, isAuthError } from '../errors.js';
 import { AUTH_BASE_PATH } from './events.js';
@@ -45,6 +45,9 @@ export type EngineCallbacks = {
   readonly sessionCreating:
     ((session: object, request: Request | undefined) => Promise<Readonly<Record<string, unknown>>>) | undefined;
   readonly sessionCreated: (session: object) => Promise<void>;
+  /** The app's `beforeWorkspaceDelete` and `beforeTeamDelete`. A throw stops the delete. */
+  readonly beforeWorkspaceDelete?: AuthEvents<unknown, unknown>['beforeWorkspaceDelete'];
+  readonly beforeTeamDelete?: AuthEvents<unknown, unknown>['beforeTeamDelete'];
 };
 
 export type EngineInput = {
@@ -88,7 +91,7 @@ const originOf = (url: string): string => new URL(url).origin;
 export function engineOptions(input: EngineInput): BetterAuthOptions {
   const { definition, runtime, callbacks } = input;
   const { methods, verifyEmail, sessions, workspaces, account } = definition;
-  const { beforeUserCreate, sessionCreating } = callbacks;
+  const { beforeUserCreate, sessionCreating, beforeWorkspaceDelete, beforeTeamDelete } = callbacks;
   const password = methods.includes('password');
   const verifiesSignUp = password && verifyEmail !== 'none';
 
@@ -119,7 +122,26 @@ export function engineOptions(input: EngineInput): BetterAuthOptions {
           // The relying party id is the host of `runtime.url`; only that origin may answer a ceremony.
           passkey({ rpName: definition.passkey.rpName, origin: originOf(runtime.url) }),
         ]),
-    ...(workspaces === undefined ? [] : [organization({ teams: { enabled: workspaces.teams } })]),
+    ...(workspaces === undefined
+      ? []
+      : [
+          organization({
+            teams: { enabled: workspaces.teams },
+            // The app erases what it keeps in a workspace or team first; a throw stops the engine's delete.
+            organizationHooks: {
+              ...(beforeWorkspaceDelete !== undefined && {
+                beforeDeleteOrganization: async ({ organization }) => {
+                  await beforeWorkspaceDelete({ organizationId: organization.id });
+                },
+              }),
+              ...(beforeTeamDelete !== undefined && {
+                beforeDeleteTeam: async ({ team, organization }) => {
+                  await beforeTeamDelete({ organizationId: organization.id, teamId: team.id });
+                },
+              }),
+            },
+          }),
+        ]),
     ...(sessions.bearer ? [bearer()] : []),
     ...input.plugins,
   ];

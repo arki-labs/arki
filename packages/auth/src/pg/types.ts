@@ -247,6 +247,19 @@ export type SignInFailure = (typeof SIGN_IN_FAILURE_REASONS)[number];
  * tokens, cookies, headers or bodies.
  */
 export type AuthEvents<P, U> = {
+  /**
+   * Runs before the engine deletes a workspace, once it has checked that the caller may. Erase or move what the
+   * app keeps in the workspace here. The engine's own delete runs in several steps outside one transaction, so an
+   * app row that still points into the workspace can stop it halfway and leave the workspace with no members.
+   * A throw stops the delete before the engine deletes anything. The ids are the engine's, with the prefixes the
+   * app's workspace tables give them; parse them with the app's own id schemas.
+   */
+  readonly beforeWorkspaceDelete?: (event: { readonly organizationId: string }) => void | Promise<void>;
+  /** Runs before the engine deletes one team of a workspace, as `beforeWorkspaceDelete` does for a workspace. */
+  readonly beforeTeamDelete?: (event: {
+    readonly organizationId: string;
+    readonly teamId: string;
+  }) => void | Promise<void>;
   readonly beforeUserCreate?: (event: {
     readonly email: string;
     readonly method: AuthMethod;
