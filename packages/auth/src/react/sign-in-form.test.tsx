@@ -97,6 +97,36 @@ describe('createSignInHandlers', () => {
     expect(signedIn).toHaveBeenCalledTimes(1);
   });
 
+  it('sends a failed magic link or social sign-in to `errorTo`, and only when it is set', async () => {
+    // WHY: an expired or used link must land back on the app's sign-in page with `?error=…`,
+    // not on the engine's bare error page. Without `errorTo` the engine default stays.
+    const sent: Record<string, unknown>[] = [];
+    const recordingClient = {
+      signIn: {
+        email: () => Promise.resolve({ error: null }),
+        magicLink: (params: Record<string, unknown>) => (sent.push(params), Promise.resolve({ error: null })),
+        social: (params: Record<string, unknown>) => (sent.push(params), Promise.resolve({ error: null })),
+      },
+    };
+
+    const withErrorTo = createSignInHandlers(recordingClient, { redirectTo: '/home', errorTo: '/auth/sign-in' });
+    expect(await withErrorTo.onMagicLink('a@b.test')).toBeUndefined();
+    expect(await withErrorTo.onSocialSignIn('google')).toBeUndefined();
+    expect(sent).toEqual([
+      { email: 'a@b.test', callbackURL: '/home', errorCallbackURL: '/auth/sign-in' },
+      { provider: 'google', callbackURL: '/home', errorCallbackURL: '/auth/sign-in' },
+    ]);
+
+    sent.length = 0;
+    const withoutErrorTo = createSignInHandlers(recordingClient, { redirectTo: '/home' });
+    expect(await withoutErrorTo.onMagicLink('a@b.test')).toBeUndefined();
+    expect(await withoutErrorTo.onSocialSignIn('google')).toBeUndefined();
+    expect(sent).toEqual([
+      { email: 'a@b.test', callbackURL: '/home' },
+      { provider: 'google', callbackURL: '/home' },
+    ]);
+  });
+
   it('reads the error type of the real engine client, never `any`', () => {
     // WHY: the adapter takes its result type from the engine client. `ReturnType` of the engine's
     // generic method is `any`, which would accept every client and check nothing.

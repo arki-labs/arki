@@ -72,6 +72,14 @@ export type Auth = AuthOf<typeof authn>;
 export type Principal = PrincipalOf<Auth>;
 ```
 
+### Draw your own sign-in form
+
+1. Call `useSignInForm({ definition, handlers, localization?, initialMode? })` from `@arki/auth/react` (`src/react/use-sign-in-form.ts`). `SignInForm` is one skin over it.
+2. Render from what it returns: `status` (`'sent'` shows the inbox view), `error`, `email`/`setEmail`, `passwordOpen`, `submitLabel`, `resendIn`/`resent`, `methods.social`.
+3. Wire `submit` to the form, and `switchMode`, `resend`, `changeEmail`, `signInWithSocial` to buttons. Never re-implement a rule the hook owns.
+4. Give `ids.email`/`ids.password` to inputs and labels, and `sentHeadingRef` to the heading of the inbox view, so focus moves there.
+5. Pass `errorTo` to `createSignInHandlers` so a failed magic link or social sign-in returns to your sign-in page with `?error=…`.
+
 ### Protect a procedure or a route
 
 1. oRPC: `import { authed, verified, role } from '@arki/auth'` (`src/steps.ts`), then `impl.x.use(step(authed))` with `step` from `@arki/dot/orpc`. Each step narrows `context.principal` to non-null and keeps the app's own principal type.

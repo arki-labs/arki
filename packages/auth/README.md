@@ -251,6 +251,33 @@ function AuthPage() {
 
 The form shows only the methods the definition enables. `createSignInHandlers` takes the client `createAuthClient` returns as it is, also in an app compiled with `exactOptionalPropertyTypes`.
 
+Pass `errorTo: '/auth/sign-in'` to `createSignInHandlers` so an expired or used magic link (or a cancelled social sign-in) lands back on your sign-in page with `?error=…` instead of the engine's error page.
+
+#### Custom form with `useSignInForm`
+
+`SignInForm` is one skin over the `useSignInForm` hook. To draw your own markup, call the hook. It keeps the same rules: the modes the definition allows, refusal texts by reason, the resend cooldown and the focus moves.
+
+```tsx skip="needs a TanStack Start app and a browser"
+import { createSignInHandlers, useSignInForm } from '@arki/auth/react';
+
+function MySignIn() {
+  const form = useSignInForm({ definition: authDefinition, handlers: createSignInHandlers(authClient, { redirectTo: '/' }) });
+  if (form.status === 'sent') {
+    return <h1 ref={form.sentHeadingRef} tabIndex={-1}>{form.localization.magicLinkSentTitle}</h1>;
+  }
+  return (
+    <form onSubmit={form.submit}>
+      {form.error ? <p role="alert">{form.error}</p> : null}
+      <label htmlFor={form.ids.email}>{form.localization.email}</label>
+      <input id={form.ids.email} value={form.email} onChange={e => form.setEmail(e.target.value)} />
+      <button disabled={form.busy}>{form.submitLabel}</button>
+    </form>
+  );
+}
+```
+
+The hook also returns `password`/`setPassword`, `passwordOpen`, `canSwitchMode`/`switchMode`, `resendIn`, `resent`, `resend`, `changeEmail`, `methods.social`, `socialPending` and `signInWithSocial`. Name its result with `SignInFormState` when you split a skin into parts.
+
 To guard a route, pass `createRequireAuth` your session server function and a callback that builds the router's own `redirect`. The redirect's route types are inferred, so a typed "come back here" `search` is checked against your routes:
 
 ```tsx skip="needs a TanStack Start app"
@@ -446,7 +473,7 @@ Rules:
 | `@arki/auth/dot`                             | Node, Bun                            | `auth`, `AuthOf`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `@arki/auth/orpc`                            | Node, Bun                            | `can`, `assertFound`, `assertOwnedOrNotFound`, `assertOwnedOrForbidden`; types `PolicyGuard`, `PolicyLoader`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `@arki/auth/http`                            | Node, Bun                            | `principalFromHeaders`, `authorize`, `authFailureHeaders`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `@arki/auth/react`                           | browser                              | `createAuthClient`, `SignInForm`, `createSignInHandlers`, `resolveAuthClientBaseUrl`; types `AuthClient`, `AuthCapabilities`, `SignInFormProps`, `SignInLocalization`, …                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `@arki/auth/react`                           | browser                              | `createAuthClient`, `SignInForm`, `useSignInForm`, `createSignInHandlers`, `resolveAuthClientBaseUrl`; types `AuthClient`, `AuthCapabilities`, `SignInFormProps`, `SignInFormState`, `SignInLocalization`, …                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `@arki/auth/react/templates`                 | browser                              | `AuthErrorPageTemplate`, `SignOutTemplate`, `VerifyRequestTemplate`, `LoginTemplate1`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `@arki/auth/tanstack-start`                  | Node, Bun, browser                   | `tanstackStart`, `createRequireAuth`, `ArkiAuthProvider`, `TanStackAuthProvider`; type `SignInRedirect`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `@arki/auth/testing`                         | Node, Bun                            | `testAuth`, `actingAs`, `lastLink`, `lastMagicLink`, `TEST_AUTH_SECRET`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |

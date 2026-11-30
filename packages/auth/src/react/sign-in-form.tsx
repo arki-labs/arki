@@ -1,10 +1,8 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { useEffect, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 
-import { isFailure } from '@arki/failure';
 import type { Icon } from '@arki/icons/phosphor';
 import {
   AppleLogo,
@@ -24,11 +22,15 @@ import { Label } from '@arki/ui/label';
 
 import type { AuthDefinition, SocialMethod } from '../definition.js';
 import type { AuthClient } from './client.js';
+import type { SignInFormOptions, SignInHandlers, SignInRefusal } from './use-sign-in-form.js';
 import { SignInRefused } from '../boundary-failures.js';
-import { authCapabilities } from './capabilities.js';
+import { useSignInForm } from './use-sign-in-form.js';
+
+export type { SignInFormSource, SignInHandlers, SignInLocalization, SignInRefusal } from './use-sign-in-form.js';
 
 /**
- * Reusable, brand-neutral sign-in form shared across every Arki app.
+ * Reusable, brand-neutral sign-in form shared across every Arki app. It is one skin over
+ * {@link useSignInForm}; an app that wants its own markup calls the hook instead.
  *
  * Email-first, magic-link-by-default. The password field is revealed *in
  * place* (no navigation) when the user opts into password sign-in, so a
@@ -42,92 +44,6 @@ import { authCapabilities } from './capabilities.js';
  * errors.
  */
 
-/** Async actions the form delegates to (wired per-app to the auth client). */
-export type SignInHandlers = {
-  /** Send a magic sign-in link to `email`. Resolves on send. */
-  onMagicLink: (email: string) => Promise<void | SignInRefusal>;
-  /**
-   * Sign in with email + password. On success the handler is responsible for
-   * navigating (it typically never resolves because the page redirects).
-   */
-  onPasswordSignIn: (email: string, password: string) => Promise<void | SignInRefusal>;
-  /** Start an OAuth flow. The browser is redirected to the provider. */
-  onSocialSignIn: (provider: SocialMethod) => Promise<void | SignInRefusal> | void;
-};
-
-/** A refused sign-in, returned by a handler. The form shows the text for its `data.reason`. */
-export type SignInRefusal = ReturnType<typeof SignInRefused>;
-
-export type SignInLocalization = {
-  title: string;
-  /** Optional sub-title under the title. */
-  description: string;
-  email: string;
-  emailPlaceholder: string;
-  emailRequired: string;
-  password: string;
-  passwordPlaceholder: string;
-  magicLinkAction: string;
-  passwordAction: string;
-  usePasswordToggle: string;
-  useMagicLinkToggle: string;
-  /** Prefix for social buttons, e.g. "Sign in with" + "Google". */
-  signInWith: string;
-  orContinueWith: string;
-  forgotPassword: string;
-  magicLinkSentTitle: string;
-  /** `{email}` is replaced (and emphasised) with the address linked to. */
-  magicLinkSentDescription: string;
-  /** Lead-in before the resend countdown / link, e.g. "Didn't get it?". */
-  magicLinkResendPrompt: string;
-  /** `{seconds}` is replaced with the remaining cooldown, e.g. "Resend in {seconds}s". */
-  magicLinkResendCountdown: string;
-  /** Resend action shown once the cooldown elapses. */
-  magicLinkResendAction: string;
-  /** Confirmation after a successful resend. */
-  magicLinkResentConfirmation: string;
-  /** Lead-in before the change-email action, e.g. "Wrong email?". */
-  changeEmailPrompt: string;
-  /** Action that returns to the form to edit the email. */
-  changeEmailAction: string;
-  genericError: string;
-  /** Shown when the email or password is wrong. */
-  credentialsError: string;
-  /** Shown when the account's email is not verified yet. */
-  unverifiedError: string;
-  /** Shown when too many attempts were made. */
-  rateLimitedError: string;
-};
-
-const DEFAULT_LOCALIZATION: SignInLocalization = {
-  title: 'Sign in',
-  description: '',
-  email: 'Email',
-  emailPlaceholder: 'you@example.com',
-  emailRequired: 'Enter your email address.',
-  password: 'Password',
-  passwordPlaceholder: '••••••••',
-  magicLinkAction: 'Send sign-in link',
-  passwordAction: 'Sign in',
-  usePasswordToggle: 'Sign in with password',
-  useMagicLinkToggle: 'Sign in with magic link',
-  signInWith: 'Sign in with',
-  orContinueWith: 'or continue with',
-  forgotPassword: 'Forgot password?',
-  magicLinkSentTitle: 'Check your inbox',
-  magicLinkSentDescription: 'We sent a sign-in link to {email}.',
-  magicLinkResendPrompt: "Didn't get it?",
-  magicLinkResendCountdown: 'Resend in {seconds}s',
-  magicLinkResendAction: 'Resend link',
-  magicLinkResentConfirmation: 'Sent again — give it a minute to arrive.',
-  changeEmailPrompt: 'Wrong email?',
-  changeEmailAction: 'Change it',
-  genericError: 'Something went wrong. Please try again.',
-  credentialsError: 'Check your details and try again.',
-  unverifiedError: 'Verify your email address first. Check your inbox for the link.',
-  rateLimitedError: 'Too many attempts. Wait a moment and try again.',
-};
-
 const SOCIAL_PROVIDERS: Record<SocialMethod, { label: string; Icon: Icon }> = {
   google: { label: 'Google', Icon: GoogleLogo },
   apple: { label: 'Apple', Icon: AppleLogo },
@@ -135,12 +51,6 @@ const SOCIAL_PROVIDERS: Record<SocialMethod, { label: string; Icon: Icon }> = {
   facebook: { label: 'Facebook', Icon: FacebookLogo },
   github: { label: 'GitHub', Icon: GithubLogo },
 };
-
-type Mode = 'magic-link' | 'password';
-type Status = 'idle' | 'submitting' | 'social' | 'sent';
-
-/** Cooldown before a magic link can be resent, mirroring the design prototype. */
-const RESEND_COOLDOWN_SECONDS = 30;
 
 /** Renders a "…{email}…" template with the address emphasised inline. */
 function renderSentDescription(template: string, email: string): ReactNode {
@@ -154,14 +64,7 @@ function renderSentDescription(template: string, email: string): ReactNode {
   ));
 }
 
-/** What the form renders from: the app's auth definition (the same object the server boots from). */
-export type SignInFormSource = { definition: AuthDefinition };
-
-export type SignInFormProps = SignInFormSource & {
-  handlers: SignInHandlers;
-  localization?: Partial<SignInLocalization>;
-  /** Which mode to open in. Clamped to an available mode. */
-  initialMode?: Mode;
+export type SignInFormProps = SignInFormOptions & {
   /** Route for the "Forgot password?" link. Hidden when omitted. */
   forgotPasswordTo?: string;
   /** Replaces the default title/description header entirely. */
@@ -175,156 +78,34 @@ function Spinner() {
   return <CircleNotch className="size-4 animate-spin" aria-hidden />;
 }
 
-export function SignInForm({
-  handlers,
-  localization,
-  initialMode,
-  forgotPasswordTo,
-  header,
-  footer,
-  className,
-  definition,
-}: SignInFormProps) {
-  const l = { ...DEFAULT_LOCALIZATION, ...localization };
-
-  const methods = authCapabilities(definition);
-  const canMagicLink = methods.magicLink;
+export function SignInForm({ forgotPasswordTo, header, footer, className, ...options }: SignInFormProps) {
+  const {
+    localization: l,
+    methods,
+    mode,
+    canSwitchMode: bothModes,
+    passwordOpen,
+    hasEmailAuth,
+    submitLabel: primaryLabel,
+    email,
+    setEmail,
+    password,
+    setPassword,
+    status,
+    busy,
+    error,
+    socialPending,
+    resendIn,
+    resent,
+    ids: { email: emailId, password: passwordId },
+    sentHeadingRef,
+    submit: handleSubmit,
+    switchMode,
+    resend: handleResend,
+    changeEmail: resetToForm,
+    signInWithSocial: handleSocial,
+  } = useSignInForm(options);
   const canPassword = methods.password;
-  const bothModes = canMagicLink && canPassword;
-  const defaultMode: Mode =
-    (initialMode && (initialMode === 'password' ? canPassword : canMagicLink) ? initialMode : undefined) ??
-    (canMagicLink ? 'magic-link' : 'password');
-
-  const [mode, setMode] = useState<Mode>(defaultMode);
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [status, setStatus] = useState<Status>('idle');
-  const [error, setError] = useState<string | null>(null);
-  const [socialPending, setSocialPending] = useState<SocialMethod | null>(null);
-  const [resendIn, setResendIn] = useState(0);
-  const [resent, setResent] = useState(false);
-  const sentHeadingRef = useRef<HTMLHeadingElement>(null);
-
-  const passwordId = 'sign-in-password';
-  const emailId = 'sign-in-email';
-  const passwordOpen = mode === 'password' && canPassword;
-  const busy = status === 'submitting' || status === 'social';
-  const hasEmailAuth = canMagicLink || canPassword;
-
-  function resolveErrorMessage(err: unknown): string {
-    return err instanceof Error && err.message ? err.message : l.genericError;
-  }
-
-  /** The text for a refusal a handler returned: by its reason, never the server's own words. */
-  function refusalMessage(refusal: SignInRefusal): string {
-    const messages = {
-      credentials: l.credentialsError,
-      unverified: l.unverifiedError,
-      rateLimited: l.rateLimitedError,
-      unknown: l.genericError,
-    } as const satisfies Record<SignInRefusal['data']['reason'], string>;
-    return messages[refusal.data.reason];
-  }
-
-  // Tick the resend cooldown down while the "check your inbox" state is shown.
-  useEffect(() => {
-    if (status !== 'sent' || resent || resendIn <= 0) return;
-    const timer = setTimeout(() => setResendIn(seconds => seconds - 1), 1000);
-    return () => clearTimeout(timer);
-  }, [status, resent, resendIn]);
-
-  // Move focus to the confirmation heading so the state change is announced.
-  useEffect(() => {
-    if (status === 'sent') sentHeadingRef.current?.focus();
-  }, [status]);
-
-  function switchMode(next: Mode) {
-    if (busy) return;
-    setError(null);
-    setMode(next);
-    if (next === 'password') {
-      requestAnimationFrame(() => document.querySelector<HTMLInputElement>(`#${passwordId}`)?.focus());
-    }
-  }
-
-  async function handleSubmit(event: React.FormEvent) {
-    event.preventDefault();
-    if (busy) return;
-    setError(null);
-
-    const trimmedEmail = email.trim();
-    if (!trimmedEmail) {
-      setError(l.emailRequired);
-      return;
-    }
-
-    try {
-      setStatus('submitting');
-      if (mode === 'password' && canPassword) {
-        const refused = await handlers.onPasswordSignIn(trimmedEmail, password);
-        if (isFailure(refused)) {
-          setError(refusalMessage(refused));
-          setStatus('idle');
-        }
-        // On success the handler navigates away; keep the button busy.
-        return;
-      }
-      const refused = await handlers.onMagicLink(trimmedEmail);
-      if (isFailure(refused)) {
-        setError(refusalMessage(refused));
-        setStatus('idle');
-        return;
-      }
-      setResent(false);
-      setResendIn(RESEND_COOLDOWN_SECONDS);
-      setStatus('sent');
-    } catch (error_) {
-      setError(resolveErrorMessage(error_));
-      setStatus('idle');
-    }
-  }
-
-  async function handleSocial(provider: SocialMethod) {
-    if (busy) return;
-    setError(null);
-    try {
-      setStatus('social');
-      setSocialPending(provider);
-      const refused = await handlers.onSocialSignIn(provider);
-      if (isFailure(refused)) {
-        setError(refusalMessage(refused));
-        setStatus('idle');
-        setSocialPending(null);
-      }
-    } catch (error_) {
-      setError(resolveErrorMessage(error_));
-      setStatus('idle');
-      setSocialPending(null);
-    }
-  }
-
-  function resetToForm() {
-    setStatus('idle');
-    setError(null);
-    setPassword('');
-    setResent(false);
-    setResendIn(0);
-  }
-
-  async function handleResend() {
-    try {
-      const refused = await handlers.onMagicLink(email.trim());
-      if (isFailure(refused)) {
-        setError(refusalMessage(refused));
-        return;
-      }
-      setResent(true);
-    } catch (error_) {
-      setError(resolveErrorMessage(error_));
-    }
-  }
-
-  const primaryLabel = mode === 'password' ? l.passwordAction : l.magicLinkAction;
 
   return (
     <Card className={cn('w-full', className)}>
@@ -575,8 +356,8 @@ export type SignInCapableAuthClient = {
   signIn: {
     email(params: { email: string; password: string; callbackURL?: string }): Promise<AuthClientResult>;
     /** Absent when the definition does not enable magic links. */
-    magicLink?(params: { email: string; callbackURL?: string }): Promise<AuthClientResult>;
-    social(params: { provider: SocialMethod; callbackURL?: string }): Promise<AuthClientResult>;
+    magicLink?(params: { email: string; callbackURL?: string; errorCallbackURL?: string }): Promise<AuthClientResult>;
+    social(params: { provider: SocialMethod; callbackURL?: string; errorCallbackURL?: string }): Promise<AuthClientResult>;
   };
 };
 
@@ -588,6 +369,12 @@ export type SignInHandlerOptions = {
    * navigation to `redirectTo` so the SSR session cookie is picked up.
    */
   onSignedIn?: () => void;
+  /**
+   * Where a magic link or a social sign-in that fails lands, such as the app's sign-in page.
+   * The engine adds `?error=…` (an expired or used link, a cancelled provider). Without it the
+   * engine's own error page shows.
+   */
+  errorTo?: string;
 };
 
 /** The reason a better-auth error means, from its HTTP status and code (the same map as the server's `failureOf`). */
@@ -609,14 +396,16 @@ function refusalOf(result: AuthClientResult): SignInRefusal | undefined {
  */
 export function createSignInHandlers(
   authClient: SignInCapableAuthClient,
-  { redirectTo, onSignedIn }: SignInHandlerOptions,
+  { redirectTo, onSignedIn, errorTo }: SignInHandlerOptions,
 ): SignInHandlers {
   const signedIn = onSignedIn ?? (() => window.location.assign(redirectTo));
+  // Left out when unset, so the engine keeps its default error page.
+  const onError = errorTo === undefined ? {} : { errorCallbackURL: errorTo };
 
   return {
     onMagicLink: async email => {
       if (authClient.signIn.magicLink === undefined) throw new Error('Magic-link sign-in is not enabled.');
-      return refusalOf(await authClient.signIn.magicLink({ email, callbackURL: redirectTo }));
+      return refusalOf(await authClient.signIn.magicLink({ email, callbackURL: redirectTo, ...onError }));
     },
     onPasswordSignIn: async (email, password) => {
       const refused = refusalOf(await authClient.signIn.email({ email, password, callbackURL: redirectTo }));
@@ -624,7 +413,7 @@ export function createSignInHandlers(
       return refused;
     },
     onSocialSignIn: async provider => {
-      return refusalOf(await authClient.signIn.social({ provider, callbackURL: redirectTo }));
+      return refusalOf(await authClient.signIn.social({ provider, callbackURL: redirectTo, ...onError }));
     },
   };
 }
