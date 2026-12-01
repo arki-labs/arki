@@ -1,11 +1,5 @@
 # @arki/ui
 
-## 0.2.3
-
-### Patch Changes
-
-- a9a5bc2: Depends on `@arki/icons` 0.2.2. `@arki/ui` 0.2.2 pinned `@arki/icons` 0.2.1, so an app with `@arki/icons` 0.2.2 installed two copies of it.
-
 ## 0.2.2
 
 ### Patch Changes
