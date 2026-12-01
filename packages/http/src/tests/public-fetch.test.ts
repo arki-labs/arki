@@ -14,7 +14,7 @@ import {
 } from '../failures.js';
 import { fetchAllowedHosts, publicFetch, safeFetchBytes, validatePublicURL } from '../public-fetch.js';
 
-const mocks = vi.hoisted(() => ({ lookup: vi.fn(), fetch: vi.fn(), destroy: vi.fn(), agent: vi.fn() }));
+const mocks = vi.hoisted(() => ({ lookup: vi.fn(), fetch: vi.fn(), destroy: vi.fn(), close: vi.fn(), agent: vi.fn() }));
 vi.mock('node:dns/promises', () => ({ lookup: mocks.lookup }));
 vi.mock('undici/index.js', () => ({
   fetch: mocks.fetch,
@@ -23,6 +23,7 @@ vi.mock('undici/index.js', () => ({
       mocks.agent(options);
     }
     destroy = mocks.destroy;
+    close = mocks.close;
   },
 }));
 
@@ -30,6 +31,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   mocks.lookup.mockResolvedValue([{ address: '8.8.8.8', family: 4 }]);
   mocks.destroy.mockImplementation(() => Promise.resolve());
+  mocks.close.mockImplementation(() => Promise.resolve());
 });
 
 describe('public fetch boundary', () => {
@@ -203,7 +205,9 @@ describe('publicFetch: the guard as a fetch, for the typed client', () => {
     await expect(orders.getOrder({ params: { id: 'o1' } })).resolves.toEqual({ id: 'o1' });
     expect(mocks.fetch.mock.calls[0]?.[0].href).toBe('https://api.example.com/orders/o1');
     expect(mocks.fetch.mock.calls[0]?.[1]).toMatchObject({ method: 'GET', redirect: 'manual' });
-    expect(mocks.destroy).toHaveBeenCalledTimes(1);
+    // A body read to its end closes the pinned connection gracefully; destroy() is for abandoned bodies.
+    expect(mocks.close).toHaveBeenCalledTimes(1);
+    expect(mocks.destroy).not.toHaveBeenCalled();
   });
 
   it('refuses a host whose DNS answer is private, before any connection', async () => {
