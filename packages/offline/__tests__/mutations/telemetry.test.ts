@@ -1,16 +1,31 @@
-import { AsyncLocalStorage } from 'node:async_hooks';
 import { context, ROOT_CONTEXT, SpanStatusCode, trace } from '@opentelemetry/api';
 import type { Context, ContextManager, Span } from '@opentelemetry/api';
 import { BasicTracerProvider, InMemorySpanExporter, SimpleSpanProcessor } from '@opentelemetry/sdk-trace-base';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import * as idb from 'idb-keyval';
 
 import { QueueEncodingFailure, QueueStorageUnavailable } from '../../src/mutations/failures.ts';
 import { observeEnqueue } from '../../src/mutations/telemetry.ts';
 
-const contexts = new AsyncLocalStorage<Context>();
+// A browser has no AsyncLocalStorage. This manager keeps the active context while the callback runs, and
+// until its promise settles when the callback is asynchronous. Each test here runs one flow at a time.
+let activeContext: Context = ROOT_CONTEXT;
 const manager: ContextManager = {
-  active: () => contexts.getStore() ?? ROOT_CONTEXT,
-  with: (next, fn, thisArg, ...args) => contexts.run(next, () => fn.apply(thisArg, args)),
+  active: () => activeContext,
+  with: (next, fn, thisArg, ...args) => {
+    const previous = activeContext;
+    activeContext = next;
+    const restore = () => { activeContext = previous; };
+    try {
+      const result = fn.apply(thisArg, args);
+      if (result instanceof Promise) void result.then(restore, restore);
+      else restore();
+      return result;
+    } catch (error) {
+      restore();
+      throw error;
+    }
+  },
   bind: (_next, target) => target,
   enable: () => manager,
   disable: () => manager,
@@ -94,19 +109,18 @@ it('observes rejected asynchronous span reporters without repeating owned work',
 });
 
 
-vi.mock('idb-keyval', () => ({
-  get: (key: string) => key === 'refused' ? Promise.reject(new Error('private IDB error')) : Promise.resolve(),
-  set: () => Promise.resolve(),
-  del: () => Promise.resolve(),
-}));
+// Real IndexedDB in real Chromium. `spy: true` keeps every call real; one test makes one read fail.
+vi.mock('idb-keyval', { spy: true });
 
 it('instruments real storage boundaries with safe attributes and application context', async () => {
   const { createQueueStorage } = await import('../../src/mutations/storage.ts');
+  await idb.clear();
   const parent = trace.getTracer('app').startSpan('storage-request');
   const storage = createQueueStorage('private storage identity');
   await context.with(trace.setSpan(context.active(), parent), async () => {
     expect(await storage.write([])).toBeUndefined();
     expect(await storage.read()).toEqual([]);
+    vi.mocked(idb.get).mockRejectedValueOnce(new Error('private IDB error'));
     expect(QueueStorageUnavailable.is(await createQueueStorage('refused').read())).toBe(true);
   });
   parent.end();

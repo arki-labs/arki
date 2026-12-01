@@ -66,6 +66,14 @@ describe('createPersistedQueryClient', () => {
     expect(typeof buster).toBe('string');
   });
 
+  // A gcTime past setTimeout's limit fires at once and deletes every query nothing watches yet, such
+  // as the data a server render just handed over. A month-long maxAge must still keep queries alive.
+  it('keeps gcTime within the timer limit when maxAge is longer', () => {
+    const { queryClient } = createPersistedQueryClient({ maxAge: 30 * 24 * 60 * 60 * 1000 });
+
+    expect(queryClient.getDefaultOptions().queries?.gcTime).toBe(2_147_483_647);
+  });
+
   it('custom defaultOptions are merged without overwriting gcTime set by maxAge', () => {
     const maxAge = 5000;
     const { queryClient } = createPersistedQueryClient({

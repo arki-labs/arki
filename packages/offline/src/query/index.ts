@@ -4,6 +4,9 @@ export type { CreateIdbPersisterOptions, IdbPersister } from './idb-persister.js
 export { QueryCachePersistFailed } from './failures.js';
 
 export { createPersistedQueryClient } from './createPersistedQueryClient.js';
+export { loadQuery } from './loadQuery.js';
+export { hydrateServerQueries, serializeServerQueries } from './server-queries.js';
+export type { LoadFreshness } from './loadQuery.js';
 export type {
   CreatePersistedQueryClientOptions,
   PersistedQueryClient,

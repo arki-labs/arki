@@ -214,6 +214,8 @@ if (isFailure(outcome)) return outcome;
 
 **TypeScript enforcement:** `useOfflineMutation(orpc.posts.create)` and `queue.enqueue(orpc.posts.create, input)` only compile when the contract marked the procedure with `offlineSafe(p)`. An unmarked procedure, an optional `offlineSafe?: true`, `offlineSafe: false`, or a raw `createTanstackQueryUtils` leaf (no identity) is a compile-time error. `enqueue` checks the mark at run time too, for plain JavaScript callers.
 
+**Several tabs:** every tab of the origin shares one stored queue. Each change to it (enqueue, send, retry, dead-letter) happens in one IndexedDB transaction, so tabs never lose each other's entries, and a drain holds the Web Lock `<storageKey>:drain`, so two tabs never send the same entry at once. Without Web Locks (React Native) only one tab exists anyway.
+
 **Not promised:**
 
 - **That the handler is idempotent.** The mark is a declaration. A replay that misses the cache (a different key, an expired row) runs the handler again, side effects included. Making the handler safe to repeat is the author's job.
@@ -520,7 +522,7 @@ Spans (OpenTelemetry API only; nothing is exported until the app configures an S
 | `offline.queue.enqueue` | each queued mutation | `failure.code` on failure |
 | `offline.queue.drain` | each drain of the queue | `failure.code` on failure |
 | `offline.queue.retry`, `offline.queue.discard` | each retry or discard of a dead-lettered mutation | `failure.code` on failure |
-| `offline.storage.read`, `offline.storage.write`, `offline.storage.clear` | each read, write or clear of the stored queue | `failure.code` on failure |
+| `offline.storage.read`, `offline.storage.write`, `offline.storage.update`, `offline.storage.clear` | each read, write, change or clear of the stored queue | `failure.code` on failure |
 | `offline.actor.read`, `offline.actor.remember`, `offline.actor.forget` | each read or change of the stored actor | `failure.code` on failure |
 | `offline.dead_letter.list`, `offline.dead_letter.add`, `offline.dead_letter.remove` | each dead-letter operation | `failure.code` on failure |
 | `offline.idempotency.store` | each server-side idempotency cache write (`@arki/offline/orpc`) | `failure.code` on failure |

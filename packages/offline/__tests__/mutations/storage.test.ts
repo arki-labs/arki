@@ -1,25 +1,12 @@
 import { orThrow } from '@arki/failure';
 import { queuedMutationId, mutationIdempotencyKey } from '../../src/mutations/identity.ts';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { clear, get, set } from 'idb-keyval';
 import type { QueuedMutation } from '../../src/mutations/queue.ts';
 
-// ---------------------------------------------------------------------------
-// In-memory IDB mock
-// ---------------------------------------------------------------------------
-
-const store: Record<string, string> = {};
-
-vi.mock('idb-keyval', () => ({
-  get: vi.fn((key: string) => Promise.resolve(store[key])),
-  set: vi.fn((key: string, value: string) => {
-    store[key] = value;
-    return Promise.resolve();
-  }),
-  del: vi.fn((key: string) => {
-    delete store[key];
-    return Promise.resolve();
-  }),
-}));
+// Real IndexedDB in real Chromium. `spy: true` keeps every call real; a test that needs IndexedDB to
+// fail makes one call fail with `mockRejectedValueOnce`.
+vi.mock('idb-keyval', { spy: true });
 
 const { createQueueStorage } = await import('../../src/mutations/storage.ts');
 
@@ -45,8 +32,8 @@ function makeMutation(overrides?: Partial<QueuedMutation>): QueuedMutation {
 // ---------------------------------------------------------------------------
 
 describe('QueueStorage', () => {
-  beforeEach(() => {
-    for (const k of Object.keys(store)) delete store[k];
+  beforeEach(async () => {
+    await clear();
     vi.clearAllMocks();
   });
 
@@ -106,10 +93,10 @@ describe('QueueStorage', () => {
   it('clear() removes the stored data so subsequent reads return []', async () => {
     const storage = createQueueStorage('test-clear');
     orThrow(await storage.write([makeMutation()]));
-    expect(store['test-clear']).toBeDefined();
+    expect(await get('test-clear')).toBeDefined();
 
     orThrow(await storage.clear());
-    expect(store['test-clear']).toBeUndefined();
+    expect(await get('test-clear')).toBeUndefined();
 
     const result = orThrow(await storage.read());
     expect(result).toEqual([]);
@@ -140,14 +127,43 @@ describe('QueueStorage', () => {
     expect(resultB[0]?.id).toBe('b-1');
   });
 
+  it('update() keeps every change when two tabs change the queue at the same moment', async () => {
+    // Two storages on one key are what two tabs are: each reads, changes and writes the same entry.
+    const tabA = createQueueStorage('two-tabs');
+    const tabB = createQueueStorage('two-tabs');
+    const ids = Array.from({ length: 20 }, (_, index) => `entry-${String(index)}`);
+
+    const outcomes = await Promise.all(
+      ids.map((id, index) =>
+        (index % 2 === 0 ? tabA : tabB).update(current => [
+          ...current,
+          makeMutation({ id: queuedMutationId.schema.parse(id), idempotencyKey: mutationIdempotencyKey.schema.parse(id) }),
+        ]),
+      ),
+    );
+
+    expect(outcomes.every(outcome => outcome === undefined)).toBe(true);
+    const stored = orThrow(await tabA.read());
+    expect(stored.map(entry => entry.id).sort()).toEqual([...ids].sort());
+  });
+
+  it('update() leaves bytes it cannot read exactly as they are', async () => {
+    const storage = createQueueStorage('update-corrupt');
+    await set('update-corrupt', 'not-valid-superjson!!!');
+
+    const { QueueStorageCorrupt } = await import('../../src/mutations/failures.ts');
+    expect(QueueStorageCorrupt.is(await storage.update(current => [...current, makeMutation()]))).toBe(true);
+    expect(await get('update-corrupt')).toBe('not-valid-superjson!!!');
+  });
+
   it('rejects corrupt data without deleting its bytes', async () => {
     const storage = createQueueStorage('test-corrupt');
     // Manually inject corrupted data
-    store['test-corrupt'] = 'not-valid-superjson!!!';
+    await set('test-corrupt', 'not-valid-superjson!!!');
 
     const { QueueStorageCorrupt } = await import('../../src/mutations/failures.ts');
     expect(QueueStorageCorrupt.is(await storage.read())).toBe(true);
-    expect(store['test-corrupt']).toBe('not-valid-superjson!!!');
+    expect(await get('test-corrupt')).toBe('not-valid-superjson!!!');
   });
 });
 
@@ -168,5 +184,5 @@ it('returns QueueEncodingFailure and writes nothing when an entry fails the stor
   const storage = createQueueStorage('encoding-failure');
   const outcome = await storage.write([makeMutation({ enqueuedAt: Number.NaN })]);
   expect(QueueEncodingFailure.is(outcome)).toBe(true);
-  expect(store['encoding-failure']).toBeUndefined();
+  expect(await get('encoding-failure')).toBeUndefined();
 });

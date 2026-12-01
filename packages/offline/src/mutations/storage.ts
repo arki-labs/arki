@@ -4,12 +4,14 @@ import { queuedMutationSchema } from './model-schemas.js';
 import type { QueuedMutation } from './model.js';
 import { QueuePersistenceUnconfirmed, QueueStorageCorrupt, QueueStorageUnavailable } from './failures.js';
 import type { QueueStorageFailure } from './failures.js';
-import { readOfflineState, writeOfflineState } from './state.js';
+import { readOfflineState, updateOfflineState, writeOfflineState } from './state.js';
 import { observeQueue } from './telemetry.js';
 
 export type QueueStorage = {
   read(): Promise<QueuedMutation[] | QueueStorageFailure>;
   write(entries: QueuedMutation[]): Promise<void | QueueStorageFailure>;
+  /** Changes the stored entries in one transaction: safe when two tabs change the queue at once. */
+  update(change: (entries: QueuedMutation[]) => QueuedMutation[]): Promise<void | QueueStorageFailure>;
   clear(): Promise<void | QueueStorageFailure>;
 };
 
@@ -17,6 +19,7 @@ export function createQueueStorage(storageKey: string): QueueStorage {
   return {
     read: () => readOfflineState(storageKey, queuedMutationSchema.array(), []),
     write: entries => writeOfflineState(storageKey, entries, queuedMutationSchema.array()),
+    update: change => updateOfflineState(storageKey, queuedMutationSchema.array(), [], change),
     clear: () => observeQueue('offline.storage.clear', async () => {
       try { await del(storageKey); }
       catch (error) { return QueuePersistenceUnconfirmed({ cause: error }); }

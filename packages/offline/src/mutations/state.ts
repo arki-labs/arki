@@ -1,4 +1,4 @@
-import { get, set } from 'idb-keyval';
+import { get, set, update } from 'idb-keyval';
 import type { z } from '@arki/contracts';
 
 import { QueueStorageCorrupt, QueueStorageUnavailable, QueuePersistenceUnconfirmed, QueueEncodingFailure } from './failures.js';
@@ -9,19 +9,68 @@ import { offlineSerializer } from '../serializer.js';
 // Internal: the storage and the dead-letter store read and write through these. They live apart from
 // `storage.ts` so `./mutations` names no Zod type (`TYPES_E001`).
 
+/** Turns the stored text back into a value: the empty value when nothing is stored, a failure when the bytes are not this format. */
+function decodeOfflineState<Schema extends z.ZodType>(
+  raw: unknown,
+  schema: Schema,
+  empty: z.output<Schema>,
+): { readonly value: z.output<Schema> } | { readonly failure: QueueStorageFailure } {
+  if (raw === undefined) return { value: empty };
+  try {
+    if (typeof raw !== 'string') return { failure: QueueStorageCorrupt() };
+    const parsed: unknown = offlineSerializer.parse(raw);
+    const result = schema.safeParse(parsed);
+    return result.success ? { value: result.data } : { failure: QueueStorageCorrupt({ cause: result.error }) };
+  } catch (error) { return { failure: QueueStorageCorrupt({ cause: error }) }; }
+}
+
 /** Persistence decode boundary shared by the queue and dead-letter store. */
 export async function readOfflineState<Schema extends z.ZodType>(storageKey: string, schema: Schema, empty: z.output<Schema>): Promise<z.output<Schema> | QueueStorageFailure> {
   return observeQueue('offline.storage.read', async () => {
     let raw: unknown;
     try { raw = await get<unknown>(storageKey); }
     catch (error) { return QueueStorageUnavailable({ cause: error }); }
-    if (raw === undefined) return empty;
+    const decoded = decodeOfflineState(raw, schema, empty);
+    return 'failure' in decoded ? decoded.failure : decoded.value;
+  });
+}
+
+/**
+ * Reads, changes and writes the stored value in ONE IndexedDB transaction. Two tabs that change the
+ * queue at the same moment then both keep their change; a separate read and write would let the later
+ * write drop the other tab's entry. Stored bytes that do not decode are left exactly as they are.
+ */
+export async function updateOfflineState<Schema extends z.ZodType>(
+  storageKey: string,
+  schema: Schema,
+  empty: z.output<Schema>,
+  change: (current: z.output<Schema>) => z.output<Schema>,
+): Promise<void | QueueStorageFailure> {
+  return observeQueue('offline.storage.update', async () => {
+    // The updater runs inside the transaction and must stay synchronous; it reports here.
+    const outcome: { failure?: QueueStorageFailure } = {};
+    // No IndexedDB at all (React Native, a server render): nothing was written, as a read reports.
+    if (typeof indexedDB === 'undefined') return QueueStorageUnavailable();
     try {
-      if (typeof raw !== 'string') return QueueStorageCorrupt();
-      const parsed: unknown = offlineSerializer.parse(raw);
-      const result = schema.safeParse(parsed);
-      return result.success ? result.data : QueueStorageCorrupt({ cause: result.error });
-    } catch (error) { return QueueStorageCorrupt({ cause: error }); }
+      await update<unknown>(storageKey, raw => {
+        const current = decodeOfflineState(raw, schema, empty);
+        if ('failure' in current) {
+          outcome.failure = current.failure;
+          return raw;
+        }
+        const next = schema.safeParse(change(current.value));
+        if (!next.success) {
+          outcome.failure = QueueEncodingFailure({ cause: next.error });
+          return raw;
+        }
+        try { return offlineSerializer.stringify(next.data); }
+        catch (error) {
+          outcome.failure = QueueEncodingFailure({ cause: error });
+          return raw;
+        }
+      });
+    } catch (error) { return QueuePersistenceUnconfirmed({ cause: error }); }
+    return outcome.failure;
   });
 }
 

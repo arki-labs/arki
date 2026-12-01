@@ -1,33 +1,20 @@
-/* eslint-disable @typescript-eslint/unbound-method -- the stubs are vi.fn() mocks; asserting on them never detaches `this` */
-import { QueueTransportUnavailable, QueueStorageUnavailable } from '../../src/mutations/failures.ts';
+import { QueueStorageUnavailable } from '../../src/mutations/failures.ts';
 import { orThrow } from '@arki/failure';
 import { backoff } from '@arki/resilience';
 import { queuedMutationId, mutationIdempotencyKey } from '../../src/mutations/identity.ts';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import type { QueuedMutation, AnyRpcClient, QueueEvent } from '../../src/mutations/queue.ts';
+import { describe, it, expect, vi, beforeEach, afterEach, inject } from 'vitest';
+import { createTestRpc, testServer } from '../support/rpc-client.ts';
+import type { QueuedMutation, QueueEvent } from '../../src/mutations/queue.ts';
 import type { ReplayLoopOptions } from '../../src/mutations/replay.ts';
-import type { QueueStorage } from '../../src/mutations/storage.ts';
-import type { DeadLetterStore } from '../../src/mutations/dead-letter.ts';
+import * as idb from 'idb-keyval';
 
-// ---------------------------------------------------------------------------
-// In-memory IDB mock (needed by imports)
-// ---------------------------------------------------------------------------
-
-const store: Record<string, string> = {};
-
-vi.mock('idb-keyval', () => ({
-  get: vi.fn((key: string) => Promise.resolve(store[key])),
-  set: vi.fn((key: string, value: string) => {
-    store[key] = value;
-    return Promise.resolve();
-  }),
-  del: vi.fn((key: string) => {
-    delete store[key];
-    return Promise.resolve();
-  }),
-}));
+// Real IndexedDB and real Web Locks in real Chromium. `spy: true` keeps every idb-keyval call real; a
+// test that needs IndexedDB to fail makes one call fail with `mockRejectedValueOnce`.
+vi.mock('idb-keyval', { spy: true });
 
 const { createReplayLoop } = await import('../../src/mutations/replay.ts');
+const { createQueueStorage } = await import('../../src/mutations/storage.ts');
+const { createDeadLetterStore } = await import('../../src/mutations/dead-letter.ts');
 
 // ---------------------------------------------------------------------------
 // Test fixtures
@@ -35,111 +22,71 @@ const { createReplayLoop } = await import('../../src/mutations/replay.ts');
 
 const ALICE = 'usr_alice';
 
-function makeEntry(id: string, attempts = 0): QueuedMutation {
+/** A queued `posts.create`; its title decides how the real test server answers (see `support/rpc-server.ts`). */
+function makeEntry(id: string, attempts = 0, title = `Task ${id}`): QueuedMutation {
   return {
     id: queuedMutationId.schema.parse(id),
     idempotencyKey: mutationIdempotencyKey.schema.parse(id),
-    procedurePath: ['todos', 'create'],
-    input: { title: `Task ${id}` },
+    procedurePath: ['posts', 'create'],
+    input: { title },
     actorId: ALICE,
     enqueuedAt: Date.now(),
     attempts,
   };
 }
 
-function makeStorage(initial: QueuedMutation[] = []): QueueStorage {
-  let entries = [...initial];
-  return {
-    read: vi.fn(async () => [...entries]),
-    write: vi.fn(async (next: QueuedMutation[]) => {
-      entries = [...next];
-    }),
-    clear: vi.fn(async () => {
-      entries = [];
-    }),
-  };
+let keyCounter = 0;
+/** A key no other test uses, so a drain lock or a stored queue is never shared by accident. */
+function nextKey(label: string): string {
+  return `replay-${label}-${String(++keyCounter)}`;
 }
 
-function makeDeadLetterStore(): DeadLetterStore & { _entries: QueuedMutation[] } {
-  const _entries: QueuedMutation[] = [];
-  const listeners = new Set<() => void>();
-  return {
-    _entries,
-    list: vi.fn(async () => [..._entries] as readonly QueuedMutation[]),
-    add: vi.fn(async (entry: QueuedMutation) => {
-      _entries.push(entry);
-      for (const l of listeners) l();
-    }),
-    remove: vi.fn(async (id: string) => {
-      const idx = _entries.findIndex((m) => m.id === id);
-      if (idx !== -1) _entries.splice(idx, 1);
-      for (const l of listeners) l();
-    }),
-    subscribe: vi.fn((listener: () => void) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    }),
-  };
+/** The real queue storage in real IndexedDB, holding `initial`. */
+async function makeStorage(initial: QueuedMutation[] = []) {
+  const storage = createQueueStorage(nextKey('queue'));
+  orThrow(await storage.write(initial));
+  return storage;
 }
 
-function makeRpc(
-  behavior:
-    | 'success'
-    | 'fail-401'
-    | 'fail-422'
-    | 'fail-500'
-    | 'network-error'
-    | ((call: number) => 'success' | 'fail-401' | 'fail-422' | 'fail-500' | 'network-error') =
-    'success',
-): AnyRpcClient & { calls: { path: readonly string[]; headers: Record<string, string> }[] } {
-  let callIndex = 0;
-  const calls: { path: readonly string[]; headers: Record<string, string> }[] = [];
-
-  return {
-    calls,
-    call: vi.fn(
-      async (
-        path: readonly string[],
-        _input: unknown,
-        headers: Record<string, string> = {},
-      ) => {
-        const decision = typeof behavior === 'function' ? behavior(callIndex++) : behavior;
-        calls.push({ path, headers });
-
-        switch (decision) {
-          case 'success': {
-            return { ok: true };
-          }
-          case 'fail-401': {
-            throw Object.assign(new Error('Unauthorized'), { status: 401 });
-          }
-          case 'fail-422': {
-            throw Object.assign(new Error('Unprocessable Entity'), { status: 422 });
-          }
-          case 'fail-500': {
-            throw Object.assign(new Error('Internal Server Error'), { status: 500 });
-          }
-          case 'network-error': {
-            return QueueTransportUnavailable();
-          }
-        }
-      },
-    ),
-  };
+/** The real dead-letter store in real IndexedDB. */
+function makeDeadLetterStore() {
+  return createDeadLetterStore(nextKey('dead'));
 }
+
+/** Everything the dead-letter store holds. */
+async function parked(dlStore: ReturnType<typeof makeDeadLetterStore>) {
+  return orThrow(await dlStore.list());
+}
+
+/** What `createReplayLoop` needs besides the test's own options. */
+function lockName(): string {
+  return nextKey('drain');
+}
+
+/** The real oRPC test server: what it holds and received is what these tests assert on. */
+const server = testServer();
 
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
 
+beforeEach(async () => {
+  await idb.clear();
+  await server.reset();
+  vi.clearAllMocks();
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
 describe('ReplayLoop', () => {
   it('preserves storage refusal despite throwing and rejected state observers', async () => {
-    const failure = QueueStorageUnavailable();
-    const storage = makeStorage();
-    storage.read = vi.fn(() => Promise.resolve(failure));
-    const rpc = makeRpc();
+    const storage = await makeStorage();
+    vi.mocked(idb.get).mockRejectedValueOnce(new Error('read denied'));
+    const rpc = createTestRpc();
     const options: ReplayLoopOptions = {
-      storage, dlStore: makeDeadLetterStore(), rpc, actorId: () => ALICE,
+      drainLockName: lockName(), storage, dlStore: makeDeadLetterStore(), rpc, actorId: () => ALICE,
       retry: backoff.exponential({ base: 0 }).upTo(1), emit: () => { /* No event observer in this refusal test. */ },
       onStateChange: () => { /* Replaced with a malformed JavaScript reporter below. */ },
     };
@@ -149,15 +96,15 @@ describe('ReplayLoop', () => {
     } });
     const loop = createReplayLoop(options);
 
-    expect(await loop.drainNow()).toBe(failure);
-    expect(rpc.calls).toHaveLength(0);
+    expect(QueueStorageUnavailable.is(await loop.drainNow())).toBe(true);
+    expect(await server.keys()).toEqual([]);
   });
 
   it('does not await pending or reentrant observers or repeat accepted sends', async () => {
-    const storage = makeStorage([makeEntry('id-observed')]);
-    const rpc = makeRpc();
+    const storage = await makeStorage([makeEntry('id-observed')]);
+    const rpc = createTestRpc();
     const options: ReplayLoopOptions = {
-      storage, dlStore: makeDeadLetterStore(), rpc, actorId: () => ALICE,
+      drainLockName: lockName(), storage, dlStore: makeDeadLetterStore(), rpc, actorId: () => ALICE,
       retry: backoff.exponential({ base: 0 }).upTo(1),
       onStateChange: () => { /* Replaced with a malformed JavaScript reporter below. */ },
       emit: () => { /* Replaced with a pending reporter below. */ },
@@ -167,15 +114,10 @@ describe('ReplayLoop', () => {
     const loop = createReplayLoop(options);
 
     expect(await loop.drainNow()).toBeUndefined();
-    expect(rpc.calls).toHaveLength(1);
+    expect(await server.keys()).toHaveLength(1);
     expect(await storage.read()).toEqual([]);
   });
 
-  beforeEach(() => {
-    for (const k of Object.keys(store)) delete store[k];
-    vi.clearAllMocks();
-    vi.useRealTimers();
-  });
 
   it('happy path: drains 4 mutations in FIFO order with correct Idempotency-Key headers', async () => {
     const entries = [
@@ -184,12 +126,13 @@ describe('ReplayLoop', () => {
       makeEntry('id-3'),
       makeEntry('id-4'),
     ];
-    const storage = makeStorage(entries);
+    const storage = await makeStorage(entries);
     const dlStore = makeDeadLetterStore();
-    const rpc = makeRpc('success');
+    const rpc = createTestRpc();
     const events: QueueEvent[] = [];
 
     const loop = createReplayLoop({
+      drainLockName: lockName(),
       actorId: () => ALICE,
       storage,
       dlStore,
@@ -202,18 +145,18 @@ describe('ReplayLoop', () => {
     orThrow(await loop.drainNow());
 
     // All 4 rpc.call invocations happened in FIFO order
-    expect(rpc.calls).toHaveLength(4);
-    expect(rpc.calls.map((c) => c.headers['Idempotency-Key'])).toEqual([
+    expect(await server.keys()).toHaveLength(4);
+    expect(await server.keys()).toEqual([
       'id-1',
       'id-2',
       'id-3',
       'id-4',
     ]);
-    // Each request names who queued it, so the server can refuse a session that changed.
-    expect(rpc.calls.map((c) => c.headers['Offline-Actor'])).toEqual([ALICE, ALICE, ALICE, ALICE]);
-
-    // Correct procedure path was used
-    expect(rpc.calls[0]?.path).toEqual(['todos', 'create']);
+    // The server stored every post, in order, under the right procedure. It accepts a replay only when the
+    // request's Offline-Actor names the signed-in user, so each post being Alice's proves the header was sent.
+    const { posts } = await server.list();
+    expect(posts.map((post) => post.title)).toEqual(['Task id-1', 'Task id-2', 'Task id-3', 'Task id-4']);
+    expect(posts.map((post) => post.authorId)).toEqual([ALICE, ALICE, ALICE, ALICE]);
 
     // Queue is now empty — write was called to remove each entry
     const remaining = orThrow(await storage.read());
@@ -224,17 +167,18 @@ describe('ReplayLoop', () => {
     expect(sentEvents).toHaveLength(4);
 
     // Dead-letter store is empty
-    expect(dlStore._entries).toHaveLength(0);
+    expect(await parked(dlStore)).toHaveLength(0);
   });
 
   it('401 halts the replay loop and emits auth-required; queue entry is preserved', async () => {
-    const entries = [makeEntry('id-1'), makeEntry('id-2')];
-    const storage = makeStorage(entries);
+    const entries = [makeEntry('id-1', 0, 'unauthorized'), makeEntry('id-2', 0, 'unauthorized')];
+    const storage = await makeStorage(entries);
     const dlStore = makeDeadLetterStore();
-    const rpc = makeRpc('fail-401');
+    const rpc = createTestRpc();
     const events: QueueEvent[] = [];
 
     const loop = createReplayLoop({
+      drainLockName: lockName(),
       actorId: () => ALICE,
       storage,
       dlStore,
@@ -250,7 +194,7 @@ describe('ReplayLoop', () => {
     expect(events.some((e) => e.type === 'auth-required')).toBe(true);
 
     // Nothing was dead-lettered
-    expect(dlStore._entries).toHaveLength(0);
+    expect(await parked(dlStore)).toHaveLength(0);
 
     // Queue entries are still in storage (preserved for retry after auth)
     const remaining = orThrow(await storage.read());
@@ -258,13 +202,14 @@ describe('ReplayLoop', () => {
   });
 
   it('4xx non-auth dead-letters the entry and emits dead-letter event', async () => {
-    const entries = [makeEntry('id-1')];
-    const storage = makeStorage(entries);
+    const entries = [makeEntry('id-1', 0, 'refuse')];
+    const storage = await makeStorage(entries);
     const dlStore = makeDeadLetterStore();
-    const rpc = makeRpc('fail-422');
+    const rpc = createTestRpc();
     const events: QueueEvent[] = [];
 
     const loop = createReplayLoop({
+      drainLockName: lockName(),
       actorId: () => ALICE,
       storage,
       dlStore,
@@ -277,8 +222,9 @@ describe('ReplayLoop', () => {
     orThrow(await loop.drainNow());
 
     // Entry moved to dead-letter store immediately (no retry for 4xx)
-    expect(dlStore._entries).toHaveLength(1);
-    expect(dlStore._entries[0]?.id).toBe('id-1');
+    expect(await parked(dlStore)).toHaveLength(1);
+    const [first] = await parked(dlStore);
+    expect(first?.id).toBe('id-1');
 
     // dead-letter event emitted
     expect(events.some((e) => e.type === 'dead-letter')).toBe(true);
@@ -289,35 +235,31 @@ describe('ReplayLoop', () => {
   });
 
   it('5xx retries up to maxRetries then dead-letters', async () => {
-    vi.useFakeTimers();
-
-    const entries = [makeEntry('id-fail-5xx')];
-    const storage = makeStorage(entries);
+    const entries = [makeEntry('id-fail-5xx', 0, 'crash')];
+    const storage = await makeStorage(entries);
     const dlStore = makeDeadLetterStore();
-    const rpc = makeRpc('fail-500');
+    const rpc = createTestRpc();
     const events: QueueEvent[] = [];
     const maxRetries = 3;
 
     const loop = createReplayLoop({
+      drainLockName: lockName(),
       actorId: () => ALICE,
       storage,
       dlStore,
       rpc,
-      retry: backoff.exponential({ base: 100 }).upTo(maxRetries),
+      retry: backoff.exponential({ base: 1 }).upTo(maxRetries),
       onStateChange: vi.fn(),
       emit: (e) => events.push(e),
     });
 
-    // Start drain without awaiting (it will be async with sleeps)
-    const drainPromise = loop.drainNow();
-
-    // Advance timers past all retry backoff periods
-    await vi.runAllTimersAsync();
-    orThrow(await drainPromise);
+    // Real one-millisecond waits between the retries.
+    orThrow(await loop.drainNow());
 
     // After maxRetries exhausted, entry moves to dead-letter
-    expect(dlStore._entries).toHaveLength(1);
-    expect(dlStore._entries[0]?.id).toBe('id-fail-5xx');
+    expect(await parked(dlStore)).toHaveLength(1);
+    const [first] = await parked(dlStore);
+    expect(first?.id).toBe('id-fail-5xx');
 
     // dead-letter event was emitted
     expect(events.some((e) => e.type === 'dead-letter')).toBe(true);
@@ -325,15 +267,13 @@ describe('ReplayLoop', () => {
     // Queue is empty
     const remaining = orThrow(await storage.read());
     expect(remaining).toHaveLength(0);
-
-    vi.useRealTimers();
   });
 
   it('stop() cancels the retry wait of a running drain, and leaves the entry queued with its attempt count', async () => {
-    vi.useFakeTimers();
-    const storage = makeStorage([makeEntry('id-stop')]);
-    const rpc = makeRpc('fail-500');
+    const storage = await makeStorage([makeEntry('id-stop', 0, 'crash')]);
+    const rpc = createTestRpc();
     const loop = createReplayLoop({
+      drainLockName: lockName(),
       actorId: () => ALICE,
       storage,
       dlStore: makeDeadLetterStore(),
@@ -345,54 +285,49 @@ describe('ReplayLoop', () => {
     });
 
     const drainPromise = loop.drainNow();
-    await vi.advanceTimersByTimeAsync(10);
+    await vi.waitFor(async () => { expect(await server.keys()).toHaveLength(1); });
     loop.stop();
     orThrow(await drainPromise);
 
-    expect(rpc.calls).toHaveLength(1);
+    expect(await server.keys()).toHaveLength(1);
     expect(orThrow(await storage.read())).toMatchObject([{ id: 'id-stop', attempts: 1 }]);
-    vi.useRealTimers();
   });
 
   it('network error retries with backoff and eventually dead-letters', async () => {
-    vi.useFakeTimers();
-
     const entries = [makeEntry('id-net-err')];
-    const storage = makeStorage(entries);
+    const storage = await makeStorage(entries);
     const dlStore = makeDeadLetterStore();
-    const rpc = makeRpc('network-error');
+    const rpc = createTestRpc({ url: inject('deadRpcUrl') });
     const events: QueueEvent[] = [];
     const maxRetries = 2;
 
     const loop = createReplayLoop({
+      drainLockName: lockName(),
       actorId: () => ALICE,
       storage,
       dlStore,
       rpc,
-      retry: backoff.exponential({ base: 50 }).upTo(maxRetries),
+      retry: backoff.exponential({ base: 1 }).upTo(maxRetries),
       onStateChange: vi.fn(),
       emit: (e) => events.push(e),
     });
 
-    const drainPromise = loop.drainNow();
-    await vi.runAllTimersAsync();
-    orThrow(await drainPromise);
+    orThrow(await loop.drainNow());
 
     // Entry dead-lettered after exhausting retries
-    expect(dlStore._entries).toHaveLength(1);
+    expect(await parked(dlStore)).toHaveLength(1);
     expect(events.some((e) => e.type === 'dead-letter')).toBe(true);
-
-    vi.useRealTimers();
   });
 
   it('onDeadLetter callback fires when a mutation is dead-lettered', async () => {
-    const entries = [makeEntry('id-cb')];
-    const storage = makeStorage(entries);
+    const entries = [makeEntry('id-cb', 0, 'refuse')];
+    const storage = await makeStorage(entries);
     const dlStore = makeDeadLetterStore();
-    const rpc = makeRpc('fail-422');
+    const rpc = createTestRpc();
     const onDeadLetter = vi.fn();
 
     const loop = createReplayLoop({
+      drainLockName: lockName(),
       actorId: () => ALICE,
       storage,
       dlStore,
@@ -411,12 +346,13 @@ describe('ReplayLoop', () => {
   });
 
   it('onStateChange(true) fires at start and onStateChange(false) fires at end of drain', async () => {
-    const storage = makeStorage([makeEntry('id-state')]);
+    const storage = await makeStorage([makeEntry('id-state')]);
     const dlStore = makeDeadLetterStore();
-    const rpc = makeRpc('success');
+    const rpc = createTestRpc();
     const stateChanges: boolean[] = [];
 
     const loop = createReplayLoop({
+      drainLockName: lockName(),
       actorId: () => ALICE,
       storage,
       dlStore,
@@ -433,11 +369,12 @@ describe('ReplayLoop', () => {
   });
 
   it('drainNow() when queue is empty completes without rpc.call', async () => {
-    const storage = makeStorage([]);
+    const storage = await makeStorage([]);
     const dlStore = makeDeadLetterStore();
-    const rpc = makeRpc('success');
+    const rpc = createTestRpc();
 
     const loop = createReplayLoop({
+      drainLockName: lockName(),
       actorId: () => ALICE,
       storage,
       dlStore,
@@ -449,20 +386,22 @@ describe('ReplayLoop', () => {
 
     orThrow(await loop.drainNow());
 
-    expect(rpc.calls).toHaveLength(0);
+    expect(await server.keys()).toEqual([]);
   });
 
   // Security: the request carries the session signed in at replay, not the one
   // that queued the write. Without the actor check, Alice's offline write
   // would be created in Bob's account when Bob signs in on the same browser.
   describe('account switch', () => {
-    function loopFor(signedIn: () => string | null, entries: QueuedMutation[]) {
-      const storage = makeStorage(entries);
+    async function loopFor(signedIn: () => string | null, entries: QueuedMutation[], afterSent: () => void = () => { /* nothing to do */ }) {
+      const storage = await makeStorage(entries);
       const dlStore = makeDeadLetterStore();
-      const rpc = makeRpc('success');
+      // The server sees the same user the loop does: a browser has one session.
+      const rpc = createTestRpc({ signedInAs: signedIn });
       const events: QueueEvent[] = [];
       const onDeadLetter = vi.fn();
       const loop = createReplayLoop({
+      drainLockName: lockName(),
         actorId: signedIn,
         storage,
         dlStore,
@@ -470,47 +409,51 @@ describe('ReplayLoop', () => {
         retry: backoff.exponential({ base: 0 }).upTo(3),
         onDeadLetter,
         onStateChange: vi.fn(),
-        emit: (e) => events.push(e),
+        emit: (e) => {
+          events.push(e);
+          if (e.type === 'sent') afterSent();
+        },
       });
-      return { loop, storage, dlStore, rpc, events, onDeadLetter };
+      return { loop, storage, dlStore, events, onDeadLetter };
     }
 
     it("never sends Alice's queued write while Bob is signed in; dead-letters it as ACTOR_MISMATCH", async () => {
-      const { loop, storage, dlStore, rpc, events, onDeadLetter } = loopFor(() => 'usr_bob', [makeEntry('id-1')]);
+      const { loop, storage, dlStore, events, onDeadLetter } = await loopFor(() => 'usr_bob', [makeEntry('id-1')]);
 
       orThrow(await loop.drainNow());
 
-      expect(rpc.calls).toHaveLength(0);
+      expect(await server.keys()).toEqual([]);
       expect(orThrow(await storage.read())).toHaveLength(0);
-      expect(dlStore._entries).toHaveLength(1);
-      expect(dlStore._entries[0]?.lastError?.code).toBe('ACTOR_MISMATCH');
-      expect(dlStore._entries[0]?.actorId).toBe(ALICE);
+      expect(await parked(dlStore)).toHaveLength(1);
+      const [first] = await parked(dlStore);
+      expect(first?.lastError?.code).toBe('ACTOR_MISMATCH');
+      expect(first?.actorId).toBe(ALICE);
       expect(events.some((e) => e.type === 'dead-letter')).toBe(true);
       expect(onDeadLetter).toHaveBeenCalledOnce();
     });
 
     it('keeps the write queued and asks for sign-in when nobody is signed in', async () => {
-      const { loop, storage, dlStore, rpc, events } = loopFor(() => null, [makeEntry('id-1')]);
+      const { loop, storage, dlStore, events } = await loopFor(() => null, [makeEntry('id-1')]);
 
       orThrow(await loop.drainNow());
 
-      expect(rpc.calls).toHaveLength(0);
+      expect(await server.keys()).toEqual([]);
       expect(orThrow(await storage.read())).toHaveLength(1);
-      expect(dlStore._entries).toHaveLength(0);
+      expect(await parked(dlStore)).toHaveLength(0);
       expect(events.map((e) => e.type)).toEqual(['auth-required']);
     });
 
     it('sends the write once Alice signs back in, with no online event needed', async () => {
       let signedIn: string | null = null;
-      const { loop, storage, rpc } = loopFor(() => signedIn, [makeEntry('id-1')]);
+      const { loop, storage } = await loopFor(() => signedIn, [makeEntry('id-1')]);
 
       orThrow(await loop.drainNow());
-      expect(rpc.calls).toHaveLength(0);
+      expect(await server.keys()).toEqual([]);
 
       signedIn = ALICE;
       orThrow(await loop.drainNow());
 
-      expect(rpc.calls).toHaveLength(1);
+      expect(await server.keys()).toHaveLength(1);
       expect(orThrow(await storage.read())).toHaveLength(0);
     });
 
@@ -518,25 +461,23 @@ describe('ReplayLoop', () => {
     // send Alice's second write with Bob's cookie.
     it('re-reads the actor before each entry: a switch mid-pass dead-letters the rest, unsent', async () => {
       let signedIn: string | null = ALICE;
-      const { loop, dlStore, rpc } = loopFor(() => signedIn, [makeEntry('id-1'), makeEntry('id-2')]);
-      vi.mocked(rpc.call).mockImplementationOnce((path, _input, headers = {}) => {
-        rpc.calls.push({ path, headers });
-        signedIn = 'usr_bob';
-        return Promise.resolve({ ok: true });
-      });
+      // The session changes the moment the first write is confirmed sent.
+      const { loop, dlStore } = await loopFor(() => signedIn, [makeEntry('id-1'), makeEntry('id-2')], () => { signedIn = 'usr_bob'; });
 
       orThrow(await loop.drainNow());
 
-      expect(rpc.calls.map((c) => c.headers['Idempotency-Key'])).toEqual(['id-1']);
-      expect(dlStore._entries.map((m) => [m.id, m.lastError?.code])).toEqual([['id-2', 'ACTOR_MISMATCH']]);
+      expect(await server.keys()).toEqual(['id-1']);
+      const deadLetters = await parked(dlStore);
+      expect(deadLetters.map((m) => [m.id, m.lastError?.code])).toEqual([['id-2', 'ACTOR_MISMATCH']]);
     });
 
     it('re-reads the actor before each retry: a switch during backoff dead-letters the write, unsent', async () => {
       let signedIn: string | null = ALICE;
-      const storage = makeStorage([makeEntry('id-1')]);
+      const storage = await makeStorage([makeEntry('id-1', 0, 'crash')]);
       const dlStore = makeDeadLetterStore();
-      const rpc = makeRpc('fail-500');
+      const rpc = createTestRpc();
       const loop = createReplayLoop({
+      drainLockName: lockName(),
         actorId: () => signedIn,
         storage,
         dlStore,
@@ -555,50 +496,51 @@ describe('ReplayLoop', () => {
 
       orThrow(await loop.drainNow());
 
-      expect(rpc.calls).toHaveLength(1);
-      expect(dlStore._entries[0]?.lastError?.code).toBe('ACTOR_MISMATCH');
+      expect(await server.keys()).toHaveLength(1);
+      const [first] = await parked(dlStore);
+      expect(first?.lastError?.code).toBe('ACTOR_MISMATCH');
     });
 
     it("sends Bob's own writes and dead-letters only Alice's in a mixed queue", async () => {
       const bobs: QueuedMutation = { ...makeEntry('id-2'), actorId: 'usr_bob' };
-      const { loop, dlStore, rpc } = loopFor(() => 'usr_bob', [makeEntry('id-1'), bobs]);
+      const { loop, dlStore } = await loopFor(() => 'usr_bob', [makeEntry('id-1'), bobs]);
 
       orThrow(await loop.drainNow());
 
-      expect(rpc.calls.map((c) => c.headers['Idempotency-Key'])).toEqual(['id-2']);
-      expect(dlStore._entries.map((m) => m.id)).toEqual(['id-1']);
+      expect(await server.keys()).toEqual(['id-2']);
+      const deadLetters = await parked(dlStore);
+      expect(deadLetters.map((m) => m.id)).toEqual(['id-1']);
     });
   });
 });
 
 it('returns the accepted effect identity when local cleanup is unconfirmed, then only retries cleanup', async () => {
-  const { QueuePersistenceUnconfirmed, QueueEffectUnconfirmed } = await import('../../src/mutations/failures.ts');
+  const { QueueEffectUnconfirmed } = await import('../../src/mutations/failures.ts');
   const entry = makeEntry('accepted-effect');
-  const storage = makeStorage([entry]);
-  const persistenceFailure = QueuePersistenceUnconfirmed();
-  vi.spyOn(storage, 'write').mockResolvedValueOnce(persistenceFailure);
-  const call = vi.fn(() => Promise.resolve({ accepted: true }));
+  const storage = await makeStorage([entry]);
+  // The first IndexedDB update after the send is the removal of the sent entry.
+  vi.mocked(idb.update).mockRejectedValueOnce(new Error('local removal refused'));
   let actor = ALICE;
-  const loop = createReplayLoop({ storage, dlStore: makeDeadLetterStore(), rpc: { call }, actorId: () => actor, retry: backoff.exponential({ base: 0 }).upTo(1), onStateChange: vi.fn(), emit: vi.fn() });
+  const loop = createReplayLoop({ drainLockName: lockName(), storage, dlStore: makeDeadLetterStore(), rpc: createTestRpc(), actorId: () => actor, retry: backoff.exponential({ base: 0 }).upTo(1), onStateChange: vi.fn(), emit: vi.fn() });
   const outcome = await loop.drainNow();
   expect(QueueEffectUnconfirmed.is(outcome)).toBe(true);
   if (!QueueEffectUnconfirmed.is(outcome)) throw new Error('Expected accepted effect reconciliation');
   expect(outcome.data).toEqual({ id: entry.id, idempotencyKey: entry.idempotencyKey });
   actor = 'usr_bob';
   orThrow(await loop.drainNow());
-  expect(call).toHaveBeenCalledTimes(1);
+  expect(await server.keys()).toHaveLength(1);
   expect(orThrow(await storage.read())).toEqual([]);
 });
 
 it('preserves the queue if parking a dead letter fails', async () => {
   const { QueuePersistenceUnconfirmed } = await import('../../src/mutations/failures.ts');
-  const entry = makeEntry('park-refused');
-  const storage = makeStorage([entry]);
+  const entry = makeEntry('park-refused', 0, 'refuse');
+  const storage = await makeStorage([entry]);
   const dead = makeDeadLetterStore();
-  const failure = QueuePersistenceUnconfirmed();
-  vi.spyOn(dead, 'add').mockResolvedValueOnce(failure);
-  const loop = createReplayLoop({ storage, dlStore: dead, rpc: makeRpc('fail-422'), actorId: () => ALICE, retry: backoff.exponential({ base: 0 }).upTo(1), onStateChange: vi.fn(), emit: vi.fn() });
-  expect(await loop.drainNow()).toBe(failure);
+  // The first IndexedDB update is the dead-letter store taking the entry.
+  vi.mocked(idb.update).mockRejectedValueOnce(new Error('park refused'));
+  const loop = createReplayLoop({ drainLockName: lockName(), storage, dlStore: dead, rpc: createTestRpc(), actorId: () => ALICE, retry: backoff.exponential({ base: 0 }).upTo(1), onStateChange: vi.fn(), emit: vi.fn() });
+  expect(QueuePersistenceUnconfirmed.is(await loop.drainNow())).toBe(true);
   expect(orThrow(await storage.read())).toEqual([entry]);
 });
 
@@ -606,26 +548,29 @@ it('halts with the original returned defect instead of reporting success or retr
   const { UnexpectedDefect } = await import('@arki/failure');
   const failure = UnexpectedDefect({ cause: new Error('adapter defect') });
   const call = vi.fn(() => Promise.resolve(failure));
-  const storage = makeStorage([makeEntry('fatal-response')]);
-  const loop = createReplayLoop({ storage, dlStore: makeDeadLetterStore(), rpc: { call }, actorId: () => ALICE, retry: backoff.exponential({ base: 0 }).upTo(5), onStateChange: vi.fn(), emit: vi.fn() });
+  const storage = await makeStorage([makeEntry('fatal-response')]);
+  const loop = createReplayLoop({ drainLockName: lockName(), storage, dlStore: makeDeadLetterStore(), rpc: { call }, actorId: () => ALICE, retry: backoff.exponential({ base: 0 }).upTo(5), onStateChange: vi.fn(), emit: vi.fn() });
   expect(await loop.drainNow()).toBe(failure);
   expect(call).toHaveBeenCalledTimes(1);
   expect(orThrow(await storage.read())).toHaveLength(1);
 });
 
-it('normalizes an unknown transport throw as a defect without a blind retry', async () => {
+it('normalizes an answer that is not RPC as a defect without a blind retry', async () => {
   const { UnexpectedDefect } = await import('@arki/failure');
-  const call = vi.fn(() => Promise.reject(new Error('programming error')));
-  const loop = createReplayLoop({ storage: makeStorage([makeEntry('unknown-transport')]), dlStore: makeDeadLetterStore(), rpc: { call }, actorId: () => ALICE, retry: backoff.exponential({ base: 0 }).upTo(5), onStateChange: vi.fn(), emit: vi.fn() });
+  // The server answers 200 with a broken JSON body: the client cannot read it and throws an error with no HTTP status.
+  const rpc = createTestRpc({ url: inject('notRpcUrl') });
+  const storage = await makeStorage([makeEntry('unknown-transport')]);
+  const loop = createReplayLoop({ drainLockName: lockName(), storage, dlStore: makeDeadLetterStore(), rpc, actorId: () => ALICE, retry: backoff.exponential({ base: 0 }).upTo(5), onStateChange: vi.fn(), emit: vi.fn() });
   expect(UnexpectedDefect.is(await loop.drainNow())).toBe(true);
-  expect(call).toHaveBeenCalledTimes(1);
+  expect(orThrow(await storage.read())).toHaveLength(1);
 });
 
 it('resumes an authentication halt on an explicit drain', async () => {
   let authenticated = false;
-  const rpc = makeRpc(() => authenticated ? 'success' : 'fail-401');
-  const storage = makeStorage([makeEntry('auth-resume')]);
-  const loop = createReplayLoop({ storage, dlStore: makeDeadLetterStore(), rpc, actorId: () => ALICE, retry: backoff.exponential({ base: 0 }).upTo(1), onStateChange: vi.fn(), emit: vi.fn() });
+  // The session is gone until the user signs in again: the server answers 401.
+  const rpc = createTestRpc({ signedInAs: () => authenticated ? ALICE : null });
+  const storage = await makeStorage([makeEntry('auth-resume')]);
+  const loop = createReplayLoop({ drainLockName: lockName(), storage, dlStore: makeDeadLetterStore(), rpc, actorId: () => ALICE, retry: backoff.exponential({ base: 0 }).upTo(1), onStateChange: vi.fn(), emit: vi.fn() });
   orThrow(await loop.drainNow());
   expect(orThrow(await storage.read())).toHaveLength(1);
   authenticated = true;
@@ -634,19 +579,19 @@ it('resumes an authentication halt on an explicit drain', async () => {
 });
 
 it('reconciles removal that committed before its acknowledgement failed', async () => {
-  const { QueuePersistenceUnconfirmed, QueueEffectUnconfirmed } = await import('../../src/mutations/failures.ts');
+  const { QueueEffectUnconfirmed } = await import('../../src/mutations/failures.ts');
   const entry = makeEntry('cleanup-committed');
-  const storage = makeStorage([entry]);
-  const write = storage.write.bind(storage);
-  vi.spyOn(storage, 'write').mockImplementationOnce(async entries => {
-    orThrow(await write(entries));
-    return QueuePersistenceUnconfirmed();
+  const storage = await makeStorage([entry]);
+  const actual = await vi.importActual<typeof idb>('idb-keyval');
+  // The removal commits for real; only its acknowledgement is lost.
+  vi.mocked(idb.update).mockImplementationOnce(async (key, updater, customStore) => {
+    await actual.update(key, updater, customStore);
+    throw new Error('commit acknowledgement lost');
   });
-  const call = vi.fn(() => Promise.resolve({ accepted: true }));
   const events: QueueEvent[] = [];
-  const loop = createReplayLoop({ storage, dlStore: makeDeadLetterStore(), rpc: { call }, actorId: () => ALICE, retry: backoff.exponential({ base: 0 }).upTo(1), onStateChange: vi.fn(), emit: event => { events.push(event); } });
+  const loop = createReplayLoop({ drainLockName: lockName(), storage, dlStore: makeDeadLetterStore(), rpc: createTestRpc(), actorId: () => ALICE, retry: backoff.exponential({ base: 0 }).upTo(1), onStateChange: vi.fn(), emit: event => { events.push(event); } });
   expect(QueueEffectUnconfirmed.is(await loop.drainNow())).toBe(true);
   orThrow(await loop.drainNow());
-  expect(call).toHaveBeenCalledTimes(1);
+  expect(await server.keys()).toHaveLength(1);
   expect(events.filter(event => event.type === 'sent')).toHaveLength(1);
 });

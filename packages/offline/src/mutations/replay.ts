@@ -29,6 +29,11 @@ import { observeQueue } from './telemetry.js';
 
 export type ReplayLoopOptions = {
   storage: QueueStorage;
+  /**
+   * The Web Lock every tab of this origin takes to drain the queue, so two tabs never send one entry
+   * at the same time. Where the browser has no Web Locks (React Native), only this tab is serialised.
+   */
+  drainLockName: string;
   dlStore: DeadLetterStore;
   rpc: AnyRpcClient;
   /** Who is signed in now (`null`: nobody; `undefined`: not known yet). Read right before every send attempt. */
@@ -97,7 +102,7 @@ function classifyResponse(error: unknown): 'dead-letter' | 'retry' | 'halt' | Re
 // ---------------------------------------------------------------------------
 
 export function createReplayLoop(options: ReplayLoopOptions): ReplayLoop {
-  const { storage, dlStore, rpc, actorId, retry, onDeadLetter, onStateChange, emit } = options;
+  const { storage, drainLockName, dlStore, rpc, actorId, retry, onDeadLetter, onStateChange, emit } = options;
 
   // A successful server call is never repeated in this runtime if queue cleanup fails.
   const accepted = new Map<QueuedMutation['id'], QueuedMutation>();
@@ -133,11 +138,9 @@ export function createReplayLoop(options: ReplayLoopOptions): ReplayLoop {
 
   /** Remove an entry from the queue and park it in the dead-letter store. */
   async function deadLetter(entry: QueuedMutation, error: Error): Promise<void | QueueStorageFailure> {
-    const after = await storage.read();
-    if (isFailure(after)) return after;
     const parked = await dlStore.add(entry, error);
     if (isFailure(parked)) return parked;
-    const removed = await storage.write(after.filter(m => m.id !== entry.id));
+    const removed = await storage.update(after => after.filter(m => m.id !== entry.id));
     if (isFailure(removed)) return removed;
     notify(() => emit({ type: 'dead-letter', entry, error }));
     notify(() => onDeadLetter?.(entry, error));
@@ -175,10 +178,7 @@ export function createReplayLoop(options: ReplayLoopOptions): ReplayLoop {
 
       if (result === 'sent') {
         accepted.set(current.id, current);
-        const after = await storage.read();
-        if (isFailure(after))
-          return QueueEffectUnconfirmed({ id: current.id, idempotencyKey: current.idempotencyKey }, { cause: after });
-        const removed = await storage.write(after.filter(m => m.id !== entry.id));
+        const removed = await storage.update(after => after.filter(m => m.id !== entry.id));
         if (isFailure(removed))
           return QueueEffectUnconfirmed({ id: current.id, idempotencyKey: current.idempotencyKey }, { cause: removed });
         accepted.delete(current.id);
@@ -271,16 +271,23 @@ export function createReplayLoop(options: ReplayLoopOptions): ReplayLoop {
     }
   }
 
-  async function updateEntry(updated: QueuedMutation): Promise<void | QueueStorageFailure> {
-    const current = await storage.read();
-    if (isFailure(current)) return current;
-    return storage.write(current.map(m => (m.id === updated.id ? updated : m)));
+  function updateEntry(updated: QueuedMutation): Promise<void | QueueStorageFailure> {
+    return storage.update(current => current.map(m => (m.id === updated.id ? updated : m)));
   }
 
-  // Serialise concurrent drain calls — only one drain runs at a time.
+  /**
+   * Runs one drain while holding the origin-wide drain lock. A tab that asks while another tab drains
+   * waits, then re-reads the queue: entries the other tab sent are gone by then, so none is sent twice.
+   */
+  function drainAcrossTabs(): Promise<void | DrainFailure> {
+    if (typeof navigator === 'undefined' || !('locks' in navigator)) return drain();
+    return navigator.locks.request(drainLockName, drain);
+  }
+
+  // Serialise concurrent drain calls — only one drain runs at a time in this tab.
   function scheduleDrain(): Promise<void | DrainFailure> {
     if (drainPromise) return drainPromise;
-    drainPromise = observeQueue('offline.queue.drain', drain).finally(() => {
+    drainPromise = observeQueue('offline.queue.drain', drainAcrossTabs).finally(() => {
       drainPromise = null;
     });
     return drainPromise;

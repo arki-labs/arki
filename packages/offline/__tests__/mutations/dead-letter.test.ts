@@ -1,27 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import * as idb from 'idb-keyval';
 
 import { orThrow } from '@arki/failure';
 
 import type { QueuedMutation } from '../../src/mutations/queue.ts';
 import { mutationIdempotencyKey, queuedMutationId } from '../../src/mutations/identity.ts';
 
-// ---------------------------------------------------------------------------
-// In-memory IDB mock
-// ---------------------------------------------------------------------------
-
-const store: Record<string, string> = {};
-
-vi.mock('idb-keyval', () => ({
-  get: vi.fn((key: string) => Promise.resolve(store[key])),
-  set: vi.fn((key: string, value: string) => {
-    store[key] = value;
-    return Promise.resolve();
-  }),
-  del: vi.fn((key: string) => {
-    delete store[key];
-    return Promise.resolve();
-  }),
-}));
+// Real IndexedDB in real Chromium. `spy: true` keeps every call real and lets a test count them.
+vi.mock('idb-keyval', { spy: true });
 
 const { createDeadLetterStore } = await import('../../src/mutations/dead-letter.ts');
 
@@ -46,8 +32,8 @@ function makeMutation(id: string): QueuedMutation {
 // ---------------------------------------------------------------------------
 
 describe('DeadLetterStore', () => {
-  beforeEach(() => {
-    for (const k of Object.keys(store)) delete store[k];
+  beforeEach(async () => {
+    await idb.clear();
     vi.clearAllMocks();
   });
 
@@ -179,14 +165,14 @@ describe('DeadLetterStore', () => {
     // eslint-disable-next-line @typescript-eslint/no-misused-promises -- Exercise reentrant async JS reporting through the public void observer API.
     dlStore.subscribe(reporter);
     dlStore.subscribe(later);
-    const { set } = await import('idb-keyval');
 
     expect(await dlStore.add(makeMutation('reentrant'), new Error('e'))).toBeUndefined();
     expect(await nested).toBeUndefined();
     expect(orThrow(await dlStore.list())).toEqual([]);
     expect(reporter).toHaveBeenCalledTimes(1);
     expect(later).toHaveBeenCalledTimes(2);
-    expect(set).toHaveBeenCalledTimes(2);
+    // One real IndexedDB transaction for the add and one for the nested remove.
+    expect(idb.update).toHaveBeenCalledTimes(2);
   });
 
   it('notifies other observers of future commits while one observer stays pending', async () => {
