@@ -107,6 +107,7 @@
   },
   "peerDependencies": {
     "@arki/db": "workspace:*",
+    "@orpc/client": "catalog:backend",
     "@orpc/contract": "catalog:backend",
     "@orpc/server": "catalog:backend",
     "@tanstack/react-query": "catalog:tanstack/react-query",
@@ -115,6 +116,9 @@
   },
   "peerDependenciesMeta": {
     "@arki/db": {
+      "optional": true
+    },
+    "@orpc/client": {
       "optional": true
     }
   },

@@ -55,6 +55,7 @@ export async function startRpcServer() {
 
   const posts: { id: string; title: string; authorId: string }[] = [];
   const received: { idempotencyKey: string | null; title: string }[] = [];
+  let notRpcRequests = 0;
 
   const impl = implement(rpcContract)
     .$context<IdempotentContext>()
@@ -89,12 +90,13 @@ export async function startRpcServer() {
         posts.push(post);
         return { id: post.id };
       }),
-      list: impl.posts.list.handler(() => ({ posts: [...posts], received: [...received] })),
+      list: impl.posts.list.handler(() => ({ posts: [...posts], received: [...received], notRpcRequests })),
     },
     testServer: {
       reset: impl.testServer.reset.handler(async () => {
         posts.length = 0;
         received.length = 0;
+        notRpcRequests = 0;
         await db.run(sql`delete from offline_idempotency_keys`);
         return null;
       }),
@@ -109,6 +111,7 @@ export async function startRpcServer() {
       .handle(request, response, { prefix: '/rpc', context: { headers, session: userId ? { user: { id: userId } } : null } })
       .then(({ matched }) => {
         if (!matched) {
+          notRpcRequests += 1;
           response.setHeader('Access-Control-Allow-Origin', '*');
           response.setHeader('Access-Control-Allow-Methods', '*');
           response.setHeader('Access-Control-Allow-Headers', '*');

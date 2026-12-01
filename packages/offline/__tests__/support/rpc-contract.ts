@@ -20,6 +20,8 @@ export const rpcContract = {
         posts: z.array(z.object({ id: z.string(), title: z.string(), authorId: z.string() })),
         /** Every `posts.create` request that reached the server, even ones the idempotency cache answered or the handler refused. */
         received: z.array(z.object({ idempotencyKey: z.string().nullable(), title: z.string() })),
+        /** How many requests reached the server's address that is not RPC (`notRpcUrl`). */
+        notRpcRequests: z.number(),
       }),
     ),
   },

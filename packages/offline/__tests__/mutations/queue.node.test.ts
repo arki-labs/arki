@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { RPCLink } from '@orpc/client/fetch';
 import * as idb from 'idb-keyval';
 
-import { QueueTransportUnavailable } from '../../src/mutations/failures.ts';
-import type { AnyRpcClient } from '../../src/mutations/queue.ts';
+import { queueRpcClient } from '../../src/orpc/queue-rpc-client.ts';
 
 // This suite runs in Node, where there is no IndexedDB. `spy: true` keeps every idb-keyval call real and
 // lets the test see whether the queue touched it at all.
@@ -10,7 +10,8 @@ vi.mock('idb-keyval', { spy: true });
 
 const { createOfflineMutationQueue } = await import('../../src/mutations/queue.ts');
 
-const rpc: AnyRpcClient = { call: vi.fn(() => Promise.resolve(QueueTransportUnavailable())) };
+// The real adapter over a real link; constructing the queue never sends, so the address is never reached.
+const rpc = queueRpcClient(new RPCLink({ url: 'http://127.0.0.1:9/rpc' }));
 
 describe('OfflineMutationQueue without IndexedDB', () => {
   beforeEach(() => {

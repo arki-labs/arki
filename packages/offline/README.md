@@ -118,17 +118,20 @@ New apps generated from `turbo gen` get Tier 1 out of the box.
 On top of Tier 1, mutations made while offline are serialized to IndexedDB and replayed in FIFO order when connectivity returns. Each mutation carries an idempotency key; the server deduplicates replays.
 
 ```ts skip="fragment: uses the app own router, database, queue or service worker"
+import { queueRpcClient } from '@arki/offline/orpc';
 import { createOfflineRuntime } from '@arki/offline/preset';
 
 // src/lib/offline.ts
 export const offline = createOfflineRuntime({
   tier: 'queue',
   appId: 'myapp',
-  rpc: rpcClient,    // structural AnyRpcClient interface — see below
+  rpc: queueRpcClient(link), // your RPCLink<QueueCallContext>, see below
   actorId: () => signedInUserId, // who is signed in now; `null` signed out; `undefined` not known yet
   devtools: true,    // OfflineDevPanel in development
 });
 ```
+
+`queueRpcClient(link)` sends each replayed write through your oRPC link. It puts `idempotencyKey` and `offlineActor` in the call's context (`QueueCallContext`); your link's `headers` callback writes them as the `Idempotency-Key` and `Offline-Actor` headers. When the request never reaches a server (fetch rejects with a `TypeError`), it answers `QueueTransportUnavailable`, which the queue retries with the same key. Any other error keeps its HTTP status for the queue to read. Another transport can implement the structural `AnyRpcClient` interface (`call(path, input, headers)`) itself.
 
 #### Account switch: a queued write replays only under the account that made it
 

@@ -14,3 +14,5 @@ export { SqliteIdempotencyRepository } from './idempotency-repository-sqlite.js'
 export type { SqliteIdempotencyDatabase } from './idempotency-repository-sqlite.js';
 export { idempotency } from './idempotency.js';
 export type { IdempotencyStore, IdempotentContext } from './idempotency.js';
+export { queueRpcClient } from './queue-rpc-client.js';
+export type { QueueCallContext } from './queue-rpc-client.js';

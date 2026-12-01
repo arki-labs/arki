@@ -544,17 +544,6 @@ it('preserves the queue if parking a dead letter fails', async () => {
   expect(orThrow(await storage.read())).toEqual([entry]);
 });
 
-it('halts with the original returned defect instead of reporting success or retrying it', async () => {
-  const { UnexpectedDefect } = await import('@arki/failure');
-  const failure = UnexpectedDefect({ cause: new Error('adapter defect') });
-  const call = vi.fn(() => Promise.resolve(failure));
-  const storage = await makeStorage([makeEntry('fatal-response')]);
-  const loop = createReplayLoop({ drainLockName: lockName(), storage, dlStore: makeDeadLetterStore(), rpc: { call }, actorId: () => ALICE, retry: backoff.exponential({ base: 0 }).upTo(5), onStateChange: vi.fn(), emit: vi.fn() });
-  expect(await loop.drainNow()).toBe(failure);
-  expect(call).toHaveBeenCalledTimes(1);
-  expect(orThrow(await storage.read())).toHaveLength(1);
-});
-
 it('normalizes an answer that is not RPC as a defect without a blind retry', async () => {
   const { UnexpectedDefect } = await import('@arki/failure');
   // The server answers 200 with a broken JSON body: the client cannot read it and throws an error with no HTTP status.
@@ -562,6 +551,8 @@ it('normalizes an answer that is not RPC as a defect without a blind retry', asy
   const storage = await makeStorage([makeEntry('unknown-transport')]);
   const loop = createReplayLoop({ drainLockName: lockName(), storage, dlStore: makeDeadLetterStore(), rpc, actorId: () => ALICE, retry: backoff.exponential({ base: 0 }).upTo(5), onStateChange: vi.fn(), emit: vi.fn() });
   expect(UnexpectedDefect.is(await loop.drainNow())).toBe(true);
+  // One request, though the schedule allows 5 retries: a defect stops the drain at once and keeps the write.
+  expect(await server.notRpcRequests()).toBe(1);
   expect(orThrow(await storage.read())).toHaveLength(1);
 });
 
