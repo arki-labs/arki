@@ -1,5 +1,24 @@
 # @arki/chat-ui
 
+## 0.2.1
+
+### Patch Changes
+
+- 4f24c6d: Each package README now records what it instruments, including why these packages need no spans.
+- 4f24c6d: Declares the engines it supports and documents them in the README.
+- Updated dependencies [10fe795]
+- Updated dependencies [a81f8ab]
+- Updated dependencies [2a9dea1]
+- Updated dependencies [81983b8]
+- Updated dependencies [4f24c6d]
+- Updated dependencies [8b5cad6]
+- Updated dependencies [937e762]
+- Updated dependencies [f367180]
+- Updated dependencies [46e88d2]
+- Updated dependencies [4f24c6d]
+- Updated dependencies [74fd946]
+  - @arki/ai@0.3.0
+
 ## 0.2.0
 
 ### Minor Changes

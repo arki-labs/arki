@@ -1,5 +1,27 @@
 # @arki/embeddings
 
+## 0.2.0
+
+### Minor Changes
+
+- 10fe795: `kvCacheStore` now types `kv.get`'s schema as a Standard Schema of string (`StandardSchemaV1<unknown, string>`) instead of a Zod type, so `@arki/embeddings/kv` names no Zod type. An `@arki/kv` client still fits as it is.
+
+### Patch Changes
+
+- d74e617: Provider requests now keep their 60 s timeout and the caller's cancel on React Native. React Native's
+  `AbortSignal` has no `timeout` and no `any`, so every provider request failed there before it was sent.
+  It now uses a controller and a timer where those two are missing, with the same outcomes: a timeout is
+  `ModelUnavailable` (`unreachable`), a cancel is `Cancelled`. Other engines are unchanged. The package is
+  now proven on Node, Bun, Deno, browsers and Hermes.
+
+  no docs impact: public API unchanged; the README runtimes table is refreshed.
+  no demo impact: no demo runs on React Native.
+
+- 2a9dea1: `createCohereReranker` and `createCohereCompatibleReranker` read a 400 or 422 error body in one pass when they look for a context-length message. A long body of `max` words with no `.` made it read on from each one. It returns `InputTooLong` for the same bodies as before.
+- 93d1ea9: Every model call now runs in a span by default: `embeddings.embed` for each embedder call, `embeddings.sparse_embed` for a sparse embedder and `embeddings.rerank` for each request of a built-in reranker. Spans carry the provider, the model id, the input or document count, the dimensions and `failure.code` on a failure; only a fault (model unavailable, invalid output, configuration) sets the error status. Each call counts in `embeddings.operations` (`operation`, `provider`, `outcome`). Input texts, queries, documents, vectors and keys are never recorded. `withTelemetry` keeps its opt-in `arki.embed` log event; the README no longer calls that event the span. `@opentelemetry/api` is a new dependency.
+
+  Docs: README `## Observability` (was `## Telemetry`).
+
 ## 0.1.0
 
 ### Minor Changes

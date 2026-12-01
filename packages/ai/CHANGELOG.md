@@ -1,5 +1,55 @@
 # @arki/ai
 
+## 0.3.0
+
+### Minor Changes
+
+- 10fe795: Import `searchResultSchema` and `generationResultSchema` from `@arki/ai/zod`; they moved there from `@arki/ai/react`, whose `SearchResult` and `GenerationResult` stay plain TS types. `./react`, `./dot` and `./runtime/index` no longer name Zod types in their `.d.ts`.
+- a81f8ab: `GenerateOptions` gets `telemetry?: { functionId }`. The id names the call's `gen_ai` span (`gen_ai.agent.name`), so a trace can tell one AI call from another. Left unset, the name stays `<provider>.<operation>`, so nothing changes for existing callers. The type is the AI SDK's own `TelemetryOptions['functionId']`. `metadata` is not offered: AI SDK 7's `TelemetryOptions` has no such field.
+
+  `classifyConnection(textA, textB, provider, config, options)` takes the same `telemetry` in a fifth argument. The internal `aiTelemetry` helper now takes `(defaultFunctionId, telemetry)`; it is not exported from the package, so nothing outside `@arki/ai` changes.
+
+  no docs impact beyond the README observability note; no demo impact: additive option.
+
+- 81983b8: Generation spans no longer record prompts and model output by default. `aiTelemetry` now passes `recordInputs: false` and `recordOutputs: false` to the AI SDK, so `gen_ai` spans keep the model, function id, token usage and finish reason but not the prompt, the completion, tool arguments or tool results. An app opts in with `AI_TELEMETRY_RECORD_CONTENT=on`; any other value keeps content out, and `AI_TELEMETRY=off` still turns the spans off. Migration: a debug or bench run that reads `gen_ai.input.messages`, `gen_ai.output.messages` or `gen_ai.system_instructions` from spans sets `AI_TELEMETRY_RECORD_CONTENT=on`.
+
+  Docs: README `## Observability` lists the `ai.vector.<operation>`, `ai.transcribe`, `ai.mastra.run_tool_loop` and `ai.reconcile` spans; `docs/reference.md` no longer says tool-loop spans need `OTEL_EXPORTER_OTLP_ENDPOINT`.
+
+- 8b5cad6: Breaking: `SemanticSearchService.indexDocuments` returns `VectorStoreUnavailable` (`ai.vector_store_unavailable`, operation `index`) when the vector store refuses a write, instead of throwing the client's error. Every write of the failed batch settles first; the `reason` says how many documents were written. Indexing the same documents again is safe. Its result type adds `VectorStoreUnavailable`.
+
+  - `indexDocuments` throws (`invariant`) before embedding anything when the store holds a sparse vector per point (`sparseSpace`): it builds dense vectors only, so every write was refused.
+  - Breaking: `QdrantVectorProvider` hashes an all-digit id past `Number.MAX_SAFE_INTEGER` into a UUID point id, like any other non-integer id. Such ids used to round to one number, so `"12345678901234567890"` and `"12345678901234567891"` overwrote each other. Re-index documents with such ids; points stored under the rounded number are no longer addressed.
+
+- 937e762: Breaking: `QdrantVectorProvider` now throws `ConfigurationError` (was `VectorSearchError`) when its `url` is not a URL, because a mistyped `QDRANT_URL` is a configuration fault, not a store outage. Catch `ConfigurationError` at boot instead.
+
+  - `OllamaService` checks its own settings when built: a host that is not an http or https URL, or an `AI_DETERMINISTIC_SEED` that is not a whole number, throws `ConfigurationError` (a bad host was a raw `TypeError` from the Ollama library). It reads only `OLLAMA_HOST`, `OLLAMA_BASE_URL` and `AI_DETERMINISTIC_SEED`, so an invalid variable it does not use (say `QDRANT_URL`) no longer stops it.
+  - `CostEstimator` uses its `fallbackPricing` option: an unknown hosted model is priced at that rate (still basis `default-rate`), in `estimateLLMPrice`, `estimateLLMCost`, `createEstimate`, the embedding estimates and `getModelPricing`. It was accepted and ignored.
+  - `PIIRedactor`'s default email and street-address patterns run in linear time. 256 KB of `'1 '` blocked the event loop for about 33 s; it now scans in milliseconds. They find the same emails and addresses; a street name may have at most 8 words before its suffix.
+
+- f367180: The AI SDK gateway's errors are now mapped like any provider error: a gateway 429 is `RateLimited`, 401 and 403 are `ProviderUnauthorized`, other statuses are `ProviderFailed`. Before, a model given as a string id (served by the gateway) turned these into `UnexpectedDefect`. `@ai-sdk/gateway` is now a dependency.
+
+  `SemanticSearchService.indexDocuments` throws (`invariant`) when `batchSize` is not a positive integer. Before, `0` or a negative number made it loop forever.
+
+- 46e88d2: `ai.unauthorized` (the provider rejected the API key) now has status 500 instead of 401. A rejected key is a configuration fault of the app, not a bad request from its caller, so it counts as a fault: spans mark it as an error and an HTTP mapping returns 500. The code and message are unchanged. Migration: code that checked `failure.status === 401` for this failure checks `ProviderUnauthorized.is(failure)` or the code `ai.unauthorized` instead.
+
+### Patch Changes
+
+- 2a9dea1: The default prompt-injection pattern for `unlock … mode` reads a line once. A long line of `unlock` words with no `mode` made it read on from every one. It matches the same input; the reported match now starts at the last `unlock` before `mode`.
+- 4f24c6d: Declares the engines it supports and documents them in the README.
+- 4f24c6d: Span status now follows one rule. A returned failure always sets `failure.code`. It sets the span status to error only when `isFault(failure)` is true (status 500 or higher). An expected outcome (a 4xx, such as a missing record, a held lock or a declined card) leaves the status unset, so alerts on span errors fire only for faults. Thrown errors still set the error status. `@arki/env` and `@arki/schedule` now set `failure.code`, which they did not before. `@arki/payments` used to leave the status unset for every returned failure; a 5xx now sets error. `@arki/async`: `Cancelled` (499) no longer marks the span as an error.
+- 74fd946: `AnthropicService` no longer sends `temperature` to Claude models that reject sampling parameters
+  (Haiku 5.5, Sonnet 5.5/5, Opus 5.5/5/4.8/4.7, Fable 5.x, Mythos 5.x). Those requests failed with a 400.
+  A per-call `temperature` on such a model is dropped with a debug log. Other models are unchanged.
+
+  no docs impact: public API unchanged.
+  no demo impact: no demo sets a temperature on these models.
+
+- Updated dependencies [d74e617]
+- Updated dependencies [2a9dea1]
+- Updated dependencies [93d1ea9]
+- Updated dependencies [10fe795]
+  - @arki/embeddings@0.2.0
+
 ## 0.2.1
 
 ### Patch Changes
