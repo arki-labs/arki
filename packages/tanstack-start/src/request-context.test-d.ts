@@ -119,6 +119,15 @@ describe('startServer', () => {
     });
   });
 
+  test('infers the same context from an app built at boot', () => {
+    startServer(() => app, {
+      handler: (_request, { context }) => {
+        expectTypeOf(context).toEqualTypeOf<Context>();
+        return new Response(null);
+      },
+    });
+  });
+
   test('accepts a handler typed from the Register augmentation, as Start is', () => {
     const fromRegister = (_request: Request, _options: { context: Context & { nonce?: string } }) =>
       new Response(null);

@@ -226,6 +226,19 @@ React Compiler is not a helper here: it is `@vitejs/plugin-react`'s own option, 
 | `oneChunkPerRoute` | `codeSplittingOptions` that keeps a route's loader in the route's own chunk. The default leaves every loader in the entry chunk, so the first page downloads every route's validators and server-function stubs.                                                   |
 | `fleetVite()`      | Bundles every `@arki/*` package into the SSR build: some publish TypeScript source, which Node will not load from `node_modules`. Also excludes `@arki/admin` from the client dev dep-scan for apps that mount the `/api/fleet` snapshot route.                      |
 
+## An app built at boot: `startServer(() => app)`
+
+`startServer` also takes a function that returns the app. It runs once, at boot: on the first request, or at once with `eager`. It never runs when the module loads. Use it when building the app reads the env, for example when a role picks the entrypoints. `vite build` loads the server entry without the app's env, so an env read at module load fails the build.
+
+```ts skip="fragment: needs the app parts and env"
+export const server = startServer(() => (env.ROLE === 'all' ? withWorker : webOnly), {
+  hot: import.meta.hot,
+  owner: import.meta.url,
+});
+```
+
+A throw from the function is a boot failure: it is logged, and the server answers 503.
+
 ## Behind a TLS proxy: `withForwardedProto` from `@arki/tanstack-start/server`
 
 A proxy that ends TLS (nginx, Traefik, a CDN) talks plain HTTP to the app and adds `X-Forwarded-Proto: https`. Code that builds an absolute URL from `request.url` then points an HTTPS browser at `http://…`. Paraglide's locale redirect (`/` → `/ro`) is the common case: the browser lands on the wrong server.

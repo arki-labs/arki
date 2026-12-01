@@ -62,6 +62,40 @@ describe('startServer() boot failure', () => {
   });
 });
 
+// WHY: an app whose entrypoints depend on the env (a web role without the job worker) is built from
+// the env. `vite build` loads the server entry without that env, so the app must be built at boot.
+describe('startServer() app built at boot', () => {
+  it('builds the app on the first request, once, and not when the server is created', async () => {
+    let builds = 0;
+    const server = startServer(
+      () => {
+        builds += 1;
+        return makeApp().app;
+      },
+      { handler: ok },
+    );
+    expect(builds).toBe(0);
+
+    const first = await server.fetch(page());
+    const second = await server.fetch(page());
+    expect([first.status, second.status]).toEqual([200, 200]);
+    expect(builds).toBe(1);
+  });
+
+  it('answers 503 without the cause when the build throws', async () => {
+    const server = startServer(
+      () => {
+        throw new Error('ROLE=web must not hold SECRET_KEY=hunter2');
+      },
+      { handler: ok },
+    );
+
+    const response = await server.fetch(page());
+    expect(response.status).toBe(503);
+    expect(await response.text()).not.toContain('hunter2');
+  });
+});
+
 describe('startServer() context', () => {
   it('passes the request context to the Start handler', async () => {
     const seen: unknown[] = [];

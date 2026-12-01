@@ -8,7 +8,7 @@ The long form of [llms.txt](../llms.txt). When they disagree, the entry files un
 2. Each `exports` key is one entry. Browser entries and Node entries are separate. The `exports` map says which is which.
 3. `createOrpcUtils(contract, client)` builds TanStack Query utils from the contract value. Keys come from oRPC itself, so the cache is shared with `createTanstackQueryUtils`.
 4. `useKeysetQuery` pages a list over the `pageInput` / `page` contract of `@arki/contracts`. `useOptimisticMutation` records typed cache edits and runs them with rollback.
-5. `startServer(app)` is the server entry of a Dot app. `tanstackStart()` from `./dot` is its entrypoint plugin.
+5. `startServer(app)` is the server entry of a Dot app. `tanstackStart()` from `./dot` is its entrypoint plugin. `startServer(() => app)` builds the app at boot instead, for an app whose build reads the env.
 6. `./vite` holds three Vite plugins that move work from request time to build time.
 
 ## Task map
