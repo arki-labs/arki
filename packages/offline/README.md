@@ -111,6 +111,23 @@ registerOfflineRoutes({
 
 New apps generated from `turbo gen` get Tier 1 out of the box.
 
+#### Route loaders and server renders
+
+`loadQuery(client, options, freshness)` from `@arki/offline/query` loads one query in a route loader and never waits on a missing network (TanStack's `ensureQueryData` waits forever offline). Offline it returns at once. `'cache-first'` (the default) answers with a stored copy and refreshes a stale one behind it. `'network-first'` waits for the server when online and falls back to the stored copy.
+
+`serializeServerQueries(client)` turns a server render's settled queries into text for the router to ship with the HTML. `hydrateServerQueries(client, text)` puts them into the browser's client before the first render. The newer copy wins, so a copy restored from IndexedDB never replaces the server's. Text that is not a hand-off returns the `parse` failure.
+
+```ts skip="fragment: uses the app own router and query options"
+import { hydrateServerQueries, loadQuery, serializeServerQueries } from '@arki/offline/query';
+
+// a route loader
+loader: ({ context }) => loadQuery(context.queryClient, issueQueryOptions(issueId), 'network-first'),
+
+// the router
+dehydrate: () => ({ queries: serializeServerQueries(requestQueryClient) }),
+hydrate: ({ queries }) => queries && hydrateServerQueries(offline.queryClient, queries),
+```
+
 ---
 
 ### Tier 2 — Queued offline writes (apps that need write durability)
