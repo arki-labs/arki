@@ -1,5 +1,20 @@
 # @arki/lock
 
+## 0.2.3
+
+### Patch Changes
+
+- a094fe4: Stop publishing type-test files (`src/**/*.test-d.ts`). The `!src/**/*.test.*` exclude does not match them, because the name is `.test-d.ts`, not `.test.ts`.
+
+  no docs impact: only the published file list in package.json changed.
+  no demo impact: no runtime file changed, only what the package ships.
+
+- Updated dependencies [ef1e7b5]
+- Updated dependencies [f74068b]
+- Updated dependencies [a094fe4]
+- Updated dependencies [843e6d3]
+  - @arki/dot@0.11.1
+
 ## 0.2.2
 
 ### Patch Changes

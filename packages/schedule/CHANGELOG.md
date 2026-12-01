@@ -1,5 +1,26 @@
 # @arki/schedule
 
+## 0.2.1
+
+### Patch Changes
+
+- ef1e7b5: oRPC moves to 1.16.5 and TanStack Query to 5.108.2, the versions the apps already run. The whole oRPC family is now pinned exactly: `@orpc/openapi` pins its siblings exactly, so a `^` range on the others let them float to 1.16.6 and installed a second copy of `@orpc/server`, `@orpc/client` and `@orpc/contract` beside it. No docs impact: no API changed. No demo impact: demos take the same catalog.
+
+  no docs impact: no API changed, only dependency versions moved.
+  no demo impact: demos take the same catalog.
+
+- a094fe4: Stop publishing type-test files (`src/**/*.test-d.ts`). The `!src/**/*.test.*` exclude does not match them, because the name is `.test-d.ts`, not `.test.ts`.
+
+  no docs impact: only the published file list in package.json changed.
+  no demo impact: no runtime file changed, only what the package ships.
+
+- Updated dependencies [ef1e7b5]
+- Updated dependencies [f74068b]
+- Updated dependencies [a094fe4]
+- Updated dependencies [843e6d3]
+  - @arki/dot@0.11.1
+  - @arki/lock@0.2.3
+
 ## 0.2.0
 
 ### Minor Changes

@@ -2,6 +2,28 @@
 
 Renumbered to 0.1.0 on 2026-10-13. The package was never published; the 2.0.x versions below were workspace-only. It stays below 1.0 until its API is stable: a breaking change bumps the minor version.
 
+## 0.4.1
+
+### Patch Changes
+
+- a094fe4: Stop publishing type-test files (`src/**/*.test-d.ts`). The `!src/**/*.test.*` exclude does not match them, because the name is `.test-d.ts`, not `.test.ts`.
+
+  no docs impact: only the published file list in package.json changed.
+  no demo impact: no runtime file changed, only what the package ships.
+
+- Updated dependencies [5e3897a]
+- Updated dependencies [ef1e7b5]
+- Updated dependencies [f74068b]
+- Updated dependencies [49d816a]
+- Updated dependencies [ba9c07e]
+- Updated dependencies [a094fe4]
+- Updated dependencies [843e6d3]
+  - @arki/journal@0.5.1
+  - @arki/dot@0.11.1
+  - @arki/schedule@0.2.1
+  - @arki/admin@0.3.2
+  - @arki/resilience@0.3.4
+
 ## 0.4.0
 
 ### Minor Changes

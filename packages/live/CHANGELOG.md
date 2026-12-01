@@ -1,5 +1,25 @@
 # @arki/live
 
+## 0.3.1
+
+### Patch Changes
+
+- ef1e7b5: oRPC moves to 1.16.5 and TanStack Query to 5.108.2, the versions the apps already run. The whole oRPC family is now pinned exactly: `@orpc/openapi` pins its siblings exactly, so a `^` range on the others let them float to 1.16.6 and installed a second copy of `@orpc/server`, `@orpc/client` and `@orpc/contract` beside it. No docs impact: no API changed. No demo impact: demos take the same catalog.
+
+  no docs impact: no API changed, only dependency versions moved.
+  no demo impact: demos take the same catalog.
+
+- Updated dependencies [ef1e7b5]
+- Updated dependencies [bbb6fb5]
+- Updated dependencies [f74068b]
+- Updated dependencies [a094fe4]
+- Updated dependencies [76124c9]
+- Updated dependencies [843e6d3]
+  - @arki/db@0.7.0
+  - @arki/dot@0.11.1
+  - @arki/http@0.5.1
+  - @arki/resilience@0.3.4
+
 ## 0.3.0
 
 ### Minor Changes

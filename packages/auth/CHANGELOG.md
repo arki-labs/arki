@@ -1,5 +1,71 @@
 # @arki/auth
 
+## 0.7.0
+
+### Minor Changes
+
+- 2219658: Add `auth.signInLink({ email, callbackURL? })`: a one-time magic link that signs in as an existing user, handed back instead of mailed. For operator tools such as Foreman's "impersonate". The engine's own magic-link endpoint mints it, so it is hashed at rest, works once and expires like a mailed link. Returns `null` (and creates no user) when no user has the address; needs the `magicLink` method.
+- 2219658: A new workspace starts with no teams. The engine's default team (named after the workspace, with its creator on it) is no longer made; create teams with `/organization/create-team`. The last team of a workspace can now be deleted too (the engine refused before). Breaking for an app that relied on that team being there.
+
+### Patch Changes
+
+- ef1e7b5: oRPC moves to 1.16.5 and TanStack Query to 5.108.2, the versions the apps already run. The whole oRPC family is now pinned exactly: `@orpc/openapi` pins its siblings exactly, so a `^` range on the others let them float to 1.16.6 and installed a second copy of `@orpc/server`, `@orpc/client` and `@orpc/contract` beside it. No docs impact: no API changed. No demo impact: demos take the same catalog.
+
+  no docs impact: no API changed, only dependency versions moved.
+  no demo impact: demos take the same catalog.
+
+- 8001090: `@arki/auth/pg/workspaces` adds `workspaceReadersOf(config, { Member, Team, TeamMember })`, the workspace read rule turned around: from each row of a registered resource to the people who can see it. A job with no session (scoring or notifying per person) LEFT JOINs `members` ON `joinOn`, selects `readerId` and ANDs `visible`; ANDing `eq(readerId, userId)` as well gives one person's rows in every organization they belong to. `workspaceReadFilter` and `workspaceReadersOf` now build on one private description of the three levels (personal, org-wide, team), so the two cannot drift. `workspaceReadFilter` builds the same SQL as before.
+
+  no docs impact beyond the README export table and `docs/reference.md`, which this change updates.
+  no demo impact: no demo reads workspace rows from a job.
+
+- 9c5e20d: Seal OAuth provider tokens with a public key. New entry `@arki/auth/seal` (Node, Bun, Deno,
+  browser; WebCrypto only): `createSealKeys`, `sealToken`, `unsealToken`, `isSealed`, `SealUnopenable`. Each seal is
+  X25519 + HKDF-SHA-256 + AES-256-GCM, written as `sealed:v1:<base64url>`. `unsealToken` returns a
+  value without the `sealed:` prefix unchanged, so rows from before the switch keep working, and
+  returns the failure `SealUnopenable` (`auth.seal_unopenable`) for a sealed value that does not open;
+  check with `SealUnopenable.is(result)`.
+
+  New runtime option `sealTokens: { publicKey, privateKey? }`: the auth seals `accessToken`,
+  `refreshToken` and `idToken` before the engine writes them to the account table. A process with
+  only the public key signs people in and seals new tokens, but cannot open them. While it is set,
+  the engine's token routes `/get-access-token`, `/refresh-token` and `/account-info` answer 404. A
+  seal key that does not parse throws the new code `ARKI_AUTH_E011` (at boot for `sealTokens`).
+
+  Docs: README "Sealing provider tokens", the agent guide task "Seal provider tokens", `llms.txt`.
+  no demo impact: no demo signs in with an OAuth provider.
+
+- 7446cc4: Add `useSignInForm` to `@arki/auth/react`: every piece of state and every action of the sign-in form (mode, email, password, status, error text by refusal reason, resend countdown, social pending provider, field ids and the focus ref for the inbox heading), with no markup. `SignInForm` is now a skin over it, with the same markup and behaviour, so an app can draw a fully custom form without re-implementing any rule. `createSignInHandlers` takes a new optional `errorTo`, passed to the engine as `errorCallbackURL` on magic-link and social sign-in, so an expired or used link lands back on the app's sign-in page with `?error=…`. Without `errorTo` nothing changes.
+
+  no demo impact: no demo draws the sign-in form or sets `errorTo`.
+
+- 9b71681: A runtime can turn an enabled social provider off with `providers.<name>: null`. The auth boots without it and logs a warning. Missing or empty credentials still fail at boot with `ARKI_AUTH_E001`, so only a deliberate `null` turns a provider off. The new `auth.capabilities` is what the server serves: its `social` list leaves out the providers turned off, and `supportsIdToken` is `false` for them. Send it to the browser so the UI offers only what works in that environment; `authClient.capabilities` still lists every declared provider. `@arki/auth/zod` adds `socialMethodSchema`, for an oRPC procedure that returns that list.
+
+  no demo impact: no demo declares a social provider.
+
+- 402b72c: Add `on.beforeWorkspaceDelete` and `on.beforeTeamDelete`. They run before the engine deletes a workspace or one of its teams, once it has checked that the caller may, and get the engine's ids as strings. The engine deletes a workspace in several steps outside one transaction, so an app row that still pointed into it (a `restrict` foreign key) failed the last step and left the workspace with no members. Erase what the app keeps in the workspace in these hooks; a throw stops the delete before anything is deleted.
+
+  no demo impact: the demos make no workspaces.
+
+- 98a372b: Add headless sign-up and password-reset forms to `@arki/auth/react`: `useSignUpForm`, `useForgotPasswordForm` and `useResetPasswordForm`, wired by `createSignUpHandlers(authClient, { redirectTo, onSignedUp? })` and `createPasswordResetHandlers(authClient, { resetTo })`. Refusals are returned, not thrown: `SignUpRefused` (`auth.sign_up_refused`, reasons in `SIGN_UP_FAILURE_REASONS`) and `PasswordResetRefused` (`auth.password_reset_refused`, reasons in `PASSWORD_RESET_FAILURE_REASONS`), exported from `@arki/auth`. Each hook checks its fields before calling the server and says which field an error belongs to. The forgot-password form shares the sign-in form's resend cooldown.
+- 2219658: Add the `sendInvitation(invitation)` binding: it tells the invited person about a workspace invitation. It gets the invitation's id (for the app's accept link), the invited address, the role, the workspace, the inviter and the expiry, on every invite and every re-send. Before this, invitations were made and nobody was told. New type: `WorkspaceInvitation`. Docs: reference § Workspaces.
+- f13a039: Add `runtime().providers.google.accessType`. Set it to `'offline'` and Google sends a refresh token when the user consents, so an app keeps calling Google APIs for the user after the one-hour access token expires. Before, the option did not exist and Google sent no refresh token. Any value other than `'offline'` or `'online'` fails at boot with `ARKI_AUTH_E001`.
+
+  no demo impact: the demos sign in with Google but call no Google API afterwards.
+
+- Updated dependencies [ef1e7b5]
+- Updated dependencies [bbb6fb5]
+- Updated dependencies [f74068b]
+- Updated dependencies [a094fe4]
+- Updated dependencies [76124c9]
+- Updated dependencies [843e6d3]
+  - @arki/db@0.7.0
+  - @arki/dot@0.11.1
+  - @arki/http@0.5.1
+  - @arki/mail@0.6.1
+  - @arki/testing@0.4.1
+  - @arki/kv@0.6.1
+
 ## 0.6.0
 
 ### Minor Changes

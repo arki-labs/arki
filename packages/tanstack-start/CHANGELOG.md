@@ -1,5 +1,88 @@
 # @arki/tanstack-start
 
+## 0.4.0
+
+### Minor Changes
+
+- 786ac74: Fix: the service worker Nitro served was cut off, so no browser ever installed it (no offline, no
+  push). Nitro recorded `/service-worker.js` with the size of an early copy, before `public/` was
+  copied in, and the final file was written later; browsers got the old `content-length` and a
+  truncated script. `createPwaPlugin` now writes the final service worker during the Nitro build,
+  after `public/` and before Nitro records sizes, and fails the build if it is missing. The service
+  worker no longer lists itself in its own precache. Every app using `createPwaPlugin` gets the fix on
+  its next build; no config change.
+
+  Fix: `registerPwa`'s stale-chunk reload no longer reloads offline, where a failed chunk means no
+  network, not a new deploy; the reload swapped a working page for the browser's offline error page.
+
+  New `isomorphicRpcLink({ requestRpc, browser })` in `@arki/tanstack-start/orpc/client`: one oRPC
+  client that calls the request's in-process `rpc` during a server render (the visitor's cookie, no
+  HTTP round trip) and `browser` (an `RPCLink`) in the browser, so route loaders share one client and
+  one set of query keys on both sides.
+
+  Offline pages never opened as a document: `setupOfflineNavigation({ shellUrl })` serves a user-free
+  page of the app (a route with `ssr: false`) at the asked URL when a navigation fails and was never
+  cached, so the client router renders it from the device's data instead of redirecting to
+  `fallbackUrl`; with no cached `fallbackUrl` either, the fallback URL gets the shell too. Pass the
+  same URL to `createPwaPlugin({ shellUrl })`: it is precached with the build (revision = a hash of
+  the other precached files, so it is fetched again exactly when the build changes) and survives
+  `clearCachesOnUserChange`, which deletes every cache but the precache on a first sign-in.
+
+- f52067a: `initSentryClient` loads `@sentry/react` late. It returns at once and imports the SDK with a dynamic
+  `import()` after the page's `load` event and an idle moment, so the SDK no longer sits in the app's
+  entry chunk and never competes with the page's first requests. With no DSN it is never downloaded.
+  Errors sent through `captureException` (`./sentry/bridge`) and uncaught errors and rejections from
+  before the SDK loads are kept, up to 50, and sent once it is ready.
+
+  Breaking (0.x minor):
+
+  - Sentry is no longer initialized when `initSentryClient` returns. Report errors through
+    `captureException` from `./sentry/bridge`, which keeps them until the SDK is ready.
+  - The `Sentry` namespace moved from `./sentry/client` to the new `./sentry/browser` entry. Re-exporting
+    it from `./sentry/client` kept the whole SDK in every page's entry chunk. Change
+    `import { Sentry } from '@arki/tanstack-start/sentry/client'` to
+    `import { Sentry } from '@arki/tanstack-start/sentry/browser'`; importing it loads the SDK with the page.
+
+  no demo impact: no demo calls `initSentryClient`.
+
+- 227bb81: Dev error pages with the request's server log, and **Copy for agent**.
+
+  - `devTrace()` (from `./server`) is a log channel that keeps recent records grouped by request. Pass it to `startServer(app, { trace })` and `withServerErrorOverlay(handler, { trace })`. It is refused when `NODE_ENV` is `production`.
+  - With `trace`, a boot failure answers a browser with an error page (root cause, cause chain, fix hint, the request's log lines) instead of the bare `tanstack_start.unavailable` JSON. JSON callers get the same envelope plus `error.debug`.
+  - With `trace`, each request runs in a log context with its `requestId`, answers with `x-request-id`, and `GET /__arki/trace[/<requestId>]` serves the kept records.
+  - `RootErrorComponent` shows the server requests that logged an error since the page loaded, and copies a Markdown report for an agent. `DevDiagnostics` (from `./error`) is the same block for an app's own error page. The devtools get a "Server trace" tab.
+  - `StartService.context(request, signal, requestId?)` takes the request id, so the context and the logs share one id.
+  - `withServerErrorOverlay` uses the same page as the boot failure.
+
+  Without `trace`, nothing changes: production answers stay as they were.
+
+  no demo impact: the demos do not boot a Dot app.
+
+### Patch Changes
+
+- ef1e7b5: oRPC moves to 1.16.5 and TanStack Query to 5.108.2, the versions the apps already run. The whole oRPC family is now pinned exactly: `@orpc/openapi` pins its siblings exactly, so a `^` range on the others let them float to 1.16.6 and installed a second copy of `@orpc/server`, `@orpc/client` and `@orpc/contract` beside it. No docs impact: no API changed. No demo impact: demos take the same catalog.
+
+  no docs impact: no API changed, only dependency versions moved.
+  no demo impact: demos take the same catalog.
+
+- 46825da: Publish `src/` next to `dist/`. The `.js.map` files point at `../../src/*.ts`, which were missing from the package, so Vite printed "Sourcemap points to missing source files" for every module it loaded. Test files and fixtures stay out of the package.
+
+  no docs impact: only the published file list in package.json changed.
+  no demo impact: no runtime file changed, only what the package ships.
+
+- 843e6d3: `createAppRuntime` and `startServer` take an `owner`, usually the server entry's `import.meta.url`. A new runtime with the same owner disposes the live app and waits for that before it starts its own. Before, only `import.meta.hot.dispose` did this, and Nitro's dev worker re-runs the entry after an edit without calling it: the old app stayed live beside the new one (a second database pool, a second journal worker), and a journal with workflows refused to compose again (`BAD_DEFINITION ... compose workflows once per initJournal()`), so every request answered 503 until a restart. Pass `owner: import.meta.url` next to `hot: import.meta.hot`. No docs impact beyond `docs/operations.md`, the `startServer` README example and `llms.txt`, which this change updates. No demo impact: no demo has a server entry.
+
+  no demo impact: no demo has a server entry.
+
+- 227bb81: `isomorphicRpcLink`: `requestRpc` may return a promise of the request's client, for apps whose gateway builds it on demand (`rpc.client(headers)`). The call waits for it instead of treating the promise as a client.
+- e5880d1: `startServer` also accepts a function that returns the app: `startServer(() => app, options)`. It runs once, at boot (the first request, or at once with `eager`), never when the module loads. An app whose entrypoints depend on the env can now be built from it: `vite build` loads the server entry without the app's env. A throw from the function is a boot failure, logged and answered 503. The README section "An app built at boot" shows it.
+- Updated dependencies [ef1e7b5]
+- Updated dependencies [f74068b]
+- Updated dependencies [a094fe4]
+- Updated dependencies [843e6d3]
+  - @arki/dot@0.11.1
+  - @arki/schedule@0.2.1
+
 ## 0.3.2
 
 ### Patch Changes

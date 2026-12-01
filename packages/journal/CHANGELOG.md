@@ -1,5 +1,41 @@
 # @arki/journal
 
+## 0.5.1
+
+### Patch Changes
+
+- 5e3897a: A dev server boots again after a backend edit. The Dot journal unit now frees its workflows when its app is disposed, so the next app on the same cached `initJournal()` composes them again. Before, every re-boot failed with `BAD_DEFINITION: this initJournal() already composed a journal with workflows` until the dev server restarted. Two live apps on one `initJournal()` are still refused. A `compose({ workflows })` that throws part-way now registers nothing, so a corrected compose works.
+
+  no demo impact: no demo re-boots an app.
+
+- ef1e7b5: oRPC moves to 1.16.5 and TanStack Query to 5.108.2, the versions the apps already run. The whole oRPC family is now pinned exactly: `@orpc/openapi` pins its siblings exactly, so a `^` range on the others let them float to 1.16.6 and installed a second copy of `@orpc/server`, `@orpc/client` and `@orpc/contract` beside it. No docs impact: no API changed. No demo impact: demos take the same catalog.
+
+  no docs impact: no API changed, only dependency versions moved.
+  no demo impact: demos take the same catalog.
+
+- ba9c07e: Stop publishing test-only files: `src/fixtures/**` (the event-map sample app) and the two `test-support.ts` helpers. Only tests use them, and the build already leaves them out of `dist/`.
+
+  no docs impact: only the published file list in package.json changed.
+  no demo impact: no runtime file changed, only what the package ships.
+
+- a094fe4: Stop publishing type-test files (`src/**/*.test-d.ts`). The `!src/**/*.test.*` exclude does not match them, because the name is `.test-d.ts`, not `.test.ts`.
+
+  no docs impact: only the published file list in package.json changed.
+  no demo impact: no runtime file changed, only what the package ships.
+
+- Updated dependencies [ef1e7b5]
+- Updated dependencies [bbb6fb5]
+- Updated dependencies [f74068b]
+- Updated dependencies [49d816a]
+- Updated dependencies [a094fe4]
+- Updated dependencies [76124c9]
+- Updated dependencies [843e6d3]
+  - @arki/db@0.7.0
+  - @arki/dot@0.11.1
+  - @arki/http@0.5.1
+  - @arki/admin@0.3.2
+  - @arki/resilience@0.3.4
+
 ## 0.5.0
 
 ### Minor Changes

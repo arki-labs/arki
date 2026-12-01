@@ -1,5 +1,24 @@
 # @arki/emails
 
+## 0.6.1
+
+### Patch Changes
+
+- a094fe4: Stop publishing type-test files (`src/**/*.test-d.ts`). The `!src/**/*.test.*` exclude does not match them, because the name is `.test-d.ts`, not `.test.ts`.
+
+  no docs impact: only the published file list in package.json changed.
+  no demo impact: no runtime file changed, only what the package ships.
+
+- Updated dependencies [5e3897a]
+- Updated dependencies [ef1e7b5]
+- Updated dependencies [f74068b]
+- Updated dependencies [ba9c07e]
+- Updated dependencies [a094fe4]
+- Updated dependencies [843e6d3]
+  - @arki/journal@0.5.1
+  - @arki/dot@0.11.1
+  - @arki/resilience@0.3.4
+
 ## 0.6.0
 
 ### Minor Changes
