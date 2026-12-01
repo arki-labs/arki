@@ -115,6 +115,8 @@ export default defineConfig({
 });
 ```
 
+In `vite dev` the plugin also lists every per-icon module in `optimizeDeps.include`. Vite's startup scan runs before the rewrite, so without this the first page with a new icon would make Vite rebuild its dependency cache mid-session, and an open tab would then load two copies of React. The cost is about 2 s, once, when the dependency cache is cold. The browser still loads only the icons a page imports.
+
 | Written                                                      | Built as                                                                                                        |
 | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
 | `import { Heart, Trash as Bin } from '@arki/icons/phosphor'` | `import { Heart } from '@phosphor-icons/react/dist/csr/Heart'; import { Trash as Bin } from '…/dist/csr/Trash'` |
