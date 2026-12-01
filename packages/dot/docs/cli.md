@@ -165,8 +165,12 @@ No subcommand prints a value unless you ask for it in a terminal.
 | `dot env check` | The CI gate: load errors, refused keys, a tracked `.env.keys`, a plaintext `secret()` value in a tracked file. |
 | `dot env keys push --vault <v>` / `keys pull` | Backs up or restores private keys in 1Password. |
 
-`check`, `ls`, `set` and `encrypt` import the app's `src/env.ts` to read its
-`secret()` keys, with validation skipped. Node cannot import TypeScript, so
+`check`, `ls`, `set` and `encrypt` import the app's env schema to read its
+`secret()` keys, with validation skipped. The schema is `--schema`, else
+`src/env.ts`, else `env.ts`. An app with neither, whose env files sit at its
+root, has its schema split across its layers: they read every
+`<layer>/src/env.ts` one folder down (`backend/`, `start/`) and merge the keys.
+Node cannot import TypeScript, so
 under Node they report `dot.env.schema_unavailable`. Run them under Bun
 (`bun --bun dot env check`). `check` fails closed when that happens and a
 tracked file has a plain value.

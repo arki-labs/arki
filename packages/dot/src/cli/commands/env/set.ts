@@ -18,7 +18,7 @@ export default defineCommand({
     value: z.string().optional().describe('The value (prefer --stdin: an argument stays in shell history)'),
     stdin: z.boolean().default(false).describe('Read the value from stdin'),
     plain: z.boolean().default(false).describe('Store as plaintext (refused for secret() keys)'),
-    schema: z.string().optional().describe('Env module to read secret() keys from (default: src/env.ts)'),
+    schema: z.string().optional().describe('Env module to read secret() keys from (default: src/env.ts, else env.ts, else every <layer>/src/env.ts)'),
     ...envTargetInput,
   }),
   args: ['key', 'value'],

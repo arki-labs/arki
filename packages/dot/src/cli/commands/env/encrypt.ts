@@ -26,7 +26,7 @@ export default defineCommand({
       .optional()
       .describe('Plaintext file to import: secret-looking keys are encrypted, the rest stay plain'),
     all: z.boolean().default(false).describe('With --from: encrypt every value, not only secret-looking ones'),
-    schema: z.string().optional().describe('Env module to read secret() keys from (default: src/env.ts)'),
+    schema: z.string().optional().describe('Env module to read secret() keys from (default: src/env.ts, else env.ts, else every <layer>/src/env.ts)'),
     ...envTargetInput,
   }),
   effects: 'write',

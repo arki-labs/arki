@@ -29,7 +29,7 @@ export default defineCommand({
   describe: 'Check the env files: loadable, no plaintext secrets tracked, no keys tracked',
   input: z.object({
     resolve: z.boolean().default(false).describe('Also resolve op://, infisical:// and doppler:// references'),
-    schema: z.string().optional().describe('Env module to read secret() keys from (default: src/env.ts)'),
+    schema: z.string().optional().describe('Env module to read secret() keys from (default: src/env.ts, else env.ts, else every <layer>/src/env.ts)'),
     env: envTargetInput.env,
     cwd: envTargetInput.cwd,
   }),

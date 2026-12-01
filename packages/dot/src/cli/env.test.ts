@@ -19,6 +19,16 @@ const SECRET = 'sk_live_0123456789abcdef';
 const CLI = fileURLToPath(new URL('index.ts', import.meta.url));
 
 /** Warnings go to stderr; these tests assert on the envelope only. */
+/** An env module declaring one secret() key. The temp dir has no node_modules: import the files dot resolves. */
+function secretEnvModule(key: string): string {
+  return [
+    `import { z } from '${import.meta.resolve('zod')}';`,
+    `import { defineEnv, secret } from '${import.meta.resolve('@arki/env/core')}';`,
+    `export const env = defineEnv({ server: { ${key}: secret(z.string().min(1)) }, runtimeEnv: process.env });`,
+    '',
+  ].join('\n');
+}
+
 function ignoreStderr(): void {
   // Intentionally empty.
 }
@@ -151,6 +161,23 @@ describe('dot env check', () => {
     const result = await dot('env', 'check');
     expect(result.json.error?.code).toBe('dot.env_check_failed');
     expect(result.out).toContain('dot.env.plaintext_secret');
+    expect(result.out).not.toContain(SECRET);
+  });
+
+  it('reads secret() keys from every layer schema when the app root has none', async () => {
+    // WHY: an app keeps its env files at its root and its schemas in layers (backend/src/env.ts,
+    // start/src/env.ts). Finding none, check passed a plaintext private key in a tracked file.
+    await dot('env', 'init');
+    for (const [layer, key] of [['backend', 'SEAL_PRIVATE_KEY'], ['start', 'SESSION_SECRET']] as const) {
+      mkdirSync(path.join(app, layer, 'src'), { recursive: true });
+      writeFileSync(path.join(app, layer, 'src', 'env.ts'), secretEnvModule(key));
+    }
+    writeFileSync(path.join(app, '.env.development'), `${readFileSync(path.join(app, '.env.development'), 'utf8')}SEAL_PRIVATE_KEY=${SECRET}\nSESSION_SECRET=${SECRET}x\n`);
+    execFileSync('git', ['add', '.env.development'], { cwd: app });
+    const result = await dot('env', 'check');
+    expect(result.json.error?.code).toBe('dot.env_check_failed');
+    expect(result.out).toContain('SEAL_PRIVATE_KEY');
+    expect(result.out).toContain('SESSION_SECRET');
     expect(result.out).not.toContain(SECRET);
   });
 

@@ -10,7 +10,7 @@ import { envTargetInput, loadDescription, relative, resolveTarget } from '../../
 export default defineCommand({
   describe: 'List keys with source, storage and shadowing; never values',
   input: z.object({
-    schema: z.string().optional().describe('Env module to read declared keys from (default: src/env.ts)'),
+    schema: z.string().optional().describe('Env module to read declared keys from (default: src/env.ts, else env.ts, else every <layer>/src/env.ts)'),
     env: envTargetInput.env,
     cwd: envTargetInput.cwd,
   }),
