@@ -69,9 +69,7 @@ export function initSentryServer(options: InitSentryServerOptions): void {
     return;
   }
 
-  registerSentryCapture((error, hint) => {
-    Sentry.captureException(error, hint as Parameters<typeof Sentry.captureException>[1]);
-  });
+  registerSentryCapture((error, hint) => Sentry.captureException(error, hint));
 }
 
 // Sentry@10 introduced middleware-based instrumentation for TanStack Start.

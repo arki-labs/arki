@@ -30,7 +30,9 @@ describe('withServerErrorOverlay()', () => {
 
   it('answers a thrown error with a 500 and reports it', async () => {
     const reported: unknown[] = [];
-    registerSentryCapture(error => reported.push(error));
+    registerSentryCapture(error => {
+      reported.push(error);
+    });
     const boom = new Error('boom');
     const wrapped = withServerErrorOverlay(() => {
       throw boom;

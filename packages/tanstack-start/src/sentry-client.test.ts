@@ -45,7 +45,8 @@ describe('initSentryClient', () => {
   // Runs first: once the SDK is on, it stays on for the rest of this file.
   it('without a DSN, sends nothing and never loads the SDK', async () => {
     initSentryClient({ dsn: '  ' });
-    captureException(new Error('no-dsn-error'));
+    // No DSN means no event, so there is no id to show.
+    expect(captureException(new Error('no-dsn-error'))).toBeUndefined();
     await new Promise((resolve) => setTimeout(resolve, 300));
     expect(envelopes).toHaveLength(0);
   });
@@ -54,14 +55,20 @@ describe('initSentryClient', () => {
     initSentryClient({ dsn, environment: 'test', tracesSampleRate: 0 });
 
     // Both happen in the same task as init, before the SDK can have loaded.
-    captureException(new Error('early-bridge-error'), { tags: { area: 'test' } });
+    // The id comes back before the SDK has loaded; the event Sentry sends later carries it.
+    const earlyId = captureException(new Error('early-bridge-error'), { tags: { area: 'test' } });
+    expect(earlyId).toMatch(/^[0-9a-f]{32}$/);
     globalThis.dispatchEvent(new ErrorEvent('error', { error: new Error('early-uncaught-error'), message: 'early-uncaught-error' }));
     expect(envelopes).toHaveLength(0);
 
     await until(() => sent('early-bridge-error') && sent('early-uncaught-error'));
+    expect(sent(`"event_id":"${String(earlyId)}"`)).toBe(true);
 
     // After it loads, the bridge goes straight to Sentry.
-    captureException(new Error('late-bridge-error'));
+    // A page shows this id as its reference, so it must be the id of the event Sentry received.
+    const lateId = captureException(new Error('late-bridge-error'));
+    expect(lateId).toMatch(/^[0-9a-f]{32}$/);
     await until(() => sent('late-bridge-error'));
+    expect(sent(`"event_id":"${String(lateId)}"`)).toBe(true);
   });
 });

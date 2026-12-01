@@ -18,7 +18,6 @@
  * with Sentry activating only when a valid DSN is actually set.
  */
 import type { Integration } from '@sentry/core';
-import type * as SentryReact from '@sentry/react';
 
 import type { CaptureHint } from './sentry-bridge.js';
 import { registerSentryCapture } from './sentry-bridge.js';
@@ -83,13 +82,20 @@ export function initSentryClient(options: InitSentryClientOptions): void {
   if (!normalizedDsn) return;
 
   // Until the SDK is ready, keep what fails: errors sent through the bridge, and uncaught ones.
-  const early: { error: unknown; hint?: CaptureHint }[] = [];
-  const keep = (error: unknown, hint?: CaptureHint): void => {
+  // Each kept error gets its event id now, so the caller can show it before the SDK has loaded.
+  const early: { error: unknown; hint?: CaptureHint; eventId: string }[] = [];
+  const keep = (error: unknown, hint?: CaptureHint): string => {
     if (early.length === EARLY_ERROR_LIMIT) early.shift();
-    early.push({ error, hint });
+    const eventId = newEventId();
+    early.push({ error, hint, eventId });
+    return eventId;
   };
-  const keepUncaught = (event: ErrorEvent): void => keep(event.error ?? event.message);
-  const keepRejection = (event: PromiseRejectionEvent): void => keep(event.reason);
+  const keepUncaught = (event: ErrorEvent): void => {
+    keep(event.error ?? event.message);
+  };
+  const keepRejection = (event: PromiseRejectionEvent): void => {
+    keep(event.reason);
+  };
   registerSentryCapture(keep);
   globalThis.addEventListener('error', keepUncaught);
   globalThis.addEventListener('unhandledrejection', keepRejection);
@@ -102,7 +108,7 @@ export function initSentryClient(options: InitSentryClientOptions): void {
     stopKeeping();
     early.length = 0;
     registerSentryCapture(() => {
-      // From now on a capture goes nowhere, as with no DSN.
+      // From now on a capture goes nowhere, as with no DSN, so there is no event id.
     });
     // eslint-disable-next-line no-console
     console.warn(`[arki/tanstack-start] Sentry disabled — ${reason}:`, error);
@@ -128,15 +134,21 @@ export function initSentryClient(options: InitSentryClientOptions): void {
           stayOff('init failed', error);
           return;
         }
-        const send = (error: unknown, hint?: CaptureHint): void => {
-          Sentry.captureException(error, hint as Parameters<typeof SentryReact.captureException>[1]);
-        };
+        // Sentry returns the event id; a kept error is sent under the id it was given when kept.
+        const send = (error: unknown, hint?: CaptureHint, eventId?: string): string =>
+          Sentry.captureException(error, { event_id: eventId, captureContext: hint });
         registerSentryCapture(send);
-        for (const kept of early.splice(0)) send(kept.error, kept.hint);
+        for (const kept of early.splice(0)) send(kept.error, kept.hint, kept.eventId);
       },
       (error: unknown) => stayOff('the SDK failed to load', error),
     );
   });
+}
+
+/** A Sentry event id: 32 lowercase hex characters, the shape Sentry's own `uuid4()` makes. */
+function newEventId(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
 /** Runs `run` after the page's `load` event, at the browser's next idle moment (at most 3 s later). */

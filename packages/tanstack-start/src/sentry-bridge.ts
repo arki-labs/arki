@@ -12,12 +12,17 @@
  */
 
 export type CaptureHint = {
-  contexts?: Record<string, unknown>;
+  /** Named context objects, as Sentry shows them on the event (`{ react: { componentStack } }`). */
+  contexts?: Record<string, Record<string, unknown>>;
   tags?: Record<string, string | number | boolean>;
   extra?: Record<string, unknown>;
 };
 
-export type CaptureHandler = (error: unknown, hint?: CaptureHint) => void;
+/**
+ * Sends one error. Returns the id of the Sentry event it becomes, or
+ * `undefined` when nothing will be sent (Sentry is off).
+ */
+export type CaptureHandler = (error: unknown, hint?: CaptureHint) => string | undefined;
 
 const REGISTRY_KEY = Symbol.for('@arki/tanstack-start.captureHandler');
 
@@ -42,15 +47,21 @@ export function registerSentryCapture(handler: CaptureHandler): void {
 }
 
 /**
- * Forward an exception to the registered handler. No-op when Sentry has
- * not been initialized.
+ * Forward an exception to the registered handler and return the Sentry
+ * event id, so a page can show it as a reference. Returns `undefined` when
+ * Sentry has not been initialized, is off, or the handler throws.
+ *
+ * @example
+ * const eventId = captureException(error);
+ * if (eventId) showReference(eventId.slice(0, 6));
  */
-export function captureException(error: unknown, hint?: CaptureHint): void {
+export function captureException(error: unknown, hint?: CaptureHint): ReturnType<CaptureHandler> {
   const { handler } = getRegistry();
-  if (!handler) return;
+  if (!handler) return undefined;
   try {
-    handler(error, hint);
+    return handler(error, hint);
   } catch {
     // Handler must never throw out of this codepath.
+    return undefined;
   }
 }
