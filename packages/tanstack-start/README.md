@@ -67,7 +67,7 @@ The devtools render nothing in production. `useKeysetQuery` and `useOptimisticMu
 | `@arki/tanstack-start/router`               | `createRouter`.                                                                    |
 | `@arki/tanstack-start/server`               | `startServer`, `withForwardedProto`, `devTrace`.                                   |
 | `@arki/tanstack-start/dot`                  | `tanstackStart()`: the entrypoint plugin for a Dot app, with its mounts.           |
-| `@arki/tanstack-start/orpc/client`          | `createOrpcUtils`, `createORPCReact`, `getORPCUrl`, `createORPCClient`, `RPCLink`. |
+| `@arki/tanstack-start/orpc/client`          | `createOrpcUtils`, `createORPCReact`, `getORPCUrl`, `createORPCClient`, `RPCLink`, `isomorphicRpcLink`. |
 | `@arki/tanstack-start/orpc/query`           | `useKeysetQuery`, `keysetOptions`, `keysetKey`, `useOptimisticMutation`.           |
 | `@arki/tanstack-start/orpc/server`          | The oRPC server setup for TanStack Start.                                          |
 | `@arki/tanstack-start/vite`                 | `zodCompiled`, `oneChunkPerRoute`, `fleetVite`.                                    |
@@ -106,6 +106,16 @@ orpc.posts.create['~op'].name; // 'posts.create'
 Contract children remain own enumerable properties, including `__proto__` and `constructor`. Group prototypes and query key methods retain their normal behavior.
 
 Or, with no custom link, in one call: `const { client, orpc } = createORPCReact(rpcContract, { url })`.
+
+**One client for loaders on both sides: `isomorphicRpcLink`.** During a server render it calls the request's in-process client (already bound to the visitor's cookie), so a loader makes no HTTP round trip to the app's own `/api` mount. In the browser it uses the `browser` link. `requestRpc` returns the in-process client on the server and `null` in the browser; it may also return a promise of the client, for an app that builds it per request. Build it with `createIsomorphicFn`, so the server branch never reaches the browser bundle:
+
+```ts skip="fragment: needs the app own contract and start context"
+const requestRpc = createIsomorphicFn()
+  .server(() => getGlobalStartContext()?.rpc ?? null)
+  .client(() => null);
+const link = isomorphicRpcLink({ requestRpc, browser: new RPCLink({ url: '/api/orpc' }) });
+export const rpcClient: ContractRouterClient<typeof rpcContract> = createORPCClient(link);
+```
 
 - **Same keys as oRPC.** Every key comes from oRPC's own `queryKey` / `infiniteKey` / `mutationKey` /
   `key`, so these utils and `createTanstackQueryUtils(client)` share one cache.
