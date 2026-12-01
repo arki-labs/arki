@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>register pwa fixture</title>
+  </head>
+  <body>
+    <script type="module">
+      import { configure, consoleSink } from '@arki/log';
+
+      import { registerPwa } from '/src/pwa/client.ts';
+
+      // Configure logging the way an app entry does, so warnings reach the browser console.
+      configure({
+        channels: { console: consoleSink() },
+        default: { level: 'info', channels: ['console'] },
+      });
+
+      // The test page reads this list back to see whether any promise rejection went unhandled.
+      const rejections = [];
+      window.addEventListener('unhandledrejection', event => {
+        rejections.push(String(event.reason));
+        document.documentElement.dataset.rejections = JSON.stringify(rejections);
+      });
+      document.documentElement.dataset.rejections = '[]';
+
+      registerPwa();
+    </script>
+  </body>
+</html>

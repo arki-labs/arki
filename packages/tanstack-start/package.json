@@ -204,8 +204,10 @@
     "@types/node": "catalog:node",
     "@types/react": "catalog:react",
     "@types/react-dom": "catalog:react",
+    "@vitest/browser-playwright": "catalog:testing",
     "jsdom": "catalog:text-processing",
     "nitro": "catalog:tanstack/start",
+    "playwright": "catalog:testing",
     "react": "catalog:react",
     "react-dom": "catalog:react",
     "vitest": "catalog:"
