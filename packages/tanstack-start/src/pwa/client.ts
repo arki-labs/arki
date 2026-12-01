@@ -80,6 +80,9 @@ export function registerStaleChunkReload(): void {
   staleChunkReloadRegistered = true;
 
   window.addEventListener('vite:preloadError', () => {
+    // Offline, a chunk fails because there is no network, not because a deploy replaced it. A reload
+    // would swap the working page for the browser's offline error page; keep the page instead.
+    if (!navigator.onLine) return;
     const key = 'arki:preload-reload-at';
     const now = Date.now();
     let last = 0;
