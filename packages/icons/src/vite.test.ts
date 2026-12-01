@@ -5,9 +5,11 @@
  * still point at the right line. The build test checks the real effect: a
  * server bundle that imports one icon's module and not the whole index.
  */
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { build } from 'vite';
+import { build, createServer } from 'vite';
 import { describe, expect, it } from 'vitest';
 
 import { phosphorIconNames, phosphorPerIcon, rewriteIconImports } from './vite';
@@ -91,5 +93,45 @@ describe('phosphorPerIcon in `vite build`', () => {
     expect(code).toMatch(/@phosphor-icons\/react\/dist\/csr\/Heart/);
     expect(code).toMatch(/@phosphor-icons\/react\/dist\/lib\/context/);
     expect(code).not.toMatch(/from\s*["']@phosphor-icons\/react["']/);
+  });
+});
+
+/**
+ * The dev server must know every per-icon module before the first request. A
+ * module it meets later is a late discovery: Vite rebuilds its dependency
+ * cache under a new version tag, and a tab that is already open loads a second
+ * React next to the first. Hooks then fail with "Cannot read properties of null
+ * (reading 'useMemoCache')". Avocabo hit this on 2026-11-30.
+ */
+describe('phosphorPerIcon in `vite dev`', () => {
+  it('serving a module with an icon discovers no new dependency', async () => {
+    const cacheDir = await mkdtemp(path.join(tmpdir(), 'arki-icons-vite-'));
+    const server = await createServer({
+      root: fixtures,
+      configFile: false,
+      logLevel: 'silent',
+      cacheDir,
+      plugins: [phosphorPerIcon()],
+      optimizeDeps: { entries: ['icon-entry.ts'] },
+      server: { middlewareMode: true, ws: false },
+    });
+    try {
+      const optimizer = server.environments.client.depsOptimizer;
+      if (optimizer === undefined) throw new Error('the client environment has no dependency optimizer');
+      await optimizer.init();
+      await optimizer.scanProcessing;
+      // Known at startup: what the scan found and what `optimizeDeps.include` lists, bundled or still queued.
+      const knownDeps = (): string[] => [
+        ...Object.keys(optimizer.metadata.optimized),
+        ...Object.keys(optimizer.metadata.discovered),
+      ];
+      const atStartup = new Set(knownDeps());
+      await server.environments.client.transformRequest('/icon-entry.ts');
+      expect(knownDeps().filter(dep => !atStartup.has(dep))).toEqual([]);
+      expect(atStartup).toContain('@phosphor-icons/react/dist/csr/Heart');
+    } finally {
+      await server.close();
+      await rm(cacheDir, { recursive: true, force: true });
+    }
   });
 });
