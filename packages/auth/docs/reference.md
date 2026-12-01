@@ -28,18 +28,19 @@ Link lifetimes are fixed: magic link 5 minutes, password reset 15 minutes, email
 
 ## The bindings
 
-| Binding        | Meaning                                                                                                                                                                                                                      |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `db`           | A Drizzle Postgres database (node-postgres or PGlite). The Dot unit takes it from the graph.                                                                                                                                 |
-| `tables`       | The tables from `createAuthTables` (and `createWorkspaceTables` with `workspaces`). Every `id` column needs a default (an id factory's `primaryColumn()`); a table without one fails at boot with E001.                      |
-| `runtime()`    | Read once at boot: `url`, `productionUrl`, `secret`, `production`, `trustedOrigins`, `providers`, `clientIp`.                                                                                                                |
-| `mail`         | A mailer from `@arki/mail`. Required when `password` or `magicLink` is on. The Dot unit takes it from the graph.                                                                                                             |
-| `templates`    | Replace the default `magicLink`, `verifyEmail` or `resetPassword` mail.                                                                                                                                                      |
-| `mailBrand(e)` | Picks `appName` and `from` for each auth mail from `e.request`. Default: the app's name and the mailer's sender. See [Several brands on one backend](#several-brands-on-one-backend).                                        |
-| `rateLimit`    | Required in production. `{ store: kv }`: one budget shared by every replica. `{ store: 'memory' }`: the engine's own limiter, one budget per process, with a warning at boot. `false` turns it off, outside production only. |
-| `roles(user)`  | The principal's roles. A throwing resolver fails the request.                                                                                                                                                                |
-| `on`           | Event observers and the session hooks (below).                                                                                                                                                                               |
-| `plugins`      | Engine plugins, such as `tanstackStart()`. The escape hatch.                                                                                                                                                                 |
+| Binding             | Meaning                                                                                                                                                                                                                      |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `db`                | A Drizzle Postgres database (node-postgres or PGlite). The Dot unit takes it from the graph.                                                                                                                                 |
+| `tables`            | The tables from `createAuthTables` (and `createWorkspaceTables` with `workspaces`). Every `id` column needs a default (an id factory's `primaryColumn()`); a table without one fails at boot with E001.                      |
+| `runtime()`         | Read once at boot: `url`, `productionUrl`, `secret`, `production`, `trustedOrigins`, `providers`, `clientIp`.                                                                                                                |
+| `mail`              | A mailer from `@arki/mail`. Required when `password` or `magicLink` is on. The Dot unit takes it from the graph.                                                                                                             |
+| `templates`         | Replace the default `magicLink`, `verifyEmail` or `resetPassword` mail.                                                                                                                                                      |
+| `mailBrand(e)`      | Picks `appName` and `from` for each auth mail from `e.request`. Default: the app's name and the mailer's sender. See [Several brands on one backend](#several-brands-on-one-backend).                                        |
+| `rateLimit`         | Required in production. `{ store: kv }`: one budget shared by every replica. `{ store: 'memory' }`: the engine's own limiter, one budget per process, with a warning at boot. `false` turns it off, outside production only. |
+| `roles(user)`       | The principal's roles. A throwing resolver fails the request.                                                                                                                                                                |
+| `on`                | Event observers and the session hooks (below).                                                                                                                                                                               |
+| `sendInvitation(i)` | Tells the invited person about a workspace invitation. See [Workspaces](#workspaces).                                                                                                                                        |
+| `plugins`           | Engine plugins, such as `tanstackStart()`. The escape hatch.                                                                                                                                                                 |
 
 `runtime().clientIp.header` names the one header your ingress sets to the client address, such as `cf-connecting-ip`. The rate limiter reads only that header, so a spoofed `x-forwarded-for` cannot pick a new bucket.
 
@@ -342,11 +343,13 @@ if (await verifyPassword({ hash, password: 'wrong' })) throw new Error('should n
 
 ## Workspaces
 
-`workspaces: { teams: true }` turns on organizations and teams. The tables come from `createWorkspaceTables` in `@arki/auth/pg/workspaces`. `principal.workspace` holds the selected organization and team. It is a selection, not proof of membership: re-check membership before you trust it. The client from `createAuthClient` adds the organization API itself; do not pass `organizationClient()`.
+`workspaces: { teams: true }` turns on organizations and teams. A new workspace starts with no teams: the engine's default team is off, and the last team can be deleted. The tables come from `createWorkspaceTables` in `@arki/auth/pg/workspaces`. `principal.workspace` holds the selected organization and team. It is a selection, not proof of membership: re-check membership before you trust it. The client from `createAuthClient` adds the organization API itself; do not pass `organizationClient()`.
 
 The engine deletes a workspace in several steps, outside one transaction. A row of the app that still points into the workspace (a `restrict` foreign key) fails the last step and leaves the workspace with no members. So erase what the app keeps in a workspace in `on.beforeWorkspaceDelete`, and in a team in `on.beforeTeamDelete`, in one transaction of your own. A throw there stops the delete before anything is deleted.
 
 The scoping kernel in `@arki/auth/pg/workspaces` builds read filters (`workspaceReadFilter`), the same rule from a row to the people who can see it (`workspaceReadersOf`, for jobs with no session that work per person), checks writes (`resolveWriteScope`) and moves rows between scopes (`reassignScope`, which checks the row's current scope first). A refused write returns `AccessDenied` (403) and a move of a row the actor cannot see returns `ResourceMissing` (404); neither throws, and the reason goes to the DEBUG log (`DEBUG=arki:auth`). `WorkspaceScopeError` is kept for bugs in the caller: an illegal scope shape, an unregistered table, a team scope on a resource without a team column. Register each scoped table once with `registerWorkspaceResource`.
+
+`sendInvitation(invitation)` tells the invited person. It gets the invitation's `id` (the accept and decline endpoints take it, so your link carries it), the invited `email`, the `role`, the `organization` (`id`, `name`), the `inviter` (`name`, `email`), `expiresAt` and the invite `request`. It runs on every invite and every re-send (`resend: true`). The engine logs a throw and still answers 200 with the invitation made, so log your own send failures; a re-send tries again. Without it, invitations are made and nobody is told.
 
 ## Testing
 

@@ -9,8 +9,8 @@ import { getTableColumns } from 'drizzle-orm';
 import { z } from '@arki/contracts';
 import { dialectOf } from '@arki/db/dialect';
 import { isFailure } from '@arki/failure';
-
 import { is, recordSchema } from '@arki/schema';
+
 import type { AuthDefinition, AuthMethod, IdTokenMethodsOf, ResolvedDefinition, SocialMethod } from '../definition.js';
 import type { AuthErrorCode } from '../errors.js';
 import type { AuthCapabilities } from '../react/capabilities.js';
@@ -51,7 +51,7 @@ import {
   signInMethodOf,
 } from './events.js';
 import { additionalFieldsFromColumns } from './fields.js';
-import { authMail } from './mail.js';
+import { authMail, LINK_MINUTES } from './mail.js';
 import { assertAuthSecret } from './secret.js';
 import {
   CLIENT_KEY_HEADER,
@@ -95,11 +95,30 @@ export type Auth<D extends AuthDefinition, T extends AuthTables> = {
    * `ARKI_AUTH_E429` over the limit, `ARKI_AUTH_E503` when the store fails.
    */
   readonly signInWithIdToken: (input: IdTokenSignIn<D>) => Promise<IdTokenSession<PrincipalFor<D, T>> | null>;
+  /**
+   * A one-time magic link that signs in as the user with `email`, handed back instead of mailed.
+   * For operator tools (impersonation, support), never for the user's own sign-in: whoever opens
+   * the link is signed in as that user, so give it only to the approved operator. It lasts as long
+   * as a mailed magic link and works once. `null` when no user has that address (none is created).
+   * Needs the `magicLink` method (`ARKI_AUTH_E001` otherwise).
+   */
+  readonly signInLink: (input: SignInLinkInput) => Promise<SignInLink | null>;
   /** The engine itself: for the E2E handler, tests and the escape hatch. Not for app code. */
   readonly engine: AuthEngine;
   /** Test-only helpers. Every call throws `ARKI_AUTH_E005` in production. */
   readonly testing: AuthTestingApi<UserRow<D, T>>;
 };
+
+export type SignInLinkInput = {
+  readonly email: string;
+  /** Where the link lands once signed in: a path on the app, or a trusted origin. Default `/`. */
+  readonly callbackURL?: string;
+};
+
+export type SignInLink = { readonly url: string; readonly expiresAt: Date };
+
+/** The `metadata` `signInLink` sends with its mint, so the send step knows to hand the link back. */
+const mintRequestSchema = z.object({ arkiSignInLink: z.string().min(1) });
 
 const invalid = (message: string): never => {
   throw new AuthError(AUTH_ERROR_CODES.invalidConfig, `[@arki/auth] ${message}`);
@@ -118,10 +137,8 @@ const nonEmptyText = (value: unknown): value is string => typeof value === 'stri
 
 /** Reads one provider's credentials from the runtime values; anything missing is `ARKI_AUTH_E001`. */
 function credentialsOf<K extends SocialMethod>(providers: unknown, method: K) {
-  const entry: unknown =
-    is(providers, recordSchema) ? Reflect.get(providers, method) : undefined;
-  const field = (key: string): unknown =>
-    is(entry, recordSchema) ? Reflect.get(entry, key) : undefined;
+  const entry: unknown = is(providers, recordSchema) ? Reflect.get(providers, method) : undefined;
+  const field = (key: string): unknown => (is(entry, recordSchema) ? Reflect.get(entry, key) : undefined);
   const clientId = field('clientId');
   const clientSecret = field('clientSecret');
   if (!nonEmptyText(clientId) || !nonEmptyText(clientSecret)) {
@@ -452,6 +469,9 @@ export function buildAuth<D extends AuthDefinition, T extends AuthTables>(
     ...(sealTokens === undefined ? [] : SEALED_TOKEN_PATHS),
   ]);
 
+  /** Links `signInLink` is waiting for, by its mint id: empty until the engine hands the url over. */
+  const mintedLinks = new Map<string, string>();
+
   const engine = betterAuth(
     engineOptions({
       definition: resolved,
@@ -486,8 +506,6 @@ export function buildAuth<D extends AuthDefinition, T extends AuthTables>(
       methodOfSource,
       plugins: bindings.plugins ?? [],
       callbacks: {
-        beforeWorkspaceDelete: bindings.on?.beforeWorkspaceDelete,
-        beforeTeamDelete: bindings.on?.beforeTeamDelete,
         beforeUserCreate:
           bindings.on?.beforeUserCreate === undefined
             ? undefined
@@ -530,6 +548,17 @@ export function buildAuth<D extends AuthDefinition, T extends AuthTables>(
                 }
                 return Object.fromEntries(entries);
               },
+        linkMinted: (metadata, url) => {
+          if (!is(metadata, mintRequestSchema)) return false;
+          const mintId = metadata.arkiSignInLink;
+          // An id nobody is waiting for (a caller who made one up) is an ordinary mailed link.
+          if (!mintedLinks.has(mintId)) return false;
+          mintedLinks.set(mintId, url);
+          return true;
+        },
+        invitationCreated: bindings.sendInvitation,
+        beforeWorkspaceDelete: bindings.on?.beforeWorkspaceDelete,
+        beforeTeamDelete: bindings.on?.beforeTeamDelete,
         sessionCreated: async session => {
           if (onSessionCreated === undefined) return;
           await runObserver('sessionCreated', () => {
@@ -675,7 +704,10 @@ export function buildAuth<D extends AuthDefinition, T extends AuthTables>(
     const response = await engine.handler(
       new Request(new URL(`${AUTH_BASE_PATH}/sign-in/social`, runtime.url), {
         method: 'POST',
-        headers: engineHeadersOf(headers, { header: clientIpHeader, ...(clientAddress !== undefined && { address: clientAddress }) }),
+        headers: engineHeadersOf(headers, {
+          header: clientIpHeader,
+          ...(clientAddress !== undefined && { address: clientAddress }),
+        }),
         body: JSON.stringify({ provider, idToken: { token: idToken, ...(nonce !== undefined && { nonce }) } }),
       }),
     );
@@ -710,6 +742,40 @@ export function buildAuth<D extends AuthDefinition, T extends AuthTables>(
     if (!isFailure(requestId)) await emit.signIn({ principal: signedIn, method: provider, requestId });
     log.debug('Signed in with a {provider} id token', { provider: name });
     return { token, principal: signedIn };
+  }
+
+  async function signInLink(input: SignInLinkInput): Promise<SignInLink | null> {
+    if (!resolved.methods.includes('magicLink')) invalid('`signInLink` needs the `magicLink` method.');
+    const email = input.email.trim().toLowerCase();
+    const context = await engineContext();
+    if ((await context.internalAdapter.findUserByEmail(email)) === null) {
+      log.debug('No sign-in link: no user has that address');
+      return null;
+    }
+    // The engine's own magic-link endpoint mints the token (hashed at rest, single use, expiring),
+    // so this link is exactly a mailed one; only its delivery differs.
+    const mintId = crypto.randomUUID();
+    mintedLinks.set(mintId, '');
+    try {
+      const response = await engine.handler(
+        new Request(new URL('/api/auth/sign-in/magic-link', runtime.url), {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', origin: new URL(runtime.url).origin },
+          body: JSON.stringify({ email, callbackURL: input.callbackURL ?? '/', metadata: { arkiSignInLink: mintId } }),
+        }),
+      );
+      const url = mintedLinks.get(mintId);
+      if (!response.ok || url === undefined || url === '') {
+        throw new AuthError(
+          AUTH_ERROR_CODES.invalidConfig,
+          `[@arki/auth] The engine minted no sign-in link (HTTP ${response.status}).`,
+        );
+      }
+      log.debug('Minted a sign-in link for an operator');
+      return { url, expiresAt: new Date(Date.now() + LINK_MINUTES.magicLink * 60_000) };
+    } finally {
+      mintedLinks.delete(mintId);
+    }
   }
 
   const testing: AuthTestingApi<U> = {
@@ -775,6 +841,7 @@ export function buildAuth<D extends AuthDefinition, T extends AuthTables>(
     sessions,
     supportsIdToken,
     signInWithIdToken: input => observeAuth('auth.sign_in_with_id_token', () => signInWithIdToken(input)),
+    signInLink: input => observeAuth('auth.sign_in_link', () => signInLink(input)),
     engine,
     testing,
   };

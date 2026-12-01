@@ -15,7 +15,7 @@ import type { AuthMethod, ResolvedDefinition } from '../definition.js';
 import type { AdditionalFields } from './fields.js';
 import type { AuthMail, AuthMailKind } from './mail.js';
 import type { RateLimitStorage } from './security/kv-storage.js';
-import type { AuthDb, AuthEvents, AuthTable, AuthTables } from './types.js';
+import type { AuthDb, AuthEvents, AuthTable, AuthTables, WorkspaceInvitation } from './types.js';
 import { PASSWORD_MIN_LENGTH } from '../constants.js';
 import { AUTH_ERROR_CODES, AuthError, isAuthError } from '../errors.js';
 import { sealToken } from '../seal.js';
@@ -48,6 +48,13 @@ export type EngineCallbacks = {
   readonly sessionCreating:
     ((session: object, request: Request | undefined) => Promise<Readonly<Record<string, unknown>>>) | undefined;
   readonly sessionCreated: (session: object) => Promise<void>;
+  /**
+   * Takes a magic link `signInLink` asked for, by the `metadata` it sent. `true` when the link was
+   * taken: it is handed back to the caller and never mailed.
+   */
+  readonly linkMinted: (metadata: unknown, url: string) => boolean;
+  /** Tells the invited person (`sendInvitation`). Absent: invitations are made and nobody is told. */
+  readonly invitationCreated: ((invitation: WorkspaceInvitation) => Promise<void>) | undefined;
   /** The app's `beforeWorkspaceDelete` and `beforeTeamDelete`. A throw stops the delete. */
   readonly beforeWorkspaceDelete?: AuthEvents<unknown, unknown>['beforeWorkspaceDelete'];
   readonly beforeTeamDelete?: AuthEvents<unknown, unknown>['beforeTeamDelete'];
@@ -115,7 +122,7 @@ export function engineOptions(input: EngineInput): BetterAuthOptions {
   const { definition, runtime, callbacks } = input;
   const { sealPublicKey } = runtime;
   const { methods, verifyEmail, sessions, workspaces, account } = definition;
-  const { beforeUserCreate, sessionCreating, beforeWorkspaceDelete, beforeTeamDelete } = callbacks;
+  const { beforeUserCreate, sessionCreating, invitationCreated, beforeWorkspaceDelete, beforeTeamDelete } = callbacks;
   const password = methods.includes('password');
   const verifiesSignUp = password && verifyEmail !== 'none';
 
@@ -136,7 +143,10 @@ export function engineOptions(input: EngineInput): BetterAuthOptions {
             storeToken: 'hashed',
             expiresIn: LINK_MINUTES.magicLink * 60,
             disableSignUp: !definition.magicLink.signUp,
-            sendMagicLink: ({ email, url }, ctx) => sendLink('magicLink', email, url, ctx?.request),
+            sendMagicLink: async ({ email, url, metadata }, ctx) => {
+              if (input.callbacks.linkMinted(metadata, url)) return;
+              await sendLink('magicLink', email, url, ctx?.request);
+            },
           }),
         ]
       : []),
@@ -150,7 +160,10 @@ export function engineOptions(input: EngineInput): BetterAuthOptions {
       ? []
       : [
           organization({
-            teams: { enabled: workspaces.teams },
+            // A new workspace starts with no teams: the engine's default team (named after the workspace,
+            // with its creator on it) is a team nobody asked for. So it may also go back to none: the
+            // engine otherwise refuses to delete a workspace's last team.
+            teams: { enabled: workspaces.teams, defaultTeam: { enabled: false }, allowRemovingAllTeams: true },
             // The app erases what it keeps in a workspace or team first; a throw stops the engine's delete.
             organizationHooks: {
               ...(beforeWorkspaceDelete !== undefined && {
@@ -164,6 +177,18 @@ export function engineOptions(input: EngineInput): BetterAuthOptions {
                 },
               }),
             },
+            ...(invitationCreated !== undefined && {
+              sendInvitationEmail: (data, request) =>
+                invitationCreated({
+                  id: data.id,
+                  email: data.email,
+                  role: data.role,
+                  organization: { id: data.organization.id, name: data.organization.name },
+                  inviter: { name: data.inviter.user.name, email: data.inviter.user.email },
+                  expiresAt: data.invitation.expiresAt,
+                  ...(request !== undefined && { request }),
+                }),
+            }),
           }),
         ]),
     ...(sessions.bearer ? [bearer()] : []),

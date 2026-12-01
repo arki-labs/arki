@@ -7,7 +7,7 @@ import type { Auth } from './pg/build.js';
 import type { AuthBindings, AuthTables, SessionValues } from './pg/types.js';
 import { buildAuth } from './pg/build.js';
 
-export type { Auth } from './pg/build.js';
+export type { Auth, SignInLink, SignInLinkInput } from './pg/build.js';
 export type { AuthEngine } from './pg/engine.js';
 export type {
   AuthBindingEvents,
@@ -41,6 +41,7 @@ export type {
   SignInFailure,
   TestSignInOptions,
   TestUserInput,
+  WorkspaceInvitation,
 } from './pg/types.js';
 export { assertAuthSecret } from './pg/secret.js';
 export { additionalFieldsFromColumns } from './pg/fields.js';
