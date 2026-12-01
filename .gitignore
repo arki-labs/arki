@@ -39,3 +39,6 @@ coverage/
 
 # Demo apps are their own repos, cloned here for the release demo checks.
 /demos/
+
+# Vitest browser-mode attachments (failure screenshots)
+.vitest/
