@@ -11,14 +11,14 @@
  */
 import { useEffect, useState } from 'react';
 import type { ErrorComponentProps } from '@tanstack/react-router';
+import { useMatches } from '@tanstack/react-router';
 
 import { ArrowClockwiseIcon, BugIcon, CopyIcon, HouseSimpleIcon, WarningIcon } from '@arki/icons/phosphor';
-import { serializeError } from '@arki/log';
 import { Button } from '@arki/ui/button';
 import { cn } from '@arki/ui/utils';
 
 import type { DevTraceRequest } from './dev-report.js';
-import { formatAgentReport } from './dev-report.js';
+import { formatAgentReport, thrownFields } from './dev-report.js';
 import { failedSince, fetchServerTraces } from './dev-trace-client.js';
 import { captureException } from './sentry-bridge.js';
 
@@ -159,14 +159,25 @@ export function DevDiagnostics({
   const normalized = normalizeError(error);
   const traces = useServerTraces();
   const [copied, setCopied] = useState(false);
+  // A route whose `beforeLoad` or `loader` threw holds the error on its match; with none, a component threw while rendering.
+  const failedRoutes = useMatches({
+    select: matches => matches.filter(match => match.status === 'error').map(match => match.routeId),
+  });
 
   async function copyReport() {
+    const thrownBy =
+      failedRoutes.length > 0
+        ? `beforeLoad or loader of ${failedRoutes.join(', ')}`
+        : 'a component while rendering (no route match failed)';
     const report = formatAgentReport({
       where: 'browser render (TanStack Router error boundary)',
       request: { method: 'GET', url: window.location.href },
-      error: serializeError(error instanceof Error ? error : new Error(normalized.message)),
+      error: thrownFields(error),
       traces: traces.kind === 'ready' ? traces.failed : [],
-      ...(componentStack ? { extra: { 'React component stack': componentStack } } : {}),
+      extra: {
+        'Thrown by': thrownBy,
+        ...(componentStack ? { 'React component stack': componentStack } : {}),
+      },
     });
     await navigator.clipboard.writeText(report);
     setCopied(true);

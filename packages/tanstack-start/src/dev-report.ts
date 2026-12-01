@@ -8,6 +8,7 @@
  * parses the answer with, locked to them by a two-way type test.
  */
 import type { Fields } from '@arki/log';
+import { serializeError } from '@arki/log';
 import { z } from 'zod';
 
 import { is } from '@arki/schema';
@@ -60,6 +61,28 @@ export type DevErrorReport = {
   /** More named text blocks, such as the React component stack. */
   readonly extra?: Readonly<Record<string, string>>;
 };
+
+/**
+ * A report's `error` for whatever a page threw. A value that is not an Error (`throw true`) has no
+ * stack, so the report names its type and value; wrapping it in a new Error would report the
+ * reporter's own stack as the page's.
+ */
+export function thrownFields(thrown: unknown): Fields {
+  if (thrown instanceof Error) return serializeError(thrown);
+  const type = thrown === null ? 'null' : typeof thrown;
+  return { name: 'NonErrorThrown', message: `The page threw a non-Error value (${type}): ${describeValue(thrown)}` };
+}
+
+function describeValue(value: unknown): string {
+  // JSON has no text for these (`JSON.stringify` answers undefined, whatever its type says).
+  if (value === undefined || typeof value === 'function' || typeof value === 'symbol') return String(value);
+  try {
+    return JSON.stringify(value);
+  } catch {
+    // A BigInt, or a cyclic object.
+    return typeof value === 'bigint' ? `${value.toString()}n` : `[${typeof value} that JSON cannot hold]`;
+  }
+}
 
 /** One link of an error's cause chain, as a one-line summary. */
 export type CauseLink = { readonly name: string; readonly message: string; readonly code?: string };
