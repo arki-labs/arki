@@ -143,8 +143,9 @@ export function createORPCReact<const C extends AnyContractRouter, TCtx extends 
  * During a server render `requestRpc()` returns the request's in-process client (`context.rpc`, already
  * bound to the visitor's cookie), and the call goes straight to it: no HTTP round trip to the app's own
  * `/api` mount, and no cookie forwarding. In the browser it returns `null` (or `undefined`) and `browser`
- * makes the call. Build `requestRpc` in the app with `createIsomorphicFn` so the server branch never reaches the
- * browser bundle:
+ * makes the call. `requestRpc` may also return a promise of the client, for an app that builds it per
+ * request on demand (a gateway's `rpc.client(headers)`). Build `requestRpc` in the app with
+ * `createIsomorphicFn` so the server branch never reaches the browser bundle:
  *
  * @example
  * const requestRpc = createIsomorphicFn()
@@ -158,8 +159,8 @@ export function isomorphicRpcLink<TCtx extends ClientContext>(options: {
   readonly browser: ClientLink<TCtx>;
 }): ClientLink<TCtx> {
   return {
-    call(path, input, callOptions) {
-      const rpc = options.requestRpc();
+    async call(path, input, callOptions) {
+      const rpc: unknown = await options.requestRpc();
       if (rpc === undefined || rpc === null) return options.browser.call(path, input, callOptions);
       const procedure = path.reduce<unknown>((node, key) => child(node, key), rpc);
       if (!isClient(procedure)) throw new TypeError(`The request's rpc has no procedure at ${path.join('.')}`);

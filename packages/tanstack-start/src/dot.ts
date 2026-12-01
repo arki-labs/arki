@@ -321,13 +321,13 @@ export function tanstackStart<
     },
     provides: {
       tanstackStart: (needs): StartService<Awaited<RpcResult>, Awaited<SessionResult>, Declared> => ({
-        async context(request, signal) {
+        async context(request, signal, requestId = crypto.randomUUID()) {
           // The memo lives on this request's context only: never shared across requests.
           let session: Promise<Awaited<SessionResult>> | undefined;
           return {
             rpc: await options.rpc(needs, request),
             session: () => (session ??= Promise.resolve(options.session(needs, request))),
-            requestId: crypto.randomUUID(),
+            requestId,
             signal,
           };
         },

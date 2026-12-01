@@ -46,6 +46,18 @@ describe('isomorphicRpcLink', () => {
     expect(backend.get).toHaveBeenCalledOnce();
   });
 
+  // WHY: an app whose gateway builds the request's client on demand (`rpc.client(headers)` is async) hands
+  // over a promise. The call must wait for that client, never fall through to HTTP (signed out) or throw.
+  it('waits for a request rpc the app builds on demand', async () => {
+    const backend = createBackend();
+    const { client: requestRpc } = servePosts(backend);
+    const link = isomorphicRpcLink({ requestRpc: () => Promise.resolve(requestRpc), browser: servedOverHttp('over HTTP') });
+    const client: ContractRouterClient<typeof postsContract> = createORPCClient(link);
+
+    await expect(client.posts.get({ id: 'p1' })).resolves.toEqual({ id: 'p1', title: 'From server' });
+    expect(backend.get).toHaveBeenCalledOnce();
+  });
+
   it('calls over HTTP in the browser, where there is no request rpc', async () => {
     const link = isomorphicRpcLink({ requestRpc: () => null, browser: servedOverHttp('over HTTP') });
     const client: ContractRouterClient<typeof postsContract> = createORPCClient(link);

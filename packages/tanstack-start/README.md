@@ -65,14 +65,14 @@ The devtools render nothing in production. `useKeysetQuery` and `useOptimisticMu
 | `@arki/tanstack-start`                      | `createAppConfig`, `createRouter`, `AnalyticsScript`.                              |
 | `@arki/tanstack-start/config`               | `createAppConfig`: a Vite config wired with the TanStack Start and React plugins.  |
 | `@arki/tanstack-start/router`               | `createRouter`.                                                                    |
-| `@arki/tanstack-start/server`               | `startServer`, `withForwardedProto`.                                               |
+| `@arki/tanstack-start/server`               | `startServer`, `withForwardedProto`, `devTrace`.                                   |
 | `@arki/tanstack-start/dot`                  | `tanstackStart()`: the entrypoint plugin for a Dot app, with its mounts.           |
 | `@arki/tanstack-start/orpc/client`          | `createOrpcUtils`, `createORPCReact`, `getORPCUrl`, `createORPCClient`, `RPCLink`. |
 | `@arki/tanstack-start/orpc/query`           | `useKeysetQuery`, `keysetOptions`, `keysetKey`, `useOptimisticMutation`.           |
 | `@arki/tanstack-start/orpc/server`          | The oRPC server setup for TanStack Start.                                          |
 | `@arki/tanstack-start/vite`                 | `zodCompiled`, `oneChunkPerRoute`, `fleetVite`.                                    |
 | `@arki/tanstack-start/scripts`              | `AnalyticsScript`.                                                                 |
-| `@arki/tanstack-start/error`                | `RootErrorComponent`.                                                              |
+| `@arki/tanstack-start/error`                | `RootErrorComponent`, `DevDiagnostics`.                                            |
 | `@arki/tanstack-start/devtools`             | `DevTools`.                                                                        |
 | `@arki/tanstack-start/sentry/client`        | `initSentryClient`: opt-in by DSN; loads the SDK once the page is idle.            |
 | `@arki/tanstack-start/sentry/browser`       | `Sentry`: the full browser SDK, loaded with the page.                              |
@@ -260,6 +260,44 @@ export const server = startServer(app, {
 
 The header is trusted as sent. Behind a proxy that overwrites it, that is correct. Without a proxy, a client can only change the scheme of URLs built for its own response.
 
+## Dev error pages and request trace: `devTrace` from `@arki/tanstack-start/server`
+
+In development, a failing request should explain itself in the browser. `devTrace()` is a log channel that keeps recent log records grouped by request. The app adds it to `configure()` and passes the same object to `startServer` and `withServerErrorOverlay`:
+
+```ts skip="fragment: needs the app and its env"
+import { configure } from '@arki/log';
+import { asyncContext, stdout } from '@arki/log/node';
+import { devTrace, startServer } from '@arki/tanstack-start/server';
+import { withServerErrorOverlay } from '@arki/tanstack-start/server-error-overlay';
+
+const trace = env.NODE_ENV === 'production' ? undefined : devTrace();
+if (trace === undefined) {
+  configure({ context: asyncContext(), channels: { stdout: stdout() }, default: { level: 'info', channels: ['stdout'] } });
+} else {
+  configure({
+    context: asyncContext(),
+    channels: { stdout: stdout(), trace },
+    default: { level: 'info', channels: ['stdout', 'trace'] },
+  });
+}
+
+export const server = startServer(app, {
+  trace,
+  handler: withServerErrorOverlay(createStartHandler(defaultStreamHandler), { trace }),
+});
+```
+
+With `trace`:
+
+- Each request runs in a log context with its `requestId` and answers with an `x-request-id` header. The id is the one in `context.requestId`.
+- A boot failure answers a browser with an error page: the root cause first, the cause chain, the fix hint, and every log line of the request (the first request boots the app, so the Dot lifecycle lines are there). Other callers get the usual JSON envelope plus `error.debug` with the cause and the report.
+- A thrown error shows the same page through `withServerErrorOverlay`.
+- `GET /__arki/trace` lists recent requests, newest first. `GET /__arki/trace/<requestId>` returns one.
+- `RootErrorComponent` (`./error`) shows the server requests that logged an error since the page loaded. An app with its own error page renders `DevDiagnostics` from `./error` in development for the same block. The devtools (`./devtools`) get a "Server trace" tab.
+- Every page and panel has **Copy for agent**: a Markdown report with the cause chain, the fix hint, the full error and the request's log lines as JSON. When OpenTelemetry is on, the report names the trace id.
+
+`startServer` refuses `trace` when `NODE_ENV` is `production`, because the pages show causes and log lines.
+
 ## Failure behaviour
 
 - `createOrpcUtils` fails loud on a contract key the utils would shadow (`key`, `queryOptions`, or a key with `.`).
@@ -274,6 +312,8 @@ The header is trusted as sent. Behind a proxy that overwrites it, that is correc
 - Concurrent optimistic edits to one key are last-writer-wins until the refetch.
 - Optimistic rollback is local cache only. It never reverses a database write, a job or an email.
 - `withForwardedProto` copies only GET and HEAD requests.
+- `devTrace()` keeps 50 requests and 300 records per request by default (`requests`, `recordsPerRequest`). Older ones are dropped and counted.
+- The browser error component links server errors to the page by time (requests since the page started loading), not by id.
 
 ## Observability
 

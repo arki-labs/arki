@@ -9,13 +9,17 @@
  * and React component stack so the cause is visible without opening devtools.
  * The dev branch is tree-shaken in production via `import.meta.env.DEV`.
  */
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import type { ErrorComponentProps } from '@tanstack/react-router';
 
-import { ArrowClockwiseIcon, BugIcon, HouseSimpleIcon, WarningIcon } from '@arki/icons/phosphor';
+import { ArrowClockwiseIcon, BugIcon, CopyIcon, HouseSimpleIcon, WarningIcon } from '@arki/icons/phosphor';
+import { serializeError } from '@arki/log';
 import { Button } from '@arki/ui/button';
 import { cn } from '@arki/ui/utils';
 
+import type { DevTraceRequest } from './dev-report.js';
+import { formatAgentReport } from './dev-report.js';
+import { failedSince, fetchServerTraces } from './dev-trace-client.js';
 import { captureException } from './sentry-bridge.js';
 
 type RootErrorComponentProps = ErrorComponentProps<unknown> & {
@@ -73,7 +77,7 @@ export function RootErrorComponent({ error, info, reset, className }: RootErrorC
       </div>
 
       {isDev ? (
-        <DevDiagnostics error={normalized} componentStack={info?.componentStack} />
+        <DevDiagnostics error={error} componentStack={info?.componentStack} />
       ) : null}
     </div>
   );
@@ -115,13 +119,60 @@ function safeStringify(value: unknown): string {
 }
 
 
-function DevDiagnostics({
+/** What the dev server's trace says about this page, once read. */
+type ServerTraces =
+  | { readonly kind: 'loading' }
+  | { readonly kind: 'off' }
+  | { readonly kind: 'ready'; readonly failed: readonly DevTraceRequest[] };
+
+/** Server requests that logged an error since this page started loading (`devTrace()` on the server). */
+function useServerTraces(): ServerTraces {
+  const [traces, setTraces] = useState<ServerTraces>({ kind: 'loading' });
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetchServerTraces(controller.signal).then(requests => {
+      if (controller.signal.aborted) return;
+      setTraces(requests === undefined ? { kind: 'off' } : { kind: 'ready', failed: failedSince(requests, performance.timeOrigin).slice(0, 5) });
+    });
+    return () => controller.abort();
+  }, []);
+  return traces;
+}
+
+/**
+ * The dev-only diagnostics block: the error, its causes, the server requests
+ * that logged an error since the page loaded (with `devTrace()` on the
+ * server) and a "Copy for agent" button. `RootErrorComponent` renders it in
+ * development; an app with its own error page renders it there, gated by
+ * `import.meta.env.DEV`.
+ *
+ * @example
+ * {import.meta.env.DEV ? <DevDiagnostics error={error} componentStack={info?.componentStack} /> : null}
+ */
+export function DevDiagnostics({
   error,
   componentStack,
 }: {
-  error: NormalizedError;
-  componentStack?: string;
+  error: unknown;
+  componentStack?: string | undefined;
 }) {
+  const normalized = normalizeError(error);
+  const traces = useServerTraces();
+  const [copied, setCopied] = useState(false);
+
+  async function copyReport() {
+    const report = formatAgentReport({
+      where: 'browser render (TanStack Router error boundary)',
+      request: { method: 'GET', url: window.location.href },
+      error: serializeError(error instanceof Error ? error : new Error(normalized.message)),
+      traces: traces.kind === 'ready' ? traces.failed : [],
+      ...(componentStack ? { extra: { 'React component stack': componentStack } } : {}),
+    });
+    await navigator.clipboard.writeText(report);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  }
+
   return (
     <details
       open
@@ -135,8 +186,21 @@ function DevDiagnostics({
         </span>
       </summary>
       <div className="space-y-4 p-4 font-mono text-xs">
-        <DiagnosticBlock label={error.name} body={error.message} stack={error.stack} />
-        {error.causes.map((cause, index) => (
+        <div className="flex items-center gap-2 font-sans">
+          <Button size="sm" onClick={() => void copyReport()} disabled={traces.kind === 'loading'}>
+            <CopyIcon className="size-4" aria-hidden="true" />
+            {copied ? 'Copied' : 'Copy for agent'}
+          </Button>
+          <span className="text-muted-foreground">
+            {traces.kind === 'loading'
+              ? 'Reading the server log…'
+              : traces.kind === 'off'
+                ? 'Server log off: pass devTrace() to startServer to include it.'
+                : `${String(traces.failed.length)} server request(s) logged an error since this page loaded.`}
+          </span>
+        </div>
+        <DiagnosticBlock label={normalized.name} body={normalized.message} stack={normalized.stack} />
+        {normalized.causes.map((cause, index) => (
           <DiagnosticBlock
             key={`${cause.name}-${index}`}
             label={`caused by · ${cause.name}`}
@@ -144,6 +208,16 @@ function DevDiagnostics({
             stack={cause.stack}
           />
         ))}
+        {traces.kind === 'ready'
+          ? traces.failed.map(trace => (
+              <DiagnosticBlock
+                key={trace.requestId}
+                label={`server · ${trace.method ?? ''} ${trace.path ?? ''} → ${String(trace.status ?? '…')}`}
+                body={trace.records.filter(record => record.level >= 13).map(record => `${record.levelName} [${record.category}] ${record.message}`).join('\n')}
+                stack={trace.records.map(record => record.line).join('\n')}
+              />
+            ))
+          : null}
         {componentStack ? (
           <DiagnosticBlock label="React component stack" body="" stack={componentStack} />
         ) : null}

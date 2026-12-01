@@ -8,9 +8,11 @@
  *   1. Environment — locale, mode, Sentry status, build info, quick actions.
  *   2. TanStack Router — route tree + match state.
  *   3. TanStack Query — cache + mutation state.
+ *   4. Server trace — the dev server's recent requests and their log lines
+ *      (`devTrace()` on `startServer`), with a "Copy for agent" report.
  *
  * Optional panels (mounted only when the corresponding prop is provided):
- *   4. Jotai — when `jotaiStore` is passed. Embeds `jotai-devtools`'s
+ *   5. Jotai — when `jotaiStore` is passed. Embeds `jotai-devtools`'s
  *      `<DevTools />` as a tab and suppresses its own floating trigger,
  *      so apps no longer need to mount jotai-devtools separately.
  */
@@ -22,6 +24,7 @@ import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools';
 import type { DevToolsProps } from './devtools.js';
 import { EnvironmentPanel } from './devtools-environment.js';
 import { JotaiPanel } from './devtools-jotai.js';
+import { ServerTracePanel } from './devtools-trace.js';
 
 const ENVIRONMENT_PLUGIN: TanStackDevtoolsReactPlugin = {
   name: 'Environment',
@@ -38,6 +41,11 @@ const QUERY_PLUGIN: TanStackDevtoolsReactPlugin = {
   render: <ReactQueryDevtoolsPanel />,
 };
 
+const SERVER_TRACE_PLUGIN: TanStackDevtoolsReactPlugin = {
+  name: 'Server trace',
+  render: <ServerTracePanel />,
+};
+
 export function DevToolsImpl({
   position = 'bottom-right',
   hideUntilHover = true,
@@ -50,6 +58,7 @@ export function DevToolsImpl({
     ENVIRONMENT_PLUGIN,
     ROUTER_PLUGIN,
     QUERY_PLUGIN,
+    SERVER_TRACE_PLUGIN,
   ];
 
   if (jotaiStore) {

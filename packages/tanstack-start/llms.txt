@@ -38,6 +38,7 @@
 - [Fix a redirect that points at http](docs/agent-guide.md#fix-a-redirect-that-points-at-http)
 - [Add the Vite helpers](docs/agent-guide.md#add-the-vite-helpers)
 - [Start Sentry](docs/agent-guide.md#start-sentry)
+- [See why a request failed in development](docs/agent-guide.md#see-why-a-request-failed-in-development)
 
 ## Rules that bite
 - Keep browser entries and Node entries apart. The `exports` map says which is which.

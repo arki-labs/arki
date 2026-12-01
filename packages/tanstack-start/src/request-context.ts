@@ -79,6 +79,8 @@ export type StartService<Rpc, Session, Declared extends MountName = never> = {
   readonly context: (
     request: Request,
     signal: AbortSignal,
+    /** The request's id. `startServer` passes the one it logs and answers with; a new one is made when omitted. */
+    requestId?: string,
   ) => Promise<Omit<StartRequestContext<never, Rpc, Session>, 'services'>>;
   /** The resolved CORS policy for the rpc mount. */
   readonly cors: CorsPolicy;

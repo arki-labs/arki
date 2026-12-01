@@ -28,13 +28,20 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createStartHandler, defaultStreamHandler } from '@tanstack/react-start/server';
 
 import { createAppRuntime } from '@arki/dot/runtime';
-import { isFailure } from '@arki/failure';
-import { getLogger } from '@arki/log';
+import { invariant, isFailure } from '@arki/failure';
+import { getLogger, serializeFailure, withContext } from '@arki/log';
 
+import { renderDevErrorPage } from './dev-page.js';
+import type { DevErrorReport } from './dev-report.js';
+import { DEV_TRACE_PATH, formatAgentReport, rootCause } from './dev-report.js';
+import type { DevTrace } from './dev-trace.js';
+import { finishRequest, traceRequest } from './dev-trace.js';
 import { ApplicationUnavailable, failureResponse, thrownResponse } from './failures.js';
 import type { StartRequestContext, StartServices, WithStart } from './request-context.js';
 
 export { withForwardedProto } from './forwarded-proto.js';
+export { devTrace, type DevTrace, type DevTraceOptions } from './dev-trace.js';
+export type { DevTraceRecord, DevTraceRequest } from './dev-report.js';
 
 const log = getLogger('arki:tanstack-start');
 
@@ -76,6 +83,16 @@ export type StartServerOptions<Context> = {
    * Defaults to `../client/` next to the running server script (`dist/server/server.js`).
    */
   readonly client?: URL;
+  /**
+   * Development diagnostics, from `devTrace()` (the same object the app adds to
+   * `configure()` as a channel). With it, each request runs in a log context
+   * carrying `requestId` and answers with an `x-request-id` header; a boot
+   * failure answers with its full cause chain, fix hint and server log (an HTML
+   * page for a browser, JSON otherwise); and `GET /__arki/trace` lists recent
+   * requests with their log records (`/__arki/trace/<requestId>` for one).
+   * Refused when `NODE_ENV` is `production`: it shows causes and log lines.
+   */
+  readonly trace?: DevTrace | undefined;
 };
 
 /** What `createServerEntry` takes. */
@@ -142,6 +159,57 @@ function unavailable(failure: Failure): Response {
   return failureResponse(ApplicationUnavailable());
 }
 
+/**
+ * Development only: the boot failure in full. A browser navigation gets the
+ * error page; any other caller gets the usual envelope plus `debug`, holding
+ * the serialized failure and the agent report.
+ */
+function unavailableInDev(failure: Failure, request: Request, trace: DevTrace, requestId: string): Response {
+  log.error('Application unavailable', { code: failure.code, failure });
+  const error = serializeFailure(failure);
+  const served = trace.request(requestId);
+  const report: DevErrorReport = {
+    where: 'server boot (the Dot app did not start)',
+    request: { method: request.method, url: request.url, requestId },
+    error,
+    traces: served === undefined ? [] : [served],
+  };
+  const unavailableFailure = ApplicationUnavailable();
+  if (request.headers.get('accept')?.includes('text/html') === true) {
+    return new Response(renderDevErrorPage('App failed to boot', report), {
+      status: unavailableFailure.status,
+      headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' },
+    });
+  }
+  return Response.json(
+    {
+      error: {
+        code: unavailableFailure.code,
+        message: unavailableFailure.message,
+        debug: { cause: rootCause(error), failure: error, report: formatAgentReport(report) },
+      },
+    },
+    { status: unavailableFailure.status, headers: { 'cache-control': 'no-store' } },
+  );
+}
+
+/** `GET /__arki/trace` (recent requests) and `GET /__arki/trace/<requestId>` (one). */
+function traceResponse(trace: DevTrace, pathname: string): Response {
+  const headers = { 'cache-control': 'no-store' };
+  if (pathname === DEV_TRACE_PATH) return Response.json({ requests: trace.requests() }, { headers });
+  const one = trace.request(decodeURIComponent(pathname.slice(DEV_TRACE_PATH.length + 1)));
+  return one === undefined
+    ? Response.json({ error: { code: 'tanstack_start.trace_not_found', message: 'No trace for this request id.' } }, { status: 404, headers })
+    : Response.json(one, { headers });
+}
+
+/** The response with an `x-request-id` header. A fresh `Response`, since a handler's own may have immutable headers. */
+function withRequestId(response: Response, requestId: string): Response {
+  const headers = new Headers(response.headers);
+  headers.set('x-request-id', requestId);
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
+
 /** Start's own handler, typed for any app's context. */
 type AnyStartContext = StartRequestContext<StartServices, unknown, unknown>;
 
@@ -172,7 +240,8 @@ function builtAtBoot<Services extends ServiceRecord, Rpc, Session>(
  * Per request: a built client file under the `client` directory is served
  * directly (immutable cache under `/assets/`, one hour elsewhere, 404 for
  * `%2F` probes). Otherwise the started app is fetched; a boot failure is
- * logged and answered 503 without its cause. The request context
+ * logged and answered 503 without its cause (in full with `trace`, see
+ * {@link StartServerOptions.trace}). The request context
  * (`services`, `rpc`, `session`, `requestId`, `signal`) then goes to Start
  * as `handler(request, { context })`. Its type is `RequestContextOf<typeof app>`.
  *
@@ -210,21 +279,44 @@ export function startServer<Services extends ServiceRecord, Rpc, Session>(
     options.handler ?? createStartHandler<{ server: { requestContext: AnyStartContext } }>(defaultStreamHandler);
   const client = options.client ?? defaultClientDir();
 
+  const trace = options.trace;
+  invariant(
+    trace === undefined || process.env['NODE_ENV'] !== 'production',
+    '[@arki/tanstack-start] `startServer({ trace })` shows causes and log lines: pass it only outside production.',
+  );
+
+  async function serve(request: Request, requestId?: string): Promise<Response> {
+    const started = await runtime.get();
+    if (isFailure(started)) {
+      return trace === undefined || requestId === undefined
+        ? unavailable(started)
+        : unavailableInDev(started, request, trace, requestId);
+    }
+    let own: Awaited<ReturnType<typeof started.services.tanstackStart.context>>;
+    try {
+      own = await started.services.tanstackStart.context(request, request.signal, requestId);
+    } catch (error) {
+      // Identity lookups return `null` or a failure for expected outcomes. A throw is a refusal failure or a crash.
+      log.error('Request context failed', { error: error instanceof Error ? error : String(error) });
+      return thrownResponse(error);
+    }
+    return handler(request, { context: { services: started.services, ...own } });
+  }
+
   return {
     async fetch(request) {
       const file = client === undefined ? undefined : await clientFile(request, client);
       if (file !== undefined) return file;
-      const started = await runtime.get();
-      if (isFailure(started)) return unavailable(started);
-      let own: Awaited<ReturnType<typeof started.services.tanstackStart.context>>;
-      try {
-        own = await started.services.tanstackStart.context(request, request.signal);
-      } catch (error) {
-        // Identity lookups return `null` or a failure for expected outcomes. A throw is a refusal failure or a crash.
-        log.error('Request context failed', { error: error instanceof Error ? error : String(error) });
-        return thrownResponse(error);
+      if (trace === undefined) return serve(request);
+      const url = new URL(request.url);
+      if (url.pathname === DEV_TRACE_PATH || url.pathname.startsWith(`${DEV_TRACE_PATH}/`)) {
+        return traceResponse(trace, url.pathname);
       }
-      return handler(request, { context: { services: started.services, ...own } });
+      const requestId = crypto.randomUUID();
+      const scope = { requestId, method: request.method, path: `${url.pathname}${url.search}`, startedAt: Date.now() };
+      const response = await traceRequest(trace, scope, () => withContext({ requestId }, () => serve(request, requestId)));
+      finishRequest(trace, requestId, response.status);
+      return withRequestId(response, requestId);
     },
   };
 }

@@ -55,7 +55,16 @@ console.log(withForwardedProto(proxied).url);
 1. Call `initSentryClient({ dsn })` at the top of the client entry, before the router import. It returns at once: the SDK loads after the page's `load` event and an idle moment, and errors from before that (through `captureException` or uncaught) are kept, up to 50, and sent when it loads.
 2. Call `initSentryServer({ dsn })` at the top of the server entry, before other imports.
 
+### See why a request failed in development
+
+1. Create `devTrace()` when `NODE_ENV` is not `production`. Add it to `configure()` as a channel next to `stdout`.
+2. Pass it to `startServer(app, { trace })` and to `withServerErrorOverlay(handler, { trace })`.
+3. Open the failing page. A boot failure or a thrown error shows the cause chain, the fix hint and the request's log lines. Press **Copy for agent** and paste the report.
+4. For a request that did not render a page (an oRPC call, a cron), read `GET /__arki/trace` or the devtools "Server trace" tab. Find a request by its `x-request-id` header with `GET /__arki/trace/<id>`.
+
 ## Rules that bite
+
+- `startServer({ trace })` throws when `NODE_ENV` is `production`. Pass `undefined` there.
 
 - The contract module must not pull server code. Its schemas ship to the browser.
 - A contract key named `key`, `queryOptions` or one with `.` is refused when the utils are built.
