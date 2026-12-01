@@ -76,6 +76,28 @@ describe('docs-impact', () => {
     const other = cs('no docs impact: internal rename of a private helper', { '@arki/money': 'patch' });
     expect(evaluateDocsImpact(docsInput([], [other])).status).toBe('fail');
   });
+
+  it('passes a dependent bump: no changeset names it, only its version and changelog changed', () => {
+    // Why: `changeset version` bumps a package that pins a bumped dependency. Its release has
+    // nothing to document and no changeset of its own to hold a reason line.
+    const bookkeeping = ['packages/math/package.json', 'packages/math/CHANGELOG.md'];
+    const other = cs('a fix in money', { '@arki/money': 'patch' });
+    const res = evaluateDocsImpact(docsInput(bookkeeping, [other]));
+    expect(res.status).toBe('pass');
+    expect(res.details).toContain('dependency updates only');
+  });
+
+  it('still fails a dependent bump that also changed source', () => {
+    // Why: a source change with a forgotten changeset must not pass as a dependency update.
+    const files = ['packages/math/package.json', 'packages/math/CHANGELOG.md', 'packages/math/src/a.ts'];
+    expect(evaluateDocsImpact(docsInput(files, [])).status).toBe('fail');
+  });
+
+  it('still fails a package a changeset names, even when only its version changed', () => {
+    // Why: a changeset for the package means a change someone chose to ship; it states docs or a reason.
+    const files = ['packages/math/package.json', 'packages/math/CHANGELOG.md'];
+    expect(evaluateDocsImpact(docsInput(files, [cs('a fix')])).status).toBe('fail');
+  });
 });
 
 describe('demo-impact', () => {

@@ -225,11 +225,25 @@ export function touchesDocs(dir: string, changedFiles: readonly string[]): boole
   });
 }
 
+/**
+ * `changeset version` bumped the package only because a dependency it pins was bumped: no
+ * changeset names it, and nothing but its version and its "Updated dependencies" entry changed.
+ * Such a release has nothing to document, and no changeset of its own to hold a reason line.
+ * A package with any other change still needs docs or a reason.
+ */
+function isDependencyOnlyBump({ pkg, dir, changedFiles, changesets }: DocsImpactInput): boolean {
+  if (changedFiles === null || changedFiles.length === 0) return false;
+  if (changesets.some(changeset => pkg in changeset.bumps)) return false;
+  const bookkeeping = new Set([`${dir}/package.json`, `${dir}/CHANGELOG.md`]);
+  return changedFiles.every(file => bookkeeping.has(file));
+}
+
 export function evaluateDocsImpact(input: DocsImpactInput): ScorecardDimensionResult {
   const { pkg, dir, changedFiles, changesets } = input;
   // A first release has nothing to diff against, and docs-fresh already gates its docs: warning here would block every first publish.
   if (changedFiles === null) return result('pass', 'no previous release to diff against (first release); docs are checked by docs-fresh');
   if (touchesDocs(dir, changedFiles)) return result('pass', 'docs changed since the last release');
+  if (isDependencyOnlyBump(input)) return result('pass', 'dependency updates only: no changeset names this package and only package.json / CHANGELOG.md changed');
   const scan = scanReasons('docs', pkg, changesets);
   if (scan.reason !== null) return result('pass', `no docs impact: ${scan.reason}`);
   return result(
