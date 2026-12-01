@@ -263,4 +263,19 @@ describe('the default validation error', () => {
     expect(() => env.PORT).toThrow(expect.objectContaining({ code: 'env.invalid_environment', failure: expect.objectContaining({ code: InvalidEnvironment.code }) }));
     expect(() => env.PORT).toThrow(/PORT/);
   });
+
+  // The schema's own text for a missing value ("expected string, received undefined") hides the fix.
+  // A developer must see at a glance which variables to add, and which ones hold a wrong value.
+  it('says "not set" for a missing or empty variable and keeps the schema message for a wrong one', () => {
+    vi.spyOn(console, 'error').mockReturnValue();
+    const env = defineEnv({
+      name: 'app',
+      server: { SEAL_KEY: z.string(), MAIL_HOST: z.string(), PORT: z.coerce.number().int() },
+      runtimeEnv: { MAIL_HOST: '', PORT: 'nope' },
+      options: { skipValidation: false },
+    });
+    expect(() => env.PORT).toThrow(/SEAL_KEY: not set/);
+    expect(() => env.PORT).toThrow(/MAIL_HOST: not set/);
+    expect(() => env.PORT).toThrow(/PORT: (?!not set)\S/);
+  });
 });
