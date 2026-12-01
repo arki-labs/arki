@@ -45,6 +45,7 @@ import { deterministicSeedSchema } from '../setting-schemas.js';
 import { modelSchema } from './model-schema.js';
 import { finishFailure, providerFailure, readTextParts } from './provider-failure.js';
 import { aiTelemetry } from './telemetry.js';
+import type { GenerateOptions } from './types.js';
 
 type ChatMessage = ModelMessage;
 
@@ -84,7 +85,7 @@ export type OllamaServiceConfig = {
   deterministicSeed?: number;
 };
 
-export type OllamaGenerationOptions = {
+export type OllamaGenerationOptions = Pick<GenerateOptions, 'telemetry'> & {
   temperature?: number;
   maxRetries?: number;
   systemPrompt?: string;
@@ -282,7 +283,7 @@ export class OllamaService {
           seed,
           maxRetries,
           abortSignal: options.signal,
-          ...aiTelemetry('ollama.generateStructuredData'),
+          ...aiTelemetry('ollama.generateStructuredData', options.telemetry),
         });
 
         for await (const chunk of readTextParts(result.fullStream, this.call(options))) {
@@ -304,7 +305,7 @@ export class OllamaService {
         seed,
         maxRetries,
         abortSignal: options.signal,
-        ...aiTelemetry('ollama.generateStructuredData'),
+        ...aiTelemetry('ollama.generateStructuredData', options.telemetry),
       });
 
       return this.logged('generateStructuredData', finishFailure(result.finishReason, this.call(options)) ?? result.output);
@@ -341,7 +342,7 @@ export class OllamaService {
         seed,
         maxRetries,
         abortSignal: options.signal,
-        ...aiTelemetry('ollama.generateConversation'),
+        ...aiTelemetry('ollama.generateConversation', options.telemetry),
       });
       return this.logged('generateConversation', finishFailure(result.finishReason, this.call(options)) ?? result.text);
     } catch (error) {
@@ -382,7 +383,7 @@ export class OllamaService {
         seed,
         maxRetries,
         abortSignal: options.signal,
-        ...aiTelemetry('ollama.streamConversation'),
+        ...aiTelemetry('ollama.streamConversation', options.telemetry),
       });
       chunks = readTextParts(result.fullStream, call);
     } catch (error) {

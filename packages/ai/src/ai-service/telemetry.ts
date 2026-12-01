@@ -33,6 +33,8 @@
 import type { Telemetry, TelemetryOptions } from 'ai';
 import { OpenTelemetry } from '@ai-sdk/otel';
 
+import type { GenerateOptions } from './types.js';
+
 let integration: OpenTelemetry | undefined;
 
 /** `AI_TELEMETRY=off` in the environment. Browsers and Hermes have no `process`, so it is on there. */
@@ -61,12 +63,17 @@ function registeredIntegrations(): readonly Telemetry[] {
  * await generateText({ model, prompt, ...aiTelemetry('ollama.generateText') });
  * ```
  *
- * @param functionId stable label for this generation, surfaced on the span so
+ * @param defaultFunctionId stable label for this generation, surfaced on the span so
  *   backends can group runs (e.g. `ollama.generateStructuredData`).
+ * @param telemetry the caller's `GenerateOptions.telemetry`; its `functionId` replaces the default.
  */
-export function aiTelemetry(functionId?: string): { telemetry: TelemetryOptions } | Record<string, never> {
+export function aiTelemetry(
+  defaultFunctionId?: string,
+  telemetry?: GenerateOptions['telemetry'],
+): { telemetry: TelemetryOptions } | Record<string, never> {
   if (telemetryOff()) return {};
   integration ??= new OpenTelemetry();
+  const functionId = telemetry?.functionId ?? defaultFunctionId;
   const recordContent = contentRecorded();
   return {
     telemetry: {

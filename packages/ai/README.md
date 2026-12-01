@@ -209,6 +209,8 @@ Spans (OpenTelemetry API only; nothing is exported until the app configures an S
 | `ai.reconcile`                                                                                                | one `runVectorReconciliation` tick                      | `ai.reconcile.*` counts, `failure.code` of the first failure |
 | `gen_ai` spans (`@ai-sdk/otel`)                                                                               | each generation or tool loop that spreads `aiTelemetry` | model, function id, token usage, finish reason               |
 
+Name a call in traces with `telemetry: { functionId: 'app.summarize' }` in `GenerateOptions`; unset, the id is `<provider>.<operation>`.
+
 Prompts and model output are not recorded by default. `AI_TELEMETRY_RECORD_CONTENT=on` adds them (the AI SDK's `recordInputs` and `recordOutputs`) to the `gen_ai` spans. `AI_TELEMETRY=off` turns the `gen_ai` spans off. Both are read at each call; browsers and Hermes have no `process`, so there the spans are on and the content is off.
 
 Metrics: none. Token usage is on the `gen_ai` spans and in the hooks registered with `registerTelemetry` (`@arki/ai/sdk`).

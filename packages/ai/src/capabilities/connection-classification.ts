@@ -12,7 +12,7 @@ import { z } from '@arki/contracts';
 import { createLLMProvider  } from '../ai-service/factory.js';
 import type {LLMProviderConfig} from '../ai-service/factory.js';
 import type { ProviderFailure } from '../failures.js';
-import type { StructuredLLMProvider } from '../ai-service/types.js';
+import type { GenerateOptions, StructuredLLMProvider } from '../ai-service/types.js';
 
 // ── Types ─────────────────────────────────────────────────────
 
@@ -72,6 +72,8 @@ Determine whether Passage A contradicts, supports, extends, or is simply related
  * @param textA - The first passage (source).
  * @param textB - The second passage (target).
  * @param provider - LLM provider to use. Defaults to `createLLMProvider({ temperature: 0.2 })`.
+ * @param config - Settings for the default provider.
+ * @param options - `telemetry.functionId` names the call's span in traces.
  * @returns Structured connection type, explanation, and confidence score.
  */
 export async function classifyConnection(
@@ -79,11 +81,13 @@ export async function classifyConnection(
   textB: string,
   provider?: StructuredLLMProvider,
   config?: LLMProviderConfig,
+  options?: Pick<GenerateOptions, 'telemetry'>,
 ): Promise<ConnectionClassification | ProviderFailure> {
   const llm = provider ?? createLLMProvider({ temperature: 0.2, ...config });
 
   return llm.generateStructuredData(buildPrompt(textA, textB), ConnectionClassificationSchema, {
     systemPrompt: SYSTEM_PROMPT,
     temperature: 0.2,
+    telemetry: options?.telemetry,
   });
 }

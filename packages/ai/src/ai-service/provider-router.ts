@@ -183,7 +183,7 @@ function createLanguageModelProvider(config: ProviderConfig, defaultTemperature:
     maxRetries: options.maxRetries ?? maxRetries,
     stopSequences: options.stopSequences,
     abortSignal: options.signal,
-    ...aiTelemetry(`${config.name}.${operation}`),
+    ...aiTelemetry(`${config.name}.${operation}`, options.telemetry),
   });
 
   /** Read a started stream to its end, calling the stream callbacks; a failure is the last item. */

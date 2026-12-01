@@ -5,6 +5,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import type { CapturedSpan, SpanCapture } from '@arki/testing/otel';
 import { captureSpans } from '@arki/testing/otel';
 
+import type { GenerateOptions } from './types';
 import { registerTelemetry } from '../sdk';
 import { aiTelemetry } from './telemetry';
 
@@ -129,5 +130,25 @@ describe('aiTelemetry', () => {
 
     expect(calls).toEqual([{ provider: 'mock-provider', inputTokens: 3 }]);
     expect(rootOf(spans.finished, 'test.registered')).toBeDefined();
+  });
+
+  it('names the span with the caller functionId from GenerateOptions.telemetry, and defaults when unset', async () => {
+    // WHY: a trace must tell the summarizer from the cluster namer. A caller's `telemetry.functionId`
+    // has to reach `gen_ai.agent.name`; with none, the `<provider>.<operation>` default stays.
+    const options: GenerateOptions = { telemetry: { functionId: 'app.summarize.chunk' } };
+    await generateText({
+      model: model(),
+      prompt: PROMPT,
+      ...aiTelemetry('ollama.generateText', options.telemetry),
+    });
+    const unset: GenerateOptions = {};
+    await generateText({
+      model: model(),
+      prompt: PROMPT,
+      ...aiTelemetry('ollama.generateText', unset.telemetry),
+    });
+
+    expect(rootOf(spans.finished, 'app.summarize.chunk')).toBeDefined();
+    expect(rootOf(spans.finished, 'ollama.generateText')).toBeDefined();
   });
 });

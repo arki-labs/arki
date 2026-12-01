@@ -81,7 +81,7 @@ export class MistralService implements LLMProvider {
           maxOutputTokens: options.maxTokens,
           maxRetries: options.maxRetries ?? this.defaultMaxRetries,
           abortSignal: options.signal,
-          ...aiTelemetry('mistral.generateText'),
+          ...aiTelemetry('mistral.generateText', options.telemetry),
         });
         return finishFailure(result.finishReason, this.call(options)) ?? result.text;
       } catch (error) {
@@ -108,7 +108,7 @@ export class MistralService implements LLMProvider {
           maxOutputTokens: options.maxTokens,
           maxRetries: options.maxRetries ?? this.defaultMaxRetries,
           abortSignal: options.signal,
-          ...aiTelemetry('mistral.generateConversation'),
+          ...aiTelemetry('mistral.generateConversation', options.telemetry),
         });
         return finishFailure(result.finishReason, this.call(options)) ?? result.text;
       } catch (error) {
@@ -132,7 +132,7 @@ export class MistralService implements LLMProvider {
         temperature: options.temperature ?? this.defaultTemperature,
         maxOutputTokens: options.maxTokens,
         abortSignal: options.signal,
-        ...aiTelemetry('mistral.streamText'),
+        ...aiTelemetry('mistral.streamText', options.telemetry),
       }).fullStream,
     );
   }
@@ -153,7 +153,7 @@ export class MistralService implements LLMProvider {
         temperature: options.temperature ?? this.defaultTemperature,
         maxOutputTokens: options.maxTokens,
         abortSignal: options.signal,
-        ...aiTelemetry('mistral.streamConversation'),
+        ...aiTelemetry('mistral.streamConversation', options.telemetry),
       }).fullStream,
     );
   }

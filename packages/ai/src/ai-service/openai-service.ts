@@ -19,6 +19,7 @@ import { InputBlocked, RateLimited } from '../failures.js';
 import { modelSchema } from './model-schema.js';
 import { finishFailure, providerFailure, readTextParts } from './provider-failure.js';
 import { aiTelemetry } from './telemetry.js';
+import type { GenerateOptions } from './types.js';
 import { BaseInputSanitizer } from '../safety/input-sanitizer.js';
 import { rateLimiters } from '../utils/rate-limiter.js';
 import { validateInput } from './validate-input.js';
@@ -28,7 +29,8 @@ type ChatMessage = ModelMessage;
 
 export type { AIServiceConfig as OpenAIServiceConfig } from '../validation.js';
 
-export type GenerationOptions = ValidatedGenerationOptions & {
+export type GenerationOptions = ValidatedGenerationOptions &
+  Pick<GenerateOptions, 'telemetry'> & {
   /**
    * Forwarded as `abortSignal` to the AI SDK so the upstream HTTP
    * call is cancelled when the signal aborts. Required for cockatiel
@@ -126,7 +128,7 @@ export class OpenAIService {
           maxRetries: options.maxRetries ?? this.defaultMaxRetries,
           temperature: options.temperature ?? this.defaultTemperature,
           abortSignal: options.signal,
-          ...aiTelemetry('openai.generateStructuredData'),
+          ...aiTelemetry('openai.generateStructuredData', options.telemetry),
         });
         return finishFailure(result.finishReason, this.call(options)) ?? result.output;
       } catch (error) {
@@ -153,7 +155,7 @@ export class OpenAIService {
           temperature: options.temperature ?? this.defaultTemperature,
           maxRetries: options.maxRetries ?? this.defaultMaxRetries,
           abortSignal: options.signal,
-          ...aiTelemetry('openai.generateText'),
+          ...aiTelemetry('openai.generateText', options.telemetry),
         });
         return finishFailure(result.finishReason, this.call(options)) ?? result.text;
       } catch (error) {
@@ -181,7 +183,7 @@ export class OpenAIService {
           temperature: options.temperature ?? this.defaultTemperature,
           maxRetries: options.maxRetries ?? this.defaultMaxRetries,
           abortSignal: options.signal,
-          ...aiTelemetry('openai.generateConversation'),
+          ...aiTelemetry('openai.generateConversation', options.telemetry),
         });
         return finishFailure(result.finishReason, this.call(options)) ?? result.text;
       } catch (error) {
@@ -220,7 +222,7 @@ export class OpenAIService {
         prompt: sanitizedPrompt,
         temperature: options.temperature ?? this.defaultTemperature,
         abortSignal: options.signal,
-        ...aiTelemetry('openai.streamText'),
+        ...aiTelemetry('openai.streamText', options.telemetry),
       }).fullStream,
     );
   }
@@ -253,7 +255,7 @@ export class OpenAIService {
         messages: sanitizedMessages,
         temperature: options.temperature ?? this.defaultTemperature,
         abortSignal: options.signal,
-        ...aiTelemetry('openai.streamConversation'),
+        ...aiTelemetry('openai.streamConversation', options.telemetry),
       }).fullStream,
     );
   }

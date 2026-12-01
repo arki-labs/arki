@@ -86,7 +86,7 @@ export class GroqService implements LLMProvider {
           maxOutputTokens: options.maxTokens,
           maxRetries: options.maxRetries ?? this.defaultMaxRetries,
           abortSignal: options.signal,
-          ...aiTelemetry('groq.generateText'),
+          ...aiTelemetry('groq.generateText', options.telemetry),
         });
         return finishFailure(result.finishReason, this.call(options)) ?? result.text;
       } catch (error) {
@@ -113,7 +113,7 @@ export class GroqService implements LLMProvider {
           maxOutputTokens: options.maxTokens,
           maxRetries: options.maxRetries ?? this.defaultMaxRetries,
           abortSignal: options.signal,
-          ...aiTelemetry('groq.generateConversation'),
+          ...aiTelemetry('groq.generateConversation', options.telemetry),
         });
         return finishFailure(result.finishReason, this.call(options)) ?? result.text;
       } catch (error) {
@@ -137,7 +137,7 @@ export class GroqService implements LLMProvider {
         temperature: options.temperature ?? this.defaultTemperature,
         maxOutputTokens: options.maxTokens,
         abortSignal: options.signal,
-        ...aiTelemetry('groq.streamText'),
+        ...aiTelemetry('groq.streamText', options.telemetry),
       }).fullStream,
     );
   }
@@ -158,7 +158,7 @@ export class GroqService implements LLMProvider {
         temperature: options.temperature ?? this.defaultTemperature,
         maxOutputTokens: options.maxTokens,
         abortSignal: options.signal,
-        ...aiTelemetry('groq.streamConversation'),
+        ...aiTelemetry('groq.streamConversation', options.telemetry),
       }).fullStream,
     );
   }
