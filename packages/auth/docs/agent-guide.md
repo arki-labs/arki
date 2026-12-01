@@ -223,6 +223,15 @@ For Playwright, mount `createE2EHandler({ auth, enabled, defaultEmail, password 
 
 For a backend's own repositories and role callers on a real Postgres and Redis, use `initTester` from `@arki/auth/testing/integration-tester`. Follow [Integration tester](integration-tester.md).
 
+### Seal provider tokens
+
+1. Run `createSealKeys()` from `@arki/auth/seal` once. Store `publicKey` and `privateKey` as two env values.
+2. Set `runtime().sealTokens: { publicKey }` in every process that runs the auth. Add `privateKey` only in the process that uses the tokens.
+3. Read a stored token with `unsealToken(stored, privateKey)`. Check with `SealUnopenable.is(result)` first: `auth.seal_unopenable` means the value was changed or sealed for another pair.
+4. A value without the `sealed:` prefix comes back unchanged, so rows from before the switch keep working until their next write seals them.
+
+While `sealTokens` is set, `/get-access-token`, `/refresh-token` and `/account-info` answer 404. Open and refresh tokens in your own worker code.
+
 ### Move an app from the old API
 
 Follow [the migration guide](migration.md). It maps every old name to the new one and lists the per-app steps.
@@ -245,6 +254,8 @@ Follow [the migration guide](migration.md). It maps every old name to the new on
 - `can` needs the same policy name in the contract meta (`ARKI_AUTH_E008`). Someone else's row and a missing row both answer `auth.not_found` (404).
 - `freshSession` needs `sessions.freshFor`. Without it the step throws `ARKI_AUTH_E001` on its first signed-in call, not at boot: the step is a plain function and never sees the definition.
 - A sign-in on a request that carries the same user's session revokes that session. Do not keep the old cookie for later calls.
+- `sealTokens` closes the engine's token routes (`/get-access-token`, `/refresh-token`, `/account-info`): they would hand out sealed text. `auth.engine.api` token calls return sealed text too. Open tokens with `unsealToken` in the process that holds the private key.
+- A seal key that does not parse throws `ARKI_AUTH_E011`. A sealed value that does not open is the returned failure `SealUnopenable` (`auth.seal_unopenable`), never a throw; check with `SealUnopenable.is(result)`.
 - Events are observers. They never change the response. Only `beforeUserCreate` can refuse, by throwing an `AuthError`.
 
 ## Errors
@@ -261,6 +272,8 @@ Follow [the migration guide](migration.md). It maps every old name to the new on
 | `ARKI_AUTH_E008` | `can` checks a policy the procedure's contract meta does not name. 500, a bug.                                         | Add `.meta({ policy: '<group>.<action>' })` to the contract, with the same name as `can`. |
 | `ARKI_AUTH_E009` | Production with no `runtime().clientIp`: sign-up and mail requests would share one rate-limit budget. Boot.           | Set `runtime().clientIp` to `{ header: '<the proxy header>' }`, or `{ from: 'socket' }` with no proxy. |
 | `ARKI_AUTH_E010` | `clientIp: { from: 'socket' }` in production, and the request (or an id-token sign-in) has no address. 500.          | Serve through srvx (`request.ip`), use `{ header }` behind a proxy, pass `clientAddress`. |
+| `ARKI_AUTH_E011` | A seal key does not parse: `runtime().sealTokens` at boot, or the key given to `sealToken` or `unsealToken`. | Copy both keys unchanged from one `createSealKeys()` call; check they are not swapped. |
+| `auth.seal_unopenable` | `SealUnopenable`, checked with `SealUnopenable.is(result)`: `unsealToken` got a sealed value that does not open: changed, cut, sealed for another pair, unknown version. 500, returned. | Use the private key of the pair that sealed it. A changed value is lost: the user connects the provider again. |
 | `auth.session_not_fresh` | `freshSession` saw a session older than `sessions.freshFor`. 403, data `{ freshFor }`. | Sign in again on the same device, then retry. |
 | `ARKI_AUTH_E401` | No principal, or a cookie and a bearer token together. 401.                                                            | Sign in. Send one credential per request.                                                 |
 | `ARKI_AUTH_E403` | `role()` or `verified` refused. 403.                                                                                   | Expected for users without the role or a verified email.                                  |

@@ -8,27 +8,11 @@ The old API (`defineAuthBackend`, `./schema`, `./create-auth` and the rest) is s
 
 <!-- llms:start -->
 - `@arki/auth`: the browser-safe vocabulary: `defineAuth`, `definePolicies`, the error codes, the constants and the principal and definition types. `AUTH_ERROR_CODES`, `AUTH_FAILURES`, `AUTH_POLICY_FAILURES`, `AUTH_PRINCIPAL_FAILURES`, `AUTH_SECRET_MIN_LENGTH`, `AccessDenied`, `AuthError`, `AuthenticationRateLimited`, `AuthenticationRequired`, `AuthenticationUnavailable`, `PASSWORD_MIN_LENGTH`, `PASSWORD_RESET_FAILURE_REASONS`; and 50 more.
-- `@arki/auth/ids`: the auth id types and their generators. `createAccountId`, `createPasskeyId`, `createSessionId`, `createUserId`, `createVerificationId`; types `AccountId`, `AuthRequestId`, `PasskeyId`, `SessionId`, `UserId`, `VerificationId`.
-- `@arki/auth/zod`: Zod schemas for the auth ids and an email address, for apps that validate input with Zod. `accountIdSchema`, `authRequestIdSchema`, `emailSchema`, `organizationIdSchema`, `passkeyIdSchema`, `sessionIdSchema`, `teamIdSchema`, `userIdSchema`, `verificationIdSchema`.
-- `@arki/auth/password`: Password hashing with scrypt, in pure JavaScript (`@noble/hashes`), so it runs in every runtime without a native module. `hashPassword`, `verifyPassword`.
-- `@arki/auth/workspaces`: the workspace vocabulary with no database in it: roles, the active workspace context, row scopes and the scope error. `WorkspaceScopeError`, `rankRole`, `roleAtLeast`, `scopeLevel`; types `OrganizationId`, `RowScope`, `Scope`, `ScopeLevel`, `TeamId`, `WorkspaceContext`, `WorkspaceRole`.
-- `@arki/auth/pg`: the runtime: one factory that turns a definition and its bindings into a working auth on Postgres (node-postgres or PGlite). `accountIdColumns`, `additionalFieldsFromColumns`, `assertAuthSecret`, `authAccountColumns`, `authIdSources`, `authLinkInput`, `authSessionColumns`, `authUserColumns`, `authVerificationColumns`, `createAuth`, `createAuthTables`, `createPasskeyTables`; and 45 more.
-- `@arki/auth/pg/workspaces`: the workspace tables and the scoping kernel. `canSeeRow`, `createWorkspaceForeignKeys`, `createWorkspaceTables`, `getWorkspaceResource`, `reassignScope`, `registerWorkspaceResource`, `resetWorkspaceRegistry`, `resolveWriteScope`, `workspaceReadFilter`, `workspaceReadersOf`; types `CreateWorkspaceTablesOptions`, `OrganizationId`; and 2 more.
-- `@arki/auth/sqlite`: the same runtime as @arki/auth/pg, on SQLite (libSQL). `accountIdColumns`, `additionalFieldsFromColumns`, `assertAuthSecret`, `authAccountColumns`, `authIdSources`, `authLinkInput`, `authSessionColumns`, `authUserColumns`, `authVerificationColumns`, `createAuth`, `createAuthTables`, `createPasskeyTables`; and 45 more.
-- `@arki/auth/sqlite/workspaces`: the workspace tables on SQLite. `createWorkspaceForeignKeys`, `createWorkspaceTables`; types `CreateWorkspaceTablesOptions`, `OrganizationId`, `TeamId`.
-- `@arki/auth/dot`: @arki/auth in a Dot app. `auth`; types `AuthOf`.
-- `@arki/auth/orpc`: ownership checks and policy checks for oRPC procedures. `assertFound`, `assertOwnedOrForbidden`, `assertOwnedOrNotFound`, `can`; types `Owned`, `PolicyGuard`, `PolicyLoader`.
-- `@arki/auth/http`: the principal as an `@arki/http` step, and policy checks as a handler wrapper. `authFailureHeaders`, `authorize`, `principalFromHeaders`; types `PrincipalSource`.
-- `@arki/auth/react`: Auth UI: the auth client, the sign-in form (with its handler factory), and headless hooks for custom sign-in, sign-up, forgot-password and reset-password forms (with their handler factories). `SignInForm`, `createAuthClient`, `createPasswordResetHandlers`, `createSignInHandlers`, `createSignUpHandlers`, `resolveAuthClientBaseUrl`, `useForgotPasswordForm`, `useResetPasswordForm`, `useSignInForm`, `useSignUpForm`; types `AuthCapabilities`, `AuthClient`; and 27 more.
-- `@arki/auth/react/templates`: Auth page templates. `AuthErrorPageTemplate`, `LoginTemplate1`, `SignOutTemplate`, `VerifyRequestTemplate`.
-- `@arki/auth/tanstack-start`: `ArkiAuthProvider`, `TanStackAuthProvider`, `createRequireAuth`, `tanstackStart`; types `ImageComponentProps`, `LinkComponentProps`, `SignInRedirect`, `TanStackAuthProviderProps`.
-- `@arki/auth/testing`: a real auth on an in-memory PGlite (or libSQL), with every mail kept in a sink. `TEST_AUTH_SECRET`, `actingAs`, `lastLink`, `lastMagicLink`, `testAuth`; types `TestAuth`, `TestAuthBindings`, `TestDatabase`, `TestDb`.
-- `@arki/auth/testing/tanstack-start`: a POST route that hands Playwright a signed-in session. `createE2EHandler`; types `CreateE2EHandlerOptions`, `E2EAuth`.
-- `@arki/auth/testing/playwright`: `createAuthGlobalSetup`, `createAuthenticatedTest`, `createTwoAccountGlobalSetup`, `createTwoAccountTest`, `resolveAuthStatePath`; types `AuthenticatedFixtures`, `CreateAuthGlobalSetupOptions`, `CreateAuthenticatedTestOptions`, `CreateTwoAccountGlobalSetupOptions`, `CreateTwoAccountTestOptions`, `TwoAccountEmails`, `TwoAccountFixtures`; and 1 more.
-- `@arki/auth/testing/production-boot`: Production-boot checks for app test suites (the C1 regression class: a sign-in method that silently disappears in production). `applyProductionBootEnv`, `assertAuthBoots`; types `BootableAuth`.
-- `@arki/auth/testing/integration-tester`: `IntegrationTester` and `initTester`: a real Postgres and Redis, repositories and role callers for one backend's tests. `IntegrationTester`, `initTester`; types `ContextTesterBuilder`, `CreateCallerArgs`, `InitialTesterBuilder`, `IntegrationTesterConfig`, `TestUser`, `TestUserRole`, `TesterBuilder`, `TesterConfig`, `TesterDatabase`, `TesterOptions`; and 2 more.
-- `@arki/auth/env`: `env`.
-- `@arki/auth/tweaks-column`: `EMPTY_TWEAKS`, `tweaksColumn`, `tweaksSpec`.
+- pg/* (2 paths): the runtime: one factory that turns a definition and its bindings into a working auth on Postgres (node-postgres or PGlite). `@arki/auth/pg`, `@arki/auth/pg/workspaces`.
+- sqlite/* (2 paths): the same runtime as @arki/auth/pg, on SQLite (libSQL). `@arki/auth/sqlite`, `@arki/auth/sqlite/workspaces`.
+- react/* (2 paths): Auth UI: the auth client, the sign-in form (with its handler factory), and headless hooks for custom sign-in, sign-up, forgot-password and reset-password forms (with their handler factories). `@arki/auth/react`, `@arki/auth/react/templates`.
+- testing/* (5 paths): a real auth on an in-memory PGlite (or libSQL), with every mail kept in a sink. `@arki/auth/testing`, `@arki/auth/testing/tanstack-start`, `@arki/auth/testing/playwright`, `@arki/auth/testing/production-boot`, `@arki/auth/testing/integration-tester`.
+- one path each: `@arki/auth/ids`, `@arki/auth/zod`, `@arki/auth/password`, `@arki/auth/seal`, `@arki/auth/workspaces`, `@arki/auth/dot`, `@arki/auth/orpc`, `@arki/auth/http`, `@arki/auth/tanstack-start`, `@arki/auth/env`, `@arki/auth/tweaks-column`.
 <!-- llms:end -->
 
 ## Start here
@@ -43,6 +27,7 @@ The old API (`defineAuthBackend`, `./schema`, `./create-auth` and the rest) is s
 - [Authorize with a policy](docs/agent-guide.md#authorize-with-a-policy)
 - [Expose a user column](docs/agent-guide.md#expose-a-user-column)
 - [Test code that needs a signed-in user](docs/agent-guide.md#test-code-that-needs-a-signed-in-user)
+- [Seal provider tokens](docs/agent-guide.md#seal-provider-tokens)
 - [Move an app from the old API](docs/agent-guide.md#move-an-app-from-the-old-api)
 
 ## Rules that bite
@@ -53,6 +38,7 @@ The old API (`defineAuthBackend`, `./schema`, `./create-auth` and the rest) is s
 - `user.fields` names columns that exist on your user table. Types come from the table, never from the definition.
 - `workspaces` needs the workspace tables and the `activeOrganizationId` and `activeTeamId` session columns (`ARKI_AUTH_E007`).
 - A cookie and a bearer token on one request is `ARKI_AUTH_E401`, not the cookie's user.
+- `sealTokens` closes `/get-access-token`, `/refresh-token` and `/account-info` (404). Open tokens with `unsealToken` and the private key; check with `SealUnopenable.is(result)`.
 - `can(policies)('order.refund', load)` needs `.meta({ policy: 'order.refund' })` on the contract, or every call is `ARKI_AUTH_E008`.
 
 ## Optional

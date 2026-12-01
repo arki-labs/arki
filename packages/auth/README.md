@@ -38,7 +38,7 @@ Bind it on the server, guard procedures and add the form with the [recipes](#rec
 
 ## Runtime support
 
-`@arki/auth` and `@arki/auth/password` are pure: no engine, no database, no Node built-ins. The password hash is scrypt in pure JavaScript (`@noble/hashes`). `scripts/smoke.mjs` loads `.`, `./ids`, `./zod`, `./password` and `./workspaces` through the export map and checks them.
+`@arki/auth` and `@arki/auth/password` are pure: no engine, no database, no Node built-ins. The password hash is scrypt in pure JavaScript (`@noble/hashes`). `scripts/smoke.mjs` loads `.`, `./ids`, `./zod`, `./password` and `./workspaces` through the export map and checks them. `./seal` is pure too: WebCrypto only (X25519, HKDF, AES-GCM). `scripts/smoke/seal.mjs` proves it on Node, Bun, Deno and the browser; it does not run on Hermes, which has no WebCrypto X25519.
 
 `./ids` and `./workspaces` are pure too: `./ids` declares its ids with `defineId` (`@arki/contracts`), and the workspace database parts live on `./pg/workspaces`. `./zod` is pure and needs Zod. `bun run test:runtimes` runs the smoke script on Node, Bun, Deno and in a browser against the built `dist/`.
 
@@ -506,6 +506,59 @@ Rules:
 - `passkey: { rpName }` is required with the method and refused without it (`ARKI_AUTH_E001`). Boot refuses `passkey` without the `Passkey` table (`ARKI_AUTH_E007`).
 - A passkey never makes a user. The user signs up with another method first.
 
+## Sealing provider tokens
+
+A Google or Microsoft sign-in stores the provider's tokens (`accessToken`, `refreshToken`, `idToken`) in the account table. Anyone with a copy of the database (a backup, a dump) could use them until the person revokes access. `sealTokens` locks them with a public key before they are stored.
+
+Make one key pair, once, and keep both keys as env values:
+
+```ts
+import { createSealKeys } from '@arki/auth/seal';
+
+const { publicKey, privateKey } = await createSealKeys();
+```
+
+Give `publicKey` to every process that runs the auth, and `privateKey` only to the process that uses the tokens (a mail worker):
+
+```ts
+import type { AuthRuntime } from '@arki/auth/pg';
+import { defineAuth } from '@arki/auth';
+
+const definition = defineAuth({ app: { name: 'Mail', key: 'mail' }, methods: ['google'] });
+
+export const runtime = (publicKey: string): AuthRuntime<typeof definition> => ({
+  url: 'https://mail.example.com',
+  secret: 'a-random-secret-of-at-least-32-characters',
+  production: true,
+  clientIp: { header: 'cf-connecting-ip' },
+  providers: { google: { clientId: 'id', clientSecret: 'secret' } },
+  sealTokens: { publicKey },
+});
+```
+
+The worker opens a stored token with `unsealToken`:
+
+```ts
+import { SealUnopenable, unsealToken } from '@arki/auth/seal';
+
+export async function gmailAccessToken(stored: string, privateKey: string) {
+  const token = await unsealToken(stored, privateKey);
+  // auth.seal_unopenable: the value was changed, or sealed for another key pair. Pass it on; the
+  // caller asks the person to connect Gmail again.
+  if (SealUnopenable.is(token)) return token;
+  return { authorization: `Bearer ${token}` };
+}
+```
+
+How it works and what it means:
+
+- Each seal is a fresh X25519 key agreement with the public key, HKDF-SHA-256, then AES-256-GCM with a fresh IV, on the runtime's own WebCrypto. The text is `sealed:v1:<base64url>`. The same token seals to a different text every time.
+- A process with only the public key signs people in and seals new tokens. It cannot open a stored one.
+- A value without the `sealed:` prefix comes back from `unsealToken` unchanged. Rows stored before you turned sealing on keep working; the next sign-in stores the new tokens sealed.
+- `sealToken` returns a value that is already sealed unchanged, so a copy you seal again is never locked twice.
+- While `sealTokens` is set, the engine's token routes answer 404: `/get-access-token`, `/refresh-token` and `/account-info`. They would hand out sealed text, or send it to the provider. Open and refresh tokens in the process that holds the private key.
+- A key that does not parse throws `ARKI_AUTH_E011`: at boot for `runtime().sealTokens`, at the call for `sealToken` and `unsealToken`. A sealed value that does not open is the returned failure `SealUnopenable` (`auth.seal_unopenable`, 500); check with `SealUnopenable.is(result)`: an operator checks that the private key belongs to the same pair.
+
 ## Public imports
 
 | Entry                                        | Runtime                              | What it gives you                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
@@ -514,6 +567,7 @@ Rules:
 | `@arki/auth/ids`                             | Node, Bun, Deno, browser             | types `UserId`, `SessionId`, `AccountId`, `VerificationId`; `createUserId`, `createSessionId`, `createAccountId`, `createVerificationId`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `@arki/auth/zod`                             | Node, Bun, Deno, browser (needs Zod) | `userIdSchema`, `sessionIdSchema`, `accountIdSchema`, `verificationIdSchema`, `organizationIdSchema`, `teamIdSchema`, `emailSchema`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `@arki/auth/password`                        | Node, Bun, Deno, browser             | `hashPassword`, `verifyPassword`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `@arki/auth/seal`                            | Node, Bun, Deno, browser             | `createSealKeys`, `sealToken`, `unsealToken`, `isSealed`, `SealUnopenable`: seal provider tokens with a public key (see Sealing provider tokens) |
 | `@arki/auth/workspaces`                      | Node, Bun, Deno, browser             | `rankRole`, `roleAtLeast`, `scopeLevel`, `WorkspaceScopeError`; types `WorkspaceRole`, `WorkspaceContext`, `Scope`, `RowScope`, `ScopeLevel`, `OrganizationId`, `TeamId`                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `@arki/auth/pg`                              | Node, Bun                            | `createAuth`, `createAuthTables`, `auth*Columns`, `authIdSources`, `userIdColumns`, `sessionIdColumns`, `accountIdColumns`, `verificationIdColumns`, `assertAuthSecret`, `additionalFieldsFromColumns`, `authLinkInput`; types `Auth`, `AuthBindings`, `AuthRuntime`, `RateLimitBinding`, …                                                                                                                                                                                                                                                                                                                                 |
 | `@arki/auth/pg/workspaces`                   | Node, Bun                            | `createWorkspaceTables`, `createWorkspaceForeignKeys`, `registerWorkspaceResource`, `getWorkspaceResource`, `resetWorkspaceRegistry`, `workspaceReadFilter`, `workspaceReadersOf`, `resolveWriteScope`, `canSeeRow`, `reassignScope`                                                                                                                                                                                                                                                                                                                                                                                        |
@@ -550,6 +604,7 @@ Auth failures are thrown as `AuthError` with a stable code. Handle each by its a
 | `ARKI_AUTH_E008` | `policyNotDeclared`   | `can` checks a policy the procedure's contract meta does not name                            | 500                    |
 | `ARKI_AUTH_E009` | `clientAddressRequired` | Production with no `runtime().clientIp`                                                  | boot                   |
 | `ARKI_AUTH_E010` | `socketAddressMissing` | `clientIp: { from: 'socket' }` in production and no socket address on the request       | 500                    |
+| `ARKI_AUTH_E011` | `sealKeyInvalid`      | A seal key does not parse: `runtime().sealTokens` at boot, or the key given to `sealToken`/`unsealToken` | boot, or throws at the call |
 | `ARKI_AUTH_E401` | `unauthenticated`     | No principal; a cookie and a bearer token together                                           | 401                    |
 | `ARKI_AUTH_E403` | `forbidden`           | `role()` or `verified` refused                                                               | 403                    |
 | `ARKI_AUTH_E429` | `rateLimited`         | The limiter refused                                                                          | 429 with `Retry-After` |

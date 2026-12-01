@@ -37,6 +37,7 @@ import { AUTH_ERROR_CODES, AuthError, isAuthError } from '../errors.js';
 import { log } from '../log.js';
 import { authCapabilities } from '../react/capabilities.js';
 import { isUserId, toPrincipal, toPrincipalSession, toUserRow } from '../principal.js';
+import { sealKeyBytes } from '../seal-keys.js';
 import { engineOptions } from './assemble.js';
 import {
   AUTH_BASE_PATH,
@@ -286,6 +287,12 @@ function closedAccountPaths(account: ResolvedDefinition['account']): ReadonlySet
   ]);
 }
 
+/**
+ * The engine routes that read stored provider tokens and hand them out (or send them to the
+ * provider). With `sealTokens` set they would hand out sealed text, so they answer 404.
+ */
+const SEALED_TOKEN_PATHS = ['/get-access-token', '/refresh-token', '/account-info'] as const;
+
 const AUTH_ERROR_CODE_NAMES: ReadonlySet<string> = new Set(Object.values(AUTH_ERROR_CODES));
 const isAuthErrorCode = (value: unknown): value is AuthErrorCode =>
   typeof value === 'string' && AUTH_ERROR_CODE_NAMES.has(value);
@@ -367,6 +374,15 @@ export function buildAuth<D extends AuthDefinition, T extends AuthTables>(
   if (runtime.clientIp !== undefined && !is(runtime.clientIp, clientIpSchema)) {
     invalid("`runtime().clientIp` is `{ header: '<name>' }` or `{ from: 'socket' }`, never both.");
   }
+  // Checked at boot, so a bad key stops the deploy instead of the first sign-in that stores a token.
+  const sealTokens = runtime.sealTokens;
+  if (sealTokens !== undefined) {
+    sealKeyBytes('public', sealTokens.publicKey);
+    if (sealTokens.privateKey !== undefined) sealKeyBytes('private', sealTokens.privateKey);
+    log.debug('Auth "{app}" seals provider tokens before it stores them; its token routes are closed.', {
+      app: resolved.app.name,
+    });
+  }
   // Every method creates accounts (password and magic-link sign-up, a first social sign-in) or
   // mails an address the caller picks (password reset, magic link). Without a client address those
   // requests share one key, and one client could use it up for everyone.
@@ -431,7 +447,10 @@ export function buildAuth<D extends AuthDefinition, T extends AuthTables>(
         );
   const roles = bindings.roles ?? (() => []);
   const workspaces = resolved.workspaces !== undefined;
-  const closedPaths = closedAccountPaths(resolved.account);
+  const closedPaths: ReadonlySet<string> = new Set([
+    ...closedAccountPaths(resolved.account),
+    ...(sealTokens === undefined ? [] : SEALED_TOKEN_PATHS),
+  ]);
 
   const engine = betterAuth(
     engineOptions({
@@ -443,6 +462,7 @@ export function buildAuth<D extends AuthDefinition, T extends AuthTables>(
         production: runtime.production,
         trustedOrigins: runtime.trustedOrigins ?? [],
         clientIpHeader,
+        sealPublicKey: sealTokens?.publicKey,
       },
       db: bindings.db,
       provider: dialectOf(bindings.db) ?? invalid('`db` is neither a Drizzle Postgres nor a Drizzle SQLite database.'),

@@ -31,6 +31,11 @@
       "import": "./dist/password.js",
       "default": "./dist/password.js"
     },
+    "./seal": {
+      "types": "./dist/seal.d.ts",
+      "import": "./dist/seal.js",
+      "default": "./dist/seal.js"
+    },
     "./workspaces": {
       "types": "./dist/workspaces.d.ts",
       "import": "./dist/workspaces.js",
@@ -287,6 +292,14 @@
       "./react",
       "./react/templates"
     ],
+    "entryRuntimes": {
+      "./seal": [
+        "node",
+        "bun",
+        "deno",
+        "browser"
+      ]
+    },
     "runtimes": [
       "node",
       "bun",

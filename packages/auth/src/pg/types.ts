@@ -143,6 +143,15 @@ export type AuthRuntime<D> = {
    * Production needs it (`ARKI_AUTH_E009`).
    */
   readonly clientIp?: ClientIpSource;
+  /**
+   * Seals the provider tokens (`accessToken`, `refreshToken`, `idToken`) before the engine writes
+   * them to the account table, with `sealToken` from `@arki/auth/seal`. Both keys come from one
+   * `createSealKeys()` call. Give `privateKey` only to the process that opens tokens (a worker);
+   * a process without it still signs people in and seals new tokens. Boot checks both keys
+   * (`ARKI_AUTH_E011`). While set, the engine's token routes (`/get-access-token`,
+   * `/refresh-token`, `/account-info`) answer 404: they would hand out sealed text.
+   */
+  readonly sealTokens?: { readonly publicKey: string; readonly privateKey?: string };
 } & ProvidersFor<D>;
 
 /** The input of an auth link mail: the `@arki/mail/templates/auth` link input, plus the brand's site. */

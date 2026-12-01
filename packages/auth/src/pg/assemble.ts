@@ -18,6 +18,7 @@ import type { RateLimitStorage } from './security/kv-storage.js';
 import type { AuthDb, AuthEvents, AuthTable, AuthTables } from './types.js';
 import { PASSWORD_MIN_LENGTH } from '../constants.js';
 import { AUTH_ERROR_CODES, AuthError, isAuthError } from '../errors.js';
+import { sealToken } from '../seal.js';
 import { AUTH_BASE_PATH } from './events.js';
 import { LINK_MINUTES } from './mail.js';
 import { CLIENT_KEY_KIND_HEADER } from './security/client-key.js';
@@ -32,6 +33,8 @@ export type EngineRuntime = {
   readonly trustedOrigins: readonly string[];
   /** The one header the engine reads the client address from. Never a caller-set default. */
   readonly clientIpHeader: string;
+  /** `sealTokens.publicKey`, checked at boot. Set: provider tokens are sealed before they are stored. */
+  readonly sealPublicKey: string | undefined;
 };
 
 export type EngineCallbacks = {
@@ -88,8 +91,29 @@ export function engineSchema(tables: AuthTables): Record<string, AuthTable> {
 
 const originOf = (url: string): string => new URL(url).origin;
 
+/** The account columns that hold provider tokens: what `sealTokens` seals. */
+const TOKEN_FIELDS = ['accessToken', 'refreshToken', 'idToken'] as const;
+
+/**
+ * The token fields of an account write, sealed. Only fields the write sets are returned, so an
+ * update that leaves a token alone does not touch it. A token already sealed (the engine writes the
+ * stored refresh token back when a refresh returns none) stays as it is.
+ */
+async function sealedTokens(
+  account: Partial<Record<(typeof TOKEN_FIELDS)[number], string | null | undefined>>,
+  publicKey: string,
+) {
+  const data: Partial<Record<(typeof TOKEN_FIELDS)[number], string>> = {};
+  for (const field of TOKEN_FIELDS) {
+    const token = account[field];
+    if (typeof token === 'string') data[field] = await sealToken(token, publicKey);
+  }
+  return { data };
+}
+
 export function engineOptions(input: EngineInput): BetterAuthOptions {
   const { definition, runtime, callbacks } = input;
+  const { sealPublicKey } = runtime;
   const { methods, verifyEmail, sessions, workspaces, account } = definition;
   const { beforeUserCreate, sessionCreating, beforeWorkspaceDelete, beforeTeamDelete } = callbacks;
   const password = methods.includes('password');
@@ -183,6 +207,13 @@ export function engineOptions(input: EngineInput): BetterAuthOptions {
     },
     account: { accountLinking: { enabled: account.linking } },
     databaseHooks: {
+      // Every account write goes through here: a first sign-in, a linked provider, a refresh.
+      ...(sealPublicKey !== undefined && {
+        account: {
+          create: { before: account => sealedTokens(account, sealPublicKey) },
+          update: { before: account => sealedTokens(account, sealPublicKey) },
+        },
+      }),
       user: { create: { after: (user, ctx) => callbacks.userCreated(user, ctx?.path, ctx?.body) } },
       // Every session the engine writes goes through here: every sign-in path and `actingAs`.
       session: {
