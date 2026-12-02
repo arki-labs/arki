@@ -559,6 +559,8 @@ export function buildAuth<D extends AuthDefinition, T extends AuthTables>(
         invitationCreated: bindings.sendInvitation,
         beforeWorkspaceDelete: bindings.on?.beforeWorkspaceDelete,
         beforeTeamDelete: bindings.on?.beforeTeamDelete,
+        beforeInvitationCreate: bindings.on?.beforeInvitationCreate,
+        beforeInvitationAccept: bindings.on?.beforeInvitationAccept,
         sessionCreated: async session => {
           if (onSessionCreated === undefined) return;
           await runObserver('sessionCreated', () => {

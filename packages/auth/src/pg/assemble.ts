@@ -10,6 +10,7 @@ import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { bearer, magicLink, oAuthProxy, organization } from 'better-auth/plugins';
 
 import type { Dialect } from '@arki/db/dialect';
+import type { Failure } from '@arki/failure';
 
 import type { AuthMethod, ResolvedDefinition } from '../definition.js';
 import type { AdditionalFields } from './fields.js';
@@ -58,6 +59,9 @@ export type EngineCallbacks = {
   /** The app's `beforeWorkspaceDelete` and `beforeTeamDelete`. A throw stops the delete. */
   readonly beforeWorkspaceDelete?: AuthEvents<unknown, unknown>['beforeWorkspaceDelete'];
   readonly beforeTeamDelete?: AuthEvents<unknown, unknown>['beforeTeamDelete'];
+  /** The app's `beforeInvitationCreate` and `beforeInvitationAccept`. A returned failure refuses. */
+  readonly beforeInvitationCreate?: AuthEvents<unknown, unknown>['beforeInvitationCreate'];
+  readonly beforeInvitationAccept?: AuthEvents<unknown, unknown>['beforeInvitationAccept'];
 };
 
 export type EngineInput = {
@@ -98,6 +102,15 @@ export function engineSchema(tables: AuthTables): Record<string, AuthTable> {
 
 const originOf = (url: string): string => new URL(url).origin;
 
+/**
+ * An app hook's returned failure, thrown as the engine's error, so the engine stops and the client gets the
+ * failure's status, code and message. Nothing returned: carry on.
+ */
+function refuseOn(refusal: Failure | void): void {
+  if (refusal === undefined) return;
+  throw new APIError('FORBIDDEN', { code: refusal.code, message: refusal.message }, {}, refusal.status);
+}
+
 /** The account columns that hold provider tokens: what `sealTokens` seals. */
 const TOKEN_FIELDS = ['accessToken', 'refreshToken', 'idToken'] as const;
 
@@ -122,7 +135,15 @@ export function engineOptions(input: EngineInput): BetterAuthOptions {
   const { definition, runtime, callbacks } = input;
   const { sealPublicKey } = runtime;
   const { methods, verifyEmail, sessions, workspaces, account } = definition;
-  const { beforeUserCreate, sessionCreating, invitationCreated, beforeWorkspaceDelete, beforeTeamDelete } = callbacks;
+  const {
+    beforeUserCreate,
+    sessionCreating,
+    invitationCreated,
+    beforeWorkspaceDelete,
+    beforeTeamDelete,
+    beforeInvitationCreate,
+    beforeInvitationAccept,
+  } = callbacks;
   const password = methods.includes('password');
   const verifiesSignUp = password && verifyEmail !== 'none';
 
@@ -174,6 +195,29 @@ export function engineOptions(input: EngineInput): BetterAuthOptions {
               ...(beforeTeamDelete !== undefined && {
                 beforeDeleteTeam: async ({ team, organization }) => {
                   await beforeTeamDelete({ organizationId: organization.id, teamId: team.id });
+                },
+              }),
+              // The app's own limits on who may be asked in and who may join (paid seats, say).
+              ...(beforeInvitationCreate !== undefined && {
+                beforeCreateInvitation: async ({ invitation, inviter, organization }) => {
+                  refuseOn(
+                    await beforeInvitationCreate({
+                      organizationId: organization.id,
+                      email: invitation.email,
+                      inviterId: inviter.id,
+                    }),
+                  );
+                },
+              }),
+              ...(beforeInvitationAccept !== undefined && {
+                beforeAcceptInvitation: async ({ invitation, user, organization }) => {
+                  refuseOn(
+                    await beforeInvitationAccept({
+                      organizationId: organization.id,
+                      invitationId: invitation.id,
+                      userId: user.id,
+                    }),
+                  );
                 },
               }),
             },

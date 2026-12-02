@@ -6,6 +6,7 @@ import type { AnyRelations, InferInsertModel } from 'drizzle-orm';
 import type { AnyPgTable, PgAsyncDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import type { AnySQLiteTable, SQLiteAsyncDatabase } from 'drizzle-orm/sqlite-core';
 
+import type { Failure } from '@arki/failure';
 import type { KV } from '@arki/kv';
 import type { Mailer, MailTemplate } from '@arki/mail';
 import type { AuthLinkData, AuthLinkInput, magicLink } from '@arki/mail/templates/auth';
@@ -265,7 +266,8 @@ export type SignInFailure = (typeof SIGN_IN_FAILURE_REASONS)[number];
 
 /**
  * Plain functions called after the fact. They never change the response; a throwing observer is
- * logged. Only `beforeUserCreate` can refuse, by throwing an `AuthError`. Events never carry
+ * logged. `beforeUserCreate` can refuse by throwing an `AuthError`; `beforeInvitationCreate` and
+ * `beforeInvitationAccept` refuse by returning a failure. Events never carry
  * tokens, cookies, headers or bodies.
  */
 export type AuthEvents<P, U> = {
@@ -282,6 +284,26 @@ export type AuthEvents<P, U> = {
     readonly organizationId: string;
     readonly teamId: string;
   }) => void | Promise<void>;
+  /**
+   * Runs before the engine makes a workspace invitation, once it has checked that the inviter may invite. A re-sent
+   * invitation (`resend: true`) does not run it: nothing new is made. Return a failure to refuse: the engine
+   * answers with the failure's status, code and message and makes nothing. Use it for a limit the app keeps, such as
+   * paid seats. The ids are the engine's, as in `beforeWorkspaceDelete`.
+   */
+  readonly beforeInvitationCreate?: (event: {
+    readonly organizationId: string;
+    readonly email: string;
+    readonly inviterId: string;
+  }) => void | Failure | Promise<void | Failure>;
+  /**
+   * Runs before an invited person joins a workspace, once the engine has checked that the invitation is theirs and
+   * still open. Return a failure to refuse, as `beforeInvitationCreate` does: the invitation stays open.
+   */
+  readonly beforeInvitationAccept?: (event: {
+    readonly organizationId: string;
+    readonly invitationId: string;
+    readonly userId: string;
+  }) => void | Failure | Promise<void | Failure>;
   readonly beforeUserCreate?: (event: {
     readonly email: string;
     readonly method: AuthMethod;

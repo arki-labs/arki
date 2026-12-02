@@ -1,6 +1,7 @@
 import { expectTypeOf } from 'vitest';
 
 import type { IdGenerationFailure, IdOf, z } from '@arki/contracts';
+import type { Failure } from '@arki/failure';
 
 import type { authRequestId } from '../id-declarations.js';
 import type { AuthRequestId, SessionId } from '../ids.js';
@@ -26,3 +27,18 @@ expectTypeOf<Parameters<NonNullable<AuthEvents<unknown, unknown>['beforeTeamDele
   readonly organizationId: string;
   readonly teamId: string;
 }>();
+
+// The invitation hooks get the engine's ids as plain strings, and refuse by returning any failure.
+expectTypeOf<Parameters<NonNullable<AuthEvents<unknown, unknown>['beforeInvitationCreate']>>[0]>().toEqualTypeOf<{
+  readonly organizationId: string;
+  readonly email: string;
+  readonly inviterId: string;
+}>();
+expectTypeOf<Parameters<NonNullable<AuthEvents<unknown, unknown>['beforeInvitationAccept']>>[0]>().toEqualTypeOf<{
+  readonly organizationId: string;
+  readonly invitationId: string;
+  readonly userId: string;
+}>();
+expectTypeOf<ReturnType<NonNullable<AuthEvents<unknown, unknown>['beforeInvitationAccept']>>>().toEqualTypeOf<
+  void | Failure | Promise<void | Failure>
+>();
