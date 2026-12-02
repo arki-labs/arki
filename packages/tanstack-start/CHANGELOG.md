@@ -1,5 +1,33 @@
 # @arki/tanstack-start
 
+## 0.5.0
+
+### Minor Changes
+
+- a1a3bb4: `captureException` (`./sentry/bridge`) now returns the Sentry event id, or `undefined` when Sentry is off (no `initSentryClient` / `initSentryServer`, no DSN, or the SDK failed). A page can show it as an error reference that support finds in Sentry.
+
+  Breaking:
+
+  - `CaptureHandler` must return `string | undefined`: the id of the event it sent, or `undefined`. A handler that returns nothing no longer type-checks.
+  - `CaptureHint.contexts` is `Record<string, Record<string, unknown>>`: each named context is an object, as Sentry requires. This lets the browser client pass the hint to Sentry without a cast.
+
+  On the browser, an error captured while the SDK is still loading gets its id at once; the event is sent later under that same id. If the SDK then fails to load, or more than 50 errors wait, that id is never sent.
+
+  Docs: `docs/agent-guide.md` "Start Sentry" names the returned id. no demo impact: no demo calls the bridge.
+
+### Patch Changes
+
+- c7fee62: `registerPwa` takes `onNeedReload`. In `autoUpdate` mode the page reloads by itself when a deploy's service worker takes control; pass `onNeedReload` to show a notice instead and reload when the reader chooses. `RegisterPwaOptions` is now typed from `vite-plugin-pwa`'s own `RegisterSWOptions`, so it cannot drift from the plugin.
+
+  no docs impact: the option is documented on `RegisterPwaOptions`; `llms.txt` already lists the type.
+  no demo impact: no demo registers a service worker.
+
+- 59a81bd: The dev error report ("Copy for agent" in `DevDiagnostics`) now reports a thrown value that is not an Error as itself: `NonErrorThrown`, "The page threw a non-Error value (boolean): true". It used to wrap the value in a new Error, so the report's stack was the Copy button's own and pointed the agent at the wrong code.
+
+  The report also says what threw: the `beforeLoad` or `loader` of the failed route(s), or a component while rendering.
+
+  Docs: none needed. no demo impact.
+
 ## 0.4.0
 
 ### Minor Changes
