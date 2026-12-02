@@ -9,7 +9,14 @@ import { instant as toInstant, plainDate as toPlainDate } from '@arki/date/core'
 import { UnexpectedFailure } from '@arki/failure';
 
 import { StoredValueUnreadable } from './errors.js';
-import { instant, instantFromDriver, plainDate, plainDateFromDriver } from './temporal.js';
+import {
+  instant,
+  instantFromDriver,
+  instantToDriver,
+  plainDate,
+  plainDateFromDriver,
+  plainDateToDriver,
+} from './temporal.js';
 
 describe('driver text parsing', () => {
   it('reads every offset form Postgres prints for timestamptz', () => {
@@ -31,11 +38,29 @@ describe('driver text parsing', () => {
     expect(plainDateFromDriver(new Date('2026-03-29T00:00:00.000Z')).toString()).toBe('2026-03-29');
   });
 
+  // Postgres has no year 0 and writes `… BC`; ISO counts 1 BC as year 0, so 44 BC is ISO -43.
+  it('reads BC dates and timestamps into signed ISO years, one off from the BC number', () => {
+    expect(plainDateFromDriver('0044-03-15 BC').toString()).toBe('-000043-03-15');
+    expect(plainDateFromDriver('0001-12-31 BC').toString()).toBe('0000-12-31');
+    expect(instantFromDriver('0486-01-01 00:00:00+00 BC').toString()).toBe('-000485-01-01T00:00:00Z');
+    // The offset comes before ` BC`, here a local mean time with seconds.
+    expect(instantFromDriver('0486-01-01 01:44:24+01:44:24 BC').toString()).toBe('-000485-01-01T00:00:00Z');
+    expect(instantFromDriver('0486-01-01 00:00:00.5 BC').toString()).toBe('-000485-01-01T00:00:00.5Z');
+  });
+
+  it('writes years before 1 as Postgres BC text and leaves later years alone', () => {
+    expect(plainDateToDriver(toPlainDate('-000043-03-15'))).toBe('0044-03-15 BC');
+    expect(plainDateToDriver(toPlainDate('0000-12-31'))).toBe('0001-12-31 BC');
+    expect(plainDateToDriver(toPlainDate('0001-01-01'))).toBe('0001-01-01');
+    expect(instantToDriver(toInstant('-000485-01-01T00:00:00Z'))).toBe('0486-01-01T00:00:00Z BC');
+    expect(instantToDriver(toInstant('2026-05-20T07:30:00Z'))).toBe('2026-05-20T07:30:00Z');
+  });
+
   it('refuses values Temporal cannot hold with the typed StoredValueUnreadable failure, never a raw RangeError', () => {
     for (const read of [
       () => instantFromDriver('infinity'),
       () => instantFromDriver('garbage'),
-      () => plainDateFromDriver('0044-03-15 BC'),
+      () => plainDateFromDriver('garbage BC'),
       () => plainDateFromDriver('infinity'),
     ]) {
       let thrown: unknown;
@@ -103,6 +128,27 @@ describe('columns on PGlite', () => {
     expect(row?.legacyAt.equals(at)).toBe(true);
     expect(row?.createdAt).toBeInstanceOf(toInstant('2026-01-01T00:00:00Z').constructor);
     expect(row?.builtIn).toBeInstanceOf(Date);
+  });
+
+  // Ancient authors: the codec must agree with Postgres on the BC year, not be one off.
+  it('round-trips BC dates and instants, and Postgres stores the BC year it was given', async () => {
+    const at = toInstant('-000485-06-01T12:00:00Z');
+    await db.insert(events).values({
+      id: 'bc',
+      day: toPlainDate('-000043-03-15'),
+      at,
+      legacyAt: at,
+      builtIn: new Date('2026-03-29T00:30:00Z'),
+    });
+    const [row] = await db.select().from(events).where(eq(events.id, 'bc'));
+    expect(row?.day.toString()).toBe('-000043-03-15');
+    expect(row?.at.equals(at)).toBe(true);
+    expect(row?.legacyAt.equals(at)).toBe(true);
+    const stored = await db.execute<{ day: string; legacy: string }>(
+      sql`SELECT day::text AS day, legacy_at::text AS legacy FROM temporal_events WHERE id = 'bc'`,
+    );
+    expect(stored.rows[0]).toEqual({ day: '0044-03-15 BC', legacy: '0486-06-01 12:00:00 BC' });
+    await db.delete(events).where(eq(events.id, 'bc'));
   });
 
   it('stores the UTC wall clock in a timestamp-without-zone column', async () => {
