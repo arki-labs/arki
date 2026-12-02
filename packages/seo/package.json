@@ -77,8 +77,10 @@
   "devDependencies": {
     "@arki/eslint-config": "workspace:*",
     "@arki/failure": "workspace:*",
+    "@arki/icons": "workspace:*",
     "@arki/prettier-config": "workspace:*",
     "@arki/tsconfig": "workspace:*",
+    "@arki/ui": "workspace:*",
     "@arki/vitest-config": "workspace:*",
     "@tanstack/react-router": "catalog:tanstack/start",
     "@types/react": "catalog:react",
