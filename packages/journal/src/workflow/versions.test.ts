@@ -15,7 +15,7 @@ import { isFailure, orThrow } from '@arki/failure';
 
 import type { j as sharedJournal } from '../test-support.js';
 import { WorkflowStranded } from '../errors.js';
-import { initJournal } from '../journal.js';
+import { initJournal, releaseWorkflows } from '../journal.js';
 import { tables } from '../test-support.js';
 import { openJournalDb } from '../testing.js';
 
@@ -164,6 +164,30 @@ describe('versions', () => {
     const v1 = refundV1(init, []);
     init.compose({ workflows: [v1], workflowMeta });
     expect(() => init.compose({ workflows: [v1, refundV2(init, [])], workflowMeta })).toThrow(
+      /compose workflows once per initJournal/,
+    );
+  });
+
+  it('a dev server running the composing module again replaces its workflows when it passes the same owner', async () => {
+    const init = fresh();
+    const owner = 'file:///app/src/journal.root.ts';
+    const v1 = refundV1(init, []);
+    const first = init.compose({ workflows: [v1], workflowMeta, owner });
+    // The edited module adds version 2; `initJournal()` stayed cached, as it does under a dev server.
+    const v2 = refundV2(init, []);
+    const second = init.compose({ workflows: [v1, v2], workflowMeta, owner });
+    // The old journal's disposal must not empty the registry the new compose filled.
+    releaseWorkflows(first);
+    const id = newId('recomposed');
+    expectOk(await second.run(db, v2.start, { input: { cents: 1 }, id }, caller));
+    expect(await rowOf(id)).toMatchObject({ workflowVersion: 2 });
+  });
+
+  it('another owner composing workflows on the same initJournal is still refused', () => {
+    const init = fresh();
+    const v1 = refundV1(init, []);
+    init.compose({ workflows: [v1], workflowMeta, owner: 'file:///app/src/journal.root.ts' });
+    expect(() => init.compose({ workflows: [v1], workflowMeta, owner: 'file:///app/src/other.ts' })).toThrow(
       /compose workflows once per initJournal/,
     );
   });

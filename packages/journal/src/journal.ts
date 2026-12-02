@@ -244,7 +244,7 @@ function createInit<
       const runner =
         registered === undefined || config.workflowMeta === undefined
           ? undefined
-          : workflows.register(registered, config.workflowMeta, owner);
+          : workflows.register(registered, config.workflowMeta, owner, config.owner);
       // `'worker'`: the handlers keep their needs, and each worker or drain gives the services.
       const services = config.services === 'worker' ? undefined : (config.services ?? {});
       const effects = [...(config.effects ?? []), ...(runner === undefined ? [] : runner.effects)].map(declared =>

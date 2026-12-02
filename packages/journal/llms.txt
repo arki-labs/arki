@@ -44,7 +44,7 @@
 - Events are stored unless the entity says `events: 'transient'`. A transient entity has no history verbs: they throw `NO_HISTORY`. `workflow.run` always stores its events.
 - Another store: `events: log`, `postgresEvents` or `kurrentEvents` (no `-` in the kind, no `forget`). A log outside the transaction is forwarded; history verbs throw `FORWARD_PENDING` until it ran. Switching stores is a migration with `copyLog`.
 - Pass ids exactly as stored. Events are frozen: copy before you change.
-- A workflow step runs at least once. The step body owns idempotency: pass `ctx.key` to the provider. Compose workflows once per `initJournal()`.
+- A workflow step runs at least once. The step body owns idempotency: pass `ctx.key` to the provider. Compose workflows once per `initJournal()`; pass `owner: import.meta.url` so a dev server's re-run of the composing module replaces them.
 - `.waitFor` waits for an app event and takes each event once per run. It stores a pointer, so `forget` reaches it. The table is `workflow_waits`.
 - `limits: { transitions }` caps a run at 1000 by default. A node past the cap does not run; the run ends `failed` with `WorkflowTransitionLimit`.
 - A step's returned failure fails the step, unless it is listed in `failures` with `onFailure: 'continue'`.

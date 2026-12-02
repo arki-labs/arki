@@ -1108,6 +1108,8 @@ export function createWorkflows<
   const started = new Map<string, WorkflowDef>();
   /** The compose whose workflows `started` holds. Only its `release` empties `started`. */
   let registeredBy: object | undefined;
+  /** The `owner` that compose passed, usually its module's `import.meta.url`; `undefined` when it passed none. */
+  let registeredByModule: string | undefined;
   /**
    * Empties `started` when `owner` filled it, so a later compose may register. The Dot journal unit
    * calls it when its app is disposed (a dev server boots a new app on the same `initJournal()`),
@@ -1117,6 +1119,7 @@ export function createWorkflows<
     if (registeredBy !== owner) return;
     started.clear();
     registeredBy = undefined;
+    registeredByModule = undefined;
   }
   /** The code of the run's own pinned `(name, version)`, never another version. A stranded run throws: it is never run with other code. */
   const definitionOf = (row: Row): WorkflowDef => {
@@ -4307,18 +4310,31 @@ export function createWorkflows<
    * Registers the definitions: the step effect that runs their nodes, and the projection that keeps `workflow_steps`.
    * `meta` is the actor recorded on every checkpoint the library commits.
    */
-  function register(declared: readonly WorkflowDef[], meta: SchemaInput<Meta>, owner: object) {
+  function register(
+    declared: readonly WorkflowDef[],
+    meta: SchemaInput<Meta>,
+    owner: object,
+    module: string | undefined,
+  ) {
     // The commands (`start`, `signal`, `cancel`) find a run's code in `started`, the worker in this compose's
     // registry: one live compose with workflows per `initJournal()` keeps the two the same.
     if (started.size > 0) {
-      throw new JournalError(
-        'BAD_DEFINITION',
-        'workflow',
-        declared[0]?.name ?? 'workflows',
-        'this initJournal() already composed a journal with workflows; compose workflows once per initJournal()',
-      );
+      // The same module composing again is a dev server running it again after an edit, with `initJournal()`
+      // still cached: its new definitions replace the old ones. The old journal's release no longer matches.
+      const sameModule = module !== undefined && module === registeredByModule;
+      if (!sameModule) {
+        throw new JournalError(
+          'BAD_DEFINITION',
+          'workflow',
+          declared[0]?.name ?? 'workflows',
+          'this initJournal() already composed a journal with workflows; compose workflows once per initJournal(). If a dev server runs the composing module again, pass { owner: import.meta.url } to compose()',
+        );
+      }
+      debugWorkflow.debug('{module} composed again: its workflows replace the earlier ones', { module });
+      started.clear();
     }
     registeredBy = owner;
+    registeredByModule = module;
     try {
       return registerDefinitions(declared, meta);
     } catch (error) {

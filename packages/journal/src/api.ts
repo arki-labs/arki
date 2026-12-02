@@ -809,6 +809,12 @@ export type JournalDefinitions<
       readonly workflows?: W;
       /** The meta recorded on the checkpoints the workflow runner commits, such as `{ actorId: 'system:workflow' }`. Required with `workflows`. */
       readonly workflowMeta?: SchemaInput<Meta>;
+      /**
+       * Who composes: the composing module's `import.meta.url`. A dev server can run that module again after an
+       * edit and keep `initJournal()` cached. A later compose with workflows from the same owner then replaces the
+       * earlier one's workflows. Without it, a second compose with workflows on one `initJournal()` throws.
+       */
+      readonly owner?: string;
     } & ServicesOption<ServicesFor<E> & ServicesFor<T> & WorkflowServices<W>>,
   ): Journal<Meta, Tx, AppDb>;
 };
