@@ -17,7 +17,7 @@
   },
   "dot.typed-handles": {
     "path": "packages/dot/docs/di.md",
-    "lines": "646-649",
+    "lines": "647-650",
     "anchor": "106087e6ff48eca3"
   },
   "dot.error-codes": {
@@ -89,28 +89,28 @@
   },
   "journal.workflow-entities": {
     "path": "packages/journal/README.md",
-    "lines": "947",
+    "lines": "950",
     "anchor": "f6bf2fca0094ceb2"
   },
   "journal.workflow-from-event": {
     "path": "packages/payments/src/refunds/workflow.ts",
-    "lines": "124-130",
+    "lines": "128-134",
     "anchor": "627d0fdb313ff808"
   },
   "journal.step-idempotency": {
     "path": "packages/payments/src/refunds/workflow.ts",
-    "lines": "174-178",
+    "lines": "178-182",
     "anchor": "b9b033a5cab9c6e6",
     "imports": [
       {
-        "lines": "38",
+        "lines": "40",
         "anchor": "9761ce84370f418f"
       }
     ]
   },
   "journal.wait-for-signal": {
     "path": "packages/payments/src/refunds/workflow.ts",
-    "lines": "202-207",
+    "lines": "206-211",
     "anchor": "52a0d05f61044fbc"
   },
   "journal.erasure": {
@@ -120,7 +120,7 @@
   },
   "journal.dot-plugin": {
     "path": "packages/journal/src/dot.ts",
-    "lines": "792-797",
+    "lines": "776-781",
     "anchor": "f55692f210d249c3"
   },
   "db.three-runtimes": {
@@ -135,7 +135,7 @@
   },
   "env.encrypted-files": {
     "path": "packages/env/README.md",
-    "lines": "85",
+    "lines": "95",
     "anchor": "f2d4f7d0ff75ec01"
   },
   "env.standard-schema": {
