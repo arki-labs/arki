@@ -2,6 +2,7 @@
 /// <reference types="vite-plugin-pwa/client" />
 
 import { getLogger } from '@arki/log';
+import type { RegisterSWOptions } from 'vite-plugin-pwa/types';
 
 const log = getLogger('arki:tanstack-start');
 
@@ -25,18 +26,24 @@ const log = getLogger('arki:tanstack-start');
 
 export { clearCachesOnUserChange, useClearCachesOnUserChange } from './user-caches.js';
 
-export type RegisterPwaOptions = {
-  /** Apply pending updates without waiting for a reload. Default: true. */
-  immediate?: boolean;
-  /** Called when a new SW version is waiting to take over. */
-  onNeedRefresh?: () => void;
-  /** Called when the SW has finished its first install. */
-  onOfflineReady?: () => void;
-  /** Called once the SW script has registered. */
-  onRegisteredSW?: (swScriptUrl: string, registration: ServiceWorkerRegistration | undefined) => void;
-  /** Called when registration fails. */
-  onRegisterError?: (error: unknown) => void;
-};
+/**
+ * The `vite-plugin-pwa` registration options `registerPwa` passes through, typed from the plugin's
+ * own `RegisterSWOptions` so they never drift from it. `immediate` defaults to true.
+ *
+ * The service worker runs in `autoUpdate` mode: when a deploy's worker takes control, the page
+ * reloads by itself. Pass `onNeedReload` to take that reload over (for example, to show a
+ * "newer version ready" notice and reload when the reader chooses). `onNeedRefresh` fires only in
+ * `prompt` mode, so it never fires here.
+ *
+ * @example
+ * ```ts
+ * registerPwa({ onNeedReload: () => showUpdateNotice() });
+ * ```
+ */
+export type RegisterPwaOptions = Pick<
+  RegisterSWOptions,
+  'immediate' | 'onNeedReload' | 'onNeedRefresh' | 'onOfflineReady' | 'onRegisteredSW' | 'onRegisterError'
+>;
 
 export function registerPwa(options: RegisterPwaOptions = {}): void {
   if (typeof window === 'undefined') return;
