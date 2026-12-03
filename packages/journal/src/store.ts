@@ -7,7 +7,7 @@
  * `command`, `history` or `worker`.
  */
 import type { PgInsertValue, PgUpdateSetSource } from 'drizzle-orm/pg-core';
-import { and, asc, eq, gt, gte, inArray, is, lte, max, sql } from 'drizzle-orm';
+import { and, asc, eq, getTableColumns, gt, gte, inArray, is, lte, max, sql } from 'drizzle-orm';
 import { getTableConfig, PgAsyncTransaction } from 'drizzle-orm/pg-core';
 
 import { isUniqueViolation } from '@arki/db/errors';
@@ -32,6 +32,22 @@ const APPEND_LOCK_NAMESPACE = 1_247_301_196;
 const APPEND_LOCK_KEY = 1;
 
 type EntityRowSource = Pick<AnyEntity, 'table' | 'keyColumn'>;
+
+
+/**
+ * `values` without the columns the database computes (`generatedAlwaysAs`, an `ALWAYS` identity).
+ * An update writes back a row the store read, which carries them, and Postgres refuses any value
+ * for them; the database recomputes a generated column from the new row itself.
+ */
+function withoutComputed(table: EntityTable, values: PgUpdateSetSource<EntityTable>): PgUpdateSetSource<EntityTable> {
+  const computed = new Set(
+    Object.entries(getTableColumns(table))
+      .filter(([, column]) => column.generated !== undefined || column.generatedIdentity?.type === 'always')
+      .map(([key]) => key),
+  );
+  if (computed.size === 0) return values;
+  return Object.fromEntries(Object.entries(values).filter(([key]) => !computed.has(key)));
+}
 
 export function createPgStore(deps: { readonly tables: JournalTables; readonly wakeChannel: string }) {
   const { events: eventsTable, jobs: jobsTable, receipts: receiptsTable } = deps.tables;
@@ -93,7 +109,7 @@ export function createPgStore(deps: { readonly tables: JournalTables; readonly w
           atVersion === undefined
             ? eq(entity.keyColumn, id)
             : and(eq(entity.keyColumn, id), eq(erased.version, atVersion));
-        const updated = await db.update(erased).set(values).where(where).returning();
+        const updated = await db.update(erased).set(withoutComputed(erased, values)).where(where).returning();
         const row = updated[0];
         if (row === undefined) return undefined;
         if (!isRowOf(entity.table, row)) throw new Error(`journal: ${entity.kind} ${id} update returned a partial row`);
