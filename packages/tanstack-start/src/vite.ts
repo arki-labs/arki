@@ -80,14 +80,26 @@ const missingAssetsNotCached: NitroModule = {
  * `nitro` field) so a missing `/assets/*` file is never cached as a 404 for a
  * year. See `missingAssetsNotCached`.
  *
+ * In `vite dev`, gives each `server.port` its own prebuilt-deps folder
+ * (`node_modules/.vite/port-<port>`), so two dev servers of one app never
+ * rewrite each other's chunks. An app that sets `cacheDir` keeps it.
+ *
  * Every TanStack Start app in the fleet adds it to `plugins`, and so does the
  * application template.
  */
 export function fleetVite(): Plugin & { nitro: NitroModule } {
   return {
     name: 'arki:tanstack-start:fleet',
-    config() {
+    config(userConfig, { command }) {
+      // One prebuilt-deps folder per dev-server port. An e2e stack runs a second `vite` of the same
+      // app on another port; with one shared folder, whichever server re-optimizes rewrites the
+      // chunks the other is still serving, and the browser loads two copies of a library (two React
+      // contexts: "No QueryClient set" under a provider that is there). Apps set `strictPort`, so a
+      // port names exactly one server. An app's own `cacheDir` wins.
+      const port = userConfig.server?.port;
+      const ownCacheDir = command === 'serve' && port !== undefined && userConfig.cacheDir === undefined;
       return {
+        ...(ownCacheDir ? { cacheDir: `node_modules/.vite/port-${port}` } : {}),
         optimizeDeps: {
           exclude: [...FLEET_SERVER_ONLY_PACKAGES],
         },

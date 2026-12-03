@@ -99,4 +99,28 @@ describe('fleetVite', () => {
     expect(bundled('react-tweet')).toBe(true);
     expect(bundled('react')).toBe(false);
   });
+
+  // Two dev servers of one app (yours on its port, an e2e stack on another) must not share the
+  // prebuilt-deps folder. When one rebuilds it, the other serves old and new chunks mixed: two
+  // copies of a library, two React contexts ("No QueryClient set" from a provider that is there).
+  it('dev server: each port prebuilds its deps into its own cache folder', async () => {
+    const cacheDirFor = async (port: number) => {
+      const config = await resolveConfig(
+        { root: fixtures, configFile: false, logLevel: 'silent', plugins: [fleetVite()], server: { port } },
+        'serve',
+      );
+      return config.cacheDir;
+    };
+
+    expect(await cacheDirFor(5200)).toBe(path.join(fixtures, 'node_modules/.vite/port-5200'));
+    expect(await cacheDirFor(5201)).toBe(path.join(fixtures, 'node_modules/.vite/port-5201'));
+  });
+
+  it('dev server: an app’s own cacheDir wins', async () => {
+    const config = await resolveConfig(
+      { root: fixtures, configFile: false, logLevel: 'silent', plugins: [fleetVite()], server: { port: 5200 }, cacheDir: '.cache/vite' },
+      'serve',
+    );
+    expect(config.cacheDir).toBe(path.join(fixtures, '.cache/vite'));
+  });
 });
