@@ -60,6 +60,8 @@ export function DeleteDialog() {
 }
 ```
 
+`DialogContent` dims the page with `bg-black/50`. Pass `overlay={{ className: 'bg-black/10' }}` to change the overlay, or `overlay={false}` to render none.
+
 ### Show a toast
 
 Mount `Toaster` once near the root. Call `toast` from anywhere.

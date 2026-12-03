@@ -6,44 +6,24 @@ import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
 
 import { XIcon } from '@arki/icons/phosphor';
 
-import { withAsChild } from './as-child.js';
 import type { AsChildProp } from './as-child.js';
+import { withAsChild } from './as-child.js';
 import { cn } from './cn.js';
 
 function Dialog({ ...props }: DialogPrimitive.Root.Props) {
   return <DialogPrimitive.Root data-slot="dialog" {...props} />;
 }
 
-function DialogTrigger({
-  asChild,
-  children,
-  ...props
-}: DialogPrimitive.Trigger.Props & AsChildProp) {
-  return (
-    <DialogPrimitive.Trigger
-      data-slot="dialog-trigger"
-      {...props}
-      {...withAsChild({ asChild, children })}
-    />
-  );
+function DialogTrigger({ asChild, children, ...props }: DialogPrimitive.Trigger.Props & AsChildProp) {
+  return <DialogPrimitive.Trigger data-slot="dialog-trigger" {...props} {...withAsChild({ asChild, children })} />;
 }
 
 function DialogPortal({ ...props }: DialogPrimitive.Portal.Props) {
   return <DialogPrimitive.Portal {...props} />;
 }
 
-function DialogClose({
-  asChild,
-  children,
-  ...props
-}: DialogPrimitive.Close.Props & AsChildProp) {
-  return (
-    <DialogPrimitive.Close
-      data-slot="dialog-close"
-      {...props}
-      {...withAsChild({ asChild, children })}
-    />
-  );
+function DialogClose({ asChild, children, ...props }: DialogPrimitive.Close.Props & AsChildProp) {
+  return <DialogPrimitive.Close data-slot="dialog-close" {...props} {...withAsChild({ asChild, children })} />;
 }
 
 function DialogOverlay({ className, ...props }: DialogPrimitive.Backdrop.Props) {
@@ -51,7 +31,7 @@ function DialogOverlay({ className, ...props }: DialogPrimitive.Backdrop.Props) 
     <DialogPrimitive.Backdrop
       data-slot="dialog-overlay"
       className={cn(
-        'fixed inset-0 isolate z-50 bg-black/50 transition-opacity duration-200 data-starting-style:opacity-0 data-ending-style:opacity-0',
+        'fixed inset-0 isolate z-50 bg-black/50 transition-opacity duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0',
         className,
       )}
       {...props}
@@ -59,14 +39,30 @@ function DialogOverlay({ className, ...props }: DialogPrimitive.Backdrop.Props) 
   );
 }
 
-function DialogContent({ className, children, ...props }: DialogPrimitive.Popup.Props) {
+/**
+ * The dialog window, rendered in a portal above a dimming overlay.
+ *
+ * `overlay` controls that overlay: props for it (merged over the default `bg-black/50`), or
+ * `false` to render none, e.g. a picker that previews the page behind it.
+ *
+ * @example
+ * <DialogContent overlay={{ className: 'bg-black/10' }}>…</DialogContent>
+ */
+function DialogContent({
+  className,
+  children,
+  overlay = {},
+  ...props
+}: DialogPrimitive.Popup.Props & {
+  overlay?: React.ComponentProps<typeof DialogOverlay> | false;
+}) {
   return (
     <DialogPortal>
-      <DialogOverlay />
+      {overlay === false ? null : <DialogOverlay {...overlay} />}
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(
-          'bg-background fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-lg border p-6 shadow-lg duration-200 outline-none sm:max-w-lg transition data-starting-style:opacity-0 data-starting-style:scale-95 data-ending-style:opacity-0 data-ending-style:scale-95',
+          'bg-background fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-lg border p-6 shadow-lg transition duration-200 outline-none data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 sm:max-w-lg',
           className,
         )}
         {...props}
