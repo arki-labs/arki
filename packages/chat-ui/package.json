@@ -191,10 +191,7 @@
     "@arki/icons": "workspace:*",
     "@arki/ui": "workspace:*",
     "@assistant-ui/react": "catalog:",
-    "@assistant-ui/react-ai-sdk": "catalog:",
-    "class-variance-authority": "catalog:styling",
-    "clsx": "catalog:styling",
-    "tailwind-merge": "catalog:styling"
+    "class-variance-authority": "catalog:styling"
   },
   "devDependencies": {
     "@arki/eslint-config": "workspace:*",

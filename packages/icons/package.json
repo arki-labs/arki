@@ -191,8 +191,6 @@
   "dependencies": {
     "@iconify-icon/react": "catalog:",
     "@iconify/json": "catalog:",
-    "@iconify/react": "catalog:",
-    "@iconify/tailwind4": "catalog:",
     "@phosphor-icons/react": "catalog:",
     "flag-icons": "catalog:",
     "flagpack-core": "catalog:",

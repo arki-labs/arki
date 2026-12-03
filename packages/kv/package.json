@@ -128,7 +128,6 @@
     "@testcontainers/redis": "catalog:testing",
     "@types/node": "catalog:node",
     "typescript": "catalog:",
-    "unstorage": "^1.17.5",
     "vitest": "catalog:",
     "zod": "catalog:"
   }

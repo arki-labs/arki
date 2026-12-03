@@ -156,7 +156,6 @@
     "@aws-sdk/s3-request-presigner": "catalog:",
     "@flystorage/aws-s3": "catalog:",
     "@flystorage/file-storage": "catalog:",
-    "@flystorage/local-fs": "catalog:",
     "@opentelemetry/api": "catalog:opentelemetry",
     "@t3-oss/env-core": "catalog:env",
     "del": "catalog:",
