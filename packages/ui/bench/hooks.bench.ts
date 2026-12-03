@@ -8,11 +8,11 @@ const WRAPPED = 'closest equivalent: other options, return shape or behaviour';
 export default defineSuite({
   id: '@arki/ui/hooks',
   intro:
-    'Bundle size of the same hooks from @arki/ui/hooks and from the main hook libraries: usehooks-ts, @mantine/hooks, react-use and ahooks. @arki/ui/hooks re-exports hooks from @rehooks/local-storage, @mantine/hooks and usehooks-ts, so those libraries are measured directly to show the wrapper cost.',
+    'Bundle size of the same hooks from @arki/ui/hooks and from the main hook libraries: usehooks-ts, @mantine/hooks, react-use and ahooks. @arki/ui/hooks has its own small versions of these hooks (it no longer wraps those libraries), so the libraries are measured directly to compare.',
   notes: [
     'Only the wrapped library is the same feature as the @arki hook. Every other library offers the closest equivalent with other options, return values or behaviour, so it is measured but never ranked (`differs`).',
     'react-use `useDebounce` debounces a callback inside an effect, not a value. ahooks has `useDebounce` for values but no `useMediaQuery`; `useResponsive` is the nearest.',
-    '@arki/ui/hooks `useLocalStorage` is @rehooks/local-storage (synchronised across tabs and components); `useDebouncedValue`, `useMediaQuery` and `useToggle` are @mantine/hooks; `useTimeout` is usehooks-ts.',
+    '@arki/ui/hooks `useLocalStorage` is our own hook (synchronised across tabs and components, same API as @rehooks/local-storage); `useDebouncedValue`, `useMediaQuery`, `useToggle` and `useTimeout` are our own, with the same signatures as @mantine/hooks and usehooks-ts.',
     'Sizes are minified, tree-shaken, with react left out, for the browser.',
   ],
   groups: [

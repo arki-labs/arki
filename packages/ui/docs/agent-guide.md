@@ -94,7 +94,7 @@ py-1 px-4
 
 ### Use a hook
 
-Hooks live under `hooks/*`, one subpath each. Most re-export `@mantine/hooks`, `usehooks-ts`, `react-hotkeys-hook` or `@rehooks/local-storage`; every one is safe to render on the server.
+Hooks live under `hooks/*`, one subpath each. Only `hooks/hotkeys` re-exports a library (`react-hotkeys-hook`); the rest are small hooks written here; every one is safe to render on the server.
 
 ```tsx
 import { useDebouncedValue } from '@arki/ui/hooks/debounce';
