@@ -140,6 +140,30 @@ describe('the mail commits with the write', () => {
     expect(await queue().queued()).toEqual([]);
   });
 
+  it('an attachment survives the queue: the worker sends the same name, type and bytes the app enqueued', async () => {
+    // Every byte value, so a lossy JSON round trip (bytes as an object, or as UTF-8 text) cannot pass.
+    const book = Uint8Array.from({ length: 300 }, (_, index) => index % 256);
+    const sendBook = defineTemplate({
+      name: 'kindle.send-book',
+      input: z.object({ title: z.string() }),
+      subject: data => data.title,
+      text: () => 'Your kept poems are attached.',
+      attachments: () => [{ filename: 'nine-lamps.epub', content: book, contentType: 'application/epub+zip' }],
+    });
+    const { transport, calls } = provider('ok');
+    const outbox = outboxWith(transport);
+    await orThrow(db.transaction(tx => outbox.enqueue(tx, sendBook, { title: 'Nine lamps' }, { to })));
+    // The row is JSON: the bytes wait in it as base64 text.
+    const [row] = await db.select({ args: tables.jobs.args }).from(tables.jobs);
+    expect(JSON.stringify(row?.args)).toContain('"content":"AAECAwQF');
+
+    await drainAll(outbox.runner);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.message.attachments).toEqual([
+      { filename: 'nine-lamps.epub', content: book, contentType: 'application/epub+zip' },
+    ]);
+  });
+
   it('the root database is refused with E009: the guarantee cannot be skipped', async () => {
     const outbox = outboxWith(provider('ok').transport);
     const refused = outbox.enqueue(

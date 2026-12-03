@@ -126,6 +126,7 @@
     "@arki/failure": "workspace:*",
     "@arki/log": "workspace:*",
     "@arki/schema": "workspace:*",
+    "@arki/string": "workspace:*",
     "@opentelemetry/api": "catalog:opentelemetry",
     "zod": "catalog:"
   },

@@ -1,9 +1,10 @@
 /**
  * Unosend over its REST API with plain `fetch`. Runs on Node, Bun and Deno.
  * Unosend has no tags: a message with `tags` is refused (`ARKI_MAIL_E005`) before any request.
- * No idempotency header is sent, as Unosend documents none.
+ * No idempotency header is sent, as Unosend documents none. Attachments go out as base64 `attachments`.
  */
 import { isFailure } from '@arki/failure';
+import { bytesToBase64 } from '@arki/string/base64';
 
 import type { MailTransport } from '../types.js';
 import type { FetchFn } from './post-json.js';
@@ -65,6 +66,7 @@ export function unosend(options: UnosendOptions): MailTransport {
         unsupported(id, 'Unosend has no tags.');
       }
       const replyTo = listOf(message.replyTo);
+      const attachments = message.attachments ?? [];
       const answer = await postJson({
         transport: id,
         fetch: fetchFn,
@@ -80,6 +82,15 @@ export function unosend(options: UnosendOptions): MailTransport {
           ...(message.bcc === undefined ? {} : { bcc: listOf(message.bcc) }),
           ...(replyTo.length === 0 ? {} : { reply_to: replyTo }),
           ...(message.headers === undefined ? {} : { headers: message.headers }),
+          ...(attachments.length === 0
+            ? {}
+            : {
+                attachments: attachments.map(attachment => ({
+                  filename: attachment.filename,
+                  content: bytesToBase64(attachment.content),
+                  content_type: attachment.contentType,
+                })),
+              }),
         },
         ...(sendOptions.signal === undefined ? {} : { signal: sendOptions.signal }),
         ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),

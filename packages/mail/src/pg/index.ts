@@ -21,6 +21,7 @@ import type { SchemaInput, StandardSchemaV1 } from '@arki/schema';
 import { isFailure } from '@arki/failure';
 import { jobId } from '@arki/journal';
 import { backoff } from '@arki/resilience';
+import { z } from 'zod';
 
 import type { Mailer } from '../mailer.js';
 import type { MailTemplate, renderTemplate } from '../template.js';
@@ -37,6 +38,7 @@ import {
 } from '../failures.js';
 import { holdsLoneSurrogate, holdsNul, listOf } from '../message.js';
 import { MAIL_JOB, queuedArgs } from './args.js';
+import { queuedArgsSchema } from './args-schemas.js';
 
 export { MAIL_JOB } from './args.js';
 
@@ -164,7 +166,9 @@ export function mailOutbox(options: MailOutboxOptions): MailOutbox {
       message: composed,
       ...(expiresAt === undefined ? {} : { expiresAt: expiresAt.toISOString() }),
     };
-    const bytes = new TextEncoder().encode(JSON.stringify(args)).byteLength;
+    // The row as stored: attachment bytes become base64 text.
+    const storedArgs = z.encode(queuedArgsSchema, args);
+    const bytes = new TextEncoder().encode(JSON.stringify(storedArgs)).byteLength;
     if (bytes > maxBytes) return MailTooLarge({ bytes, maxBytes });
 
     const dedupeKey = enqueueOptions.idempotencyKey ?? null;
@@ -176,7 +180,7 @@ export function mailOutbox(options: MailOutboxOptions): MailOutbox {
     for (let attempt = 0; attempt < ENQUEUE_ATTEMPTS; attempt += 1) {
       const inserted = await tx
         .insert(tables.jobs)
-        .values({ id, kind: 'queue', jobName: MAIL_JOB, args, dedupeKey })
+        .values({ id, kind: 'queue', jobName: MAIL_JOB, args: storedArgs, dedupeKey })
         .onConflictDoNothing()
         .returning({ id: tables.jobs.id });
       const [row] = inserted;

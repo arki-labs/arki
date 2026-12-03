@@ -4,7 +4,7 @@ Read this before changing code that sends mail. The [README](../README.md) is th
 
 ## The model
 
-- A **template** (`defineTemplate`) is a plain object: a `name`, an `input` Standard Schema, and `subject`, `text` and optional `html` renderers. Callers pass the schema's input; renderers get its output.
+- A **template** (`defineTemplate`) is a plain object: a `name`, an `input` Standard Schema, and `subject`, `text` and optional `html` and `attachments` renderers. Callers pass the schema's input; renderers get its output.
 - A **transport** sends one mail through one service. It returns the sent mail or a failure value from `@arki/failure`: `MailRejected` (the service refused it, so it surely did not take it; `data.retryable` is true for 429 and 5xx) or `MailUncertain` (no readable answer, so it may have taken it). It throws only `MailError` `E005`, for a field it cannot carry.
 - **`failover([...])`** is a transport made of transports. It skips one over its monthly quota and moves on only after a definite, retryable refusal.
 - A **mailer** (`mailer({ transport, from })`) renders, checks the message (no header injection, a recipient present), sends, and reports events. It returns the `SentMail` itself, or a failure; check with `isFailure` or a definition's `is`.
@@ -93,6 +93,7 @@ For queued mail, assert on committed rows with `mailQueueAssertions(db, tables)`
 - `send`, `sendRaw`, `compose` and `render` return failures; they do not throw them. A message that cannot be sent as written (typed recipient, line break) is the returned `MailInvalidMessage`. Misuse throws `MailError`: bad configuration (`E001`), a queued mail without exactly one `to` (`E002`), a field the transport cannot carry (`E005`).
 - Retry only `MailUncertain`, or `MailRejected` with `data.retryable`. After `MailUncertain` never send through a second provider: the first may already be delivering it.
 - `text` is required on every template and every raw mail.
+- An attachment is `{ filename, content: Uint8Array, contentType }`. An empty file name, one with `/`, `\` or a control character, or an empty `contentType` is the returned `MailInvalidMessage`. Queued attachments count against `maxBytes` as base64.
 - All transports over quota means nothing is sent (`MailQuotaExhausted`). There is no silent overrun.
 - Never wrap a transport in your own retry loop. Queue the mail; the journal is the only retrier.
 - A queued mail has one `to` recipient and no Cc or Bcc. Queue one job per recipient.

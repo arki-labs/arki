@@ -130,6 +130,7 @@ export function ses(options: SesOptions): MailTransport {
         );
       }
       const replyTo = listOf(message.replyTo);
+      const attachments = message.attachments ?? [];
       const command = new sdk.SendEmailCommand({
         FromEmailAddress: message.from,
         Destination: {
@@ -151,6 +152,17 @@ export function ses(options: SesOptions): MailTransport {
             ...(message.headers === undefined
               ? {}
               : { Headers: Object.entries(message.headers).map(([Name, Value]) => ({ Name, Value })) }),
+            // The SDK base64-encodes `RawContent` itself.
+            ...(attachments.length === 0
+              ? {}
+              : {
+                  Attachments: attachments.map(attachment => ({
+                    FileName: attachment.filename,
+                    RawContent: attachment.content,
+                    ContentType: attachment.contentType,
+                    ContentDisposition: 'ATTACHMENT' as const,
+                  })),
+                }),
           },
         },
         ...(options.configurationSetName === undefined ? {} : { ConfigurationSetName: options.configurationSetName }),

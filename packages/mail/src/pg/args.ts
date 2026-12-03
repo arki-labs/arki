@@ -1,6 +1,7 @@
 /** The stored shape of a queued mail, and reading it back without trusting it. */
 import type { ScheduledJob } from '@arki/journal';
-import { is } from '@arki/schema';
+import { isFailure } from '@arki/failure';
+import { parse } from '@arki/schema';
 
 import type { MailMessage } from '../types.js';
 import { MAIL_ERROR_CODES, MailError } from '../errors.js';
@@ -19,8 +20,9 @@ export type QueuedArgs = {
   readonly expiresAt?: string;
 };
 
-/** The row's args, or a permanent failure: a row that cannot be read will never send. */
+/** The row's args (attachment bytes decoded), or a permanent failure: a row that cannot be read will never send. */
 export function queuedArgs(job: ScheduledJob): QueuedArgs {
-  if (is(job.args, queuedArgsSchema)) return job.args;
+  const args = parse(queuedArgsSchema, job.args);
+  if (!isFailure(args)) return args;
   throw new MailError(MAIL_ERROR_CODES.badQueuedData, `Queued mail ${job.id} does not hold a ${MAIL_JOB} message.`);
 }

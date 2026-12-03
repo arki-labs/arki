@@ -5,7 +5,8 @@
 import { and, eq, isNotNull, isNull } from 'drizzle-orm';
 
 import type { DbHandle, JournalTables } from '@arki/journal';
-import { is, recordSchema } from '@arki/schema';
+import { isFailure } from '@arki/failure';
+import { is, parse, recordSchema } from '@arki/schema';
 
 import { mailMessageSchema } from './args-schemas.js';
 import { MAIL_JOB } from './args.js';
@@ -37,15 +38,16 @@ export function mailQueueAssertions(db: DbHandle, tables: Pick<JournalTables, 'j
       .orderBy(jobs.id);
     return rows.flatMap(row => {
       const message: unknown = is(row.args, recordSchema) ? row.args['message'] : undefined;
-      if (!is(message, mailMessageSchema)) return [];
-      if (template !== undefined && message.template !== template.name) return [];
+      const stored = parse(mailMessageSchema, message);
+      if (isFailure(stored)) return [];
+      if (template !== undefined && stored.template !== template.name) return [];
       return [
         {
           jobId: row.id,
-          template: message.template,
-          to: message.to,
-          subject: message.subject,
-          text: message.text,
+          template: stored.template,
+          to: stored.to,
+          subject: stored.subject,
+          text: stored.text,
           attempts: row.attempts,
           lastError: row.lastError,
           idempotencyKey: row.dedupeKey,

@@ -3,6 +3,7 @@ export type {
   Address,
   Addresses,
   Awaitable,
+  MailAttachment,
   MailContent,
   MailEvent,
   MailMessage,

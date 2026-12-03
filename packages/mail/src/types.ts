@@ -13,6 +13,16 @@ export type Awaitable<T> = T | Promise<T>;
 export type Address = string;
 export type Addresses = Address | readonly Address[];
 
+/** A file sent with the mail. */
+export type MailAttachment = {
+  /** The name the recipient sees, e.g. `nine-lamps.epub`. */
+  readonly filename: string;
+  /** The file's bytes. */
+  readonly content: Uint8Array;
+  /** Its media type, e.g. `application/epub+zip`. */
+  readonly contentType: string;
+};
+
 /** What a template produces. Every mail has a plain-text part. */
 export type MailContent = {
   readonly subject: string;
@@ -20,6 +30,8 @@ export type MailContent = {
   readonly html?: string;
   readonly headers?: Readonly<Record<string, string>>;
   readonly tags?: Readonly<Record<string, string>>;
+  /** Files sent with the mail. Every transport carries them. */
+  readonly attachments?: readonly MailAttachment[];
 };
 
 /** Per send: who receives it, and how the send behaves. */

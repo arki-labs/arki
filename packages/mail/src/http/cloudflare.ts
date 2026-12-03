@@ -8,8 +8,10 @@
  * `null` when no `message_id` comes back.
  *
  * It cannot carry tags or more than one Reply-To; such a message is refused before any request.
+ * Attachments go out as base64 `attachments` (`type` is the media type); a whole mail is at most 25 MiB.
  */
 import { isFailure } from '@arki/failure';
+import { bytesToBase64 } from '@arki/string/base64';
 
 import type { MailTransport, RecipientOutcome } from '../types.js';
 import type { FetchFn } from './post-json.js';
@@ -97,6 +99,7 @@ export function cloudflare(options: CloudflareOptions): MailTransport {
       if (replyTo.length > 1) {
         unsupported(id, 'Cloudflare Email Service takes one Reply-To address.');
       }
+      const attachments = message.attachments ?? [];
       const answer = await postJson({
         transport: id,
         fetch: fetchFn,
@@ -112,6 +115,16 @@ export function cloudflare(options: CloudflareOptions): MailTransport {
           ...(message.bcc === undefined ? {} : { bcc: listOf(message.bcc) }),
           ...(replyTo[0] === undefined ? {} : { reply_to: replyTo[0] }),
           ...(message.headers === undefined ? {} : { headers: message.headers }),
+          ...(attachments.length === 0
+            ? {}
+            : {
+                attachments: attachments.map(attachment => ({
+                  content: bytesToBase64(attachment.content),
+                  filename: attachment.filename,
+                  type: attachment.contentType,
+                  disposition: 'attachment',
+                })),
+              }),
         },
         ...(sendOptions.signal === undefined ? {} : { signal: sendOptions.signal }),
         ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),

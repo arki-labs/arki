@@ -6,7 +6,7 @@ import type { SchemaInput, SchemaOutput, StandardSchemaV1 } from '@arki/schema';
 import { InvalidInput, ValidatorDefect } from '@arki/failure';
 import { parseAsync, pathOf } from '@arki/schema';
 
-import type { Address, Addresses, Awaitable, MailContent, RenderContext } from './types.js';
+import type { Address, Addresses, Awaitable, MailAttachment, MailContent, RenderContext } from './types.js';
 import { MailInvalidInput } from './failures.js';
 
 /** A path key as JSON can hold it: a symbol key becomes its description. */
@@ -19,6 +19,8 @@ export type MailTemplate<S extends StandardSchemaV1 = StandardSchemaV1, Name ext
   readonly subject: (data: SchemaOutput<S>, context: RenderContext) => string;
   readonly text: (data: SchemaOutput<S>, context: RenderContext) => Awaitable<string>;
   readonly html?: (data: SchemaOutput<S>, context: RenderContext) => Awaitable<string>;
+  /** Files sent with the mail, such as an EPUB built from the input. */
+  readonly attachments?: (data: SchemaOutput<S>, context: RenderContext) => Awaitable<readonly MailAttachment[]>;
   readonly defaults?: {
     readonly from?: Address;
     readonly replyTo?: Addresses;
@@ -65,11 +67,16 @@ export async function renderTemplate<S extends StandardSchemaV1>(
     });
   }
   if (ValidatorDefect.is(data)) return data;
-  const [text, html] = await Promise.all([template.text(data, context), template.html?.(data, context)]);
+  const [text, html, attachments] = await Promise.all([
+    template.text(data, context),
+    template.html?.(data, context),
+    template.attachments?.(data, context),
+  ]);
   return {
     subject: template.subject(data, context),
     text,
     ...(html === undefined ? {} : { html }),
+    ...(attachments === undefined ? {} : { attachments }),
     ...(template.defaults?.headers === undefined ? {} : { headers: template.defaults.headers }),
     ...(template.defaults?.tags === undefined ? {} : { tags: template.defaults.tags }),
   } satisfies MailContent;

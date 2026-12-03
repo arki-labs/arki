@@ -19,6 +19,14 @@ function setup() {
 }
 
 describe('mailSink', () => {
+  it('keeps the attachments of a raw mail, so an app test can check the file it sent', async () => {
+    const { sink, mail } = setup();
+    const book = new Uint8Array([80, 75, 3, 4]);
+    const attachments = [{ filename: 'nine-lamps.epub', content: book, contentType: 'application/epub+zip' }];
+    orThrow(await mail.sendRaw({ to: 'ada@kindle.com', subject: 'Nine lamps', text: 'Attached.', attachments }));
+    expect(sink.last()?.message.attachments).toEqual(attachments);
+  });
+
   it('records the rendered message, the template name and the idempotency key', async () => {
     const { sink, mail } = setup();
     const sent = await mail.send(magicLink, { appName: 'Notes', url }, { to: 'ada@example.com', idempotencyKey: 'k1' });

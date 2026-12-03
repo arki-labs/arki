@@ -8,7 +8,7 @@
  */
 import type { FailureOf } from '@arki/failure';
 
-import type { Addresses, MailMessage } from './types.js';
+import type { Addresses, MailAttachment, MailMessage } from './types.js';
 import { MailInvalidMessage } from './failures.js';
 
 /** Headers the message fields own. Setting them through `headers` would contradict those fields. */
@@ -28,6 +28,11 @@ const LINE_BREAK = /[\r\n]/;
 const NUL = '\u0000';
 /** A UTF-16 surrogate with no partner: a high one not followed by a low one, or a low one not after a high one. Hermes-safe: no lookbehind. */
 const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?:^|[^\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+/** A path separator: a file name naming a folder could be saved outside the folder the recipient picked. */
+const PATH_SEPARATOR = /[/\\]/;
+/** A control character (U+0000 to U+001F, U+007F to U+009F): it would break the MIME header that carries the name or type. */
+// eslint-disable-next-line no-control-regex -- matching control characters is the point
+const CONTROL_CHARACTER = /[\u0000-\u001F\u007F-\u009F]/;
 /** A character `fetch` refuses in a header value: NUL, CR, LF, or anything above U+00FF (a header value is bytes). */
 const UNSENDABLE_IN_HEADER = /[\0\n\r\u{100}-\u{10FFFF}]/u;
 
@@ -79,6 +84,8 @@ function problemWith(message: MailMessage): string | undefined {
   if (addresses.some(address => LINE_BREAK.test(address))) return 'An address contains a line break.';
   if (LINE_BREAK.test(message.subject)) return 'The subject contains a line break.';
   for (const [field, value] of Object.entries(message)) {
+    // Attachment bytes are not text; their name and type are checked below.
+    if (field === 'attachments') continue;
     if (holdsNul(value)) return `The ${field} contains the NUL character (U+0000).`;
     if (holdsLoneSurrogate(value))
       return `The ${field} contains a lone surrogate (such as U+D800 alone), which is not text.`;
@@ -89,6 +96,22 @@ function problemWith(message: MailMessage): string | undefined {
       return `Header "${name}" is set by the message itself; use the matching field instead.`;
     }
   }
+  for (const attachment of message.attachments ?? []) {
+    const problem = attachmentProblem(attachment);
+    if (problem !== undefined) return problem;
+  }
+  return undefined;
+}
+
+function attachmentProblem({ filename, contentType }: MailAttachment): string | undefined {
+  if (filename.trim() === '') return 'An attachment has an empty filename.';
+  if (PATH_SEPARATOR.test(filename)) return `The attachment filename "${filename}" contains a path separator.`;
+  if (CONTROL_CHARACTER.test(filename)) return 'An attachment filename contains a control character.';
+  if (LONE_SURROGATE.test(filename))
+    return 'An attachment filename contains a lone surrogate (such as U+D800 alone), which is not text.';
+  if (contentType.trim() === '') return `The attachment "${filename}" has an empty contentType.`;
+  if (CONTROL_CHARACTER.test(contentType) || LONE_SURROGATE.test(contentType))
+    return `The contentType of the attachment "${filename}" contains a control character or a lone surrogate.`;
   return undefined;
 }
 

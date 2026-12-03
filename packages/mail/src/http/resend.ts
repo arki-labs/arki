@@ -1,9 +1,10 @@
 /**
  * Resend over its REST API with plain `fetch` (no SDK). Runs on Node, Bun and Deno.
- * Carries every message field, and forwards `idempotencyKey` as the `Idempotency-Key` header:
+ * Carries every message field (attachments as base64 `attachments`), and forwards `idempotencyKey` as the `Idempotency-Key` header:
  * Resend keeps a key for 24 hours and refuses a reused key with a different payload.
  */
 import { isFailure } from '@arki/failure';
+import { bytesToBase64 } from '@arki/string/base64';
 
 import type { MailTransport } from '../types.js';
 import type { FetchFn } from './post-json.js';
@@ -49,6 +50,7 @@ export function resend(options: ResendOptions): MailTransport {
     ...(options.quotaPerMonth === undefined ? {} : { quotaPerMonth: options.quotaPerMonth }),
     async send(message, sendOptions) {
       const replyTo = listOf(message.replyTo);
+      const attachments = message.attachments ?? [];
       const answer = await postJson({
         transport: id,
         fetch: fetchFn,
@@ -70,6 +72,15 @@ export function resend(options: ResendOptions): MailTransport {
           ...(message.tags === undefined
             ? {}
             : { tags: Object.entries(message.tags).map(([name, value]) => ({ name, value })) }),
+          ...(attachments.length === 0
+            ? {}
+            : {
+                attachments: attachments.map(attachment => ({
+                  filename: attachment.filename,
+                  content: bytesToBase64(attachment.content),
+                  content_type: attachment.contentType,
+                })),
+              }),
         },
         ...(sendOptions.signal === undefined ? {} : { signal: sendOptions.signal }),
         ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),

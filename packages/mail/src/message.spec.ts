@@ -5,11 +5,18 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import type { MailMessage } from './types.js';
+import type { MailAttachment, MailMessage } from './types.js';
 import { MailInvalidMessage } from './failures.js';
 import { checkMessage, redirect } from './message.js';
 
 const base: MailMessage = { from: 'App <hi@app.dev>', to: 'ada@example.com', subject: 'Hi', text: 'Hello' };
+
+const attachment = (overrides: Partial<MailAttachment> = {}): MailAttachment => ({
+  filename: 'nine-lamps.epub',
+  content: new Uint8Array([1, 2, 3]),
+  contentType: 'application/epub+zip',
+  ...overrides,
+});
 
 describe('checkMessage', () => {
   it('accepts a complete message', () => {
@@ -30,6 +37,14 @@ describe('checkMessage', () => {
     ['a lone high surrogate in the subject', { ...base, subject: 'Hi \uD800' }],
     ['a lone low surrogate in the html', { ...base, html: '<p>\uDC00</p>' }],
     ['a lone surrogate in a header name', { ...base, headers: { 'X-\uD800': 'v' } }],
+    // A file name comes from a title the user typed: a path or a control character must not reach the recipient.
+    ['an attachment with an empty filename', { ...base, attachments: [attachment({ filename: ' ' })] }],
+    ['an attachment filename with a slash', { ...base, attachments: [attachment({ filename: '../etc/passwd' })] }],
+    ['an attachment filename with a backslash', { ...base, attachments: [attachment({ filename: 'a\\b.epub' })] }],
+    ['an attachment filename with a line break', { ...base, attachments: [attachment({ filename: 'a\r\nb.epub' })] }],
+    ['an attachment filename with a NUL character', { ...base, attachments: [attachment({ filename: 'a\u0000.epub' })] }],
+    ['an attachment with an empty contentType', { ...base, attachments: [attachment({ contentType: '' })] }],
+    ['an attachment contentType with a line break', { ...base, attachments: [attachment({ contentType: 'text/plain\r\nX: y' })] }],
     // Recipients are usually typed by a user, so a bad one is an outcome to show, never a crash.
   ])('refuses %s with a returned MailInvalidMessage, and never throws', (_case, message) => {
     const refused = checkMessage(message);
@@ -41,6 +56,11 @@ describe('checkMessage', () => {
     expect(
       checkMessage({ ...base, subject: 'Hi \u{1F600}', text: '\u{1F600}', tags: { mood: '\u{1F600}' } }),
     ).toBeUndefined();
+  });
+
+  it('accepts an attachment whose bytes hold NUL: bytes are not text', () => {
+    const content = new Uint8Array([0, 80, 75, 3, 4]);
+    expect(checkMessage({ ...base, attachments: [attachment({ filename: 'Nine Lamps – ß.epub', content })] })).toBeUndefined();
   });
 
   it('accepts a message with only a Bcc recipient', () => {

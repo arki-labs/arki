@@ -124,7 +124,8 @@ Handle the failures by what you know about delivery:
 - Only a `MailRejected` proves the mail was not taken.
 - Delivery through `@arki/mail/pg` is at least once. Resend drops a repeat within 24 hours. Other services may deliver a retry twice.
 - Quota counts are advisory. Two replicas can both send the last mail of a quota.
-- A queued mail has exactly one `to` recipient and at most 256 KiB (`maxBytes`).
+- A queued mail has exactly one `to` recipient and at most 256 KiB (`maxBytes`). Attachments count, stored as base64 (about a third larger than the file), so raise `maxBytes` to queue a book.
+- Attachments travel base64-encoded in each service's own field. Cloudflare refuses a whole mail over 25 MiB; the other services set their own size limits.
 - `text` is required on every template.
 
 The boundary, in a test:
@@ -156,7 +157,7 @@ may have been delivered: request timed out
 
 ## Templates
 
-`defineTemplate({ name, input, subject, text, html?, defaults? })`. `input` is any Standard Schema: Zod, Valibot, ArkType or your own. Callers pass the schema's input type; renderers get its output, with defaults applied. Wrong data does not compile, and data the schema refuses comes back as `MailInvalidInput` with the schema's issues, before anything is sent.
+`defineTemplate({ name, input, subject, text, html?, attachments?, defaults? })`. `input` is any Standard Schema: Zod, Valibot, ArkType or your own. Callers pass the schema's input type; renderers get its output, with defaults applied. Wrong data does not compile, and data the schema refuses comes back as `MailInvalidInput` with the schema's issues, before anything is sent.
 
 `text` is required: every mail has a plain-text part. `html` is optional and may be async.
 
@@ -178,6 +179,26 @@ const receipt = defineTemplate({
 // No transport needed: previews and content tests.
 const preview = await renderTemplate(receipt, { total: '9.50 EUR' });
 if (!isFailure(preview)) console.info(preview.subject);
+```
+
+### Attachments
+
+A mail carries files in `attachments`: each one a `MailAttachment` with a `filename`, the `content` bytes (`Uint8Array`) and a `contentType`. Pass them to `sendRaw`, or return them from a template's `attachments` renderer (it may be async). Every transport carries them; the bytes never reach a log. A file name that is empty or holds a path separator (`/` or `\`) or a control character, or an empty `contentType`, comes back as `MailInvalidMessage` before anything is sent.
+
+```ts
+import { isFailure } from '@arki/failure';
+import { mailer } from '@arki/mail';
+import { mailSink } from '@arki/mail/testing';
+
+const mail = mailer({ transport: mailSink(), from: 'Strophie <kindle@strophie.example>' });
+const book = new Uint8Array([80, 75, 3, 4]);
+const sent = await mail.sendRaw({
+  to: 'reader@kindle.example',
+  subject: 'Nine lamps',
+  text: 'Your kept poems are attached.',
+  attachments: [{ filename: 'nine-lamps.epub', content: book, contentType: 'application/epub+zip' }],
+});
+if (isFailure(sent)) console.warn(sent.message);
 ```
 
 Sign-in mail is ready made in `@arki/mail/templates/auth`: `magicLink`, `verifyEmail`, `resetPassword` (`{ appName, url, expiresInMinutes? }`) and `signInCode` (`{ appName, code }`). They escape every value and refuse a URL that is not `http(s)`.

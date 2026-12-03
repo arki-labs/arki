@@ -73,6 +73,31 @@ describe('ses', () => {
     expect(sdk.send.mock.calls[0]?.[0].input).toMatchObject({ EmailTags: [{ Name: 'kind', Value: 'auth' }] });
   });
 
+  it('carries an attachment as a Simple-content Attachment with the raw bytes (the SDK base64-encodes them)', async () => {
+    sdk.send.mockResolvedValue({ MessageId: 'ses-1' });
+    const content = new Uint8Array([80, 75, 3, 4, 0, 255]);
+    await orThrow(
+      ses({ region: 'eu-west-1' }).send(
+        { ...message, attachments: [{ filename: 'nine-lamps.epub', content, contentType: 'application/epub+zip' }] },
+        {},
+      ),
+    );
+    expect(sdk.send.mock.calls[0]?.[0].input).toMatchObject({
+      Content: {
+        Simple: {
+          Attachments: [
+            {
+              FileName: 'nine-lamps.epub',
+              RawContent: content,
+              ContentType: 'application/epub+zip',
+              ContentDisposition: 'ATTACHMENT',
+            },
+          ],
+        },
+      },
+    });
+  });
+
   it('keeps the SES error name as providerCode', async () => {
     sdk.send.mockRejectedValue(
       Object.assign(new Error('Email address is not verified.'), {

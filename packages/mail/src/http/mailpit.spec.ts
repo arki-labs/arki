@@ -1,12 +1,18 @@
 // The Mailpit transport is only worth anything if a real Mailpit keeps what it sends. So this
 // spec starts a real Mailpit container and reads the mail back over Mailpit's own API.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
 import { orThrow } from '@arki/failure';
 import { mailbox, mailpit as mailpitService } from '@arki/testing/containers/mailpit';
 
 import { MailRejected, MailUncertain } from '../failures.js';
 import { mailpit } from './mailpit.js';
+
+ /** The part of Mailpit's message summary this spec reads. */
+const mailpitMessageSchema = z.object({
+  Attachments: z.array(z.object({ PartID: z.string(), FileName: z.string(), ContentType: z.string(), Size: z.number() })),
+});
 
 const runId = `mail${Date.now().toString(36)}`;
 const service = mailpitService();
@@ -59,6 +65,34 @@ describe('mailpit transport', () => {
     const raw: unknown = await headers.json();
     expect(JSON.stringify(raw)).toContain('List-Unsubscribe');
     expect(JSON.stringify(raw)).toContain('Avocabo');
+  });
+
+  it('delivers an attachment with its name, its type and the exact bytes, so a Kindle gets the real book', async () => {
+    // Every byte value, and a length that needs base64 padding: a wrong encoder changes some of them.
+    const book = Uint8Array.from({ length: 1001 }, (_, index) => (index * 7) % 256);
+    const transport = mailpit({ baseUrl });
+    orThrow(
+      await transport.send(
+        {
+          from: 'Strophie <kindle@strophie.test>',
+          to: 'reader-2@strophie.test',
+          subject: 'Nine lamps',
+          text: 'Your kept poems are attached.',
+          attachments: [{ filename: 'nine-lamps.epub', content: book, contentType: 'application/epub+zip' }],
+        },
+        {},
+      ),
+    );
+
+    const mail = await mailbox(baseUrl).waitFor({ to: 'reader-2@strophie.test', subject: 'Nine lamps' });
+    const summaryResponse = await fetch(`${baseUrl}/api/v1/message/${mail.id}`);
+    const summary: unknown = await summaryResponse.json();
+    const { Attachments } = mailpitMessageSchema.parse(summary);
+    expect(Attachments).toEqual([
+      expect.objectContaining({ FileName: 'nine-lamps.epub', ContentType: 'application/epub+zip', Size: book.length }),
+    ]);
+    const part = await fetch(`${baseUrl}/api/v1/message/${mail.id}/part/${Attachments[0]?.PartID ?? ''}`);
+    expect(new Uint8Array(await part.arrayBuffer())).toEqual(book);
   });
 
   it('returns a rejection, not a throw, when Mailpit refuses the mail', async () => {

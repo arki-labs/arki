@@ -12,11 +12,15 @@ export function logTransport(options: { readonly id?: string } = {}): MailTransp
     id,
     send(message) {
       const to = listOf(message.to);
-      log.debug('mail not sent ({transport}): "{subject}" to {to}\n{text}', {
+      log.debug('mail not sent ({transport}): "{subject}" to {to}, attachments {attachments}\n{text}', {
         transport: id,
         subject: message.subject,
         to: to.join(', '),
         text: message.text,
+        // Name, type and size only: the bytes stay out of the log.
+        attachments: (message.attachments ?? []).map(
+          attachment => `${attachment.filename} (${attachment.contentType}, ${attachment.content.byteLength} bytes)`,
+        ),
       });
       return Promise.resolve({
         id: null,

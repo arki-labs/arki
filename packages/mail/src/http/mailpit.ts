@@ -5,6 +5,7 @@
  * Carries every message field; `idempotencyKey` is ignored because Mailpit has no such thing.
  */
 import { isFailure } from '@arki/failure';
+import { bytesToBase64 } from '@arki/string/base64';
 
 import type { MailTransport } from '../types.js';
 import type { FetchFn } from './post-json.js';
@@ -60,6 +61,7 @@ export function mailpit(options: MailpitOptions): MailTransport {
       const replyTo = listOf(message.replyTo);
       const cc = listOf(message.cc);
       const bcc = listOf(message.bcc);
+      const attachments = message.attachments ?? [];
       const answer = await postJson({
         transport: id,
         fetch: fetchFn,
@@ -80,6 +82,15 @@ export function mailpit(options: MailpitOptions): MailTransport {
           ...(message.tags === undefined
             ? {}
             : { Tags: Object.entries(message.tags).map(([name, value]) => `${name}-${value}`) }),
+          ...(attachments.length === 0
+            ? {}
+            : {
+                Attachments: attachments.map(attachment => ({
+                  Content: bytesToBase64(attachment.content),
+                  Filename: attachment.filename,
+                  ContentType: attachment.contentType,
+                })),
+              }),
         },
         ...(sendOptions.signal === undefined ? {} : { signal: sendOptions.signal }),
         ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),

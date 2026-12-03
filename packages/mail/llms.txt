@@ -37,6 +37,7 @@
 ## Rules that bite
 - `send` returns the `SentMail` or a failure value; it does not throw for a mail that was not sent. Check with `isFailure` from `@arki/failure`.
 - `text` is required on every template.
+- Attachments are `{ filename, content: Uint8Array, contentType }` in `attachments` (raw mail or a template renderer). A bad file name (empty, `/`, `\`, control character) is the returned `MailInvalidMessage`.
 - When every transport is over quota, nothing is sent (`MailQuotaExhausted`). Add a transport without a quota for an unlimited fallback.
 - `failover` never tries a second provider after a timeout (`MailUncertain`). The journal retries later instead.
 - `mailOutbox.enqueue` needs a transaction (`E009` for the root db) and exactly one `to` recipient.
