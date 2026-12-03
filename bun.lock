@@ -1601,6 +1601,7 @@
         "@arki/journal": "workspace:*",
         "@arki/kv": "workspace:*",
         "@arki/log": "workspace:*",
+        "@arki/mail": "workspace:*",
         "@arki/money": "workspace:*",
         "@arki/schema": "workspace:*",
         "@opentelemetry/api": "catalog:opentelemetry",

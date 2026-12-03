@@ -129,7 +129,8 @@ declare const env: {
   readonly NODE_ENV: string;
   readonly GOOGLE_CLIENT_ID: string;
   readonly GOOGLE_CLIENT_SECRET: string;
-  readonly RESEND_API_KEY: string;
+  readonly CLOUDFLARE_ACCOUNT_ID: string;
+  readonly CLOUDFLARE_EMAIL_API_TOKEN: string;
 };
 declare const kv: KV;
 
@@ -159,13 +160,18 @@ The app adds the unit after its database and mail units. `database` here comes f
 ```ts continue
 import { defineApp } from '@arki/dot';
 import { mail } from '@arki/mail/dot';
-import { resend } from '@arki/mail/http/resend';
+import { cloudflare } from '@arki/mail/http/cloudflare';
 
 import { database } from './fixture.ts';
 
 export const app = defineApp('notes')
   .infra(database)
-  .infra(mail(() => ({ transport: resend({ apiKey: env.RESEND_API_KEY }), from: 'Notes <hi@notes.app>' })))
+  .infra(
+    mail(() => ({
+      transport: cloudflare({ accountId: env.CLOUDFLARE_ACCOUNT_ID, apiToken: env.CLOUDFLARE_EMAIL_API_TOKEN }),
+      from: 'Notes <hi@notes.app>',
+    })),
+  )
   .infra(authn);
 ```
 

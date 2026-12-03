@@ -18,6 +18,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { add, fromDate, now, sub, toMillis } from '@arki/date';
 import { FAILURE_ERROR_CODES, orThrow } from '@arki/failure';
+import { mailer } from '@arki/mail';
+import { cloudflare } from '@arki/mail/http/cloudflare';
 import { Money } from '@arki/money';
 
 import type { CustomerId } from '../core/types.js';
@@ -70,21 +72,29 @@ let db: ReturnType<typeof drizzle<typeof relations>>;
 let service: DunningCampaignService;
 
 /**
- * How the local stand-in for Resend answers the next sends: an accepted email, an error status, or a
+ * How the local stand-in for Cloudflare Email Sending (a paid outside service) answers the next sends: an accepted email, an error status, or a
  * connection it drops before answering (the provider cannot be reached).
  */
-type ResendAnswer = { status: number; body: string; delayMs?: number } | 'drop';
-let resendAnswer: ResendAnswer = { status: 200, body: '{"id":"email_sent"}' };
-let resend: Server;
+type CloudflareAnswer = { status: number; body: string; delayMs?: number } | 'drop';
+/** Cloudflare's answer to an accepted mail. */
+const CLOUDFLARE_SENT = '{"success":true,"errors":[],"result":{"message_id":"email_sent","delivered":["buyer@example.com"]}}';
 
-function answerResend(request: IncomingMessage, response: ServerResponse) {
+/** Cloudflare's error envelope for a refused mail. */
+function cloudflareRefusal(message: string) {
+  return JSON.stringify({ success: false, errors: [{ code: 10_001, message }], result: null });
+}
+
+let cloudflareAnswer: CloudflareAnswer = { status: 200, body: CLOUDFLARE_SENT };
+let cloudflareStandIn: Server;
+
+function answerCloudflare(request: IncomingMessage, response: ServerResponse) {
   request.resume();
   request.on('end', () => {
-    if (resendAnswer === 'drop') {
+    if (cloudflareAnswer === 'drop') {
       request.socket.destroy();
       return;
     }
-    const reply = resendAnswer;
+    const reply = cloudflareAnswer;
     setTimeout(() => {
       if (response.destroyed) return;
       response.writeHead(reply.status, { 'content-type': 'application/json' });
@@ -94,10 +104,10 @@ function answerResend(request: IncomingMessage, response: ServerResponse) {
 }
 
 beforeAll(async () => {
-  resend = createServer(answerResend);
-  await new Promise<void>(resolve => resend.listen(0, '127.0.0.1', resolve));
-  const address: AddressInfo | string | null = resend.address();
-  if (address === null || typeof address === 'string') throw new Error('the Resend stand-in has no port');
+  cloudflareStandIn = createServer(answerCloudflare);
+  await new Promise<void>(resolve => cloudflareStandIn.listen(0, '127.0.0.1', resolve));
+  const address: AddressInfo | string | null = cloudflareStandIn.address();
+  if (address === null || typeof address === 'string') throw new Error('the Cloudflare stand-in has no port');
 
   client = new PGlite('memory://');
   await client.waitReady;
@@ -126,11 +136,17 @@ beforeAll(async () => {
   communications.registerProvider(
     orThrow(
       EmailProvider.create({
-        apiKey: 're_test',
-        fromEmail: 'billing@example.com',
-        fromName: 'Billing',
+        // A real mailer and Cloudflare transport; only the host is the local stand-in
+        mail: mailer({
+          transport: cloudflare({
+            accountId: 'acc_test',
+            apiToken: 'cf_test',
+            fetch: (input, init) =>
+              fetch(`http://127.0.0.1:${address.port}${new URL(input instanceof Request ? input.url : input).pathname}`, init),
+          }),
+          from: 'Billing <billing@example.com>',
+        }),
         timeoutMs: 300,
-        apiBaseUrl: `http://127.0.0.1:${address.port}`,
       }),
     ),
   );
@@ -138,8 +154,8 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  resend.closeAllConnections();
-  await new Promise(resolve => resend.close(resolve));
+  cloudflareStandIn.closeAllConnections();
+  await new Promise(resolve => cloudflareStandIn.close(resolve));
   await client.close();
 });
 
@@ -1242,13 +1258,13 @@ describe('a message that did not go out fails the execution and is reported', ()
     return { id: row.id, campaignId };
   }
 
-  /** Runs one scheduled tick while the Resend stand-in answers `answer`. */
-  async function tickWhileResend(answer: ResendAnswer) {
-    resendAnswer = answer;
+  /** Runs one scheduled tick while the Cloudflare stand-in answers `answer`. */
+  async function tickWhileCloudflare(answer: CloudflareAnswer) {
+    cloudflareAnswer = answer;
     try {
       return await service.processScheduledExecutions(1000);
     } finally {
-      resendAnswer = { status: 200, body: '{"id":"email_sent"}' };
+      cloudflareAnswer = { status: 200, body: CLOUDFLARE_SENT };
     }
   }
 
@@ -1274,7 +1290,7 @@ describe('a message that did not go out fails the execution and is reported', ()
   it('a provider that cannot be reached is listed, and the execution is failed with a retry in 30 minutes', async () => {
     const { id } = await dueExecution('send-unreachable');
 
-    const report = await tickWhileResend('drop');
+    const report = await tickWhileCloudflare('drop');
 
     expect(report.failed.find(fault => fault.id === id)).toMatchObject({ status: 'thrown', error: expect.any(Error) });
     const stored = await storedExecution(id);
@@ -1286,13 +1302,13 @@ describe('a message that did not go out fails the execution and is reported', ()
   it('a 5xx refusal is listed with its code, retried later, and counts as no message sent', async () => {
     const { id, campaignId } = await dueExecution('send-5xx');
 
-    const report = await tickWhileResend({ status: 503, body: '{"message":"try later"}' });
+    const report = await tickWhileCloudflare({ status: 503, body: cloudflareRefusal('try later') });
 
     expect(report.failed.find(fault => fault.id === id)?.failure?.code).toBe('payments.notification_provider_rejected');
     const stored = await storedExecution(id);
     expect(stored).toMatchObject({
       status: 'failed',
-      errorMessage: 'resend refused the notification with status 503: try later',
+      errorMessage: 'cloudflare refused the notification with status 503: try later',
     });
     expect(minutesUntil(stored.nextRetryAt)).toBe(30);
     const analyticsRows = await db
@@ -1306,7 +1322,7 @@ describe('a message that did not go out fails the execution and is reported', ()
   it('a provider timeout is listed with its code and never retried', async () => {
     const { id } = await dueExecution('send-timeout');
 
-    const report = await tickWhileResend({ status: 200, body: '{"id":"email_late"}', delayMs: 600 });
+    const report = await tickWhileCloudflare({ status: 200, body: CLOUDFLARE_SENT, delayMs: 600 });
 
     expect(report.failed.find(fault => fault.id === id)?.failure?.code).toBe('payments.notification_provider_timeout');
     expect(await storedExecution(id)).toMatchObject({ status: 'failed', nextRetryAt: null });
@@ -1316,7 +1332,7 @@ describe('a message that did not go out fails the execution and is reported', ()
   it('a 4xx refusal is listed with its code and never retried: the request itself is wrong', async () => {
     const { id } = await dueExecution('send-4xx');
 
-    const report = await tickWhileResend({ status: 422, body: '{"message":"invalid recipient"}' });
+    const report = await tickWhileCloudflare({ status: 422, body: cloudflareRefusal('invalid recipient') });
 
     expect(report.failed.find(fault => fault.id === id)?.failure?.code).toBe('payments.notification_provider_rejected');
     expect(await storedExecution(id)).toMatchObject({ status: 'failed', nextRetryAt: null });

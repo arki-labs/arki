@@ -36,12 +36,14 @@ if (isFailure(result)) throw new Error(result.message);
 
 ```ts
 import { failover, mailer } from '@arki/mail';
-import { resend } from '@arki/mail/http/resend';
+import { cloudflare } from '@arki/mail/http/cloudflare';
 import { unosend } from '@arki/mail/http/unosend';
+
+declare const env: { readonly CLOUDFLARE_ACCOUNT_ID: string; readonly CLOUDFLARE_EMAIL_API_TOKEN: string };
 
 const mail = mailer({
   transport: failover([
-    resend({ apiKey: process.env.RESEND_API_KEY ?? '', quotaPerMonth: 3000 }),
+    cloudflare({ accountId: env.CLOUDFLARE_ACCOUNT_ID, apiToken: env.CLOUDFLARE_EMAIL_API_TOKEN, quotaPerMonth: 3000 }),
     unosend({ apiKey: process.env.UNOSEND_API_KEY ?? '' }),
   ]),
   from: 'Analytical Pizza <hello@pizza.example>',
@@ -69,7 +71,12 @@ import { mail } from '@arki/mail/dot';
 import { mailJobs, mailOutboxPlugin } from '@arki/mail/outbox';
 
 defineApp('shop')
-  .infra(mail(() => ({ transport: resend({ apiKey: env.RESEND_API_KEY }), from: 'Shop <hi@shop.dev>' })))
+  .infra(
+    mail(() => ({
+      transport: cloudflare({ accountId: env.CLOUDFLARE_ACCOUNT_ID, apiToken: env.CLOUDFLARE_EMAIL_API_TOKEN }),
+      from: 'Shop <hi@shop.dev>',
+    })),
+  )
   .infra(mailOutboxPlugin({ tables }))
   .entrypoints(journalWorker({ jobs: mailJobs() }));
 ```

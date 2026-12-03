@@ -6,6 +6,8 @@ import { expect } from 'vitest';
 
 import { now } from '@arki/date';
 import { orThrow } from '@arki/failure';
+import { mailer } from '@arki/mail';
+import { cloudflare } from '@arki/mail/http/cloudflare';
 import { money } from '@arki/money';
 
 import type { CreateDunningCampaignInput } from '../dunning/contracts.js';
@@ -133,7 +135,7 @@ function unique(): number {
   return counter;
 }
 
-/** A local server that answers the way Resend, Twilio and a customer's webhook document. */
+/** A local server that answers the way Cloudflare Email Sending, Twilio and a customer's webhook document. */
 function answerProviders(request: IncomingMessage, response: ServerResponse) {
   request.resume();
   request.on('end', () => {
@@ -142,11 +144,9 @@ function answerProviders(request: IncomingMessage, response: ServerResponse) {
       response.writeHead(status, { 'content-type': 'application/json' });
       response.end(JSON.stringify(body));
     };
-    if (request.method === 'POST' && url === '/emails') return json(200, { id: `email_${unique()}` });
-    if (request.method === 'GET' && url.startsWith('/emails/')) {
-      return json(200, { last_event: 'delivered', created_at: '2026-01-01T00:00:00.000Z' });
+    if (request.method === 'POST' && url.endsWith('/email/sending/send')) {
+      return json(200, { success: true, errors: [], result: { message_id: `email_${unique()}` } });
     }
-    if (request.method === 'GET' && url === '/domains') return json(200, { data: [] });
     if (request.method === 'POST' && url.endsWith('/Messages.json')) {
       return json(201, { sid: `SM${unique()}`, status: 'queued' });
     }
@@ -158,6 +158,18 @@ function answerProviders(request: IncomingMessage, response: ServerResponse) {
 }
 
 const customer = { id: customerId, name: 'Buyer', email: 'buyer@example.com' };
+
+/** A real `@arki/mail` mailer with the real Cloudflare transport, sending to the local stand-in at `origin`. */
+function cloudflareMail(origin: string) {
+  return mailer({
+    transport: cloudflare({
+      accountId: 'acc_test',
+      apiToken: 'cf_test',
+      fetch: (input, init) => fetch(`${origin}${new URL(input instanceof Request ? input.url : input).pathname}`, init),
+    }),
+    from: 'Billing <billing@example.com>',
+  });
+}
 
 function campaignInput(): CreateDunningCampaignInput {
   return {
@@ -315,13 +327,7 @@ export const dunningServicesArea = area<Ctx>({
     const store = memoryNotificationStore();
 
     const email = orThrow(
-      EmailProvider.create({
-        apiKey: 're_test',
-        fromEmail: 'billing@example.com',
-        fromName: 'Billing',
-        timeoutMs: 2000,
-        apiBaseUrl: origin,
-      }),
+      EmailProvider.create({ mail: cloudflareMail(origin), timeoutMs: 2000 }),
     );
     const sms = orThrow(
       SMSProvider.create({
@@ -496,15 +502,10 @@ export const dunningServicesArea = area<Ctx>({
     // ------------------------------------------------------------ providers
     op('dunning/services/communication-service.ts::EmailProvider.create', {
       arrange: ctx =>
-        args({
-          apiKey: 're_test',
-          fromEmail: 'billing@example.com',
-          fromName: 'Billing',
-          timeoutMs: 2000,
-          apiBaseUrl: ctx.origin,
-        }),
+        args({ mail: cloudflareMail(ctx.origin), from: 'Dues <dues@example.com>', timeoutMs: 2000 }),
       call: (_ctx, config) => EmailProvider.create(config),
       valid: result => expect(result).toBeInstanceOf(EmailProvider),
+      keep: { 'args[0].mail': 'the app mailer, a dependency' },
     }),
     op('dunning/services/communication-service.ts::EmailProvider.send', {
       arrange: ctx => args(request(ctx, 'email')),
@@ -515,11 +516,6 @@ export const dunningServicesArea = area<Ctx>({
       arrange: noArgs,
       call: (ctx: Ctx, ..._rest: unknown[]) => ctx.email.validateConfiguration(),
       valid: result => expect(result).toBe(true),
-    }),
-    op('dunning/services/communication-service.ts::EmailProvider.getDeliveryStatus', {
-      arrange: () => args('email_1'),
-      call: (ctx, messageId) => ctx.email.getDeliveryStatus(messageId),
-      valid: result => expect(result).toMatchObject({ status: 'delivered' }),
     }),
     op('dunning/services/communication-service.ts::SMSProvider.create', {
       arrange: ctx =>
@@ -595,14 +591,18 @@ export const dunningServicesArea = area<Ctx>({
     op('dunning/services/communication-service.ts::createCommunicationOrchestrationService', {
       arrange: ctx =>
         args(ctx.db, communicationTables, {
-          email: { apiKey: 're_test', fromEmail: 'billing@example.com', fromName: 'Billing', timeoutMs: 2000 },
+          email: { mail: cloudflareMail(ctx.origin), from: 'Billing <billing@example.com>', timeoutMs: 2000 },
           sms: { accountSid: 'AC123', authToken: 'secret', fromNumber: '+15550000000', timeoutMs: 2000 },
           inApp: { appUrl: 'https://app.example.com', store: ctx.store },
           webhook: { allowedHosts: ['127.0.0.1'], defaultHeaders: { 'X-Source': 'dunning-system' }, timeoutMs: 2000 },
         }),
       call: (_ctx, db, tables, config) => createCommunicationOrchestrationService(db, tables, config),
       valid: result => expect(result).toBeInstanceOf(CommunicationOrchestrationService),
-      keep: { 'args[0]': 'the database handle, a dependency', 'args[1]': 'the table definitions, a dependency' },
+      keep: {
+        'args[0]': 'the database handle, a dependency',
+        'args[1]': 'the table definitions, a dependency',
+        'args[2].email.mail': 'the app mailer, a dependency',
+      },
     }),
     op('dunning/services/communication-service.ts::CommunicationOrchestrationService.registerProvider', {
       arrange: ctx => args(ctx.email),
@@ -676,7 +676,8 @@ export const dunningServicesArea = area<Ctx>({
       valid: result => expect(result).toEqual({ email: true, sms: true, in_app: true, webhook: true }),
     }),
     op('dunning/services/communication-service.ts::CommunicationOrchestrationService.getDeliveryStatus', {
-      arrange: async ctx => args(await newCommunicationId(ctx)),
+      // An SMS row: the email channel has no delivery status (a mailer only sends), so it would read null
+      arrange: async ctx => args((await newCommunication(ctx, { channel: 'sms' })).communication.id),
       call: (ctx, id) => ctx.communications.getDeliveryStatus(id),
       valid: result => expect(result).toMatchObject({ status: 'delivered' }),
     }),
@@ -686,7 +687,12 @@ export const dunningServicesArea = area<Ctx>({
         return args(50);
       },
       call: (ctx, limit) => ctx.communications.retryFailedCommunications(limit),
-      valid: isReport,
+      // Earlier hostile sends left rows the mailer refuses for good (a recipient that is not an address):
+      // those come back refused with a typed failure. Nothing may be thrown.
+      valid: result =>
+        expect(result).toMatchObject({
+          failed: expect.not.arrayContaining([expect.objectContaining({ status: 'thrown' })]),
+        }),
     }),
 
     // ------------------------------------------------------------ CustomerSegmentationService

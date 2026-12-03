@@ -3,10 +3,12 @@ import { alias } from 'drizzle-orm/pg-core';
 
 import type { Instant } from '@arki/date';
 import type { FailureOf, SchemaFailure } from '@arki/failure';
+import type { Mailer, SendFailure } from '@arki/mail';
 import { z } from '@arki/contracts';
 import { fromDate, now, toDate } from '@arki/date';
 import { invariant, isFailure, orThrow, unreachable } from '@arki/failure';
 import { getLogger } from '@arki/log';
+import { defineTemplate, MailRejected, MailUncertain } from '@arki/mail';
 import { parse } from '@arki/schema';
 
 import type { CommunicationWebhookInput, ListCommunicationsQuery, UpdateCommunicationStatusInput } from '../contracts.js';
@@ -67,9 +69,9 @@ export type CommunicationRequest = {
   trackingData?: Record<string, unknown>;
 };
 
-/** A message the provider accepted: its id at the provider and what the provider answered. */
+/** A message the provider accepted: its id at the provider (`null` when it gives none) and what the provider answered. */
 export type CommunicationSent = {
-  messageId: string;
+  messageId: string | null;
   providerResponse: Record<string, unknown>;
 };
 
@@ -133,7 +135,7 @@ type ProviderTarget = { channel: CommunicationChannel; provider: string };
 /** One provider answer: its status and its body text (at most {@link MAX_PROVIDER_BODY_BYTES}), read under the same timeout. */
 type ProviderReply = { status: number; ok: boolean; body: string };
 
-/** The most of a provider's body that is read. A documented Resend or Twilio answer is far smaller; the rest is cancelled. */
+/** The most of a provider's body that is read. A documented Twilio or webhook answer is far smaller; the rest is cancelled. */
 export const MAX_PROVIDER_BODY_BYTES = 64 * 1024;
 
 /** The body's first {@link MAX_PROVIDER_BODY_BYTES} bytes as text. A longer body is cut there and the rest is cancelled. */
@@ -171,7 +173,7 @@ const jsonTextSchema = z.string().transform((text, context) => {
   }
 });
 
-/** The error body Resend and Twilio both send: a `message`, among other fields. */
+/** The error body Twilio sends: a `message`, among other fields. */
 // The text is stored as the communication's failure reason, so it must be text Postgres can store
 const providerErrorBodySchema = jsonTextSchema.pipe(z.looseObject({ message: pgTextSchema }));
 
@@ -250,54 +252,94 @@ function applyPersonalizations(template: string, personalizations: Record<string
   return processed;
 }
 
-/** The Resend send answer: the email id. */
-const resendSentSchema = jsonTextSchema.pipe(z.looseObject({ id: sentMessageIdSchema }));
-
-/** The Resend email record `getDeliveryStatus` reads. */
-const resendEmailSchema = jsonTextSchema.pipe(
-  z.looseObject({ last_event: z.string().nullish(), created_at: providerDateSchema }),
-);
+/**
+ * The dunning email: the subject and body a dunning template produced, sent as written. The body goes
+ * out as the HTML part (as before) and as the plain-text part every mail must have.
+ */
+const dunningEmail = defineTemplate({
+  name: 'payments.dunning',
+  input: z.object({ subject: z.string(), body: z.string() }),
+  subject: data => data.subject,
+  text: data => data.body,
+  html: data => data.body,
+});
 
 /** The settings of an {@link EmailProvider}. */
 export type EmailProviderConfig = {
-  apiKey: string;
-  fromEmail: string;
-  fromName: string;
-  /** How long one Resend call may take. Default 30 000 ms. */
+  /**
+   * The app's `@arki/mail` mailer. Its transport (Cloudflare Email Sending, SES, Mailpit, ...) does the
+   * sending; payments builds none.
+   */
+  mail: Pick<Mailer, 'send'>;
+  /** The sender, such as `Billing <billing@app.dev>`. Default: the mailer's `from`. */
+  from?: string;
+  /** How long one send may take. Default 30 000 ms. The transport's own timeout may be shorter. */
   timeoutMs?: number;
-  /** The Resend API origin. Default `https://api.resend.com`. */
-  apiBaseUrl?: string;
 };
 
+/** The provider name in spans and in failures that no transport reported. */
+const MAIL_PROVIDER = 'mail';
+
+/** `text` when Postgres can store it as the failure reason, else `null` (it may hold U+0000). */
+function storableText(text: string | undefined): string | null {
+  const checked = pgTextSchema.safeParse(text);
+  return checked.success ? checked.data : null;
+}
+
 /**
- * Email communication provider with Resend integration. Each send runs in a
- * `payments.notification.send` span (channel and provider only). Build it with
- * {@link EmailProvider.create}.
+ * A failed send as a `payments.notification_provider_*` failure, named after the transport that
+ * failed. A refusal keeps the service's HTTP status; without one, 503 stands for "try later"
+ * (`retryable`) and 422 for "fix the mail", so the campaign's retry rule (5xx only) reads it the same.
+ * A mail the mailer refused before any transport (a bad address, a quota) keeps the failure's own
+ * status. No answer in time is a timeout. A network fault throws `PaymentProviderError('unavailable')`,
+ * like every provider.
+ */
+function emailFailure(failure: SendFailure, timedOut: boolean, timeoutMs: number) {
+  if (MailUncertain.is(failure)) {
+    const target: ProviderTarget = { channel: 'email', provider: failure.data.transport };
+    if (timedOut || failure.data.reason === 'timeout') {
+      return NotificationProviderTimeout({ ...target, timeoutMs }, { cause: failure });
+    }
+    if (failure.data.reason === 'unreadable' && failure.data.upstreamStatus !== undefined) {
+      return NotificationProviderResponseInvalid({ ...target, upstreamStatus: failure.data.upstreamStatus }, { cause: failure });
+    }
+    throw new PaymentProviderError('unavailable', `The ${target.provider} request failed`, { cause: failure });
+  }
+  if (MailRejected.is(failure)) {
+    const { transport, upstreamStatus, retryable, detail } = failure.data;
+    return NotificationProviderRejected({
+      channel: 'email',
+      provider: transport,
+      upstreamStatus: upstreamStatus ?? (retryable ? 503 : 422),
+      upstreamMessage: storableText(detail),
+    });
+  }
+  return NotificationProviderRejected({
+    channel: 'email',
+    provider: MAIL_PROVIDER,
+    upstreamStatus: failure.status,
+    upstreamMessage: storableText(failure.message),
+  });
+}
+
+/**
+ * Email communication provider: sends through the app's `@arki/mail` mailer. Each send runs in a
+ * `payments.notification.send` span (channel and provider only). It has no `getDeliveryStatus`: a
+ * mailer only sends, so delivery news comes from the service's webhook (`handleCommunicationWebhook`). Build it
+ * with {@link EmailProvider.create}.
  */
 export class EmailProvider implements CommunicationProvider {
   readonly channel = 'email' as const;
-  private readonly target: ProviderTarget = { channel: 'email', provider: 'resend' };
+  private readonly target: ProviderTarget = { channel: 'email', provider: MAIL_PROVIDER };
 
   private constructor(private config: EmailProviderConfig) {}
 
   /**
    * Builds the provider, or returns `payments.configuration_invalid` for a `timeoutMs` that is not a
-   * whole number from 1 to 2^31 - 1, an `apiKey` no HTTP header can carry, or an `apiBaseUrl` that is
-   * not an http(s) URL without credentials or that uses a port the Fetch standard blocks (such as
-   * 6000, on every runtime): `fetch` would refuse those before sending, so `unavailable` means a real
-   * outage.
+   * whole number from 1 to 2^31 - 1.
    */
   static create(config: EmailProviderConfig): EmailProvider | ConfigurationInvalid {
-    return (
-      timeoutProblem('email.timeoutMs', config.timeoutMs) ??
-      settingProblem('email.apiKey', headerValueSchema, config.apiKey) ??
-      (config.apiBaseUrl === undefined ? undefined : settingProblem('email.apiBaseUrl', apiBaseUrlSchema, config.apiBaseUrl)) ??
-      new EmailProvider(config)
-    );
-  }
-
-  private get baseUrl(): string {
-    return this.config.apiBaseUrl ?? 'https://api.resend.com';
+    return timeoutProblem('email.timeoutMs', config.timeoutMs) ?? new EmailProvider(config);
   }
 
   private get timeoutMs(): number {
@@ -306,90 +348,46 @@ export class EmailProvider implements CommunicationProvider {
 
   async send(request: CommunicationRequest) {
     return observePayments('notification.send', this.target, async () => {
-      const processedContent = applyPersonalizations(request.content, request.personalizations);
-      const processedSubject = request.subject
-        ? applyPersonalizations(request.subject, request.personalizations)
-        : 'Payment Notice';
+      const body = applyPersonalizations(request.content, request.personalizations);
+      const subject = request.subject ? applyPersonalizations(request.subject, request.personalizations) : 'Payment Notice';
 
-      const reply = await callProvider(
-        this.target,
-        `${this.baseUrl}/emails`,
+      const timeout = AbortSignal.timeout(this.timeoutMs);
+      const sent = await this.config.mail.send(
+        dunningEmail,
+        { subject, body },
         {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${this.config.apiKey}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            from: `${this.config.fromName} <${this.config.fromEmail}>`,
-            to: [request.recipient],
-            subject: processedSubject,
-            html: processedContent,
-            tags: [
-              { name: 'category', value: 'dunning' },
-              { name: 'campaign_id', value: request.trackingData?.['campaignId']?.toString() || '' },
-            ],
-          }),
+          to: request.recipient,
+          ...(this.config.from === undefined ? {} : { from: this.config.from }),
+          signal: timeout,
         },
-        this.timeoutMs,
       );
-      if (isFailure(reply)) return reply;
-      if (!reply.ok) return rejected(this.target, reply);
+      if (isFailure(sent)) return emailFailure(sent, timeout.aborted, this.timeoutMs);
 
-      const data = parse(resendSentSchema, reply.body);
-      if (isFailure(data)) return invalidBody(this.target, reply, data);
-
-      const sent: CommunicationSent = {
-        messageId: data.id,
+      // A sent mail means the service answered 2xx; 200 stands for it if the id cannot be stored
+      const id = sent.id === null ? null : parse(sentMessageIdSchema, sent.id);
+      if (isFailure(id)) {
+        return NotificationProviderResponseInvalid(
+          { channel: 'email', provider: sent.transport, upstreamStatus: 200 },
+          { cause: id },
+        );
+      }
+      const result: CommunicationSent = {
+        messageId: id,
         providerResponse: {
-          provider: 'resend',
+          provider: sent.transport,
           timestamp: now().toString(),
           recipient: request.recipient,
-          resendId: data.id,
+          status: sent.status,
+          recipients: sent.recipients,
         },
       };
-      return sent;
+      return result;
     });
   }
 
+  /** Nothing to check without sending a mail: the mailer checks its transport settings when it is built. */
   async validateConfiguration(): Promise<boolean> {
-    try {
-      // Test API key by making a test call to Resend
-      const response = await fetch(`${this.baseUrl}/domains`, {
-        method: 'GET',
-        headers: { Authorization: `Bearer ${this.config.apiKey}` },
-        signal: AbortSignal.timeout(this.timeoutMs),
-      });
-
-      return response.ok && !!this.config.fromEmail;
-    } catch {
-      return false;
-    }
-  }
-
-  async getDeliveryStatus(messageId: string) {
-    return observePayments('notification.delivery_status', this.target, async () => {
-      const id = parse(providerMessageIdSchema, messageId);
-      if (isFailure(id)) return id;
-      const reply = await callProvider(
-        this.target,
-        `${this.baseUrl}/emails/${encodeURIComponent(id)}`,
-        { headers: { Authorization: `Bearer ${this.config.apiKey}` } },
-        this.timeoutMs,
-      );
-      if (isFailure(reply)) return reply;
-      if (!reply.ok) return rejected(this.target, reply);
-
-      const data = parse(resendEmailSchema, reply.body);
-      if (isFailure(data)) return invalidBody(this.target, reply, data);
-
-      const status: CommunicationDeliveryStatus = {
-        status: data.last_event === 'delivered' ? 'delivered' : 'sent',
-        timestamp: fromDate(data.created_at),
-        metadata: { ...data, created_at: data.created_at.toISOString() },
-      };
-      return status;
-    });
+    return true;
   }
 }
 
@@ -589,7 +587,8 @@ export class InAppProvider implements CommunicationProvider {
     },
   ) {}
 
-  async send(request: CommunicationRequest): Promise<CommunicationSent> {
+  // Inferred, so callers see the in-app id is always there
+  async send(request: CommunicationRequest) {
     const title = request.subject
       ? applyPersonalizations(request.subject, request.personalizations)
       : 'Payment Notice';
@@ -608,7 +607,7 @@ export class InAppProvider implements CommunicationProvider {
         notificationId: stored.id,
         appUrl: `${this.config.appUrl}/notifications/${stored.id}`,
       },
-    };
+    } satisfies CommunicationSent;
   }
 
   async validateConfiguration(): Promise<boolean> {
@@ -871,7 +870,7 @@ export class CommunicationOrchestrationService {
 
       const sent = await this.communicationRepo.updateStatus(communication.id, 'sent', {
         sentAt: now(),
-        providerMessageId: result.messageId,
+        ...(result.messageId === null ? {} : { providerMessageId: result.messageId }),
         providerResponse: result.providerResponse,
       });
       return sent ?? communication;
@@ -978,7 +977,7 @@ export class CommunicationOrchestrationService {
         } else {
           orThrow(await this.communicationRepo.updateStatus(communication.id, 'sent', {
             sentAt: now(),
-            providerMessageId: result.messageId,
+            ...(result.messageId === null ? {} : { providerMessageId: result.messageId }),
             providerResponse: result.providerResponse,
           }));
         }
@@ -1181,13 +1180,8 @@ export class CommunicationOrchestrationService {
 }
 
 export type CommunicationOrchestrationConfig = {
-  email?: {
-    apiKey: string;
-    fromEmail: string;
-    fromName?: string;
-    /** How long one Resend call may take. Default 30 000 ms. */
-    timeoutMs?: number;
-  };
+  /** The email channel: the app's `@arki/mail` mailer and the sender. Omit it to leave the channel off. */
+  email?: EmailProviderConfig;
   sms?: {
     accountSid: string;
     authToken: string;
@@ -1233,12 +1227,7 @@ export function createCommunicationOrchestrationService(
   const service = new CommunicationOrchestrationService(db, tables);
 
   if (config.email) {
-    const email = EmailProvider.create({
-      apiKey: config.email.apiKey,
-      fromEmail: config.email.fromEmail,
-      fromName: config.email.fromName ?? 'Payments',
-      timeoutMs: config.email.timeoutMs,
-    });
+    const email = EmailProvider.create(config.email);
     if (isFailure(email)) return email;
     service.registerProvider(email);
   }

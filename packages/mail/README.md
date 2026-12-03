@@ -17,7 +17,9 @@ import { z } from 'zod';
 
 import { isFailure } from '@arki/failure';
 import { defineTemplate, mailer } from '@arki/mail';
-import { resend } from '@arki/mail/http/resend';
+import { cloudflare } from '@arki/mail/http/cloudflare';
+
+declare const env: { readonly CLOUDFLARE_ACCOUNT_ID: string; readonly CLOUDFLARE_EMAIL_API_TOKEN: string }; // e.g. from @arki/env
 
 const welcome = defineTemplate({
   name: 'welcome',
@@ -27,7 +29,7 @@ const welcome = defineTemplate({
 });
 
 const mail = mailer({
-  transport: resend({ apiKey: process.env.RESEND_API_KEY ?? '' }),
+  transport: cloudflare({ accountId: env.CLOUDFLARE_ACCOUNT_ID, apiToken: env.CLOUDFLARE_EMAIL_API_TOKEN }),
   from: 'Analytical Pizza <hello@pizza.example>',
 });
 
@@ -246,15 +248,20 @@ A message id is the provider's, or `null` when it gives none. It is never made u
 ```ts
 import type { KVLike } from '@arki/mail';
 import { failover, kvQuotaStore, mailer } from '@arki/mail';
-import { resend } from '@arki/mail/http/resend';
+import { cloudflare } from '@arki/mail/http/cloudflare';
 import { ses } from '@arki/mail/node/ses';
 
 declare const kv: KVLike; // e.g. @arki/kv
+declare const env: { readonly CLOUDFLARE_ACCOUNT_ID: string; readonly CLOUDFLARE_EMAIL_API_TOKEN: string };
 
 const mail = mailer({
   transport: failover(
     [
-      resend({ apiKey: process.env.RESEND_API_KEY ?? '', quotaPerMonth: 3000 }),
+      cloudflare({
+        accountId: env.CLOUDFLARE_ACCOUNT_ID,
+        apiToken: env.CLOUDFLARE_EMAIL_API_TOKEN,
+        quotaPerMonth: 3000, // Workers Paid includes 3 000 a month
+      }),
       ses({ region: 'eu-west-1' }), // no quota: the deliberate unlimited fallback
     ],
     { store: kvQuotaStore(kv) },
@@ -305,7 +312,10 @@ import { mailJobs, mailOutboxPlugin } from '@arki/mail/outbox';
 
 defineApp('shop')
   .infra(
-    mail(() => ({ transport: resend({ apiKey: env.RESEND_API_KEY }), from: 'Analytical Pizza <hello@pizza.example>' })),
+    mail(() => ({
+      transport: cloudflare({ accountId: env.CLOUDFLARE_ACCOUNT_ID, apiToken: env.CLOUDFLARE_EMAIL_API_TOKEN }),
+      from: 'Analytical Pizza <hello@pizza.example>',
+    })),
   )
   .infra(mailOutboxPlugin({ tables }))
   .entrypoints(journalWorker({ jobs: mailJobs() }));

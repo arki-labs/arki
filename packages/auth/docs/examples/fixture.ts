@@ -21,7 +21,8 @@ export const env = {
   NODE_ENV: nodeEnv,
   GOOGLE_CLIENT_ID: 'google-client-id',
   GOOGLE_CLIENT_SECRET: 'google-client-secret',
-  RESEND_API_KEY: 're_docs_fixture_key',
+  CLOUDFLARE_ACCOUNT_ID: 'docs_fixture_account',
+  CLOUDFLARE_EMAIL_API_TOKEN: 'docs_fixture_token',
 };
 
 export const kv = new KV('redis://localhost:6379', 'notes');

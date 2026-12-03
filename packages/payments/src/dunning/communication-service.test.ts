@@ -1,7 +1,8 @@
 /**
  * Notification providers and the orchestration service
  *
- * A dunning message goes to Resend, Twilio or a customer's webhook. Their answers are outside
+ * A dunning message goes out through an @arki/mail mailer (here its Cloudflare transport), Twilio or a
+ * customer's webhook. Their answers are outside
  * data: a refusal, a slow provider or a body in another shape must come back as a failure with a
  * code the caller can branch on, and the communication row must say what happened. The providers
  * talk to a real local HTTP server that answers the way each API documents; the rows live in PGlite.
@@ -18,6 +19,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { add, fromDate, now, toMillis } from '@arki/date';
 import { findDatabaseError } from '@arki/db/errors';
 import { FAILURE_ERROR_CODES, InvalidInput, isFailure, orThrow } from '@arki/failure';
+import { mailer, MailUncertain } from '@arki/mail';
+import { cloudflare } from '@arki/mail/http/cloudflare';
 
 import type { DunningExecutionId } from './primitives.js';
 import type {
@@ -91,14 +94,36 @@ const request: CommunicationRequest = {
   personalizations: { customer_name: 'Ada' },
 };
 
-function emailResult(timeoutMs = 2000) {
-  return EmailProvider.create({
-    apiKey: 're_test',
-    fromEmail: 'billing@example.com',
-    fromName: 'Billing',
-    timeoutMs,
-    apiBaseUrl: origin,
+/** The path Cloudflare Email Sending takes a mail on, for the test account. */
+const CLOUDFLARE_SEND_PATH = '/client/v4/accounts/acc_test/email/sending/send';
+
+/**
+ * A real `@arki/mail` mailer with the real Cloudflare transport. Its requests go to the local server at
+ * `base` (same path) instead of api.cloudflare.com, which is a paid outside service.
+ */
+function cloudflareMail(base: string) {
+  return mailer({
+    transport: cloudflare({
+      accountId: 'acc_test',
+      apiToken: 'cf_test',
+      fetch: (input, init) => fetch(`${base}${new URL(input instanceof Request ? input.url : input).pathname}`, init),
+    }),
+    from: 'Billing <billing@example.com>',
   });
+}
+
+/** Cloudflare's answer to an accepted mail: its message id and the recipients it delivered to. */
+function cloudflareSent(messageId?: string, delivered = ['buyer@example.com']) {
+  return JSON.stringify({ success: true, errors: [], result: { message_id: messageId, delivered } });
+}
+
+/** Cloudflare's answer to a refused mail: its error envelope. */
+function cloudflareRefusal(message: string) {
+  return JSON.stringify({ success: false, errors: [{ code: 10_001, message }], result: null });
+}
+
+function emailResult(timeoutMs = 2000) {
+  return EmailProvider.create({ mail: cloudflareMail(origin), timeoutMs });
 }
 
 function email(timeoutMs = 2000) {
@@ -197,22 +222,39 @@ afterAll(async () => {
   await client.close();
 });
 
-describe('EmailProvider (Resend)', () => {
-  it('a sent email returns its Resend id and fills in the personalizations', async () => {
-    answerWith({ status: 200, body: JSON.stringify({ id: 'email_123' }) });
+describe('EmailProvider (an @arki/mail mailer, Cloudflare transport)', () => {
+  // The customer reads this mail: the personalizations must be filled in, in both parts
+  it('a sent email returns the Cloudflare message id and fills in the personalizations', async () => {
+    answerWith({ status: 200, body: cloudflareSent('cf_msg_123') });
 
     const sent = orThrow(await email().send(request));
 
-    expect(sent.messageId).toBe('email_123');
-    expect(lastRequest?.url).toBe('/emails');
+    expect(sent.messageId).toBe('cf_msg_123');
+    expect(sent.providerResponse).toMatchObject({ provider: 'cloudflare', status: 'accepted' });
+    expect(lastRequest?.url).toBe(CLOUDFLARE_SEND_PATH);
     expect(JSON.parse(lastRequest?.body ?? '{}')).toMatchObject({
+      from: 'Billing <billing@example.com>',
+      to: ['buyer@example.com'],
       subject: 'Payment failed for Ada',
       html: 'Hello Ada, please update your card',
+      text: 'Hello Ada, please update your card',
     });
   });
 
+  // Cloudflare refuses tags: a dunning mail that carried them would never go out
+  it('sends no tags, and a sender set on the provider replaces the mailer default', async () => {
+    answerWith({ status: 200, body: cloudflareSent('cf_msg_from') });
+    const provider = orThrow(EmailProvider.create({ mail: cloudflareMail(origin), from: 'Dues <dues@example.com>' }));
+
+    orThrow(await provider.send({ ...request, trackingData: { campaignId: 'dc_1' } }));
+
+    const body: unknown = JSON.parse(lastRequest?.body ?? '{}');
+    expect(body).toMatchObject({ from: 'Dues <dues@example.com>' });
+    expect(body).not.toHaveProperty('tags');
+  });
+
   it('inserts a personalization literally: $& and $` in a value are not replacement patterns', async () => {
-    answerWith({ status: 200, body: JSON.stringify({ id: 'email_124' }) });
+    answerWith({ status: 200, body: cloudflareSent('cf_msg_124') });
 
     orThrow(await email().send({ ...request, personalizations: { customer_name: "A$&B$`C$'D$$" } }));
 
@@ -222,68 +264,88 @@ describe('EmailProvider (Resend)', () => {
     });
   });
 
-  it('a refusal returns payments.notification_provider_rejected with the status and Resend message', async () => {
-    answerWith({
-      status: 422,
-      body: JSON.stringify({ statusCode: 422, name: 'validation_error', message: 'Invalid `to` field' }),
-    });
+  // A 4xx is ours to fix: the campaign must not retry it (it retries 5xx only)
+  it('a refusal returns payments.notification_provider_rejected with the status and Cloudflare message', async () => {
+    answerWith({ status: 422, body: cloudflareRefusal('Invalid `to` field') });
 
     const refused = await email().send(request);
 
     expect(NotificationProviderRejected.is(refused)).toBe(true);
     expect(refused).toMatchObject({
       code: 'payments.notification_provider_rejected',
-      data: { channel: 'email', provider: 'resend', upstreamStatus: 422, upstreamMessage: 'Invalid `to` field' },
+      data: { channel: 'email', provider: 'cloudflare', upstreamStatus: 422, upstreamMessage: 'Invalid `to` field' },
     });
   });
 
+  // An outage keeps its 5xx, so the campaign retries it later
   it('a refusal whose body is not JSON still returns the status, with no message', async () => {
     answerWith({ status: 503, body: '<html>Service Unavailable</html>' });
 
     const refused = await email().send(request);
 
-    expect(refused).toMatchObject({ data: { upstreamStatus: 503, upstreamMessage: null } });
+    expect(refused).toMatchObject({ data: { provider: 'cloudflare', upstreamStatus: 503, upstreamMessage: null } });
   });
 
+  it('a mail Cloudflare bounced for every recipient is a refusal, not a sent mail', async () => {
+    answerWith({
+      status: 200,
+      body: JSON.stringify({ success: true, errors: [], result: { message_id: 'cf_b', permanent_bounces: ['buyer@example.com'] } }),
+    });
+
+    const refused = await email().send(request);
+
+    expect(refused).toMatchObject({
+      code: 'payments.notification_provider_rejected',
+      data: { provider: 'cloudflare', upstreamStatus: 200 },
+    });
+  });
+
+  // A slow answer may still have gone out: it must be a timeout (never retried), not a refusal
   it('a provider slower than timeoutMs returns payments.notification_provider_timeout', async () => {
-    answerWith({ status: 200, body: JSON.stringify({ id: 'late' }), delayMs: 500 });
+    answerWith({ status: 200, body: cloudflareSent('late'), delayMs: 500 });
 
     const late = await email(50).send(request);
 
     expect(NotificationProviderTimeout.is(late)).toBe(true);
-    expect(late).toMatchObject({ data: { channel: 'email', provider: 'resend', timeoutMs: 50 } });
+    expect(late).toMatchObject({ data: { channel: 'email', provider: 'cloudflare', timeoutMs: 50 } });
+    expect(NotificationProviderTimeout.is(late) && MailUncertain.is(late.cause)).toBe(true);
   });
 
-  it('a success body without an id returns payments.notification_provider_response_invalid, caused by the schema failure', async () => {
-    answerWith({ status: 200, body: JSON.stringify({ object: 'email' }) });
+  it('a success body without a result returns payments.notification_provider_response_invalid, caused by the mail failure', async () => {
+    answerWith({ status: 200, body: JSON.stringify({ success: true }) });
 
     const unreadable = await email().send(request);
 
     expect(NotificationProviderResponseInvalid.is(unreadable)).toBe(true);
-    expect(unreadable).toMatchObject({ data: { upstreamStatus: 200 } });
-    expect(NotificationProviderResponseInvalid.is(unreadable) && InvalidInput.is(unreadable.cause)).toBe(true);
+    expect(unreadable).toMatchObject({ data: { provider: 'cloudflare', upstreamStatus: 200 } });
+    expect(NotificationProviderResponseInvalid.is(unreadable) && MailUncertain.is(unreadable.cause)).toBe(true);
   });
 
-  it('a delivery status reads last_event and created_at, and a missing email is a rejection', async () => {
-    answerWith({
-      status: 200,
-      body: JSON.stringify({ last_event: 'delivered', created_at: '2026-10-30T10:00:00.000Z' }),
+  // The mail went out: an answer without an id must not turn it into a failure, and no id is made up
+  it('an accepted mail with no message id is sent, with a null id', async () => {
+    answerWith({ status: 200, body: cloudflareSent() });
+
+    const sent = orThrow(await email().send(request));
+
+    expect(sent.messageId).toBeNull();
+  });
+
+  // The mailer refuses a header-injection address before any request: nothing reaches Cloudflare
+  it('a recipient the mailer refuses is payments.notification_provider_rejected and makes no request', async () => {
+    const before = requestCount;
+
+    const refused = await email().send({ ...request, recipient: 'buyer@example.com\nBcc: evil@example.com' });
+
+    expect(refused).toMatchObject({
+      code: 'payments.notification_provider_rejected',
+      data: { channel: 'email', provider: 'mail', upstreamStatus: 422 },
     });
-    const status = orThrow(await email().getDeliveryStatus('email_123'));
-    answerWith({ status: 404, body: JSON.stringify({ message: 'Email not found' }) });
-    const missing = await email().getDeliveryStatus('email_404');
-
-    expect(status.status).toBe('delivered');
-    expect(status.timestamp.toString()).toBe('2026-10-30T10:00:00Z');
-    expect(missing).toMatchObject({ code: 'payments.notification_provider_rejected', data: { upstreamStatus: 404 } });
+    expect(requestCount).toBe(before);
   });
 
-  it('a delivery status with a created_at that is not a date is payments.notification_provider_response_invalid', async () => {
-    answerWith({ status: 200, body: JSON.stringify({ last_event: 'sent', created_at: 'yesterday' }) });
-
-    const unreadable = await email().getDeliveryStatus('email_123');
-
-    expect(NotificationProviderResponseInvalid.is(unreadable)).toBe(true);
+  // A mailer only sends: a delivery status would be made up, so the provider offers none
+  it('has no getDeliveryStatus', () => {
+    expect('getDeliveryStatus' in email()).toBe(false);
   });
 });
 
@@ -293,45 +355,32 @@ function unavailable(error: unknown) {
 }
 
 describe('a provider that cannot be reached, or a message id it cannot be asked about', () => {
-  // Nothing listens on the closed port: the connection is refused before any answer
-  const offline = () => ({
-    apiKey: 're_test',
-    fromEmail: 'billing@example.com',
-    fromName: 'Billing',
-    apiBaseUrl: closedOrigin,
-  });
+  it('send throws PaymentProviderError unavailable (retryable), with the mail failure as cause', async () => {
+    // Nothing listens on the closed port: the connection is refused before any answer
+    const provider = orThrow(EmailProvider.create({ mail: cloudflareMail(closedOrigin) }));
 
-  it('send and getDeliveryStatus throw PaymentProviderError unavailable (retryable), with the network error as cause', async () => {
-    const provider = orThrow(EmailProvider.create(offline()));
-
-    await expect(provider.send(request)).rejects.toSatisfy(unavailable);
-    await expect(provider.getDeliveryStatus('email_123')).rejects.toSatisfy(
-      error => unavailable(error) && error instanceof Error && error.cause instanceof Error,
+    await expect(provider.send(request)).rejects.toSatisfy(
+      error => unavailable(error) && error instanceof Error && MailUncertain.is(error.cause),
     );
   });
 
-  it('an apiKey, token or apiBaseUrl fetch would refuse before sending fails at boot, so unavailable means a real outage', () => {
-    const base = { apiKey: 're_test', fromEmail: 'billing@example.com', fromName: 'Billing' };
+  it('a token or apiBaseUrl fetch would refuse before sending fails at boot, so unavailable means a real outage', () => {
     const smsBase = { accountSid: 'AC123', authToken: 'secret', fromNumber: '+15550000000' };
-    for (const apiKey of ['re_\nInjected: 1', 're_\u0000', 're_\u2028', 're_\uD800']) {
-      expect(bootFailureCode(() => EmailProvider.create({ ...base, apiKey }))).toBe('payments.configuration_invalid');
-      expect(bootFailureCode(() => SMSProvider.create({ ...smsBase, authToken: apiKey }))).toBe(
+    for (const secret of ['AC_\nInjected: 1', 'AC_\u0000', 'AC_ ', 'AC_\uD800']) {
+      expect(bootFailureCode(() => SMSProvider.create({ ...smsBase, authToken: secret }))).toBe(
         'payments.configuration_invalid',
       );
-      expect(bootFailureCode(() => SMSProvider.create({ ...smsBase, accountSid: apiKey }))).toBe(
+      expect(bootFailureCode(() => SMSProvider.create({ ...smsBase, accountSid: secret }))).toBe(
         'payments.configuration_invalid',
       );
     }
     for (const apiBaseUrl of [
       'not a url',
-      'ftp://api.resend.com',
-      'https://user:pass@api.resend.com',
+      'ftp://api.twilio.com',
+      'https://user:pass@api.twilio.com',
       '',
       'http://127.0.0.1:6000',
     ]) {
-      expect(bootFailureCode(() => EmailProvider.create({ ...base, apiBaseUrl }))).toBe(
-        'payments.configuration_invalid',
-      );
       expect(bootFailureCode(() => SMSProvider.create({ ...smsBase, apiBaseUrl }))).toBe(
         'payments.configuration_invalid',
       );
@@ -343,37 +392,28 @@ describe('a provider that cannot be reached, or a message id it cannot be asked 
       ).toBe('payments.configuration_invalid');
     }
     // Latin-1 text a header carries is accepted
-    expect(
-      orThrow(EmailProvider.create({ ...base, apiKey: 're_\u00E9', apiBaseUrl: 'https://api.resend.com' })).channel,
-    ).toBe('email');
+    expect(orThrow(SMSProvider.create({ ...smsBase, authToken: 'secret_é' })).channel).toBe('sms');
   });
 
   // Node, Deno and browsers refuse these ports in `fetch`, so every send would throw unavailable; Bun sends them
   it('an apiBaseUrl on any port the Fetch standard blocks returns payments.configuration_invalid at boot; a port next to one builds', () => {
-    const base = { apiKey: 're_test', fromEmail: 'billing@example.com', fromName: 'Billing' };
     const smsBase = { accountSid: 'AC123', authToken: 'secret', fromNumber: '+15550000000' };
 
     for (const port of FETCH_BAD_PORTS) {
-      expect(EmailProvider.create({ ...base, apiBaseUrl: `http://127.0.0.1:${port}` })).toMatchObject({
-        code: 'payments.configuration_invalid',
-        data: { setting: 'email.apiBaseUrl' },
-      });
       expect(SMSProvider.create({ ...smsBase, apiBaseUrl: `https://api.twilio.com:${port}` })).toMatchObject({
         code: 'payments.configuration_invalid',
         data: { setting: 'sms.apiBaseUrl' },
       });
     }
-    expect(orThrow(EmailProvider.create({ ...base, apiBaseUrl: 'http://127.0.0.1:6001' })).channel).toBe('email');
+    expect(orThrow(SMSProvider.create({ ...smsBase, apiBaseUrl: 'http://127.0.0.1:6001' })).channel).toBe('sms');
     expect(orThrow(SMSProvider.create({ ...smsBase, apiBaseUrl: 'https://api.twilio.com:443' })).channel).toBe('sms');
   });
 
   it('a message id with a lone UTF-16 surrogate returns schema.invalid_input and makes no request', async () => {
     const before = requestCount;
 
-    const fromEmail = await email().getDeliveryStatus('email_\uD800');
     const fromSms = await sms().getDeliveryStatus('SM\uDC00');
 
-    expect(fromEmail).toMatchObject({ code: 'schema.invalid_input' });
     expect(fromSms).toMatchObject({ code: 'schema.invalid_input' });
     expect(requestCount).toBe(before);
   });
@@ -385,7 +425,7 @@ describe('provider answers are read up to a size limit', () => {
     const message = 'x'.repeat(MAX_PROVIDER_BODY_BYTES * 2);
     answerWith({ status: 400, body: JSON.stringify({ message }) });
 
-    const refused = await email().send(request);
+    const refused = await sms().send({ ...request, recipient: '+15550000003' });
 
     expect(refused).toMatchObject({
       code: 'payments.notification_provider_rejected',
@@ -743,7 +783,7 @@ describe('CommunicationOrchestrationService.sendCommunication', () => {
     const service = new CommunicationOrchestrationService(db, tables);
     service.registerProvider(email());
     const { execution, template } = await scheduledExecution();
-    answerWith({ status: 403, body: JSON.stringify({ message: 'The API key is not allowed to send' }) });
+    answerWith({ status: 403, body: cloudflareRefusal('The API key is not allowed to send') });
 
     const refused = await service.sendCommunication(execution, template, customer);
     const [row] = await communicationsOf(execution.id);
@@ -751,7 +791,7 @@ describe('CommunicationOrchestrationService.sendCommunication', () => {
     expect(refused).toMatchObject({ code: 'payments.notification_provider_rejected', data: { upstreamStatus: 403 } });
     expect(row).toMatchObject({
       status: 'failed',
-      failureReason: 'resend refused the notification with status 403: The API key is not allowed to send',
+      failureReason: 'cloudflare refused the notification with status 403: The API key is not allowed to send',
     });
   });
 
@@ -759,7 +799,7 @@ describe('CommunicationOrchestrationService.sendCommunication', () => {
     const service = new CommunicationOrchestrationService(db, tables);
     service.registerProvider(email());
     const { execution, template } = await scheduledExecution();
-    answerWith({ status: 200, body: JSON.stringify({ id: 'email_sent' }) });
+    answerWith({ status: 200, body: cloudflareSent('email_sent') });
 
     const sent = orThrow(await service.sendCommunication(execution, template, customer));
 
@@ -816,7 +856,7 @@ describe('CommunicationOrchestrationService.sendCommunication', () => {
     const service = new CommunicationOrchestrationService(db, tables);
     service.registerProvider(email());
     const { execution, template } = await scheduledExecution();
-    answerWith({ status: 422, body: JSON.stringify({ message: 'bad\u0000' }) });
+    answerWith({ status: 422, body: cloudflareRefusal('bad\u0000') });
 
     const refused = await service.sendCommunication(execution, template, customer);
 
@@ -825,7 +865,7 @@ describe('CommunicationOrchestrationService.sendCommunication', () => {
       data: { upstreamStatus: 422, upstreamMessage: null },
     });
     expect(await communicationsOf(execution.id)).toEqual([
-      expect.objectContaining({ status: 'failed', failureReason: 'resend refused the notification with status 422' }),
+      expect.objectContaining({ status: 'failed', failureReason: 'cloudflare refused the notification with status 422' }),
     ]);
   });
 
@@ -834,7 +874,7 @@ describe('CommunicationOrchestrationService.sendCommunication', () => {
     service.registerProvider(email());
     service.registerProvider(sms());
     const { execution, template } = await scheduledExecution();
-    answerWith({ status: 200, body: JSON.stringify({ id: 'e'.repeat(256) }) });
+    answerWith({ status: 200, body: cloudflareSent('e'.repeat(256)) });
 
     const longId = await service.sendCommunication(execution, template, customer);
     answerWith({ status: 201, body: JSON.stringify({ sid: 'SM\u0000' }) });
@@ -849,12 +889,7 @@ describe('CommunicationOrchestrationService.sendCommunication', () => {
     const service = new CommunicationOrchestrationService(db, tables);
     service.registerProvider(
       orThrow(
-        EmailProvider.create({
-          apiKey: 're_test',
-          fromEmail: 'billing@example.com',
-          fromName: 'Billing',
-          apiBaseUrl: closedOrigin,
-        }),
+        EmailProvider.create({ mail: cloudflareMail(closedOrigin) }),
       ),
     );
     const { execution, template } = await scheduledExecution();
@@ -863,7 +898,7 @@ describe('CommunicationOrchestrationService.sendCommunication', () => {
       error => error instanceof PaymentProviderError && error.code === 'unavailable',
     );
     expect(await communicationsOf(execution.id)).toEqual([
-      expect.objectContaining({ status: 'failed', failureReason: 'The resend request failed' }),
+      expect.objectContaining({ status: 'failed', failureReason: 'The cloudflare request failed' }),
     ]);
   });
 
@@ -872,12 +907,7 @@ describe('CommunicationOrchestrationService.sendCommunication', () => {
     const service = new CommunicationOrchestrationService(db, tables);
     service.registerProvider(
       orThrow(
-        EmailProvider.create({
-          apiKey: 're_test',
-          fromEmail: 'billing@example.com',
-          fromName: 'Billing',
-          apiBaseUrl: closedOrigin,
-        }),
+        EmailProvider.create({ mail: cloudflareMail(closedOrigin) }),
       ),
     );
     const { execution, template } = await scheduledExecution();
@@ -906,7 +936,7 @@ describe('CommunicationOrchestrationService.sendCommunication', () => {
   it('retryFailedCommunications skips a send whose execution will be retried, and a send a later one replaced', async () => {
     const service = new CommunicationOrchestrationService(db, tables);
     service.registerProvider(email());
-    answerWith({ status: 422, body: JSON.stringify({ message: 'refused' }) });
+    answerWith({ status: 422, body: cloudflareRefusal('refused') });
     const retried = await scheduledExecution();
     const givenUp = await scheduledExecution();
     // Two refused sends per execution: the second replaces the first
@@ -926,7 +956,7 @@ describe('CommunicationOrchestrationService.sendCommunication', () => {
       .update(tables.dunningExecutions)
       .set({ status: 'failed', nextRetryAt: null })
       .where(eq(tables.dunningExecutions.id, givenUp.execution.id));
-    answerWith({ status: 200, body: JSON.stringify({ id: 'email_resent' }) });
+    answerWith({ status: 200, body: cloudflareSent('email_resent') });
 
     await service.retryFailedCommunications();
 
@@ -1019,18 +1049,28 @@ describe('CommunicationOrchestrationService.sendCommunication', () => {
     });
   });
 
-  it('getDeliveryStatus returns the provider failure instead of null', async () => {
+  // A mailer only sends: an email has no delivery status to read, and none is made up
+  it('getDeliveryStatus of a sent email is null: delivery news comes only from the webhook', async () => {
     const service = new CommunicationOrchestrationService(db, tables);
     service.registerProvider(email());
     const { execution, template } = await scheduledExecution();
-    answerWith({ status: 200, body: JSON.stringify({ id: 'email_tracked' }) });
+    answerWith({ status: 200, body: cloudflareSent('email_tracked') });
     const sent = orThrow(await service.sendCommunication(execution, template, customer));
-    answerWith({ status: 500, body: JSON.stringify({ message: 'Resend is down' }) });
 
-    const refused = await service.getDeliveryStatus(sent.id);
+    expect(sent).toMatchObject({ status: 'sent', providerMessageId: 'email_tracked' });
+    expect(await service.getDeliveryStatus(sent.id)).toBeNull();
+  });
 
-    expect(NotificationProviderRejected.is(refused)).toBe(true);
-    expect(refused).toMatchObject({ code: 'payments.notification_provider_rejected', data: { upstreamStatus: 500 } });
+  // The mail went out, so the row must say sent even when the service gives no id
+  it('a mail sent without a message id is stored as sent, with no provider message id', async () => {
+    const service = new CommunicationOrchestrationService(db, tables);
+    service.registerProvider(email());
+    const { execution, template } = await scheduledExecution();
+    answerWith({ status: 200, body: cloudflareSent() });
+
+    const sent = orThrow(await service.sendCommunication(execution, template, customer));
+
+    expect(sent).toMatchObject({ status: 'sent', providerMessageId: null });
   });
 });
 
@@ -1116,16 +1156,11 @@ describe('CommunicationOrchestrationService.handleCommunicationWebhook', () => {
 });
 
 describe('getDeliveryStatus of a slow provider', () => {
-  it('EmailProvider and SMSProvider return payments.notification_provider_timeout', async () => {
+  it('SMSProvider returns payments.notification_provider_timeout', async () => {
     answerWith({ status: 200, body: '{}', delayMs: 500 });
 
-    const fromEmail = await email(50).getDeliveryStatus('email_123');
     const fromSms = await sms(50).getDeliveryStatus('SM123');
 
-    expect(fromEmail).toMatchObject({
-      code: 'payments.notification_provider_timeout',
-      data: { provider: 'resend', timeoutMs: 50 },
-    });
     expect(fromSms).toMatchObject({
       code: 'payments.notification_provider_timeout',
       data: { provider: 'twilio', timeoutMs: 50 },

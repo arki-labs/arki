@@ -36,7 +36,9 @@ export const env = defineEnv({
       .transform(val => val === 'true'),
 
     // Email Configuration
-    RESEND_API_KEY: z.string().optional(),
+    // Cloudflare Email Sending (`@arki/mail/http/cloudflare`): the account and an `Email Sending: Edit` token
+    CLOUDFLARE_ACCOUNT_ID: optionalCredential,
+    CLOUDFLARE_EMAIL_API_TOKEN: optionalCredential,
     EMAIL_FROM: z.email().default('noreply@example.com'),
 
     // OAuth Providers - Google
