@@ -153,6 +153,19 @@ describe('defineEnv() validation default', () => {
     expect(() => Reflect.ownKeys(env)).not.toThrow();
   });
 
+  it('reads keys declared by `extends` when SKIP_ENV_VALIDATION is 1', () => {
+    // WHY: a Docker build stage that prerenders skips validation but still passes some secrets as
+    // build arguments. A key declared by an extended env (auth, db, kv) must read like the app's own
+    // key; reading `undefined` made the app think the secret was missing and refuse to start.
+    vi.stubEnv('SKIP_ENV_VALIDATION', '1');
+    vi.stubEnv('DEFINE_ENV_BASE_KEY', 'from-process');
+    vi.stubEnv('DEFINE_ENV_APP_KEY', 'own');
+    const base = defineEnv({ name: 'base', server: { DEFINE_ENV_BASE_KEY: z.string() } });
+    const app = defineEnv({ name: 'app', extends: [base], server: { DEFINE_ENV_APP_KEY: z.string() } });
+    expect(app.DEFINE_ENV_APP_KEY).toBe('own');
+    expect(app.DEFINE_ENV_BASE_KEY).toBe('from-process');
+  });
+
   it.each(['0', 'false', 'true'])('still validates when SKIP_ENV_VALIDATION is %s', value => {
     // WHY: only the exact string 1 opts out, so a stray "0" or "false" cannot disable checks.
     vi.stubEnv('SKIP_ENV_VALIDATION', value);

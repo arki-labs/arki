@@ -5,7 +5,7 @@ import type { StandardSchemaV1 } from '@arki/schema';
 import { InvalidInput, orThrow, UnexpectedFailure } from '@arki/failure';
 import { parse, pathOf } from '@arki/schema';
 
-import { registerEnvDescription } from './describe.js';
+import { describeEnv, registerEnvDescription } from './describe.js';
 import { InvalidEnvironment } from './errors.js';
 
 /**
@@ -152,6 +152,13 @@ export function defineEnv<
     } else {
       runtimeEnv = {};
       const source = processEnv();
+      // Keys declared by `extends` too: with validation skipped, `createEnv` returns this object
+      // as the env and ignores `extends`, so a key missing here would read `undefined`.
+      for (const base of config.extends ?? []) {
+        for (const { key } of describeEnv(base)?.keys ?? []) {
+          runtimeEnv[key] = source?.[key];
+        }
+      }
       for (const key of Object.keys(config.server)) {
         runtimeEnv[key] = source?.[key];
       }
