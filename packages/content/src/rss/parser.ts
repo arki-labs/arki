@@ -111,15 +111,21 @@ function extensions(row: Node): FeedExtensions {
   for (const [key, value] of Object.entries(row)) {
     if (key.startsWith('@') || key === '#text' || KNOWN_KEYS.has(key)) continue;
     if (!key.includes(':') || key.startsWith('xmlns')) continue;
-    result[key] = list(value).map((entry): FeedExtension => {
-      const attributes: Record<string, string> = {};
-      for (const [name, attr] of Object.entries(node(entry))) {
-        if (name.startsWith('@')) attributes[name.slice(1)] = text(attr);
-      }
-      return { text: text(entry), attributes };
-    });
+    result[key] = list(value).map(extension);
   }
   return result;
+}
+
+/** One extension element with its attributes and, recursively, its child elements. */
+function extension(entry: unknown): FeedExtension {
+  const attributes: Record<string, string> = {};
+  const children: FeedExtensions = {};
+  for (const [name, value] of Object.entries(node(entry))) {
+    if (name.startsWith('@')) attributes[name.slice(1)] = text(value);
+    else if (name !== '#text') children[name] = list(value).map(extension);
+  }
+  if (Object.keys(children).length === 0) return { text: text(entry), attributes };
+  return { text: text(entry), attributes, children };
 }
 
 function namespaces(root: Node): Record<string, string> {

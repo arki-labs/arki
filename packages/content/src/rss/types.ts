@@ -20,6 +20,11 @@ export type FeedPerson = {
 export type FeedExtension = {
   text: string;
   attributes: Record<string, string>;
+  /**
+   * Child elements by name, such as the `media:thumbnail` inside a YouTube `media:group`.
+   * Absent when the element has no child elements.
+   */
+  children?: FeedExtensions;
 }
 
 /** Extension elements by prefixed name, for example `itunes:duration`. */

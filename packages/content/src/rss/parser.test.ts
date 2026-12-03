@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { orThrow } from '@arki/failure';
 
 import { FeedLimitExceeded, FeedMalformed, FeedTooLarge, FeedUnsupported, parseFeed as parseFeedResult } from './index';
+import { generateFeed } from './generate';
 
 /** The parsed feed of a document the test knows is good. */
 const parseFeed = (xml: string, options?: Parameters<typeof parseFeedResult>[1]) =>
@@ -139,5 +140,38 @@ describe('parseFeed', () => {
     const xml = `<rss version="2.0"><channel><title>t</title>${items}</channel></rss>`;
     expect(parseFeed(xml, { maxItems: 3 }).items).toHaveLength(3);
     expect(FeedLimitExceeded.is(parseFeedResult(xml, { maxItems: 2 }))).toBe(true);
+  });
+
+  // YouTube channel feeds keep the video description and thumbnail inside <media:group>;
+  // without child elements a reader cannot get either.
+  it('keeps the child elements of an extension, and generateFeed writes them back', () => {
+    const youtube = `<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/">
+  <title>Channel</title>
+  <entry>
+    <id>yt:video:abc123</id>
+    <yt:videoId>abc123</yt:videoId>
+    <title>A video</title>
+    <link rel="alternate" href="https://www.youtube.com/watch?v=abc123"/>
+    <published>2026-11-01T10:00:00+00:00</published>
+    <media:group>
+      <media:title>A video</media:title>
+      <media:thumbnail url="https://i.ytimg.com/vi/abc123/hqdefault.jpg" width="480" height="360"/>
+      <media:description>What the video is about.</media:description>
+    </media:group>
+  </entry>
+</feed>`;
+    const [item] = parseFeed(youtube).items;
+    expect(item?.extensions['yt:videoId']).toEqual([{ text: 'abc123', attributes: {} }]);
+    const group = item?.extensions['media:group']?.[0];
+    expect(group?.children?.['media:description']).toEqual([{ text: 'What the video is about.', attributes: {} }]);
+    expect(group?.children?.['media:thumbnail']?.[0]?.attributes).toEqual({
+      url: 'https://i.ytimg.com/vi/abc123/hqdefault.jpg',
+      width: '480',
+      height: '360',
+    });
+
+    const again = parseFeed(generateFeed(parseFeed(youtube), 'atom'));
+    expect(again.items[0]?.extensions['media:group']).toEqual(item?.extensions['media:group']);
   });
 });

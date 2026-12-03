@@ -61,19 +61,27 @@ const text = (name: string, value: string | undefined): XmlElement[] =>
 function extensionElements(extensions: FeedExtensions): XmlElement[] {
   return Object.entries(extensions).flatMap(([name, entries]) =>
     entries.map(
-      (entry): XmlElement => ({
-        name,
-        attributes: entry.attributes,
-        ...(entry.text === '' ? {} : { children: entry.text }),
-      }),
+      (entry): XmlElement =>
+        // An element with child elements writes them; an XML element cannot hold both here.
+        entry.children === undefined
+          ? { name, attributes: entry.attributes, ...(entry.text === '' ? {} : { children: entry.text }) }
+          : { name, attributes: entry.attributes, children: extensionElements(entry.children) },
     ),
   );
+}
+
+/** Every extension name, nested ones included, so each prefix gets its `xmlns` declaration. */
+function extensionNames(extensions: FeedExtensions): string[] {
+  return Object.entries(extensions).flatMap(([name, entries]) => [
+    name,
+    ...entries.flatMap(entry => (entry.children === undefined ? [] : extensionNames(entry.children))),
+  ]);
 }
 
 function namespaceAttributes(feed: Feed, needed: string[]): Record<string, string> {
   const result: Record<string, string> = {};
   const prefixes = new Set(needed);
-  for (const name of [...Object.keys(feed.extensions), ...feed.items.flatMap(item => Object.keys(item.extensions))]) {
+  for (const name of [...extensionNames(feed.extensions), ...feed.items.flatMap(item => extensionNames(item.extensions))]) {
     const prefix = name.split(':')[0];
     if (name.includes(':') && prefix) prefixes.add(prefix);
   }
