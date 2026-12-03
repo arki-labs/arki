@@ -1,16 +1,24 @@
 import { get, set, update } from 'idb-keyval';
 import type { z } from '@arki/contracts';
+import { attempt, isFailure } from '@arki/failure';
+import type SuperJSON from 'superjson';
 
 import { QueueStorageCorrupt, QueueStorageUnavailable, QueuePersistenceUnconfirmed, QueueEncodingFailure } from './failures.js';
 import type { QueueStorageFailure } from './failures.js';
 import { observeQueue } from './telemetry.js';
-import { offlineSerializer } from '../serializer.js';
+import { loadOfflineSerializer } from '../serializer.js';
 
 // Internal: the storage and the dead-letter store read and write through these. They live apart from
 // `storage.ts` so `./mutations` names no Zod type (`TYPES_E001`).
 
+/** The serializer, or storage-unavailable when its codecs could not load (the chunk did not arrive). */
+function loadSerializer() {
+  return attempt(loadOfflineSerializer, cause => QueueStorageUnavailable({ cause }));
+}
+
 /** Turns the stored text back into a value: the empty value when nothing is stored, a failure when the bytes are not this format. */
 function decodeOfflineState<Schema extends z.ZodType>(
+  serializer: SuperJSON,
   raw: unknown,
   schema: Schema,
   empty: z.output<Schema>,
@@ -18,7 +26,7 @@ function decodeOfflineState<Schema extends z.ZodType>(
   if (raw === undefined) return { value: empty };
   try {
     if (typeof raw !== 'string') return { failure: QueueStorageCorrupt() };
-    const parsed: unknown = offlineSerializer.parse(raw);
+    const parsed: unknown = serializer.parse(raw);
     const result = schema.safeParse(parsed);
     return result.success ? { value: result.data } : { failure: QueueStorageCorrupt({ cause: result.error }) };
   } catch (error) { return { failure: QueueStorageCorrupt({ cause: error }) }; }
@@ -27,10 +35,12 @@ function decodeOfflineState<Schema extends z.ZodType>(
 /** Persistence decode boundary shared by the queue and dead-letter store. */
 export async function readOfflineState<Schema extends z.ZodType>(storageKey: string, schema: Schema, empty: z.output<Schema>): Promise<z.output<Schema> | QueueStorageFailure> {
   return observeQueue('offline.storage.read', async () => {
+    const serializer = await loadSerializer();
+    if (isFailure(serializer)) return serializer;
     let raw: unknown;
     try { raw = await get<unknown>(storageKey); }
     catch (error) { return QueueStorageUnavailable({ cause: error }); }
-    const decoded = decodeOfflineState(raw, schema, empty);
+    const decoded = decodeOfflineState(serializer, raw, schema, empty);
     return 'failure' in decoded ? decoded.failure : decoded.value;
   });
 }
@@ -51,9 +61,11 @@ export async function updateOfflineState<Schema extends z.ZodType>(
     const outcome: { failure?: QueueStorageFailure } = {};
     // No IndexedDB at all (React Native, a server render): nothing was written, as a read reports.
     if (typeof indexedDB === 'undefined') return QueueStorageUnavailable();
+    const serializer = await loadSerializer();
+    if (isFailure(serializer)) return serializer;
     try {
       await update<unknown>(storageKey, raw => {
-        const current = decodeOfflineState(raw, schema, empty);
+        const current = decodeOfflineState(serializer, raw, schema, empty);
         if ('failure' in current) {
           outcome.failure = current.failure;
           return raw;
@@ -63,7 +75,7 @@ export async function updateOfflineState<Schema extends z.ZodType>(
           outcome.failure = QueueEncodingFailure({ cause: next.error });
           return raw;
         }
-        try { return offlineSerializer.stringify(next.data); }
+        try { return serializer.stringify(next.data); }
         catch (error) {
           outcome.failure = QueueEncodingFailure({ cause: error });
           return raw;
@@ -78,8 +90,10 @@ export async function writeOfflineState(storageKey: string, value: unknown, sche
   return observeQueue('offline.storage.write', async () => {
     const parsed = schema.safeParse(value);
     if (!parsed.success) return QueueEncodingFailure({ cause: parsed.error });
+    const serializer = await loadSerializer();
+    if (isFailure(serializer)) return serializer;
     let encoded: string;
-    try { encoded = offlineSerializer.stringify(parsed.data); }
+    try { encoded = serializer.stringify(parsed.data); }
     catch (error) { return QueueEncodingFailure({ cause: error }); }
     try { await set(storageKey, encoded); }
     catch (error) { return QueuePersistenceUnconfirmed({ cause: error }); }

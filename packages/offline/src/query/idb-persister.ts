@@ -7,7 +7,7 @@ import { attempt, isFailure } from '@arki/failure';
 import { getLogger } from '@arki/log';
 import { parse } from '@arki/schema';
 
-import { offlineSerializer } from '../serializer.js';
+import { loadOfflineSerializer } from '../serializer.js';
 import { QueryCachePersistFailed } from './failures.js';
 
 /** Enable with `DEBUG=arki:offline:query`. */
@@ -57,6 +57,7 @@ const storedClientSchema = z.custom<PersistedClient>(
  * The `storageKey` is used as the single IDB key under which the entire
  * serialized QueryClient cache is stored. The cache is written with SuperJSON
  * (Temporal types registered), so dates and Temporal values restore typed.
+ * The Temporal codecs load on the first read or write, not with the page.
  * A cache written as plain JSON restores as empty and is refetched.
  */
 export function createIdbPersister(options: CreateIdbPersisterOptions = {}): IdbPersister {
@@ -70,9 +71,13 @@ export function createIdbPersister(options: CreateIdbPersisterOptions = {}): Idb
     },
     key,
     throttleTime: 1000,
-    serialize: (client) => offlineSerializer.stringify(client),
-    deserialize: (text) => {
-      const stored = parse(storedClientSchema, offlineSerializer.parse(text));
+    serialize: async (client) => {
+      const serializer = await loadOfflineSerializer();
+      return serializer.stringify(client);
+    },
+    deserialize: async (text) => {
+      const serializer = await loadOfflineSerializer();
+      const stored = parse(storedClientSchema, serializer.parse(text));
       if (isFailure(stored)) throw new Error('The stored query cache does not match its shape', { cause: stored });
       return stored;
     },
@@ -95,7 +100,8 @@ export function createIdbPersister(options: CreateIdbPersisterOptions = {}): Idb
     persistClientNow: client =>
       attempt(
         async () => {
-          await set(key, offlineSerializer.stringify(client));
+          const serializer = await loadOfflineSerializer();
+          await set(key, serializer.stringify(client));
         },
         cause => QueryCachePersistFailed({ cause }),
       ),

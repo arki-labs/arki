@@ -2,10 +2,22 @@ import type { DehydratedState, QueryClient } from '@tanstack/react-query';
 import { dehydrate, hydrate } from '@tanstack/react-query';
 import { z } from 'zod';
 
+import { registerTemporalTypes } from '@arki/date/orpc';
 import { isFailure } from '@arki/failure';
 import { parse } from '@arki/schema';
 
-import { offlineSerializer } from '../serializer.js';
+import { buildOfflineSerializer } from '../serializer.js';
+
+/**
+ * The hand-off runs synchronously (the router renders right after it), so it loads the Temporal
+ * codecs with this module, in the IndexedDB format. An app that never imports these functions does
+ * not bundle them.
+ */
+let handOffSerializer: ReturnType<typeof buildOfflineSerializer> | undefined;
+function serverQueriesSerializer() {
+  handOffSerializer ??= buildOfflineSerializer(registerTemporalTypes);
+  return handOffSerializer;
+}
 
 /**
  * The query cache as a server render hands it over. TanStack owns the type, so the schema checks the
@@ -40,7 +52,7 @@ export function serializeServerQueries(client: QueryClient): string | null {
     // SuperJSON, say) would encode them twice.
     serializeData: data => data,
   });
-  return state.queries.length > 0 ? offlineSerializer.stringify(state) : null;
+  return state.queries.length > 0 ? serverQueriesSerializer().stringify(state) : null;
 }
 
 /**
@@ -55,7 +67,7 @@ export function serializeServerQueries(client: QueryClient): string | null {
  * hydrate: ({ queries }) => queries && hydrateServerQueries(offline.queryClient, queries),
  */
 export function hydrateServerQueries(client: QueryClient, text: string) {
-  const state = parse(serverQueriesSchema, offlineSerializer.parse(text));
+  const state = parse(serverQueriesSchema, serverQueriesSerializer().parse(text));
   // The serializer already rebuilt the values; skip a client-level `deserializeData` (IndexedDB's).
   if (!isFailure(state)) hydrate(client, state, { defaultOptions: { deserializeData: data => data } });
   return state;
