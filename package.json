@@ -327,7 +327,7 @@
       "@tanstack/react-router-devtools": "1.167.2",
       "@tanstack/react-start": "1.169.7",
       "@unpic/react": "^1.0.2",
-      "nitro": "3.0.260903-beta",
+      "nitro": "3.0.261103-rc",
       "vite-plugin-pwa": "^2.0.0",
       "workbox-expiration": "^7.4.1",
       "workbox-precaching": "^7.4.1",

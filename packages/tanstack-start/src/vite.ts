@@ -3,7 +3,6 @@ import path from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
 
 import type { tanstackStart } from '@tanstack/react-start/plugin/vite';
-import type { NitroModule } from 'nitro/types';
 import type { Logger, LogOptions, Plugin } from 'vite';
 
 /**
@@ -48,38 +47,6 @@ const BUNDLED_IN_SSR = [/^@arki\//];
 const START_ENTRY = 'src/start.{ts,tsx}';
 
 /**
- * Makes a request for a missing build asset get Nitro's own 404, which carries
- * no `Cache-Control`.
- *
- * Nitro's Vite plugin serves the client `assets/` folder as part of the root
- * public dir, which falls through to the app, and adds
- * `public, max-age=31536000, immutable` to every `/assets/**` response. So a
- * chunk this server does not have (during a deploy swap, new HTML reaches the
- * old container) gets the app's not-found HTML page, cached for a year. On
- * 2026-10-24 Cloudflare held such a 404 for every JS chunk of hyphenateit.com,
- * and no page ran its JS.
- *
- * Registering `/assets` as its own public-asset base with `fallthrough: false`
- * sends a miss to Nitro's static handler, which deletes `Cache-Control` before
- * it throws the 404 (`nitro/dist/runtime/internal/static.mjs`). The asset
- * manifest is one scan of `output.publicDir`, so no file is listed twice.
- * Production only: in dev, Vite serves the modules itself.
- */
-const missingAssetsNotCached: NitroModule = {
-  name: 'arki:tanstack-start:missing-assets-not-cached',
-  setup(nitro) {
-    if (nitro.options.dev) return;
-    // Nitro's Vite plugin sets the client `assetsDir` to `buildAssetsDir`, else Vite's default.
-    const assetsDir = nitro.options.buildAssetsDir ?? 'assets';
-    nitro.options.publicAssets.push({
-      baseURL: `/${assetsDir}`,
-      dir: path.resolve(nitro.options.output.publicDir, assetsDir),
-      fallthrough: false,
-    });
-  },
-};
-
-/**
  * Vite plugin for Foreman-federated TanStack Start apps.
  *
  * Excludes server-only packages reached through the `GET /api/fleet` handler
@@ -91,10 +58,6 @@ const missingAssetsNotCached: NitroModule = {
  * Bundles every `@arki/*` package into the SSR build, next to the app's own
  * `ssr.noExternal` entries (Vite merges the lists). See `BUNDLED_IN_SSR`.
  *
- * Also installs a Nitro module (Nitro's Vite plugin installs any plugin's
- * `nitro` field) so a missing `/assets/*` file is never cached as a 404 for a
- * year. See `missingAssetsNotCached`.
- *
  * Adds `src/start.ts` to the browser dependency scan, so its imports are
  * prebuilt before the first page instead of found mid-page. See `START_ENTRY`.
  *
@@ -105,7 +68,7 @@ const missingAssetsNotCached: NitroModule = {
  * Every TanStack Start app in the fleet adds it to `plugins`, and so does the
  * application template.
  */
-export function fleetVite(): Plugin & { nitro: NitroModule } {
+export function fleetVite(): Plugin {
   return {
     name: 'arki:tanstack-start:fleet',
     config(userConfig, { command }) {
@@ -133,7 +96,6 @@ export function fleetVite(): Plugin & { nitro: NitroModule } {
       const port = server.config.server.port;
       mirrorToDevLog(server.config.logger, path.join(server.config.root, '.local', `dev-${port}.log`));
     },
-    nitro: missingAssetsNotCached,
   };
 }
 
