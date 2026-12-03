@@ -1,8 +1,10 @@
+import { appendFileSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { stripVTControlCharacters } from 'node:util';
 
 import type { tanstackStart } from '@tanstack/react-start/plugin/vite';
 import type { NitroModule } from 'nitro/types';
-import type { Plugin } from 'vite';
+import type { Logger, LogOptions, Plugin } from 'vite';
 
 /**
  * Packages whose server-only subpaths are reached from the client module graph
@@ -108,8 +110,58 @@ export function fleetVite(): Plugin & { nitro: NitroModule } {
         },
       };
     },
+    configureServer(server) {
+      const port = server.config.server.port;
+      mirrorToDevLog(server.config.logger, path.join(server.config.root, '.local', `dev-${port}.log`));
+    },
     nitro: missingAssetsNotCached,
   };
+}
+
+/** A dev log past this size starts over when a server starts, so the file never grows without end. */
+const DEV_LOG_MAX_BYTES = 10 * 1024 * 1024;
+
+/**
+ * Copies every line the dev server prints into `file` (`.local/` is gitignored fleet-wide).
+ *
+ * The terminal scrolls away the line that explains a browser error, such as "optimized dependencies
+ * changed. reloading" before "Failed to fetch dynamically imported module". Each line is appended at
+ * once, so a crash still leaves its last words on disk, and a restart adds to the file instead of
+ * wiping what the server said before it. Environment loggers (the optimizer's included) call this
+ * top-level logger each time, so wrapping it catches them too. Colours are stripped; times are local.
+ */
+function mirrorToDevLog(logger: Logger, file: string): void {
+  mkdirSync(path.dirname(file), { recursive: true });
+  if ((statSync(file, { throwIfNoEntry: false })?.size ?? 0) > DEV_LOG_MAX_BYTES) writeFileSync(file, '');
+  const record = (level: string, msg: string, options?: LogOptions) => {
+    const environment = options?.environment === undefined ? '' : ` ${options.environment}`;
+    // `sv-SE` formats local time as `2026-12-03 10:25:53`, matching the clock the reader sees.
+    const line = `${new Date().toLocaleString('sv-SE')} ${level}${environment} ${msg}\n`;
+    appendFileSync(file, stripVTControlCharacters(line));
+  };
+  const info = logger.info.bind(logger);
+  const warn = logger.warn.bind(logger);
+  const warnOnce = logger.warnOnce.bind(logger);
+  const error = logger.error.bind(logger);
+  const warnedOnce = new Set<string>();
+  logger.info = (msg, options) => {
+    record('info', msg, options);
+    info(msg, options);
+  };
+  logger.warn = (msg, options) => {
+    record('warn', msg, options);
+    warn(msg, options);
+  };
+  logger.warnOnce = (msg, options) => {
+    if (!warnedOnce.has(msg)) record('warn', msg, options);
+    warnedOnce.add(msg);
+    warnOnce(msg, options);
+  };
+  logger.error = (msg, options) => {
+    record('error', msg, options);
+    error(msg, options);
+  };
+  record('info', 'dev server started');
 }
 
 type StartRouterOptions = NonNullable<NonNullable<Parameters<typeof tanstackStart>[0]>['router']>;

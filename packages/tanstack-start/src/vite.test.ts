@@ -4,6 +4,8 @@
  * bundle (shim first, before Zod itself) and never the client bundle. The win
  * of each helper only exists if the output shows it.
  */
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { InlineConfig } from 'vite';
@@ -28,6 +30,22 @@ async function builtCode(config: InlineConfig): Promise<string> {
     .flatMap(output => ('output' in output ? output.output : []))
     .map(chunk => ('code' in chunk ? chunk.code : ''))
     .join('\n');
+}
+
+/** A silent dev server of an empty project at `root`, with `fleetVite()`, on port 5287 (no socket opened). */
+function startServer(root: string) {
+  return createServer({
+    root,
+    configFile: false,
+    logLevel: 'silent',
+    plugins: [fleetVite()],
+    server: { port: 5287, middlewareMode: true, ws: false },
+  });
+}
+
+/** What that dev server wrote to its log file. */
+function devLog(root: string): string {
+  return readFileSync(path.join(root, '.local', 'dev-5287.log'), 'utf8');
 }
 
 describe('zodCompiled', () => {
@@ -122,5 +140,36 @@ describe('fleetVite', () => {
       'serve',
     );
     expect(config.cacheDir).toBe(path.join(fixtures, '.cache/vite'));
+  });
+
+  // A dev error ("Failed to fetch dynamically imported module") is often explained by one line the
+  // server printed a moment before ("optimized dependencies changed. reloading"). The terminal
+  // scrolls it away; the file keeps it, so the line can be found after the fact.
+  describe('dev log', () => {
+    it('what the optimizer prints lands in .local/dev-<port>.log, without colours', async () => {
+      const root = mkdtempSync(path.join(tmpdir(), 'fleet-dev-log-'));
+      const server = await startServer(root);
+      try {
+        // The optimizer logs through its environment's logger, in colour.
+        server.environments.client.logger.info('\u001B[32moptimized dependencies changed. reloading\u001B[39m');
+        expect(devLog(root)).toMatch(/info \(client\) optimized dependencies changed\. reloading\n/);
+        expect(devLog(root)).not.toContain('\u001B');
+      } finally {
+        await server.close();
+      }
+    });
+
+    it('a restart adds to the log, so what the server said before it stays readable', async () => {
+      const root = mkdtempSync(path.join(tmpdir(), 'fleet-dev-log-'));
+      const first = await startServer(root);
+      first.config.logger.error('Internal server error: before the restart');
+      await first.close();
+      const second = await startServer(root);
+      second.config.logger.warn('after the restart');
+      await second.close();
+
+      expect(devLog(root)).toContain('before the restart');
+      expect(devLog(root)).toContain('after the restart');
+    });
   });
 });
