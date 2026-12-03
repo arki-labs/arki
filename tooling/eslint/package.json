@@ -43,11 +43,9 @@
   ],
   "scripts": {
     "clean": "git clean -xdf .cache .cache .turbo node_modules",
-    "format": "prettier --check . --ignore-path ../../.gitignore",
     "test": "node --test feature-layers.test.js tanstack-start.test.js",
     "typecheck": "tsc --noEmit --skipLibCheck"
   },
-  "prettier": "@arki/prettier-config",
   "dependencies": {
     "@eslint-community/eslint-plugin-eslint-comments": "catalog:",
     "@eslint/compat": "catalog:",
@@ -78,7 +76,6 @@
     "vite-plugin-eslint": "catalog:build-tools"
   },
   "devDependencies": {
-    "@arki/prettier-config": "workspace:*",
     "@arki/tsconfig": "workspace:*",
     "@types/node": "catalog:node",
     "eslint": "catalog:"

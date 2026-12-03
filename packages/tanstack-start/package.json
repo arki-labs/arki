@@ -148,7 +148,6 @@
     "build": "tsc -p tsconfig.build.json",
     "clean": "git clean -xdf .cache .turbo dist node_modules",
     "dev": "tsc --watch",
-    "format": "prettier --check . --ignore-path ../../.gitignore",
     "lint": "eslint .",
     "test": "vitest run",
     "test:docs": "arki-doc-examples",
@@ -156,7 +155,6 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit --emitDeclarationOnly false"
   },
-  "prettier": "@arki/prettier-config",
   "dependencies": {
     "@arki/contracts": "workspace:*",
     "@arki/failure": "workspace:*",
@@ -191,7 +189,6 @@
     "@arki/dot": "workspace:*",
     "@arki/eslint-config": "workspace:*",
     "@arki/library-tooling": "workspace:*",
-    "@arki/prettier-config": "workspace:*",
     "@arki/schedule": "workspace:*",
     "@arki/tsconfig": "workspace:*",
     "@arki/vitest-config": "workspace:*",

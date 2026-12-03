@@ -269,7 +269,6 @@ export const env = defineEnv(
   },
   "devDependencies": {
     "@arki/eslint-config": "workspace:*",
-    "@arki/prettier-config": "workspace:*",
     "@arki/tsconfig": "workspace:*",
     "@arki/vitest-config": "workspace:*",
     "typescript": "catalog:"

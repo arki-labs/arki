@@ -101,7 +101,6 @@
     "build": "tsc -p tsconfig.build.json",
     "clean": "git clean -xdf .cache .turbo dist node_modules",
     "dev": "tsc -p tsconfig.build.json --watch",
-    "format": "prettier --check . --ignore-path ../../.gitignore",
     "lint": "eslint .",
     "test": "vitest run",
     "test:docs": "arki-doc-examples",
@@ -135,7 +134,6 @@
     "@arki/dot": "workspace:*",
     "@arki/eslint-config": "workspace:*",
     "@arki/library-tooling": "workspace:*",
-    "@arki/prettier-config": "workspace:*",
     "@arki/testing": "workspace:*",
     "@arki/tsconfig": "workspace:*",
     "@arki/vitest-config": "workspace:*",
@@ -153,6 +151,5 @@
     "typescript": "catalog:",
     "valibot": "catalog:",
     "vitest": "catalog:"
-  },
-  "prettier": "@arki/prettier-config"
+  }
 }

@@ -155,7 +155,7 @@ Founder, 2026-10-12: "no BC till v 1.0." Reconciled guidance in the ledger (2026
 
 ## 13. Tooling comes from the workspace, never per package
 
-- Shared configs only: `@arki/eslint-config/library`, `@arki/prettier-config`, `@arki/tsconfig`, `@arki/vitest-config`. Do not create a per-package eslint, prettier, tailwind, tsconfig base, vitest or playwright config.
+- Shared configs only: `@arki/eslint-config/library`, `@arki/tsconfig`, `@arki/vitest-config`. Do not create a per-package eslint, tailwind, tsconfig base, vitest or playwright config.
 - Dependencies: `bun add` inside the package directory, versions from the root catalog (`catalog:`). Never at the workspace root, never `bunx`.
 - Gates in `turbo run lint`: `arki-layers` and `arki-library-check --all`. Baselines in `tooling/library/*-baseline.json` shrink only; a stale entry fails. Never grow a baseline to pass.
 - `turbo boundaries` is advisory only: it counts optional peers as undeclared and cannot see entries.

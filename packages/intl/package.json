@@ -86,14 +86,12 @@
     "build": "tsc -p tsconfig.build.json",
     "clean": "git clean -xdf .cache .turbo dist node_modules",
     "dev": "tsc -p tsconfig.build.json --watch",
-    "format": "prettier --check . --ignore-path ../../.gitignore",
     "lint": "eslint .",
     "test": "vitest run",
     "test:docs": "arki-doc-examples",
     "test:runtimes": "arki-runtimes",
     "typecheck": "tsc --noEmit --emitDeclarationOnly false"
   },
-  "prettier": "@arki/prettier-config",
   "dependencies": {
     "@arki/failure": "workspace:*",
     "all-iso-language-codes": "catalog:",
@@ -102,7 +100,6 @@
   },
   "devDependencies": {
     "@arki/eslint-config": "workspace:*",
-    "@arki/prettier-config": "workspace:*",
     "@arki/tsconfig": "workspace:*",
     "@arki/vitest-config": "workspace:*",
     "@types/react": "catalog:react",

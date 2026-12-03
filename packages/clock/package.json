@@ -62,14 +62,12 @@
     "build": "tsc -p tsconfig.build.json",
     "clean": "git clean -xdf .cache .turbo dist node_modules",
     "dev": "tsc -p tsconfig.build.json --watch",
-    "format": "prettier --check . --ignore-path ../../.gitignore",
     "lint": "eslint .",
     "test": "vitest run",
     "test:runtimes": "arki-runtimes",
     "typecheck": "tsc --noEmit && tsc -p examples/tsconfig.json",
     "test:docs": "arki-doc-examples"
   },
-  "prettier": "@arki/prettier-config",
   "dependencies": {
     "@arki/failure": "workspace:*"
   },
@@ -77,7 +75,6 @@
     "@arki/bench": "workspace:*",
     "@arki/eslint-config": "workspace:*",
     "@arki/library-tooling": "workspace:*",
-    "@arki/prettier-config": "workspace:*",
     "@arki/tsconfig": "workspace:*",
     "@arki/vitest-config": "workspace:*",
     "@sinonjs/fake-timers": "^15.4.0",

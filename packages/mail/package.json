@@ -113,7 +113,6 @@
     "clean": "git clean -xdf .cache .turbo dist node_modules",
     "dev": "tsc -p tsconfig.build.json --watch",
     "export": "bun run email export --dir src/react/templates",
-    "format": "prettier --check . --ignore-path ../../.gitignore",
     "lint": "eslint .",
     "studio": "bun run email dev --dir src/react/templates --port 3333",
     "test": "vitest run",
@@ -121,7 +120,6 @@
     "test:runtimes": "arki-runtimes",
     "typecheck": "tsc --noEmit"
   },
-  "prettier": "@arki/prettier-config",
   "dependencies": {
     "@arki/failure": "workspace:*",
     "@arki/log": "workspace:*",
@@ -134,7 +132,6 @@
     "@arki/dot": "workspace:*",
     "@arki/eslint-config": "workspace:*",
     "@arki/journal": "workspace:*",
-    "@arki/prettier-config": "workspace:*",
     "@arki/resilience": "workspace:*",
     "@arki/testing": "workspace:*",
     "@arki/tsconfig": "workspace:*",

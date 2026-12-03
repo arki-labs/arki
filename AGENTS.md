@@ -10,7 +10,7 @@ releases them.
 
 ```text
 packages/<name>/   one npm package each (@arki/<name>)
-tooling/           shared configs (@arki/tsconfig, eslint, vitest, prettier),
+tooling/           shared configs (@arki/tsconfig, eslint, vitest),
                    library checks (@arki/library-tooling), release tool
 docs/releases/     the release ledger (RELEASES.md)
 docs/arki/         principles, decisions, glossary

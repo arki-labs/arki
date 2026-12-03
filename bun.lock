@@ -8,7 +8,6 @@
         "@arki/eslint-config": "workspace:*",
         "@arki/failure": "workspace:*",
         "@arki/library-tooling": "workspace:*",
-        "@arki/prettier-config": "workspace:*",
         "@arki/vitest-config": "workspace:*",
         "@typescript/native": "catalog:",
         "turbo": "catalog:build-tools",
@@ -17,7 +16,7 @@
     },
     "packages/admin": {
       "name": "@arki/admin",
-      "version": "0.3.1",
+      "version": "0.3.2",
       "dependencies": {
         "@arki/clock": "workspace:*",
         "@arki/contracts": "workspace:*",
@@ -34,7 +33,6 @@
         "@arki/http": "workspace:*",
         "@arki/kv": "workspace:*",
         "@arki/library-tooling": "workspace:*",
-        "@arki/prettier-config": "workspace:*",
         "@arki/testing": "workspace:*",
         "@arki/tsconfig": "workspace:*",
         "@arki/vitest-config": "workspace:*",
@@ -55,7 +53,7 @@
     },
     "packages/ai": {
       "name": "@arki/ai",
-      "version": "0.2.1",
+      "version": "0.3.0",
       "dependencies": {
         "@ai-sdk/anthropic": "catalog:ai",
         "@ai-sdk/gateway": "^4.0.108",
@@ -84,7 +82,6 @@
         "@arki/db": "workspace:*",
         "@arki/dot": "workspace:*",
         "@arki/eslint-config": "workspace:*",
-        "@arki/prettier-config": "workspace:*",
         "@arki/testing": "workspace:*",
         "@arki/tsconfig": "workspace:*",
         "@arki/vitest-config": "workspace:*",
@@ -131,7 +128,7 @@
     },
     "packages/async": {
       "name": "@arki/async",
-      "version": "0.3.1",
+      "version": "0.3.2",
       "dependencies": {
         "@arki/clock": "workspace:*",
         "@arki/failure": "workspace:*",
@@ -143,7 +140,6 @@
         "@arki/bench": "workspace:*",
         "@arki/eslint-config": "workspace:*",
         "@arki/library-tooling": "workspace:*",
-        "@arki/prettier-config": "workspace:*",
         "@arki/tsconfig": "workspace:*",
         "@arki/vitest-config": "workspace:*",
         "@opentelemetry/sdk-trace-base": "catalog:opentelemetry",
@@ -166,7 +162,7 @@
     },
     "packages/auth": {
       "name": "@arki/auth",
-      "version": "0.6.0",
+      "version": "0.7.1",
       "dependencies": {
         "@arki/contracts": "workspace:*",
         "@arki/db": "workspace:*",
@@ -192,7 +188,6 @@
         "@arki/eslint-config": "workspace:*",
         "@arki/http": "workspace:*",
         "@arki/icons": "workspace:*",
-        "@arki/prettier-config": "workspace:*",
         "@arki/testing": "workspace:*",
         "@arki/tsconfig": "workspace:*",
         "@arki/ui": "workspace:*",
@@ -273,7 +268,6 @@
       "devDependencies": {
         "@arki/eslint-config": "workspace:*",
         "@arki/library-tooling": "workspace:*",
-        "@arki/prettier-config": "workspace:*",
         "@arki/tsconfig": "workspace:*",
         "@arki/vitest-config": "workspace:*",
         "@types/node": "catalog:node",
@@ -292,7 +286,6 @@
         "@arki/bench": "workspace:*",
         "@arki/eslint-config": "workspace:*",
         "@arki/library-tooling": "workspace:*",
-        "@arki/prettier-config": "workspace:*",
         "@arki/tsconfig": "workspace:*",
         "@size-limit/esbuild": "^14.2.0",
         "@size-limit/file": "^14.2.0",
@@ -307,7 +300,7 @@
     },
     "packages/chat-ui": {
       "name": "@arki/chat-ui",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "dependencies": {
         "@arki/ai": "workspace:*",
         "@arki/icons": "workspace:*",
@@ -321,7 +314,6 @@
       "devDependencies": {
         "@arki/eslint-config": "workspace:*",
         "@arki/failure": "workspace:*",
-        "@arki/prettier-config": "workspace:*",
         "@arki/tsconfig": "workspace:*",
         "@arki/vitest-config": "workspace:*",
         "@types/react": "catalog:react",
@@ -347,7 +339,6 @@
         "@arki/bench": "workspace:*",
         "@arki/eslint-config": "workspace:*",
         "@arki/library-tooling": "workspace:*",
-        "@arki/prettier-config": "workspace:*",
         "@arki/tsconfig": "workspace:*",
         "@arki/vitest-config": "workspace:*",
         "@optique/core": "1.3.6",
@@ -373,7 +364,6 @@
         "@arki/bench": "workspace:*",
         "@arki/eslint-config": "workspace:*",
         "@arki/library-tooling": "workspace:*",
-        "@arki/prettier-config": "workspace:*",
         "@arki/tsconfig": "workspace:*",
         "@arki/vitest-config": "workspace:*",
         "@sinonjs/fake-timers": "^15.4.0",
@@ -414,7 +404,6 @@
       "devDependencies": {
         "@arki/eslint-config": "workspace:*",
         "@arki/failure": "workspace:*",
-        "@arki/prettier-config": "workspace:*",
         "@arki/tsconfig": "workspace:*",
         "@types/react": "catalog:react",
         "@types/react-dom": "catalog:react",
@@ -437,7 +426,6 @@
       "devDependencies": {
         "@arki/eslint-config": "workspace:*",
         "@arki/library-tooling": "workspace:*",
-        "@arki/prettier-config": "workspace:*",
         "@arki/tsconfig": "workspace:*",
         "@arki/vitest-config": "workspace:*",
         "vitest": "catalog:",
@@ -477,7 +465,6 @@
         "@arki/bench": "workspace:*",
         "@arki/eslint-config": "workspace:*",
         "@arki/failure": "workspace:*",
-        "@arki/prettier-config": "workspace:*",
         "@arki/tsconfig": "workspace:*",
         "@arki/vitest-config": "workspace:*",
         "@types/hast": "^3.0.4",
@@ -519,7 +506,6 @@
       },
       "devDependencies": {
         "@arki/eslint-config": "workspace:*",
-        "@arki/prettier-config": "workspace:*",
         "@arki/tsconfig": "workspace:*",
         "@arki/vitest-config": "workspace:*",
         "@testing-library/react": "catalog:testing",
@@ -549,7 +535,6 @@
         "@arki/bench": "workspace:*",
         "@arki/eslint-config": "workspace:*",
         "@arki/library-tooling": "workspace:*",
-        "@arki/prettier-config": "workspace:*",
         "@arki/tsconfig": "workspace:*",
         "@arki/vitest-config": "workspace:*",
         "@orpc/client": "catalog:backend",
@@ -583,7 +568,6 @@
         "@arki/bench": "workspace:*",
         "@arki/eslint-config": "workspace:*",
         "@arki/library-tooling": "workspace:*",
-        "@arki/prettier-config": "workspace:*",
         "@arki/tsconfig": "workspace:*",
         "@arki/vitest-config": "workspace:*",
         "@orpc/client": "catalog:backend",
@@ -621,7 +605,7 @@
     },
     "packages/db": {
       "name": "@arki/db",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "dependencies": {
         "@arki/clock": "workspace:*",
         "@arki/contracts": "workspace:*",
@@ -645,7 +629,6 @@
         "@arki/dot": "workspace:*",
         "@arki/eslint-config": "workspace:*",
         "@arki/library-tooling": "workspace:*",
-        "@arki/prettier-config": "workspace:*",
         "@arki/testing": "workspace:*",
         "@arki/tsconfig": "workspace:*",
         "@arki/vitest-config": "workspace:*",
@@ -688,7 +671,7 @@
     },
     "packages/dot": {
       "name": "@arki/dot",
-      "version": "0.11.0",
+      "version": "0.11.1",
       "bin": {
         "dot": "./bin/dot.js",
       },
@@ -708,7 +691,6 @@
         "@arki/bench": "workspace:*",
         "@arki/eslint-config": "workspace:*",
         "@arki/library-tooling": "workspace:*",
-        "@arki/prettier-config": "workspace:*",
         "@arki/tsconfig": "workspace:*",
         "@arki/vitest-config": "workspace:*",
         "@opentelemetry/sdk-trace-base": "catalog:opentelemetry",
@@ -732,7 +714,7 @@
     },
     "packages/embeddings": {
       "name": "@arki/embeddings",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@arki/clock": "workspace:*",
         "@arki/failure": "workspace:*",
@@ -752,7 +734,6 @@
         "@arki/eslint-config": "workspace:*",
         "@arki/kv": "workspace:*",
         "@arki/library-tooling": "workspace:*",
-        "@arki/prettier-config": "workspace:*",
         "@arki/testing": "workspace:*",
         "@arki/tsconfig": "workspace:*",
         "@arki/vitest-config": "workspace:*",
@@ -801,7 +782,6 @@
         "@arki/bench": "workspace:*",
         "@arki/eslint-config": "workspace:*",
         "@arki/library-tooling": "workspace:*",
-        "@arki/prettier-config": "workspace:*",
         "@arki/tsconfig": "workspace:*",
         "@arki/vitest-config": "workspace:*",
         "@dotenvx/primitives": "3.3.1",
@@ -826,7 +806,6 @@
         "@arki/eslint-config": "workspace:*",
         "@arki/failure": "workspace:*",
         "@arki/library-tooling": "workspace:*",
-        "@arki/prettier-config": "workspace:*",
         "@arki/tsconfig": "workspace:*",
         "@size-limit/esbuild": "^14.2.0",
         "@size-limit/file": "^14.2.0",
@@ -847,7 +826,6 @@
         "@arki/bench": "workspace:*",
         "@arki/eslint-config": "workspace:*",
         "@arki/library-tooling": "workspace:*",
-        "@arki/prettier-config": "workspace:*",
         "@arki/tsconfig": "workspace:*",
         "@arki/vitest-config": "workspace:*",
         "@orpc/client": "catalog:backend",
@@ -878,7 +856,7 @@
     },
     "packages/fs": {
       "name": "@arki/fs",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "dependencies": {
         "@arki/contracts": "workspace:*",
         "@arki/env": "workspace:*",
@@ -903,7 +881,6 @@
         "@arki/db": "workspace:*",
         "@arki/eslint-config": "workspace:*",
         "@arki/library-tooling": "workspace:*",
-        "@arki/prettier-config": "workspace:*",
         "@arki/schedule": "workspace:*",
         "@arki/testing": "workspace:*",
         "@arki/tsconfig": "workspace:*",
@@ -950,7 +927,6 @@
       },
       "devDependencies": {
         "@arki/eslint-config": "workspace:*",
-        "@arki/prettier-config": "workspace:*",
         "@arki/testing": "workspace:*",
         "@arki/tsconfig": "workspace:*",
         "@arki/vitest-config": "workspace:*",
@@ -988,7 +964,7 @@
     },
     "packages/http": {
       "name": "@arki/http",
-      "version": "0.5.0",
+      "version": "0.5.1",
       "dependencies": {
         "@arki/contracts": "workspace:*",
         "@arki/failure": "workspace:*",
@@ -1008,7 +984,6 @@
         "@arki/dot": "workspace:*",
         "@arki/eslint-config": "workspace:*",
         "@arki/library-tooling": "workspace:*",
-        "@arki/prettier-config": "workspace:*",
         "@arki/testing": "workspace:*",
         "@arki/tsconfig": "workspace:*",
         "@arki/vitest-config": "workspace:*",
@@ -1036,7 +1011,7 @@
     },
     "packages/icons": {
       "name": "@arki/icons",
-      "version": "0.2.1",
+      "version": "0.2.2",
       "dependencies": {
         "@iconify-icon/react": "catalog:",
         "@iconify/json": "catalog:",
@@ -1053,7 +1028,6 @@
       "devDependencies": {
         "@arki/bench": "workspace:*",
         "@arki/eslint-config": "workspace:*",
-        "@arki/prettier-config": "workspace:*",
         "@arki/tsconfig": "workspace:*",
         "@arki/vitest-config": "workspace:*",
         "react-dom": "catalog:react",
@@ -1079,7 +1053,6 @@
       },
       "devDependencies": {
         "@arki/eslint-config": "workspace:*",
-        "@arki/prettier-config": "workspace:*",
         "@arki/tsconfig": "workspace:*",
         "@arki/vitest-config": "workspace:*",
         "@types/react": "catalog:react",
@@ -1097,7 +1070,7 @@
     },
     "packages/journal": {
       "name": "@arki/journal",
-      "version": "0.5.0",
+      "version": "0.5.1",
       "dependencies": {
         "@arki/async": "workspace:*",
         "@arki/contracts": "workspace:*",
@@ -1117,7 +1090,6 @@
         "@arki/eslint-config": "workspace:*",
         "@arki/http": "workspace:*",
         "@arki/library-tooling": "workspace:*",
-        "@arki/prettier-config": "workspace:*",
         "@arki/testing": "workspace:*",
         "@arki/tsconfig": "workspace:*",
         "@arki/vitest-config": "workspace:*",
@@ -1156,7 +1128,7 @@
     },
     "packages/kv": {
       "name": "@arki/kv",
-      "version": "0.6.0",
+      "version": "0.6.1",
       "dependencies": {
         "@arki/contracts": "workspace:*",
         "@arki/env": "workspace:*",
@@ -1175,7 +1147,6 @@
         "@arki/dot": "workspace:*",
         "@arki/eslint-config": "workspace:*",
         "@arki/http": "workspace:*",
-        "@arki/prettier-config": "workspace:*",
         "@arki/tsconfig": "workspace:*",
         "@arki/vitest-config": "workspace:*",
         "@opentelemetry/sdk-trace-base": "catalog:opentelemetry",
@@ -1197,7 +1168,7 @@
     },
     "packages/live": {
       "name": "@arki/live",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "dependencies": {
         "@arki/failure": "workspace:*",
         "@arki/log": "workspace:*",
@@ -1217,7 +1188,6 @@
         "@arki/library-tooling": "workspace:*",
         "@arki/offline": "workspace:*",
         "@arki/playwright-config": "workspace:*",
-        "@arki/prettier-config": "workspace:*",
         "@arki/testing": "workspace:*",
         "@arki/tsconfig": "workspace:*",
         "@electric-sql/pglite": "catalog:",
@@ -1272,7 +1242,7 @@
     },
     "packages/lock": {
       "name": "@arki/lock",
-      "version": "0.2.2",
+      "version": "0.2.3",
       "dependencies": {
         "@arki/clock": "workspace:*",
         "@arki/contracts": "workspace:*",
@@ -1287,7 +1257,6 @@
         "@arki/dot": "workspace:*",
         "@arki/eslint-config": "workspace:*",
         "@arki/library-tooling": "workspace:*",
-        "@arki/prettier-config": "workspace:*",
         "@arki/testing": "workspace:*",
         "@arki/tsconfig": "workspace:*",
         "@arki/vitest-config": "workspace:*",
@@ -1336,7 +1305,6 @@
         "@arki/eslint-config": "workspace:*",
         "@arki/failure": "workspace:*",
         "@arki/library-tooling": "workspace:*",
-        "@arki/prettier-config": "workspace:*",
         "@arki/tsconfig": "workspace:*",
         "@arki/vitest-config": "workspace:*",
         "@opentelemetry/api": "catalog:opentelemetry",
@@ -1361,7 +1329,7 @@
     },
     "packages/mail": {
       "name": "@arki/mail",
-      "version": "0.6.0",
+      "version": "0.6.1",
       "dependencies": {
         "@arki/failure": "workspace:*",
         "@arki/log": "workspace:*",
@@ -1374,7 +1342,6 @@
         "@arki/dot": "workspace:*",
         "@arki/eslint-config": "workspace:*",
         "@arki/journal": "workspace:*",
-        "@arki/prettier-config": "workspace:*",
         "@arki/resilience": "workspace:*",
         "@arki/testing": "workspace:*",
         "@arki/tsconfig": "workspace:*",
@@ -1425,7 +1392,6 @@
         "@arki/bench": "workspace:*",
         "@arki/eslint-config": "workspace:*",
         "@arki/library-tooling": "workspace:*",
-        "@arki/prettier-config": "workspace:*",
         "@arki/tsconfig": "workspace:*",
         "@arki/vitest-config": "workspace:*",
         "@types/node": "catalog:node",
@@ -1445,7 +1411,7 @@
     },
     "packages/mcp": {
       "name": "@arki/mcp",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "dependencies": {
         "@arki/auth": "workspace:*",
         "@arki/failure": "workspace:*",
@@ -1459,7 +1425,6 @@
       "devDependencies": {
         "@arki/eslint-config": "workspace:*",
         "@arki/library-tooling": "workspace:*",
-        "@arki/prettier-config": "workspace:*",
         "@arki/tsconfig": "workspace:*",
         "@arki/vitest-config": "workspace:*",
         "@modelcontextprotocol/client": "catalog:ai",
@@ -1480,7 +1445,6 @@
         "@arki/bench": "workspace:*",
         "@arki/eslint-config": "workspace:*",
         "@arki/library-tooling": "workspace:*",
-        "@arki/prettier-config": "workspace:*",
         "@arki/tsconfig": "workspace:*",
         "@arki/vitest-config": "workspace:*",
         "@electric-sql/pglite": "catalog:",
@@ -1559,7 +1523,7 @@
     },
     "packages/offline": {
       "name": "@arki/offline",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "dependencies": {
         "@arki/async": "workspace:*",
         "@arki/contracts": "workspace:*",
@@ -1584,7 +1548,6 @@
       "devDependencies": {
         "@arki/db": "workspace:*",
         "@arki/eslint-config": "workspace:*",
-        "@arki/prettier-config": "workspace:*",
         "@arki/testing": "workspace:*",
         "@arki/tsconfig": "workspace:*",
         "@arki/vitest-config": "workspace:*",
@@ -1613,6 +1576,7 @@
       },
       "peerDependencies": {
         "@arki/db": "workspace:*",
+        "@orpc/client": "catalog:backend",
         "@orpc/contract": "catalog:backend",
         "@orpc/server": "catalog:backend",
         "@tanstack/react-query": "catalog:tanstack/react-query",
@@ -1621,6 +1585,7 @@
       },
       "optionalPeers": [
         "@arki/db",
+        "@orpc/client",
       ],
     },
     "packages/payments": {
@@ -1646,7 +1611,6 @@
       },
       "devDependencies": {
         "@arki/eslint-config": "workspace:*",
-        "@arki/prettier-config": "workspace:*",
         "@arki/testing": "workspace:*",
         "@arki/tsconfig": "workspace:*",
         "@arki/vitest-config": "workspace:*",
@@ -1669,7 +1633,6 @@
       },
       "devDependencies": {
         "@arki/eslint-config": "workspace:*",
-        "@arki/prettier-config": "workspace:*",
         "@arki/testing": "workspace:*",
         "@arki/tsconfig": "workspace:*",
         "react-native-purchases": "catalog:",
@@ -1681,7 +1644,7 @@
     },
     "packages/pubsub": {
       "name": "@arki/pubsub",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "dependencies": {
         "@arki/log": "workspace:*",
         "@opentelemetry/api": "catalog:opentelemetry",
@@ -1692,7 +1655,6 @@
         "@arki/eslint-config": "workspace:*",
         "@arki/failure": "workspace:*",
         "@arki/library-tooling": "workspace:*",
-        "@arki/prettier-config": "workspace:*",
         "@arki/testing": "workspace:*",
         "@arki/tsconfig": "workspace:*",
         "@arki/vitest-config": "workspace:*",
@@ -1724,7 +1686,7 @@
     },
     "packages/queue": {
       "name": "@arki/queue",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "dependencies": {
         "@arki/async": "workspace:*",
         "@arki/contracts": "workspace:*",
@@ -1751,7 +1713,6 @@
         "@arki/admin": "workspace:*",
         "@arki/dot": "workspace:*",
         "@arki/eslint-config": "workspace:*",
-        "@arki/prettier-config": "workspace:*",
         "@arki/testing": "workspace:*",
         "@arki/tsconfig": "workspace:*",
         "@arki/vitest-config": "workspace:*",
@@ -1775,7 +1736,7 @@
     },
     "packages/resilience": {
       "name": "@arki/resilience",
-      "version": "0.3.3",
+      "version": "0.3.4",
       "dependencies": {
         "@arki/clock": "workspace:*",
         "@arki/failure": "workspace:*",
@@ -1790,7 +1751,6 @@
         "@arki/dot": "workspace:*",
         "@arki/eslint-config": "workspace:*",
         "@arki/library-tooling": "workspace:*",
-        "@arki/prettier-config": "workspace:*",
         "@arki/testing": "workspace:*",
         "@arki/tsconfig": "workspace:*",
         "@opentelemetry/sdk-metrics": "catalog:opentelemetry",
@@ -1810,7 +1770,7 @@
     },
     "packages/schedule": {
       "name": "@arki/schedule",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "dependencies": {
         "@arki/failure": "workspace:*",
         "@arki/lock": "workspace:*",
@@ -1825,7 +1785,6 @@
         "@arki/dot": "workspace:*",
         "@arki/eslint-config": "workspace:*",
         "@arki/lock": "workspace:*",
-        "@arki/prettier-config": "workspace:*",
         "@arki/testing": "workspace:*",
         "@arki/tsconfig": "workspace:*",
         "@arki/vitest-config": "workspace:*",
@@ -1864,7 +1823,6 @@
         "@arki/bench": "workspace:*",
         "@arki/eslint-config": "workspace:*",
         "@arki/library-tooling": "workspace:*",
-        "@arki/prettier-config": "workspace:*",
         "@arki/tsconfig": "workspace:*",
         "@arki/vitest-config": "workspace:*",
         "@standard-schema/utils": "^0.3.0",
@@ -1887,7 +1845,6 @@
         "@arki/eslint-config": "workspace:*",
         "@arki/failure": "workspace:*",
         "@arki/icons": "workspace:*",
-        "@arki/prettier-config": "workspace:*",
         "@arki/tsconfig": "workspace:*",
         "@arki/ui": "workspace:*",
         "@arki/vitest-config": "workspace:*",
@@ -1926,7 +1883,6 @@
         "@arki/bench": "workspace:*",
         "@arki/eslint-config": "workspace:*",
         "@arki/library-tooling": "workspace:*",
-        "@arki/prettier-config": "workspace:*",
         "@arki/tsconfig": "workspace:*",
         "@arki/vitest-config": "workspace:*",
         "@types/node": "catalog:node",
@@ -1939,7 +1895,7 @@
     },
     "packages/tanstack-start": {
       "name": "@arki/tanstack-start",
-      "version": "0.3.2",
+      "version": "0.5.0",
       "dependencies": {
         "@arki/contracts": "workspace:*",
         "@arki/failure": "workspace:*",
@@ -1974,7 +1930,6 @@
         "@arki/dot": "workspace:*",
         "@arki/eslint-config": "workspace:*",
         "@arki/library-tooling": "workspace:*",
-        "@arki/prettier-config": "workspace:*",
         "@arki/schedule": "workspace:*",
         "@arki/tsconfig": "workspace:*",
         "@arki/vitest-config": "workspace:*",
@@ -2018,7 +1973,7 @@
     },
     "packages/testing": {
       "name": "@arki/testing",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "dependencies": {
         "@arki/date": "workspace:*",
         "@arki/failure": "workspace:*",
@@ -2033,7 +1988,6 @@
       },
       "devDependencies": {
         "@arki/eslint-config": "workspace:*",
-        "@arki/prettier-config": "workspace:*",
         "@arki/tsconfig": "workspace:*",
         "@arki/vitest-config": "workspace:*",
         "@opentelemetry/api": "catalog:opentelemetry",
@@ -2072,7 +2026,6 @@
         "@arki/bench": "workspace:*",
         "@arki/eslint-config": "workspace:*",
         "@arki/library-tooling": "workspace:*",
-        "@arki/prettier-config": "workspace:*",
         "@arki/tsconfig": "workspace:*",
         "@arki/vitest-config": "workspace:*",
         "@types/node": "catalog:node",
@@ -2084,7 +2037,7 @@
     },
     "packages/ui": {
       "name": "@arki/ui",
-      "version": "0.2.2",
+      "version": "0.2.3",
       "dependencies": {
         "@arki/date": "workspace:*",
         "@arki/failure": "workspace:*",
@@ -2122,7 +2075,6 @@
       "devDependencies": {
         "@arki/bench": "workspace:*",
         "@arki/eslint-config": "workspace:*",
-        "@arki/prettier-config": "workspace:*",
         "@arki/tsconfig": "workspace:*",
         "@arki/vitest-config": "workspace:*",
         "@tailwindcss/node": "^4.3.3",
@@ -2162,7 +2114,6 @@
         "@arki/eslint-config": "workspace:*",
         "@arki/failure": "workspace:*",
         "@arki/kv": "workspace:*",
-        "@arki/prettier-config": "workspace:*",
         "@arki/tsconfig": "workspace:*",
         "@arki/vitest-config": "workspace:*",
         "@changesets/cli": "^3.0.3",
@@ -2205,7 +2156,6 @@
         "vite-plugin-eslint": "catalog:build-tools",
       },
       "devDependencies": {
-        "@arki/prettier-config": "workspace:*",
         "@arki/tsconfig": "workspace:*",
         "@types/node": "catalog:node",
         "eslint": "catalog:",
@@ -2234,7 +2184,6 @@
       },
       "devDependencies": {
         "@arki/eslint-config": "workspace:*",
-        "@arki/prettier-config": "workspace:*",
         "@arki/tsconfig": "workspace:*",
         "@arki/vitest-config": "workspace:*",
         "@babel/runtime": "^7",
@@ -2254,23 +2203,8 @@
       },
       "devDependencies": {
         "@arki/eslint-config": "workspace:*",
-        "@arki/prettier-config": "workspace:*",
         "@arki/tsconfig": "workspace:*",
         "@types/node": "catalog:node",
-      },
-    },
-    "tooling/prettier": {
-      "name": "@arki/prettier-config",
-      "version": "0.1.0",
-      "dependencies": {
-        "@ianvs/prettier-plugin-sort-imports": "catalog:",
-        "prettier": "catalog:",
-        "prettier-plugin-packagejson": "catalog:",
-        "prettier-plugin-tailwindcss": "catalog:",
-      },
-      "devDependencies": {
-        "@arki/tsconfig": "workspace:*",
-        "typescript": "catalog:",
       },
     },
     "tooling/typescript": {
@@ -2296,7 +2230,6 @@
       },
       "devDependencies": {
         "@arki/eslint-config": "workspace:*",
-        "@arki/prettier-config": "workspace:*",
         "@arki/tsconfig": "workspace:*",
       },
     },
@@ -2355,7 +2288,6 @@
     "@flystorage/file-storage": "^1.2.2",
     "@flystorage/local-fs": "^1.2.0",
     "@hono/node-server": "^2.1.4",
-    "@ianvs/prettier-plugin-sort-imports": "^4.7.1",
     "@iconify-icon/react": "^3.0.4",
     "@iconify/json": "^2.2.540",
     "@iconify/react": "^6.0.2",
@@ -2443,9 +2375,6 @@
     "p-limit": "3.1.0",
     "pg-advisory-lock": "^3.0.0",
     "pino": "^10.4.0",
-    "prettier": "^3.9.9",
-    "prettier-plugin-packagejson": "^2.5.22",
-    "prettier-plugin-tailwindcss": "^0.7.4",
     "proper-lockfile": "^4.1.2",
     "rate-limiter-flexible": "^11.2.1",
     "react-colorful": "^5.8.1",
@@ -2835,8 +2764,6 @@
     "@arki/payments-native": ["@arki/payments-native@workspace:packages/payments-native"],
 
     "@arki/playwright-config": ["@arki/playwright-config@workspace:tooling/playwright"],
-
-    "@arki/prettier-config": ["@arki/prettier-config@workspace:tooling/prettier"],
 
     "@arki/pubsub": ["@arki/pubsub@workspace:packages/pubsub"],
 
@@ -3533,8 +3460,6 @@
     "@humanwhocodes/module-importer": ["@humanwhocodes/module-importer@1.0.1", "", {}, "sha512-bxveV4V8v5Yb4ncFTT3rPSgZBOpCkjfK0y4oVVVJwIuDVBRMDXrPyXRL988i5ap9m9bnyEEjWfm5WkBmtffLfA=="],
 
     "@humanwhocodes/retry": ["@humanwhocodes/retry@0.4.3", "", {}, "sha512-bV0Tgo9K4hfPCek+aMAn81RppFKv2ySDQeMoSZuvTASywNTnVJCArCZE2FWqpvIatKu7VMRLWlR1EazvVhDyhQ=="],
-
-    "@ianvs/prettier-plugin-sort-imports": ["@ianvs/prettier-plugin-sort-imports@4.7.1", "", { "dependencies": { "@babel/generator": "^7.26.2", "@babel/parser": "^7.26.2", "@babel/traverse": "^7.25.9", "@babel/types": "^7.26.0", "semver": "^7.5.2" }, "peerDependencies": { "@prettier/plugin-oxc": "^0.0.4 || ^0.1.0", "@vue/compiler-sfc": "2.7.x || 3.x", "content-tag": "^4.0.0", "prettier": "2 || 3 || ^4.0.0-0", "prettier-plugin-ember-template-tag": "^2.1.0" }, "optionalPeers": ["@prettier/plugin-oxc", "@vue/compiler-sfc", "content-tag", "prettier-plugin-ember-template-tag"] }, "sha512-jmTNYGlg95tlsoG3JLCcuC4BrFELJtLirLAkQW/71lXSyOhVt/Xj7xWbbGcuVbNq1gwWgSyMrPjJc9Z30hynVw=="],
 
     "@iconify-icon/react": ["@iconify-icon/react@3.0.4", "", { "dependencies": { "iconify-icon": "^3.0.3" }, "peerDependencies": { "react": ">=18.0.0" } }, "sha512-0xhOSFqAOT3grFA6XpTsQcoapIEOfaFaCHjWaEsJITwLC7Hj/oL/2A118wpZNmEVKCtwwHf1hw2C+wgKujv4Dg=="],
 
@@ -5562,11 +5487,7 @@
 
     "destroy": ["destroy@1.2.0", "", {}, "sha512-2sJGJTaXIIaR1w4iJSNoN0hnMY7Gpc/n8D4qSCJw8QqFWXf7cuAgnEHxBpweaVcPevC2l3KpjYCx3NypQQgaJg=="],
 
-    "detect-indent": ["detect-indent@7.0.2", "", {}, "sha512-y+8xyqdGLL+6sh0tVeHcfP/QDd8gUgbasolJJpY7NgeQGSZ739bDtSiaiDgtoicy+mtYB81dKLxO9xRhCyIB3A=="],
-
     "detect-libc": ["detect-libc@2.1.2", "", {}, "sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ=="],
-
-    "detect-newline": ["detect-newline@4.0.1", "", {}, "sha512-qE3Veg1YXzGHQhlA6jzebZN2qVf6NX+A7m7qlhCGG30dJixrAQhYOsJjsnBjJkCSmuOPpCk30145fr8FV0bzog=="],
 
     "detect-node": ["detect-node@2.1.0", "", {}, "sha512-T0NIuQpnTvFDATNuHN5roPwSBG83rFsuO+MXXH9/3N1eFbn4wcPjttvjMLEPWJ0RGUYgQE7cGgS3tNxbqCGM7g=="],
 
@@ -5951,8 +5872,6 @@
     "get-tsconfig": ["get-tsconfig@4.14.3", "", { "dependencies": { "resolve-pkg-maps": "^1.0.0" } }, "sha512-++QEw4DIY7WGoukz+/+A/8dGYPT9l9yIadnmSgZ8Rjr3YVSVDipQSO9CdnJo9ePqFqUUqh+wk9uIaoiAwsiPkA=="],
 
     "getenv": ["getenv@2.0.0", "", {}, "sha512-VilgtJj/ALgGY77fiLam5iD336eSWi96Q15JSAG1zi8NRBysm3LXKdGnHb4m5cuyxvOLQQKWpBZAT6ni4FI2iQ=="],
-
-    "git-hooks-list": ["git-hooks-list@4.2.1", "", {}, "sha512-WNvqJjOxxs/8ZP9+DWdwWJ7cDsd60NHf39XnD82pDVrKO5q7xfPqpkK6hwEAmBa/ZSEE4IOoR75EzbbIuwGlMw=="],
 
     "github-slugger": ["github-slugger@2.0.0", "", {}, "sha512-IaOQ9puYtjrkq7Y0Ygl9KDZnrf/aiUJYUpVf89y8kyaxbRG7Y1SrX/jaumrv81vc61+kiMempujsM3Yw7w5qcw=="],
 
@@ -6936,10 +6855,6 @@
 
     "prettier": ["prettier@3.9.9", "", { "bin": { "prettier": "bin/prettier.cjs" } }, "sha512-Z/CJHIkdujO/OtN7nXUii0Rf3VT5SRuhjBA82Xvu2XhBUgX3nhP67T0LHceBdQLex7OOFGTox+Q5Yg8Jk2Qivg=="],
 
-    "prettier-plugin-packagejson": ["prettier-plugin-packagejson@2.5.22", "", { "dependencies": { "sort-package-json": "3.6.0" }, "peerDependencies": { "prettier": ">= 1.16.0" }, "optionalPeers": ["prettier"] }, "sha512-G6WalmoUssKF8ZXkni0+n4324K+gG143KPysSQNW+FrR0XyNb3BdRxchGC/Q1FE/F702p7/6KU7r4mv0WSWbzA=="],
-
-    "prettier-plugin-tailwindcss": ["prettier-plugin-tailwindcss@0.7.4", "", { "peerDependencies": { "@ianvs/prettier-plugin-sort-imports": "*", "@prettier/plugin-hermes": "*", "@prettier/plugin-oxc": "*", "@prettier/plugin-pug": "*", "@shopify/prettier-plugin-liquid": "*", "@trivago/prettier-plugin-sort-imports": "*", "@zackad/prettier-plugin-twig": "*", "prettier": "^3.0", "prettier-plugin-astro": "*", "prettier-plugin-css-order": "*", "prettier-plugin-jsdoc": "*", "prettier-plugin-marko": "*", "prettier-plugin-multiline-arrays": "*", "prettier-plugin-organize-attributes": "*", "prettier-plugin-organize-imports": "*", "prettier-plugin-sort-imports": "*", "prettier-plugin-svelte": "*" }, "optionalPeers": ["@ianvs/prettier-plugin-sort-imports", "@prettier/plugin-hermes", "@prettier/plugin-oxc", "@prettier/plugin-pug", "@shopify/prettier-plugin-liquid", "@trivago/prettier-plugin-sort-imports", "@zackad/prettier-plugin-twig", "prettier-plugin-astro", "prettier-plugin-css-order", "prettier-plugin-jsdoc", "prettier-plugin-marko", "prettier-plugin-multiline-arrays", "prettier-plugin-organize-attributes", "prettier-plugin-organize-imports", "prettier-plugin-sort-imports", "prettier-plugin-svelte"] }, "sha512-UKii4RjY05SNt/WQi6/NcOn/LsT0/ILLXsxygjbRg5/YZelsSu5jTqorYHPDGq4nZy5q5hpCu+XdGZ1xaJEQgw=="],
-
     "pretty-bytes": ["pretty-bytes@6.1.1", "", {}, "sha512-mQUvGU6aUFQ+rNvTIAcZuWGRT9a6f6Yrg9bHs4ImKF+HZCEK+plBvnAZYSIQztknZF2qnzNtr6F8s0+IuptdlQ=="],
 
     "pretty-format": ["pretty-format@29.7.0", "", { "dependencies": { "@jest/schemas": "^29.6.3", "ansi-styles": "^5.0.0", "react-is": "^18.0.0" } }, "sha512-Pdlw/oPxN+aXdmM9R00JVC9WVFoCLTKJvDVLgmJ+qAffBMxsV85l/Lu7sNx4zSzPyoL2euImuEwHhOXdEgNFZQ=="],
@@ -7371,10 +7286,6 @@
     "sonic-boom": ["sonic-boom@4.2.1", "", { "dependencies": { "atomic-sleep": "^1.0.0" } }, "sha512-w6AxtubXa2wTXAUsZMMWERrsIRAdrK0Sc+FUytWvYAhBJLyuI4llrMIC1DtlNSdI99EI86KZum2MMq3EAZlF9Q=="],
 
     "sonner": ["sonner@2.0.8", "", { "peerDependencies": { "@types/react": "^18.0.0 || ^19.0.0", "react": "^18.0.0 || ^19.0.0 || ^19.0.0-rc", "react-dom": "^18.0.0 || ^19.0.0 || ^19.0.0-rc" }, "optionalPeers": ["@types/react"] }, "sha512-UM/ByIoFra8yzV75n1o0Puu0bw5U/9UNnDacrJNspekBewIfsQ3D6ez1nvlWpt7aTsO6rujQtifBpycwIivqlg=="],
-
-    "sort-object-keys": ["sort-object-keys@2.1.0", "", {}, "sha512-SOiEnthkJKPv2L6ec6HMwhUcN0/lppkeYuN1x63PbyPRrgSPIuBJCiYxYyvWRTtjMlOi14vQUCGUJqS6PLVm8g=="],
-
-    "sort-package-json": ["sort-package-json@3.6.0", "", { "dependencies": { "detect-indent": "^7.0.2", "detect-newline": "^4.0.1", "git-hooks-list": "^4.1.1", "is-plain-obj": "^4.1.0", "semver": "^7.7.3", "sort-object-keys": "^2.0.1", "tinyglobby": "^0.2.15" }, "bin": { "sort-package-json": "cli.js" } }, "sha512-fyJsPLhWvY7u2KsKPZn1PixbXp+1m7V8NWqU8CvgFRbMEX41Ffw1kD8n0CfJiGoaSfoAvbrqRRl/DcHO8omQOQ=="],
 
     "sorted-btree": ["sorted-btree@1.8.1", "", {}, "sha512-395+XIP+wqNn3USkFSrNz7G3Ss/MXlZEqesxvzCRFwL14h6e8LukDHdLBePn5pwbm5OQ9vGu8mDyz2lLDIqamQ=="],
 

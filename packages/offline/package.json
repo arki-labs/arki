@@ -75,7 +75,6 @@
     "build": "tsc -p tsconfig.build.json",
     "clean": "rm -rf dist",
     "dev": "tsc -p tsconfig.build.json",
-    "format": "prettier --write \"**/*.{ts,tsx,md}\"",
     "lint": "eslint .",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
@@ -125,7 +124,6 @@
   "devDependencies": {
     "@arki/db": "workspace:*",
     "@arki/eslint-config": "workspace:*",
-    "@arki/prettier-config": "workspace:*",
     "@arki/testing": "workspace:*",
     "@arki/tsconfig": "workspace:*",
     "@arki/vitest-config": "workspace:*",

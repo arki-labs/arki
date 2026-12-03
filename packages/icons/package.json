@@ -182,14 +182,12 @@
     "build": "tsc -p tsconfig.build.json && node -e \"const fs = require('node:fs'); for (const f of fs.readdirSync('src/spinners')) if (f.endsWith('.svg')) fs.copyFileSync('src/spinners/' + f, 'dist/src/spinners/' + f)\"",
     "clean": "git clean -xdf .cache .turbo dist node_modules",
     "dev": "tsc -p tsconfig.build.json --watch",
-    "format": "prettier --check . --ignore-path ../../.gitignore",
     "lint": "eslint .",
     "test": "vitest run",
     "test:docs": "arki-doc-examples",
     "test:runtimes": "arki-runtimes",
     "typecheck": "tsc --noEmit --emitDeclarationOnly false"
   },
-  "prettier": "@arki/prettier-config",
   "dependencies": {
     "@iconify-icon/react": "catalog:",
     "@iconify/json": "catalog:",
@@ -206,7 +204,6 @@
   "devDependencies": {
     "@arki/bench": "workspace:*",
     "@arki/eslint-config": "workspace:*",
-    "@arki/prettier-config": "workspace:*",
     "@arki/tsconfig": "workspace:*",
     "@arki/vitest-config": "workspace:*",
     "react-dom": "catalog:react",

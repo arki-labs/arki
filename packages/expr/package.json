@@ -84,14 +84,12 @@
     "build": "tsc -p tsconfig.build.json",
     "clean": "git clean -xdf .cache .turbo dist node_modules",
     "dev": "tsc -p tsconfig.build.json --watch",
-    "format": "prettier --check . --ignore-path ../../.gitignore",
     "lint": "eslint .",
     "test": "vitest run && size-limit",
     "test:docs": "arki-doc-examples",
     "test:runtimes": "arki-runtimes",
     "typecheck": "tsc --noEmit --emitDeclarationOnly false"
   },
-  "prettier": "@arki/prettier-config",
   "dependencies": {
     "@arki/failure": "workspace:*",
     "@arki/math": "workspace:*",
@@ -102,7 +100,6 @@
     "@arki/eslint-config": "workspace:*",
     "@arki/failure": "workspace:*",
     "@arki/library-tooling": "workspace:*",
-    "@arki/prettier-config": "workspace:*",
     "@arki/tsconfig": "workspace:*",
     "@size-limit/esbuild": "^14.2.0",
     "@size-limit/file": "^14.2.0",

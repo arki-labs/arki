@@ -1156,7 +1156,7 @@ function serializePublishableManifest(manifest: PublishableManifest): Record<str
 
 /**
  * Pretty-print JSON with a trailing newline. The trailing newline keeps
- * POSIX tools (and our prettier config) happy and makes git diffs cleaner.
+ * POSIX tools happy and makes git diffs cleaner.
  */
 async function writeJsonFile(destPath: string, value: unknown): Promise<void> {
   const serialized = `${JSON.stringify(value, null, 2)}\n`;

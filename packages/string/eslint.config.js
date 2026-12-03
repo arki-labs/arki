@@ -5,7 +5,7 @@ export default [
   ...libraryConfig,
   failure.configs.recommended,
   {
-    // Prettier owns number formatting and prints hex digits in lowercase; this rule demands uppercase.
+    // Our code writes hex digits in lowercase; this rule demands uppercase.
     files: ['src/**/*.ts'],
     rules: {
       'unicorn/number-literal-case': 'off',

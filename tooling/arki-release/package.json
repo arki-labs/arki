@@ -26,12 +26,10 @@
   "scripts": {
     "clean": "git clean -xdf .cache .turbo node_modules",
     "cli": "bun src/cli.ts",
-    "format": "prettier --check . --ignore-path ../../.gitignore",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit --skipLibCheck"
   },
-  "prettier": "@arki/prettier-config",
   "dependencies": {
     "@arki/library-tooling": "workspace:*",
     "debug": "catalog:",
@@ -45,7 +43,6 @@
     "@arki/eslint-config": "workspace:*",
     "@arki/failure": "workspace:*",
     "@arki/kv": "workspace:*",
-    "@arki/prettier-config": "workspace:*",
     "@arki/tsconfig": "workspace:*",
     "@arki/vitest-config": "workspace:*",
     "@changesets/cli": "^3.0.3",

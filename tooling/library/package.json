@@ -56,11 +56,9 @@
   ],
   "scripts": {
     "clean": "git clean -xdf .cache .turbo node_modules",
-    "format": "prettier --check . --ignore-path ../../.gitignore",
     "test": "vitest run",
     "typecheck": "tsc --noEmit --skipLibCheck"
   },
-  "prettier": "@arki/prettier-config",
   "dependencies": {
     "@babel/core": "^7",
     "@playwright/test": "catalog:testing",
@@ -71,7 +69,6 @@
   },
   "devDependencies": {
     "@arki/eslint-config": "workspace:*",
-    "@arki/prettier-config": "workspace:*",
     "@arki/tsconfig": "workspace:*",
     "@arki/vitest-config": "workspace:*",
     "@babel/runtime": "^7",
