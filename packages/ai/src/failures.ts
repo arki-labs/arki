@@ -144,7 +144,9 @@ export type InvalidOutput = ReturnType<typeof InvalidOutput>;
 export const ProviderFailed = /* @__PURE__ */ defineFailure('ai.provider_failed', {
   status: 502,
   data: z.object({ ...providerCall, status: z.number().optional() }),
-  message: '{provider}/{model} could not answer',
+  // The status, when the provider answered with one, tells a rejected request (4xx) from an outage in a log line.
+  message: ({ provider, model, status }) =>
+    status === undefined ? `${provider}/${model} could not answer` : `${provider}/${model} could not answer (HTTP ${status})`,
   remediation: 'Retry later or fall back to another provider; a 4xx status means the request needs changing.',
 });
 export type ProviderFailed = ReturnType<typeof ProviderFailed>;

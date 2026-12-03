@@ -90,6 +90,13 @@ describe('providerFailure: SDK errors become typed failures', () => {
     expect(providerFailure(apiError(undefined), call).code).toBe('ai.provider_failed');
   });
 
+  it('the message names the HTTP status when the provider answered, so a log tells a rejected request from an outage', () => {
+    // WHY: a key Anthropic refused with a 400 logged only "could not answer", the same line as an
+    // outage, and the app retried a request that could never succeed (Avocabo, 2026-12-02).
+    expect(providerFailure(apiError(400), call).message).toBe('test/mock could not answer (HTTP 400)');
+    expect(providerFailure(apiError(undefined), call).message).toBe('test/mock could not answer');
+  });
+
   it('a schema the answer does not match is InvalidOutput; a cut-off object is IncompleteGeneration', () => {
     const bad = new NoObjectGeneratedError({ message: 'no object', text: '{', response: objectResponse, usage: objectUsage, finishReason: 'stop' });
     expect(providerFailure(bad, call).code).toBe('ai.invalid_output');
