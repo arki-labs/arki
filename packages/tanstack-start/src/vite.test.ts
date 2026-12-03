@@ -134,6 +134,27 @@ describe('fleetVite', () => {
     expect(await cacheDirFor(5201)).toBe(path.join(fixtures, 'node_modules/.vite/port-5201'));
   });
 
+  // TanStack Start scans only entry-client and router for the browser, yet src/start.ts runs there
+  // too. What start.ts imports (`@arki/date/tanstack` in every app) was found mid-page, the deps
+  // were rebuilt, the page reloaded, and in that window pages broke ("does not provide an export
+  // named 'default'", "Failed to fetch dynamically imported module").
+  it('dev server: the browser dependency scan reads src/start.ts, next to the framework’s entries', async () => {
+    const config = await resolveConfig(
+      {
+        root: fixtures,
+        configFile: false,
+        logLevel: 'silent',
+        plugins: [fleetVite()],
+        // Stands in for the entries TanStack Start's plugin sets; Vite merges the lists.
+        environments: { client: { optimizeDeps: { entries: ['src/entry-client.tsx', 'src/router.tsx'] } } },
+      },
+      'serve',
+    );
+    const entries = config.environments['client']?.optimizeDeps.entries;
+
+    expect(entries).toEqual(expect.arrayContaining(['src/entry-client.tsx', 'src/router.tsx', 'src/start.{ts,tsx}']));
+  });
+
   it('dev server: an app’s own cacheDir wins', async () => {
     const config = await resolveConfig(
       { root: fixtures, configFile: false, logLevel: 'silent', plugins: [fleetVite()], server: { port: 5200 }, cacheDir: '.cache/vite' },

@@ -35,6 +35,19 @@ const FLEET_SERVER_ONLY_PACKAGES = ['@arki/admin'] as const;
 const BUNDLED_IN_SSR = [/^@arki\//];
 
 /**
+ * The app's `createStart` file, added to the browser dependency scan.
+ *
+ * TanStack Start scans `entry-client` and `router` for the browser, but
+ * `src/start.ts` runs there too. What it imports (`@arki/date/tanstack` for
+ * the Temporal serialization adapters) was found only when a page loaded it:
+ * Vite rebuilt the deps and reloaded the page, and pages loading in that
+ * window failed ("does not provide an export named 'default'", "Failed to
+ * fetch dynamically imported module"). Vite merges this with the
+ * framework's entries; a missing file matches nothing.
+ */
+const START_ENTRY = 'src/start.{ts,tsx}';
+
+/**
  * Makes a request for a missing build asset get Nitro's own 404, which carries
  * no `Cache-Control`.
  *
@@ -82,6 +95,9 @@ const missingAssetsNotCached: NitroModule = {
  * `nitro` field) so a missing `/assets/*` file is never cached as a 404 for a
  * year. See `missingAssetsNotCached`.
  *
+ * Adds `src/start.ts` to the browser dependency scan, so its imports are
+ * prebuilt before the first page instead of found mid-page. See `START_ENTRY`.
+ *
  * In `vite dev`, gives each `server.port` its own prebuilt-deps folder
  * (`node_modules/.vite/port-<port>`), so two dev servers of one app never
  * rewrite each other's chunks. An app that sets `cacheDir` keeps it.
@@ -104,6 +120,9 @@ export function fleetVite(): Plugin & { nitro: NitroModule } {
         ...(ownCacheDir ? { cacheDir: `node_modules/.vite/port-${port}` } : {}),
         optimizeDeps: {
           exclude: [...FLEET_SERVER_ONLY_PACKAGES],
+        },
+        environments: {
+          client: { optimizeDeps: { entries: [START_ENTRY] } },
         },
         ssr: {
           noExternal: BUNDLED_IN_SSR,
