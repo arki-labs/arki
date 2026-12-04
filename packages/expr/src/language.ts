@@ -10,6 +10,7 @@
  */
 import { InvalidArgumentError } from '@arki/math/errors';
 
+import type { Node } from './ast.js';
 import { isName } from './lexer.js';
 
 export type FunctionSpec = {
@@ -21,6 +22,8 @@ export type FunctionSpec = {
   readonly latex: string | undefined;
   /** Steps one call counts against the `steps` budget (RFC §11). 1 unless the host declared more. */
   readonly cost: number;
+  /** Steps a call counts on top of `cost`, read from its arguments; see {@link FunctionDefinition}. */
+  readonly extraCost: FunctionDefinition['extraCost'];
 };
 
 export type ConstantSpec = {
@@ -35,6 +38,13 @@ export type FunctionDefinition = {
   readonly latex?: string;
   /** Steps one call counts against the `steps` budget: a positive integer, default 1. */
   readonly cost?: number;
+  /**
+   * Steps a call counts on top of `cost`, read from its argument nodes at
+   * compile: a non-negative integer. For a function whose work grows with an
+   * argument, such as a Bessel order; an argument that is not a literal must
+   * count its worst case, since the budget is checked before any call runs.
+   */
+  readonly extraCost?: (args: readonly Node[]) => number;
 };
 
 export type ConstantDefinition = { readonly latex?: string };
@@ -210,7 +220,7 @@ function latexOf(name: string, definition: unknown): string | undefined {
   return latex;
 }
 
-function functionSpecOf(name: string, entry: unknown): FunctionSpec {
+function functionSpecOf(name: string, entry: unknown, extraCost: FunctionDefinition['extraCost']): FunctionSpec {
   const latex = latexOf(name, entry);
   const has = (key: string): unknown =>
     typeof entry === 'object' && entry !== null && key in entry ? Reflect.get(entry, key) : undefined;
@@ -219,7 +229,21 @@ function functionSpecOf(name: string, entry: unknown): FunctionSpec {
   if (typeof cost !== 'number' || !Number.isSafeInteger(cost) || cost < 1) {
     throw new InvalidArgumentError(`Function "${name}": cost must be a positive integer`);
   }
-  return Object.freeze({ name, arity, latex, cost });
+  return Object.freeze({ name, arity, latex, cost, extraCost });
+}
+
+/**
+ * Steps one call counts beyond its own node: `cost − 1` plus what `extraCost`
+ * reads from `args`; 0 for a host function the language does not declare. A
+ * bad `extraCost` result is a bug in the definition, so it throws.
+ */
+export function extraSteps(spec: FunctionSpec | undefined, args: readonly Node[]): number {
+  if (spec === undefined) return 0;
+  const extra = spec.extraCost?.(args) ?? 0;
+  if (!Number.isSafeInteger(extra) || extra < 0) {
+    throw new InvalidArgumentError(`Function "${spec.name}": extraCost must be a non-negative integer`);
+  }
+  return spec.cost - 1 + extra;
 }
 
 /** Upper-cases ASCII `a`–`z` only, so the fold never depends on the locale and Greek names stay as typed. */
@@ -299,7 +323,7 @@ export function defineLanguage(definition: LanguageDefinition): Language {
   if (functionTable !== undefined) {
     for (const name of Object.keys(functionTable)) {
       if (!isOwnKey(functionTable, name)) continue;
-      functions.set(claim(name), functionSpecOf(name, functionTable[name]));
+      functions.set(claim(name), functionSpecOf(name, functionTable[name], functionTable[name]?.extraCost));
       functionNames.push(name);
     }
   }

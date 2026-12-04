@@ -10,13 +10,14 @@
 import { orThrow } from '@arki/failure';
 import { isDecimal } from '@arki/math/decimal';
 import { isRational } from '@arki/math/rational';
-import { besselI, besselJ, besselK, besselY } from '@arki/math/special';
+import { besselI, besselJ, besselK, besselY, MAX_BESSEL_ORDER } from '@arki/math/special';
 import fc from 'fast-check';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
 import type { ExcelFunction } from '../index.js';
 import { compile as compileDecimal, evaluate as evaluateDecimal } from '../../decimal.js';
-import { evaluate } from '../../float.js';
+import { ExprLimitError } from '../../errors.js';
+import { compile, evaluate } from '../../float.js';
 import { parseText } from '../../parser.js';
 import { compile as compileRational, evaluate as evaluateRational } from '../../rational.js';
 import { excel as excelDecimal } from '../decimal.js';
@@ -94,6 +95,27 @@ describe('BESSELI, BESSELJ, BESSELK, BESSELY', () => {
 
   it('a result past the double range is #NUM!, not Infinity', () => {
     expect(cell('BESSELI(800, 0)')).toBe('#NUM!');
+  });
+
+  it('takes orders up to MAX_BESSEL_ORDER; above it there is no value (#NUM!)', () => {
+    expect(MAX_BESSEL_ORDER).toBe(100_000);
+    expect(cell('BESSELJ(1, 100000)')).toBe(besselJ(100_000, 1));
+    for (const name of ['BESSELI', 'BESSELJ', 'BESSELK', 'BESSELY']) {
+      expect(cell(`${name}(1, 100001)`)).toBe('#NUM!');
+    }
+  });
+
+  it('counts the order against the steps budget, so a huge order cannot pass as one cheap call', () => {
+    const limits = { steps: 50_000 };
+    expect(cell('BESSELJ(1.9, 2)')).toBe(besselJ(2, 1.9));
+    expect(evaluate('BESSELJ(1.9, 2)', { language: excelFloat, limits })).toBe(besselJ(2, 1.9));
+    expect(evaluate('BESSELJ(1.9, 100000)', { language: excelFloat, limits })).toMatchObject({
+      code: 'expr.over_budget',
+    });
+    // An order that is not a literal counts at its worst case, MAX_BESSEL_ORDER.
+    const variable = parseText('BESSELJ(x, n)', { language: excelFloat });
+    expect(() => compile(variable, { language: excelFloat, variables: ['x', 'n'], limits })).toThrow(ExprLimitError);
+    expect(compile(variable, { language: excelFloat, variables: ['x', 'n'] })({ x: 1.9, n: 2 })).toBe(besselJ(2, 1.9));
   });
 });
 

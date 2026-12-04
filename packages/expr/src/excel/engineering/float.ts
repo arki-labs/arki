@@ -1,16 +1,17 @@
 /** Float implementations of the engineering functions. The type requires one for every name. */
 import { erf, erfc } from '@arki/math/distributions';
-import { besselI, besselJ, besselK, besselY } from '@arki/math/special';
+import { besselI, besselJ, besselK, besselY, MAX_BESSEL_ORDER } from '@arki/math/special';
 
 import type { FloatTable } from '../tables.js';
 import type { engineeringNames } from './names.js';
 import { ExcelError } from '../errors.js';
 import { bitAnd, bitLeftShift, bitOr, bitRightShift, bitXor, notWhole } from './bits.js';
 
-/** Excel truncates a Bessel order and has no value below 0. */
+/** Excel truncates a Bessel order and has no value below 0; above the library's cap there is none either. */
 function orderOf(n: number, name: string): number {
   const order = Math.trunc(n);
   if (order < 0) throw new ExcelError('#NUM!', `${name} takes an order of 0 or more`);
+  if (order > MAX_BESSEL_ORDER) throw new ExcelError('#NUM!', `${name} takes an order of at most ${MAX_BESSEL_ORDER}`);
   return order;
 }
 

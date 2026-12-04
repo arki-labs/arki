@@ -32,7 +32,7 @@ import { Binder } from './bind.js';
 import { floatBindings } from './bindings.js';
 import { evaluationFailure, ExprLimitError, ParseError } from './errors.js';
 import { builtins, FLOAT_CONSTANTS, powChecked } from './float-builtins.js';
-import { boundTable, isLanguage, registersExactly, scientific } from './language.js';
+import { boundTable, extraSteps, isLanguage, registersExactly, scientific } from './language.js';
 import { resolveCompileLimits } from './limits.js';
 import { parseText } from './parser.js';
 
@@ -498,7 +498,7 @@ class IrBuilder {
       if (args.length < spec.arity[0] || args.length > spec.arity[1]) {
         throw new ParseError(`${name} does not take ${args.length} arguments`, { code: 'arity', span, found: name });
       }
-      this.cost += spec.cost - 1;
+      this.cost += extraSteps(spec, args);
       return { k: 'host', name, fn: bound, args: args.map(arg => this.build(arg, depth)), isGap: this.binding?.isGap };
     }
     // A built-in serves only a name the language registers.
@@ -538,7 +538,7 @@ class IrBuilder {
     if (spec !== undefined && (args.length < spec.arity[0] || args.length > spec.arity[1])) {
       throw new ParseError(`${name} does not take ${args.length} arguments`, { code: 'arity', span, found: name });
     }
-    this.cost += (spec?.cost ?? 1) - 1;
+    this.cost += extraSteps(spec, args);
     this.hosts = true;
     return { k: 'host', name, fn, args: args.map(arg => this.build(arg, depth)), isGap: this.binding?.isGap };
   }

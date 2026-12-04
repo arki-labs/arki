@@ -31,7 +31,7 @@ import type { ExactLimits, Limits } from './limits.js';
 import type { Syntax } from './syntax.js';
 import { Binder } from './bind.js';
 import { ExprLimitError, ParseError } from './errors.js';
-import { boundTable, isLanguage, registersExactly, scientific } from './language.js';
+import { boundTable, extraSteps, isLanguage, registersExactly, scientific } from './language.js';
 import { resolveCompileLimits, resolveDigits } from './limits.js';
 import { parseText } from './parser.js';
 
@@ -420,7 +420,7 @@ function builder<T, S>(
       if (spec !== undefined && (args.length < spec.arity[0] || args.length > spec.arity[1])) {
         throw new ParseError(`${name} does not take ${args.length} arguments`, { code: 'arity', span, found: name });
       }
-      if (bound !== undefined && spec !== undefined) cost += spec.cost - 1;
+      if (bound !== undefined && spec !== undefined) cost += extraSteps(spec, args);
       if (args.length === 1 && first !== undefined && builtin.unary !== undefined) {
         return fold({ k: 'unary', f: builtin.unary, arg: build(first, depth) });
       }
@@ -454,7 +454,7 @@ function builder<T, S>(
     if (spec !== undefined && (args.length < spec.arity[0] || args.length > spec.arity[1])) {
       throw new ParseError(`${name} does not take ${args.length} arguments`, { code: 'arity', span, found: name });
     }
-    cost += (spec?.cost ?? 1) - 1;
+    cost += extraSteps(spec, args);
     return { k: 'host', name, fn, args: args.map(arg => build(arg, depth)) };
   }
 

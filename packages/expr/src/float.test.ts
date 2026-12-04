@@ -328,6 +328,27 @@ describe('budgets', () => {
     );
     expect(error instanceof ExprLimitError && error.budget).toBe('steps');
   });
+
+  it('adds the extra steps a function reads from its arguments, so work that grows with an argument is budgeted', () => {
+    // `repeat(x, n)` charges n steps for a literal n and its worst case, 1000, for anything else.
+    const extraCost = (args: readonly Node[]): number => {
+      const count = args[1];
+      return count?.kind === 'number' ? Number(count.raw) : 1000;
+    };
+    const lang = defineLanguage({ extends: scientific, functions: { repeat: { arity: 2, extraCost } } });
+    const options = { language: lang, variables: ['x', 'n'], functions: { repeat: (a: number) => a } } as const;
+    const build = (text: string, steps: number) => () =>
+      compile(parseText(text, { language: lang }), { ...options, limits: { steps } });
+    // repeat(x, 10): three nodes plus ten extra steps.
+    expect(build('repeat(x, 10)', 13)).not.toThrow();
+    expect(build('repeat(x, 10)', 12)).toThrow(ExprLimitError);
+    expect(build('repeat(x, n)', 999)).toThrow(ExprLimitError);
+    // A negative or fractional extra cost is a bug in the definition.
+    const broken = defineLanguage({ extends: scientific, functions: { broken: { arity: 1, extraCost: () => -1 } } });
+    const brokenOptions = { language: broken, variables: ['x'], functions: { broken: (a: number) => a } } as const;
+    expect(() => compile(parseText('broken(x)', { language: broken }), brokenOptions)).toThrow(InvalidArgumentError);
+    expect(build('repeat(x, 1.5)', 100)).toThrow(InvalidArgumentError);
+  });
 });
 
 describe('host functions and constants (RFC §9)', () => {
