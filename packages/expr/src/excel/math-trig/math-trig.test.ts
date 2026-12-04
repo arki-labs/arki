@@ -354,6 +354,37 @@ describe('the array functions follow Excel’s shape rules', () => {
   });
 });
 
+describe('TRUE and FALSE inside an array follow each function’s documented rule', () => {
+  it('SUMPRODUCT counts them as 0 ("treats array entries that are not numeric as if they were zeros")', () => {
+    // 1·2 + 3·4; TRUE·5 counts 0. A scalar TRUE is not inside an array, so it stays 1.
+    expect(cell('SUMPRODUCT({1,TRUE,3}, {2,5,4})')).toBe(14);
+    expect(cell('SUMPRODUCT({FALSE,2})')).toBe(2);
+    expect(decimalCell('SUMPRODUCT({1,TRUE,3}, {2,5,4})')).toBe('14');
+    expect(rationalCell('SUMPRODUCT({1,2,3}, {2,5,TRUE})')).toBe('12');
+  });
+
+  it('the SUMX functions ignore a pair with a logical on either side ("those values are ignored")', () => {
+    // Only the pair (1, 2) counts: (1 − 2)² = 1, 1² + 2² = 5, 1² − 2² = −3.
+    for (const [name, value] of [
+      ['SUMXMY2', '1'],
+      ['SUMX2PY2', '5'],
+      ['SUMX2MY2', '-3'],
+    ] as const) {
+      const formula = `${name}({1,TRUE,3}, {2,5,FALSE})`;
+      expect(cell(formula), formula).toBe(Number(value));
+      expect(decimalCell(formula), formula).toBe(value);
+      expect(rationalCell(formula), formula).toBe(value);
+    }
+  });
+
+  it('MDETERM and SERIESSUM take numbers only: a logical is #VALUE!', () => {
+    expect(cell('MDETERM({1,TRUE;0,1})')).toBe('#VALUE!');
+    expect(decimalCell('MDETERM({1,0;0,FALSE})')).toBe('#VALUE!');
+    expect(rationalCell('MDETERM({TRUE})')).toBe('#VALUE!');
+    expect(cell('SERIESSUM(2, 1, 1, {1,TRUE})')).toBe('#VALUE!');
+  });
+});
+
 describe('MDETERM', () => {
   it('is exact in Decimal and Rational; float carries about 16 digits, as Microsoft documents', () => {
     // Microsoft: "the determinant of a singular matrix may differ from zero by 1E-16".

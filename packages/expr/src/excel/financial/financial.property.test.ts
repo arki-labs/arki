@@ -3,14 +3,14 @@
  * payment equation round-trips through each of its unknowns, the cumulative
  * functions are the sums of the per-period ones, the float results agree with
  * `@arki/math`'s own finance functions (written separately, on another sign
- * rule), and Decimal agrees with float.
+ * rule), and Decimal agrees with float (MIRR included).
  */
 import { attempt, orThrow } from '@arki/failure';
 import { futureValue, netPresentValue, payment, presentValue } from '@arki/math/finance/float';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-import { compile as compileDecimal } from '../../decimal.js';
+import { compile as compileDecimal, evaluate as evaluateDecimal } from '../../decimal.js';
 import { compile, evaluate } from '../../float.js';
 import { parseText } from '../../parser.js';
 import { evaluate as evaluateRational } from '../../rational.js';
@@ -242,6 +242,27 @@ describe('Decimal agrees with float', () => {
         },
       ),
       { numRuns: 40 },
+    );
+  });
+
+  it('on MIRR, whose (n − 1)th root Decimal rounds to its scale', () => {
+    const flows = fc
+      .tuple(
+        fc.integer({ min: -100_000, max: -1 }),
+        fc.array(fc.integer({ min: -100_000, max: 100_000 }), { minLength: 1, maxLength: 12 }),
+      )
+      .filter(([, rest]) => rest.some(flow => flow > 0));
+    const rate = fc.integer({ min: -5000, max: 5000 }).map(basis => basis / 10_000);
+    fc.assert(
+      fc.property(flows, rate, rate, ([first, rest], finance, reinvest) => {
+        const text = `MIRR({${[first, ...rest].join(', ')}}, ${finance}, ${reinvest})`;
+        const expected = value(text);
+        const actual = orThrow(
+          evaluateDecimal(text, { language: excelDecimal, scale: 30, rounding: 'halfEven' }),
+        ).toNumber();
+        expect(Math.abs(actual - expected), text).toBeLessThanOrEqual(1e-12 * Math.max(1, Math.abs(expected)));
+      }),
+      { numRuns: 60 },
     );
   });
 

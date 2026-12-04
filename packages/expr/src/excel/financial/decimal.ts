@@ -16,8 +16,9 @@
  * rounded value in its last digit only when the true value lies within about
  * `10^-(scale + 15)` of a rounding boundary.
  *
- * RATE, IRR and MIRR are float-only: RATE and IRR are roots of an equation,
- * found by iteration, and MIRR is an (n − 1)th root.
+ * MIRR takes an (n − 1)th root, like RRI: exact when the root terminates,
+ * else rounded as above. RATE and IRR are float-only: they are roots of an
+ * equation, found by iteration.
  */
 import type { Decimal } from '@arki/math/decimal';
 import type { Rational } from '@arki/math/rational';
@@ -32,7 +33,7 @@ import type { DecimalTable } from '../tables.js';
 import type { financialNames } from './names.js';
 import { powersEqual, rationalSize } from '../../exact.js';
 import { ExcelError } from '../errors.js';
-import { arrayOf, valueOf } from '../math-trig/arrays.js';
+import { arrayOf, numbersOf, onlyNumbers, valueOf } from '../math-trig/arrays.js';
 import {
   argument,
   decimalToFractional,
@@ -453,6 +454,38 @@ function ddb(work: Work, args: readonly Decimal[]): Rational {
 }
 
 // ---------------------------------------------------------------------------
+// MIRR
+// ---------------------------------------------------------------------------
+
+/**
+ * MIRR: the income compounded to the last period at `reinvest`, against the
+ * payments discounted to the first at `finance`, as a rate over n − 1
+ * periods. Without both a payment and an income, or with a rate of −100 %,
+ * it is #DIV/0!, as in float and Excel.
+ */
+function modifiedRate(work: Work, values: readonly Rational[], finance: Rational, reinvest: Rational): Rational {
+  const financeGrowth = ONE.plus(finance);
+  const reinvestGrowth = ONE.plus(reinvest);
+  if (financeGrowth.isZero() || reinvestGrowth.isZero()) {
+    throw new DivisionByZeroError('MIRR divides by 1 + rate, which is 0');
+  }
+  const last = values.length - 1;
+  let income = ZERO;
+  let payments = ZERO;
+  for (const [period, value] of values.entries()) {
+    if (value.isPositive()) {
+      income = work.keep(income.plus(value.times(work.power(reinvestGrowth, ratio(last - period)))));
+    } else if (value.isNegative()) {
+      payments = work.keep(payments.minus(value.dividedBy(work.power(financeGrowth, ratio(period)))));
+    }
+  }
+  if (income.isZero() || payments.isZero()) {
+    throw new DivisionByZeroError('MIRR needs at least one positive and one negative value');
+  }
+  return work.power(income.dividedBy(payments), ratio(1, last)).minus(1);
+}
+
+// ---------------------------------------------------------------------------
 // The table
 // ---------------------------------------------------------------------------
 
@@ -621,10 +654,19 @@ export const financialDecimal: DecimalTable<typeof financialNames> = {
     return decimalToFractional(dollar, fraction);
   }),
   // Exact: a product of `1 + rate` terms always terminates.
+  MIRR: {
+    arrays: (args, env) => {
+      const work = new Work('MIRR', env);
+      const values = numbersOf(arrayOf(args[0], isDecimal)).map(value => value.toRational());
+      const finance = valueOf(args[1], isDecimal).toRational();
+      const reinvest = valueOf(args[2], isDecimal).toRational();
+      return work.settle(modifiedRate(work, values, finance, reinvest));
+    },
+  },
   FVSCHEDULE: {
     arrays: args => {
       const principal = valueOf(args[0], isDecimal).toRational();
-      const rates = arrayOf(args[1], isDecimal).values.map(rate => rate.toRational());
+      const rates = onlyNumbers('FVSCHEDULE', arrayOf(args[1], isDecimal)).values.map(rate => rate.toRational());
       return scheduleValue(principal, rates).toDecimal();
     },
   },

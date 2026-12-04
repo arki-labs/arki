@@ -14,7 +14,7 @@ import { isRational, ratio } from '@arki/math/rational';
 import type { RationalTable } from '../tables.js';
 import type { financialNames } from './names.js';
 import { ExcelError } from '../errors.js';
-import { arrayOf, valueOf } from '../math-trig/arrays.js';
+import { arrayOf, onlyNumbers, valueOf } from '../math-trig/arrays.js';
 
 /** Argument `index` of a call. The arity is checked at compile, so a missing one is a bug. */
 export function argument<T>(args: readonly T[], index: number): T {
@@ -99,6 +99,7 @@ export const financialRational: RationalTable<typeof financialNames> = {
   DOLLARDE: { binary: fractionalToDecimal },
   DOLLARFR: { binary: decimalToFractional },
   FVSCHEDULE: {
-    arrays: args => scheduleValue(valueOf(args[0], isRational), arrayOf(args[1], isRational).values),
+    arrays: args =>
+      scheduleValue(valueOf(args[0], isRational), onlyNumbers('FVSCHEDULE', arrayOf(args[1], isRational)).values),
   },
 };

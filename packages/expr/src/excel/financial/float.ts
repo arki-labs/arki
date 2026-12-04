@@ -17,7 +17,7 @@ import type { ArrayArgument } from '../../arrays.js';
 import type { FloatTable } from '../tables.js';
 import type { financialNames } from './names.js';
 import { ExcelError } from '../errors.js';
-import { arrayOf, isNumber, valueOf } from '../math-trig/arrays.js';
+import { arrayOf, isNumber, numbersOf, onlyNumbers, valueOf } from '../math-trig/arrays.js';
 
 /** Excel's `type`: 0 is the end of the period, any other value the start. */
 function startFlag(type: number): 0 | 1 {
@@ -358,10 +358,11 @@ function priceFraction(name: string, fraction: number): number {
  * Newton steps, then bisects, and accepts a rate only when the net present
  * value is 0 to 1e-10 of its terms: where Excel gives up but a rate exists,
  * it returns that rate (the founder's rule for RATE). No sign change, fewer
- * than two values or no rate at all is #NUM!, as in Excel.
+ * than two values or no rate at all is #NUM!, as in Excel. TRUE and FALSE in
+ * the values are ignored, as Microsoft documents.
  */
 function irr(...args: (number | ArrayArgument<number>)[]): number {
-  const values = arrayOf(args[0], isNumber).values;
+  const values = numbersOf(arrayOf(args[0], isNumber));
   const guess = args[1] === undefined ? 0.1 : valueOf(args[1], isNumber);
   return internalRateOfReturn(values, { guess });
 }
@@ -370,12 +371,14 @@ function irr(...args: (number | ArrayArgument<number>)[]): number {
  * MIRR(values, finance_rate, reinvest_rate): the income compounded to the
  * last period at `reinvest_rate`, against the payments discounted to the first
  * at `finance_rate`, as a rate over n − 1 periods. Without both a payment
- * and an income it is #DIV/0!, as in Excel.
+ * and an income it is #DIV/0!, as in Excel; so is a rate of −100 %, which
+ * Excel's formula divides by. TRUE and FALSE in the values are ignored.
  */
 function mirr(...args: (number | ArrayArgument<number>)[]): number {
-  const values = arrayOf(args[0], isNumber).values;
+  const values = numbersOf(arrayOf(args[0], isNumber));
   const financeRate = valueOf(args[1], isNumber);
   const reinvestRate = valueOf(args[2], isNumber);
+  if (financeRate === -1 || reinvestRate === -1) throw new DivisionByZeroError('MIRR divides by 1 + rate, which is 0');
   const last = values.length - 1;
   let income = 0;
   let payments = 0;
@@ -389,10 +392,10 @@ function mirr(...args: (number | ArrayArgument<number>)[]): number {
   return (income / payments) ** (1 / last) - 1;
 }
 
-/** FVSCHEDULE(principal, schedule): principal·(1 + r₁)·(1 + r₂)·… */
+/** FVSCHEDULE(principal, schedule): principal·(1 + r₁)·(1 + r₂)·…; a TRUE or FALSE rate is #VALUE!. */
 function fvSchedule(...args: (number | ArrayArgument<number>)[]): number {
   let value = valueOf(args[0], isNumber);
-  for (const rate of arrayOf(args[1], isNumber).values) value *= 1 + rate;
+  for (const rate of onlyNumbers('FVSCHEDULE', arrayOf(args[1], isNumber)).values) value *= 1 + rate;
   return value;
 }
 

@@ -16,7 +16,7 @@ import { ExcelError } from '../errors.js';
 import type { FloatTable } from '../tables.js';
 import type { mathTrigNames } from './names.js';
 import type { DigitCheck } from './rules.js';
-import { arrayMathTrig, arrayOf, isNumber, squareArray, valueOf } from './arrays.js';
+import { arrayMathTrig, arrayOf, isNumber, onlyNumbers, squareArray, valueOf } from './arrays.js';
 import { combin, combina, fact, factDouble, gcdOf, lcmOf, MULTIPLE_RULES, multinomial } from './rules.js';
 
 /** Excel keeps 15 significant digits; ROUND, ROUNDUP and ROUNDDOWN round that value, so ROUND(1.005, 2) is 1.01. */
@@ -127,6 +127,8 @@ const FLOAT_ARRAYS = arrayMathTrig({
 /**
  * SERIESSUM(x, n, m, coefficients): Σ aᵢ·x^(n + i·m). With x = 0 every term
  * is 0, except that 0^0 is #NUM! (LibreOffice notes Excel does the same).
+ * A coefficient written TRUE or FALSE is #VALUE! (Microsoft: any nonnumeric
+ * argument).
  */
 function seriesSum(...args: (number | ArrayArgument<number>)[]): number {
   const x = valueOf(args[0], isNumber);
@@ -136,7 +138,7 @@ function seriesSum(...args: (number | ArrayArgument<number>)[]): number {
   if (x === 0) return 0;
   let total = 0;
   let exponent = n;
-  for (const coefficient of arrayOf(args[3], isNumber).values) {
+  for (const coefficient of onlyNumbers('SERIESSUM', arrayOf(args[3], isNumber)).values) {
     total += coefficient * x ** exponent;
     exponent += m;
   }

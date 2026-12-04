@@ -163,7 +163,7 @@ const EXAMPLES: Readonly<Record<string, readonly Example[]>> = {
 };
 
 /** Roots found by iteration: float-only, `not-in-domain` in Decimal and Rational. */
-const FLOAT_ONLY = new Set(['RATE', 'IRR', 'MIRR']);
+const FLOAT_ONLY = new Set(['RATE', 'IRR']);
 
 /** The functions Rational implements (exact for every input); the rest are `not-in-domain` there. */
 const RATIONAL = new Set(['ISPMT', 'SLN', 'SYD', 'DOLLARDE', 'DOLLARFR', 'FVSCHEDULE']);
@@ -433,6 +433,22 @@ describe('IRR', () => {
   });
 });
 
+describe('TRUE and FALSE inside an array follow each function’s documented rule', () => {
+  it('IRR and MIRR ignore them: the cash flows close up around them', () => {
+    // {-100, TRUE, 110} is the two flows -100 and 110 a period apart: 10 %.
+    expect(floatCell('IRR({-100, TRUE, 110})')).toBeCloseTo(0.1, 12);
+    expect(floatCell('MIRR({-100, FALSE, 121}, 0.1, 0.1)')).toBeCloseTo(0.21, 12);
+    expect(exact('MIRR({-100, FALSE, 121}, 0.1, 0.1)')).toBe('0.21');
+    expect(floatCell('IRR({TRUE, 100})')).toBe('#NUM!');
+  });
+
+  it('FVSCHEDULE takes numbers or blanks only: a logical rate is #VALUE!', () => {
+    expect(floatCell('FVSCHEDULE(1, {0.1, TRUE})')).toBe('#VALUE!');
+    expect(decimalCell('FVSCHEDULE(1, {FALSE})')).toBe('#VALUE!');
+    expect(rationalCell('FVSCHEDULE(1, {0.1; TRUE})')).toBe('#VALUE!');
+  });
+});
+
 describe('MIRR and FVSCHEDULE', () => {
   it('MIRR without both a payment and an income is #DIV/0!, as Microsoft documents', () => {
     expect(floatCell('MIRR({100, 200}, 0.1, 0.1)')).toBe('#DIV/0!');
@@ -444,12 +460,27 @@ describe('MIRR and FVSCHEDULE', () => {
     expect(floatCell('MIRR({-100, 0, 121}, 0.05, 0.3)')).toBeCloseTo(0.1, 14);
   });
 
-  it('IRR and MIRR are float-only: their roots have no exact value', () => {
-    for (const formula of ['IRR({-100, 110})', 'MIRR({-100, 110}, 0.1, 0.1)']) {
-      expect(evaluateDecimal(formula, { language: excelDecimal, rounding: 'halfEven' }), formula).toMatchObject({
-        cause: { code: 'not-in-domain' },
-      });
-    }
+  it('IRR is float-only: an iterated root has no exact value', () => {
+    expect(evaluateDecimal('IRR({-100, 110})', { language: excelDecimal, rounding: 'halfEven' })).toMatchObject({
+      cause: { code: 'not-in-domain' },
+    });
+  });
+
+  it('MIRR in Decimal is exact when its root terminates, else rounded to the scale like RRI', () => {
+    expect(exact('MIRR({-100, 0, 121}, 0.05, 0.3)')).toBe('0.1');
+    const unrounded = evaluateDecimal('MIRR({-120000, 39000, 30000, 21000, 37000, 46000}, 0.1, 0.12)', {
+      language: excelDecimal,
+    });
+    expect(isFailure(unrounded) && unrounded.cause).toBeInstanceOf(RoundingNecessaryError);
+    expect(String(decimalCell('MIRR({-120000, 39000, 30000, 21000, 37000, 46000}, 0.1, 0.12)'))).toBe(
+      '0.12609413036590514583',
+    );
+    expect(decimalCell('MIRR({-100, 110}, -1, 0.1)')).toBe('#DIV/0!');
+    expect(decimalCell('MIRR({100, 200}, 0.1, 0.1)')).toBe('#DIV/0!');
+    // Rational has no roots: not-in-domain, even where this one terminates.
+    expect(evaluateRational('MIRR({-100, 0, 121}, 0.05, 0.3)', { language: excelRational })).toMatchObject({
+      cause: { code: 'not-in-domain' },
+    });
   });
 
   it('FVSCHEDULE is exact in Decimal and Rational, and a scalar schedule is one rate', () => {
