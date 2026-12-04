@@ -9,6 +9,7 @@ Read `llms.txt` first for the map. When this guide and `AGENTS.md` disagree, `AG
 3. A domain entry (`float`, `decimal`, `rational`, `complex`) compiles an AST into a function. Each domain picks the value type.
 4. The language decides which names exist. Anything else is `unknown-name` or `not-a-function`.
 5. Every input is bounded. Text over a budget returns `ExpressionOverBudget`; a compile over a budget throws `ExprLimitError`.
+6. The `excel` language reads Excel formulas. `@arki/expr/excel` has its names only; `@arki/expr/excel/float`, `/decimal` and `/rational` export `excel` bound to that domain's functions.
 
 ## Task map
 
@@ -29,6 +30,23 @@ const total = compile(orThrow(parse('base * (1 + rate)')), {
   rounding: 'halfEven',
 });
 total({ base: '19.99', rate: '0.19' }).toString(); // '23.7881'
+```
+
+### Evaluate an Excel formula
+
+1. Pick the domain: import `excel` from `@arki/expr/excel/decimal` for money, `/float` for statistics and engineering.
+2. Call `evaluate(text, { language: excel })` from the same domain's entry. Decimal needs a `rounding` mode for any step that rounds.
+3. A failure has `excelError(result)`: the value Excel shows (`'#NUM!'`, `'#DIV/0!'`, `'#NAME?'`), or `undefined` for a failure Excel has no value for.
+4. To route by function, read `names(tree).functions` and ask `excelDomains(name)`; evaluate in a domain that has every name. Tell the user when the answer is float.
+
+```ts
+import { evaluate } from '@arki/expr/decimal';
+import { excelError } from '@arki/expr/excel';
+import { excel } from '@arki/expr/excel/decimal';
+import { isFailure } from '@arki/failure';
+
+const result = evaluate('ROUND(PMT(0.05/12, 360, 200000), 2)', { language: excel, rounding: 'halfEven' });
+const shown = isFailure(result) ? excelError(result) : result.toString(); // '-1073.64'
 ```
 
 ### Read calculator input
@@ -61,6 +79,10 @@ total({ base: '19.99', rate: '0.19' }).toString(); // '23.7881'
 - Decimal division that does not terminate throws until you pass a rounding mode.
 - `sin` and `i` do not exist in the Decimal and Rational domains.
 - `cbrt` and `nthRoot` do not exist in the Complex domain.
+- In `excel`, `-2^2` is 4 and `2^3^2` is 64. For the maths reading use `defineLanguage({ extends: excel, rules: { power: 'right', negation: 'after-power' } })`; it keeps the Excel functions.
+- An Excel function with no exact value (`NORM.S.DIST`, `SIN`, `RATE`) is `not-in-domain` in Decimal and Rational. Never fall back to float silently.
+- `VDB` counts one step per period. With neither `life` nor `end_period` a literal, `compile` throws `ExprLimitError`.
+- `excelDomains` loads every domain's Excel table. Import it only where formulas are routed.
 
 ## Errors
 
@@ -70,6 +92,7 @@ total({ base: '19.99', rate: '0.19' }).toString(); // '23.7881'
 | `ExpressionOverBudget` returned, or `ExprLimitError` thrown          | An input went over a budget            | Reject the input, or raise the budget on purpose |
 | `DivisionByZeroError`, `InvalidArgumentError`, `NumericRangeError`   | The value has no result                | Show a message; do not retry                     |
 | `RoundingNecessaryError`                                             | A Decimal or Rational step would round | Pass a `rounding` mode, or accept the throw      |
+| `ExcelError` (`ARKI_EXPR_E001`), or any error `excelError` maps      | Excel shows an error value in the cell | Show `excelError(result)`; do not retry          |
 
 ## Verify
 

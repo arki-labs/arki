@@ -28,6 +28,7 @@ Never store the user's raw text. Store `print(tree)` of a parsed tree, and treat
 ## By task
 
 - [Evaluate what a user typed](docs/agent-guide.md#evaluate-what-a-user-typed)
+- [Evaluate an Excel formula](docs/agent-guide.md#evaluate-an-excel-formula)
 - [Read calculator input](docs/agent-guide.md#read-calculator-input)
 - [Store and reload a formula](docs/agent-guide.md#store-and-reload-a-formula)
 - [Show a formula](docs/agent-guide.md#show-a-formula)
@@ -40,3 +41,4 @@ Never store the user's raw text. Store `print(tree)` of a parsed tree, and treat
 - No domain falls back to float; a missing function is `not-in-domain`.
 - `n%` is always `n / 100` and binds tighter than `^`. `times: 'x'` and `divide: ':'` on the syntax are input only; `print` stores `*` and `/`.
 - Every input has a budget; text over it returns `ExpressionOverBudget`, and a compile over it throws `ExprLimitError`.
+- `excel` follows Excel's operator rules: `-2^2` is 4, `2^3^2` is 64. Its 194 functions are listed per category in `src/excel/*/names.ts`; `excelDomains(name)` says which domains have one.

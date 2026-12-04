@@ -16,11 +16,15 @@ A safe expression language for user-typed formulas. Read these before you change
 8. The canonical text from `print` is the storage form. Do not store the user's raw text as the formula.
 9. Every public error carries a stable `code`. Apps translate messages by that code, never by the message.
 10. Types are written once and inferred everywhere. No `any`, no `@ts-ignore`, no unsafe casts.
+11. Excel tables never enter the root or the other domain entries. Only `@arki/expr/excel/<domain>` and `excelDomains` load them.
+12. An Excel function matches Excel's documented results, errors included. A deliberate difference is written in the README `Limits`.
+13. A function whose work grows with an argument declares `extraCost(args)`. An argument that is not a literal counts its worst case.
 
 ## Changing this package
 
 - A new function goes into the language table first, then into each domain table. The types require an implementation in every domain that lists it.
 - A change to a budget changes the `Limits` table in `README.md` in the same commit.
+- A new Excel function goes into its category's `src/excel/<category>/names.ts`, then into each domain file there. Its reference test cites Microsoft's documented example by URL.
 - A change to the AST shape bumps the AST version and needs a `fromJSON` migration test.
 - Doc examples live in `README.md` and `docs/`. Run them with `bun run test:docs`.
 - Keep bundle sizes inside the `size-limit` budgets. `bun run test` checks them.
