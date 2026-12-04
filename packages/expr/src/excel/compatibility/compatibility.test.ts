@@ -29,6 +29,16 @@ function cell(formula: string): number | ExcelErrorValue | undefined {
   return typeof result === 'number' ? result : excelError(result);
 }
 
+/** The message of the error a failed evaluation carries, in any domain. */
+function messageOf(result: unknown): string {
+  if (!isFailure(result) || !(result.cause instanceof Error)) throw new Error('expected a failure with a cause');
+  return result.cause.message;
+}
+
+function floatMessage(formula: string): string {
+  return messageOf(evaluate(formula, { language: excelFloat }));
+}
+
 function decimalCell(formula: string): string | undefined {
   const result = evaluateDecimal(formula, { language: excelDecimal, scale: 20, rounding: 'halfEven' });
   return isFailure(result) ? (excelError(result) ?? result.code) : result.toString();
@@ -235,5 +245,52 @@ describe('where the old name differs from its twin', () => {
     expect(cell('VAR(5)')).toBe('#DIV/0!');
     expect(decimalCell('STDEV(5)')).toBe('#DIV/0!');
     expect(rationalCell('VAR(5)')).toBe('#DIV/0!');
+  });
+});
+
+describe('an error names the old function the formula called, never the twin', () => {
+  it('a direct alias: NORMDIST, CHIDIST, MODE, STDEV', () => {
+    expect(floatMessage('NORMDIST(1, 0, 0, TRUE)')).toBe('#NUM! NORMDIST needs standard_dev greater than 0, got 0');
+    expect(floatMessage('CHIDIST(-1, 2)')).toBe('#NUM! CHIDIST needs x >= 0, got -1');
+    expect(floatMessage('MODE(1, 2)')).toBe('#N/A MODE found no value that occurs more than once');
+    // The twin's own message names no function; the old name leads it, and the value stays #DIV/0!.
+    expect(floatMessage('STDEV(5)')).toBe('#DIV/0! STDEV: variance needs more than 1 value(s), got 1');
+    expect(cell('STDEV(5)')).toBe('#DIV/0!');
+  });
+
+  it('the TDIST adapter, for its own rules and for the twin it calls', () => {
+    expect(floatMessage('TDIST(-1, 5, 1)')).toBe('#NUM! TDIST needs x >= 0, got -1');
+    expect(floatMessage('TDIST(1, 5, 3)')).toBe('#NUM! TDIST needs tails of 1 or 2, got 3');
+    expect(floatMessage('TDIST(1, 0.5, 1)')).toBe('#NUM! TDIST needs degrees of freedom from 1, got 0.5');
+    expect(floatMessage('TDIST(1, 0.5, 2)')).toBe('#NUM! TDIST needs degrees of freedom from 1, got 0.5');
+  });
+
+  it('the names that fix the cumulative flag', () => {
+    expect(floatMessage('LOGNORMDIST(0, 1, 1)')).toBe('#NUM! LOGNORMDIST needs x > 0, got 0');
+    expect(floatMessage('NEGBINOMDIST(-1, 5, 0.25)')).toBe('#NUM! NEGBINOMDIST needs number_f >= 0, got -1');
+    expect(floatMessage('BETADIST(2, 8, 10, 1, 1)')).toBe('#NUM! BETADIST needs A <= x <= B and A < B');
+    expect(floatMessage('HYPGEOMDIST(5, 4, 8, 20)')).toMatch(/^#NUM! HYPGEOMDIST needs sample_s from /);
+  });
+
+  it('in Decimal and Rational too', () => {
+    const decimal = evaluateDecimal('STDEV(5)', { language: excelDecimal, scale: 20, rounding: 'halfEven' });
+    expect(messageOf(decimal)).toBe('#DIV/0! STDEV: a sample variance needs at least 2 values');
+    expect(messageOf(evaluateRational('MODE(1, 2)', { language: excelRational }))).toBe(
+      '#N/A MODE found no value that occurs more than once',
+    );
+  });
+
+  it.each(TWINS)('%s: every error it shows names it, on varied arguments', (old, arity, twin) => {
+    const twinName = twin('').replace(/\(.*$/, '');
+    fc.assert(
+      fc.property(argumentsOf(arity), args => {
+        const result = evaluate(`${old}(${args.join(', ')})`, { language: excelFloat });
+        if (typeof result === 'number' || excelError(result) === undefined) return;
+        const message = messageOf(result);
+        expect(message).toMatch(new RegExp(`^#[A-Z0-9/!?]+ ${old}[ :]`));
+        expect(message).not.toContain(twinName);
+      }),
+      { numRuns: 40 },
+    );
   });
 });

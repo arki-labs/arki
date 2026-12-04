@@ -5,12 +5,31 @@
  * cannot drift. Only the argument shape differs: a name without the
  * `cumulative` flag fixes it (NORMSDIST, LOGNORMDIST and BETADIST are the
  * cumulative distribution; HYPGEOMDIST and NEGBINOMDIST the probability mass),
- * and TDIST picks the tail. An error names the twin that raised it.
+ * and TDIST picks the tail. An error names the old function the formula
+ * called, never the twin (`renamed.ts`).
  */
 import { ExcelError } from '../errors.js';
+import type { FloatFunction } from '../../float.js';
 import { statisticalFloat } from '../statistical/float.js';
 import type { FloatTable } from '../tables.js';
 import type { compatibilityNames } from './names.js';
+import { renamed } from './renamed.js';
+
+type OldName = Extract<keyof typeof compatibilityNames, string>;
+type TwinName = keyof typeof statisticalFloat;
+
+/** The twin under the old name: same arguments, errors named for `old`. */
+function alias(old: OldName, twin: TwinName): FloatFunction {
+  return renamed(statisticalFloat[twin], old, twin);
+}
+
+/** An adapter around the twin, with the twin's errors named for `old`. */
+function adapted(old: OldName, twin: TwinName, call: FloatFunction): FloatFunction {
+  return renamed(call, old, twin);
+}
+
+const rightTail = alias('TDIST', 'T.DIST.RT');
+const twoTails = alias('TDIST', 'T.DIST.2T');
 
 const CUMULATIVE = 1;
 const MASS = 0;
@@ -23,40 +42,47 @@ const MASS = 0;
 function tDist(x: number, df: number, tails: number): number {
   if (!(x >= 0)) throw new ExcelError('#NUM!', `TDIST needs x >= 0, got ${x}`);
   const count = Math.trunc(tails);
-  if (count === 1) return statisticalFloat['T.DIST.RT'](x, df);
-  if (count === 2) return statisticalFloat['T.DIST.2T'](x, df);
+  if (count === 1) return rightTail(x, df);
+  if (count === 2) return twoTails(x, df);
   throw new ExcelError('#NUM!', `TDIST needs tails of 1 or 2, got ${tails}`);
 }
 
 export const compatibilityFloat: FloatTable<typeof compatibilityNames> = {
-  STDEV: statisticalFloat['STDEV.S'],
-  STDEVP: statisticalFloat['STDEV.P'],
-  VAR: statisticalFloat['VAR.S'],
-  VARP: statisticalFloat['VAR.P'],
-  MODE: statisticalFloat['MODE.SNGL'],
-  NORMDIST: statisticalFloat['NORM.DIST'],
-  NORMINV: statisticalFloat['NORM.INV'],
-  NORMSDIST: z => statisticalFloat['NORM.S.DIST'](z, CUMULATIVE),
-  NORMSINV: statisticalFloat['NORM.S.INV'],
+  STDEV: alias('STDEV', 'STDEV.S'),
+  STDEVP: alias('STDEVP', 'STDEV.P'),
+  VAR: alias('VAR', 'VAR.S'),
+  VARP: alias('VARP', 'VAR.P'),
+  MODE: alias('MODE', 'MODE.SNGL'),
+  NORMDIST: alias('NORMDIST', 'NORM.DIST'),
+  NORMINV: alias('NORMINV', 'NORM.INV'),
+  NORMSDIST: adapted('NORMSDIST', 'NORM.S.DIST', z => statisticalFloat['NORM.S.DIST'](z, CUMULATIVE)),
+  NORMSINV: alias('NORMSINV', 'NORM.S.INV'),
   TDIST: tDist,
-  TINV: statisticalFloat['T.INV.2T'],
-  CHIDIST: statisticalFloat['CHISQ.DIST.RT'],
-  CHIINV: statisticalFloat['CHISQ.INV.RT'],
-  FDIST: statisticalFloat['F.DIST.RT'],
-  FINV: statisticalFloat['F.INV.RT'],
-  BETADIST: (x, alpha, beta, ...bounds) => statisticalFloat['BETA.DIST'](x, alpha, beta, CUMULATIVE, ...bounds),
-  BETAINV: statisticalFloat['BETA.INV'],
-  BINOMDIST: statisticalFloat['BINOM.DIST'],
-  CRITBINOM: statisticalFloat['BINOM.INV'],
-  EXPONDIST: statisticalFloat['EXPON.DIST'],
-  GAMMADIST: statisticalFloat['GAMMA.DIST'],
-  GAMMAINV: statisticalFloat['GAMMA.INV'],
-  LOGINV: statisticalFloat['LOGNORM.INV'],
-  LOGNORMDIST: (x, center, deviation) => statisticalFloat['LOGNORM.DIST'](x, center, deviation, CUMULATIVE),
-  NEGBINOMDIST: (failures, successes, p) => statisticalFloat['NEGBINOM.DIST'](failures, successes, p, MASS),
-  HYPGEOMDIST: (sampleS, sample, populationS, population) =>
+  TINV: alias('TINV', 'T.INV.2T'),
+  CHIDIST: alias('CHIDIST', 'CHISQ.DIST.RT'),
+  CHIINV: alias('CHIINV', 'CHISQ.INV.RT'),
+  FDIST: alias('FDIST', 'F.DIST.RT'),
+  FINV: alias('FINV', 'F.INV.RT'),
+  BETADIST: adapted('BETADIST', 'BETA.DIST', (x, alpha, beta, ...bounds) =>
+    statisticalFloat['BETA.DIST'](x, alpha, beta, CUMULATIVE, ...bounds),
+  ),
+  BETAINV: alias('BETAINV', 'BETA.INV'),
+  BINOMDIST: alias('BINOMDIST', 'BINOM.DIST'),
+  CRITBINOM: alias('CRITBINOM', 'BINOM.INV'),
+  EXPONDIST: alias('EXPONDIST', 'EXPON.DIST'),
+  GAMMADIST: alias('GAMMADIST', 'GAMMA.DIST'),
+  GAMMAINV: alias('GAMMAINV', 'GAMMA.INV'),
+  LOGINV: alias('LOGINV', 'LOGNORM.INV'),
+  LOGNORMDIST: adapted('LOGNORMDIST', 'LOGNORM.DIST', (x, center, deviation) =>
+    statisticalFloat['LOGNORM.DIST'](x, center, deviation, CUMULATIVE),
+  ),
+  NEGBINOMDIST: adapted('NEGBINOMDIST', 'NEGBINOM.DIST', (failures, successes, p) =>
+    statisticalFloat['NEGBINOM.DIST'](failures, successes, p, MASS),
+  ),
+  HYPGEOMDIST: adapted('HYPGEOMDIST', 'HYPGEOM.DIST', (sampleS, sample, populationS, population) =>
     statisticalFloat['HYPGEOM.DIST'](sampleS, sample, populationS, population, MASS),
-  POISSON: statisticalFloat['POISSON.DIST'],
-  WEIBULL: statisticalFloat['WEIBULL.DIST'],
-  CONFIDENCE: statisticalFloat['CONFIDENCE.NORM'],
+  ),
+  POISSON: alias('POISSON', 'POISSON.DIST'),
+  WEIBULL: alias('WEIBULL', 'WEIBULL.DIST'),
+  CONFIDENCE: alias('CONFIDENCE', 'CONFIDENCE.NORM'),
 };

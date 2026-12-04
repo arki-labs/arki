@@ -10,16 +10,17 @@ import { invariant } from '@arki/failure';
 import { statisticalRational } from '../statistical/rational.js';
 import type { RationalTable } from '../tables.js';
 import type { compatibilityNames } from './names.js';
+import { renamedBuiltin } from './renamed.js';
 
-/** The Rational implementation of a modern statistical function; one this table names must exist. */
-function twin(name: keyof typeof statisticalRational) {
-  const builtin = statisticalRational[name];
-  invariant(builtin !== undefined, `${name} has no Rational implementation`);
-  return builtin;
+/** The Rational implementation of the twin under the old name, its errors named for `old`; the twin must exist. */
+function alias(old: Extract<keyof typeof compatibilityNames, string>, twin: keyof typeof statisticalRational) {
+  const builtin = statisticalRational[twin];
+  invariant(builtin !== undefined, `${twin} has no Rational implementation`);
+  return renamedBuiltin(builtin, old, twin);
 }
 
 export const compatibilityRational: RationalTable<typeof compatibilityNames> = {
-  VAR: twin('VAR.S'),
-  VARP: twin('VAR.P'),
-  MODE: twin('MODE.SNGL'),
+  VAR: alias('VAR', 'VAR.S'),
+  VARP: alias('VARP', 'VAR.P'),
+  MODE: alias('MODE', 'MODE.SNGL'),
 };

@@ -10,18 +10,19 @@ import { invariant } from '@arki/failure';
 import { statisticalDecimal } from '../statistical/decimal.js';
 import type { DecimalTable } from '../tables.js';
 import type { compatibilityNames } from './names.js';
+import { renamedBuiltin } from './renamed.js';
 
-/** The Decimal implementation of a modern statistical function; one this table names must exist. */
-function twin(name: keyof typeof statisticalDecimal) {
-  const builtin = statisticalDecimal[name];
-  invariant(builtin !== undefined, `${name} has no Decimal implementation`);
-  return builtin;
+/** The Decimal implementation of the twin under the old name, its errors named for `old`; the twin must exist. */
+function alias(old: Extract<keyof typeof compatibilityNames, string>, twin: keyof typeof statisticalDecimal) {
+  const builtin = statisticalDecimal[twin];
+  invariant(builtin !== undefined, `${twin} has no Decimal implementation`);
+  return renamedBuiltin(builtin, old, twin);
 }
 
 export const compatibilityDecimal: DecimalTable<typeof compatibilityNames> = {
-  STDEV: twin('STDEV.S'),
-  STDEVP: twin('STDEV.P'),
-  VAR: twin('VAR.S'),
-  VARP: twin('VAR.P'),
-  MODE: twin('MODE.SNGL'),
+  STDEV: alias('STDEV', 'STDEV.S'),
+  STDEVP: alias('STDEVP', 'STDEV.P'),
+  VAR: alias('VAR', 'VAR.S'),
+  VARP: alias('VARP', 'VAR.P'),
+  MODE: alias('MODE', 'MODE.SNGL'),
 };
