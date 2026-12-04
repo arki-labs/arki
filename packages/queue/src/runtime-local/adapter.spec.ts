@@ -29,4 +29,16 @@ describe('buildPgBossAdapter', () => {
     const result = await adapter.executeSql('select $1::text as v', ["it's"]);
     expect(result.rows).toEqual([{ v: "it's" }]);
   });
+
+  // pg-boss sends its maintenance as one transaction (BEGIN; lock; batch; COMMIT) and finds
+  // its result row among the rows of every statement, as node-postgres returns them. Returning
+  // only the first statement's rows (BEGIN has none) failed every maintenance pass of a
+  // runtime-local queue with "maintenance batch returned no result row".
+  it('returns the rows of every statement in a multi-statement query', async () => {
+    const result = await adapter.executeSql(
+      'BEGIN; SELECT $1::int AS "lockKey"; SELECT $2::text AS "walkCursor"; COMMIT',
+      [7, 'next'],
+    );
+    expect(result.rows).toEqual([{ lockKey: 7 }, { walkCursor: 'next' }]);
+  });
 });

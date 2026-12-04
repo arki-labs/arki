@@ -58,11 +58,10 @@ export function buildPgBossAdapter(pglite: Pick<PGlite, 'exec'>): Db {
           return `'${String(v).replaceAll('\'', "''")}'`;
         });
       }
-      const results = (await runSql(sql)) as { rows?: Record<string, unknown>[] }[];
-      if (Array.isArray(results) && results.length > 0 && results[0] !== undefined && 'rows' in results[0]) {
-        return { rows: (results[0].rows ?? []) as unknown[] };
-      }
-      return { rows: [] };
+      // pg-boss reads a multi-statement query's result row from among the rows of every
+      // statement (as node-postgres returns them), not only the first statement's.
+      const results = await runSql(sql);
+      return { rows: results.flatMap(result => result.rows) };
     },
   };
 }
