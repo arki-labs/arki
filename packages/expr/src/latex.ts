@@ -3,7 +3,7 @@
  * `/`, `^{}` for powers, `\sqrt{}` and `\sqrt[n]{}`, `\left| \right|`,
  * floor and ceiling brackets, `\sin`-style commands, `\pi`, `n!`, `n\%`, `\cdot`
  * for an explicit `*` and plain juxtaposition for an implicit one, and a
- * `bmatrix` for an array constant. A
+ * `bmatrix` for an array constant (from the array support). A
  * function's command comes from the language; a function without one is
  * `\operatorname{name}`. Output only: LaTeX is never parsed back.
  */
@@ -12,7 +12,7 @@ import { InvalidArgumentError } from '@arki/math/errors';
 import type { Equation, Expr, Node } from './ast.js';
 import type { Language } from './language.js';
 import { ExprLimitError } from './errors.js';
-import { isLanguage, scientific } from './language.js';
+import { arrays, isLanguage, scientific } from './language.js';
 import { DEFAULT_LIMITS } from './limits.js';
 
 export type LatexOptions = {
@@ -114,8 +114,7 @@ class LatexPrinter {
         return `\\left(${this.print(node.inner, next)}\\right)`;
       }
       case 'array': {
-        const rows = node.rows.map(row => row.map(value => this.print(value, next)).join(' & '));
-        return `\\begin{bmatrix}${rows.join(' \\\\ ')}\\end{bmatrix}`;
+        return arrays().latex(node, value => this.print(value, next));
       }
       case 'unary': {
         return `${node.op}${this.afterOperator(node.arg, UNARY, next)}`;

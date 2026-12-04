@@ -6,8 +6,8 @@
  * what the user typed: juxtaposition for implicit products, `·` for explicit
  * ones, `−`, `√` and `π`.
  *
- * An array constant prints as Excel writes it, with no spaces: `{1,2;3,4}`,
- * or `{1,5.2;3.4}` in a syntax with a decimal comma.
+ * An array constant prints as Excel writes it (`{1,2;3,4}`), through the
+ * array support its language installed.
  *
  * Both styles parse back to the same tree apart from spans; the canonical
  * style also normalises the `implicit` flag and the radical notation.
@@ -18,6 +18,7 @@ import type { Equation, Expr, Node } from './ast.js';
 import type { Syntax } from './syntax.js';
 import { ExprLimitError } from './errors.js';
 import { codeAt, isDigit, isLetter, LOWER_E, UPPER_E } from './lexer.js';
+import { arrays } from './language.js';
 import { DEFAULT_LIMITS } from './limits.js';
 import { canonical, defineSyntax } from './syntax.js';
 
@@ -89,10 +90,8 @@ function isWordChar(code: number): boolean {
 
 class Printer {
   private readonly display: boolean;
-  private readonly decimalComma: boolean;
+  readonly decimalComma: boolean;
   private readonly separator: string;
-  /** Splits the values of an array row: `.` when the decimal mark is `,`. */
-  private readonly column: string;
   private readonly maxDepth: number;
 
   constructor(options: PrintOptions) {
@@ -100,7 +99,6 @@ class Printer {
     this.display = options.style === 'display';
     this.decimalComma = syntax.decimal === ',';
     this.separator = `${syntax.separator} `;
-    this.column = this.decimalComma ? '.' : ',';
     this.maxDepth = options.limits?.depth ?? DEFAULT_LIMITS.depth;
   }
 
@@ -128,8 +126,7 @@ class Printer {
         return `(${this.print(node.inner, next, false)})`;
       }
       case 'array': {
-        const rows = node.rows.map(row => row.map(value => this.print(value, next, false)).join(this.column));
-        return `{${rows.join(';')}}`;
+        return arrays().print(node, value => this.print(value, next, false), this.decimalComma);
       }
       case 'call': {
         const [only] = node.args;
@@ -171,7 +168,7 @@ class Printer {
    */
   private juxtapose(left: Node, leftText: string, right: Node, depth: number, inBar: boolean): string | undefined {
     const lead = leadingPrimary(right);
-    if (lead === undefined || lead.kind === 'number' || lead.kind === 'array') return undefined;
+    if (lead === undefined || lead.kind === 'number') return undefined;
     const rightText = this.print(right, depth, inBar);
     const first = codeAt(rightText, 0);
     if (first === BAR && inBar) return undefined;

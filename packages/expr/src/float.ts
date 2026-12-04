@@ -13,11 +13,12 @@
 import { attempt } from '@arki/failure';
 import { DivisionByZeroError, InvalidArgumentError, NumericRangeError } from '@arki/math/errors';
 
-import type { ArrayArgument, ArrayFunction } from './arrays.js';
-import type { ArrayNode, Equation, Expr, Node, Warning } from './ast.js';
+import type { ArrayFunction } from './arrays.js';
+import type { Equation, Expr, Node, Warning } from './ast.js';
 import type { Part, Reading } from './bind.js';
 import type { Binding, GapCheck, PowerCheck } from './bindings.js';
-import type { Angle, Binary, Builtin, Impl, Unary } from './float-builtins.js';
+import type { Angle, Binary, Builtin, Impl } from './float-builtins.js';
+import type { BinaryOp, Ir } from './float-ir.js';
 import type {
   CarriedConstantOf,
   CarriedFunctionOf,
@@ -30,12 +31,11 @@ import type {
 } from './language.js';
 import type { CompileLimits, Limits } from './limits.js';
 import type { Syntax } from './syntax.js';
-import { arrayArgument, checkArrayShape, misplacedArray, takesArray } from './arrays.js';
 import { Binder } from './bind.js';
 import { floatBindings } from './bindings.js';
 import { evaluationFailure, ExprLimitError, ParseError } from './errors.js';
 import { builtins, FLOAT_CONSTANTS, powChecked } from './float-builtins.js';
-import { boundTable, extraSteps, isLanguage, registersExactly, scientific } from './language.js';
+import { arrays, boundTable, extraSteps, isLanguage, registersExactly, scientific } from './language.js';
 import { resolveCompileLimits } from './limits.js';
 import { parseText } from './parser.js';
 
@@ -166,34 +166,6 @@ function checkedPower(check: PowerCheck<number>): Impl<Binary> {
   };
 }
 
-type BinaryOp = '+' | '-' | '*' | '/' | '^';
-
-/** The resolved tree: names are slots or numbers, groups and unary `+` are gone. */
-type Ir =
-  | { readonly k: 'num'; readonly value: number }
-  | { readonly k: 'var'; readonly slot: number }
-  | { readonly k: 'prod'; readonly factors: readonly Ir[] }
-  | { readonly k: 'neg'; readonly arg: Ir }
-  | { readonly k: 'bin'; readonly op: BinaryOp; readonly left: Ir; readonly right: Ir }
-  | { readonly k: 'unary'; readonly impl: Impl<Unary>; readonly arg: Ir }
-  | { readonly k: 'binary'; readonly impl: Impl<Binary>; readonly left: Ir; readonly right: Ir }
-  | {
-      readonly k: 'host';
-      readonly name: string;
-      readonly fn: FloatFunction;
-      readonly args: readonly Ir[];
-      /** The bound language's gap rule: in `sample`, an error it accepts is `NaN`. */
-      readonly isGap: GapCheck | undefined;
-    }
-  | {
-      /** A function with array arguments: each array was read once, at compile. */
-      readonly k: 'arrays';
-      readonly name: string;
-      readonly fn: ArrayFunction<number>['arrays'];
-      readonly args: readonly (Ir | { readonly k: 'array'; readonly value: ArrayArgument<number> })[];
-      readonly isGap: GapCheck | undefined;
-    };
-
 const NO_VALUES = new Float64Array(0);
 
 function overflow(op: string): NumericRangeError {
@@ -307,27 +279,6 @@ function hostClosure(
   return v => fn(...args.map(arg => arg(v)));
 }
 
-/** A call of a function with array arguments; like {@link hostClosure}, a sampled error it accepts is a gap. */
-function arraysClosure(ir: Extract<Ir, { readonly k: 'arrays' }>, checked: boolean): Closure {
-  const { name, fn, isGap } = ir;
-  const args = ir.args.map(arg => {
-    if (arg.k !== 'array') return closure(arg, checked);
-    const { value } = arg;
-    return () => value;
-  });
-  const call = (v: Float64Array): number => fn(...args.map(arg => arg(v)));
-  if (checked) return v => hostResult(name, call(v));
-  if (isGap === undefined) return call;
-  return v => {
-    try {
-      return call(v);
-    } catch (error) {
-      if (isGap(error)) return Number.NaN;
-      throw error;
-    }
-  };
-}
-
 /** Builds a closure tree. Recursion follows the IR, whose depth is bounded by the `depth` budget. */
 function closure(ir: Ir, checked: boolean): Closure {
   switch (ir.k) {
@@ -377,9 +328,6 @@ function closure(ir: Ir, checked: boolean): Closure {
         ir.isGap,
       );
     }
-    case 'arrays': {
-      return arraysClosure(ir, checked);
-    }
   }
 }
 
@@ -412,14 +360,14 @@ function checkTable(table: unknown, what: 'functions' | 'constants'): void {
   if (typeof table !== 'object' || table === null) throw new InvalidArgumentError(`options.${what} must be an object`);
   for (const name of Object.keys(table)) {
     const value: unknown = Reflect.get(table, name);
-    const arrays: unknown = typeof value === 'object' && value !== null ? Reflect.get(value, 'arrays') : undefined;
-    const valid =
+    // An object is an `{ arrays }` implementation, checked by the array support when a call uses it.
+    const invalid =
       what === 'functions'
-        ? typeof value === 'function' || typeof arrays === 'function'
-        : typeof value === 'number' && Number.isFinite(value);
-    if (!valid) {
+        ? typeof value !== 'function' && typeof value !== 'object'
+        : typeof value !== 'number' || !Number.isFinite(value);
+    if (invalid) {
       throw new InvalidArgumentError(
-        `options.${what}.${name} must be ${what === 'functions' ? 'a function or { arrays }' : 'a finite number'}`,
+        `options.${what}.${name} must be ${what === 'functions' ? 'a function' : 'a finite number'}`,
       );
     }
   }
@@ -509,12 +457,12 @@ class IrBuilder {
         return this.call(node.fn, node.args, node, next);
       }
       case 'array': {
-        throw misplacedArray(node);
+        throw arrays().misplaced(node);
       }
     }
   }
 
-  /** A host or bound function's call: an array constant reaches only an argument its definition lists. */
+  /** A host or bound call; one with array arguments is built by the array support. */
   private host(
     name: string,
     fn: FloatImplementation,
@@ -523,25 +471,10 @@ class IrBuilder {
     depth: number,
   ): Ir {
     const isGap = this.binding?.isGap;
-    checkArrayShape(name, spec, typeof fn !== 'function');
-    if (typeof fn === 'function') return { k: 'host', name, fn, args: args.map(arg => this.build(arg, depth)), isGap };
-    const built = args.map((arg, index) =>
-      arg.kind === 'array' && takesArray(spec, index)
-        ? { k: 'array' as const, value: this.array(arg, depth) }
-        : this.build(arg, depth),
-    );
-    return { k: 'arrays', name, fn: fn.arrays, args: built, isGap };
-  }
-
-  /** Each value of the array counts a step, as its node would anywhere else. */
-  private array(node: ArrayNode, depth: number): ArrayArgument<number> {
-    if (depth > this.maxDepth) throw new ExprLimitError('depth', this.maxDepth, depth);
-    this.cost++;
-    return arrayArgument(node, element => {
-      const ir = this.build(element, depth + 1);
-      if (ir.k !== 'num') throw new InvalidArgumentError('An array value must be a number literal or a constant');
-      return ir.value;
-    });
+    if (typeof fn !== 'function' || spec?.arrayArguments !== undefined) {
+      return arrays().float(this, name, fn, spec, args, depth, isGap);
+    }
+    return { k: 'host', name, fn, args: args.map(arg => this.build(arg, depth)), isGap };
   }
 
   private part(part: Part, node: Node): Ir {

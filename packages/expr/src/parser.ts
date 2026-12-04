@@ -10,8 +10,9 @@
  * makes `^` left-associative (`2^3^2` is 64), and `negation: 'before-power'`
  * lets a sign bind tighter than `^` (`-2^2` is 4). In a case-insensitive
  * language the tree stores each function's and constant's registered spelling.
- * With `arrayConstants`, `{1,2;3,4}` is a primary holding literal values only;
- * where an array may stand is `compile`'s check (`misplaced-array`).
+ * A language with `arrayConstants` parses with the array parser of
+ * `src/arrays.ts` (a subclass), which the excel language installs, so other
+ * languages never load it.
  *
  * Every recursion passes through `enter`, so nesting is bounded by the depth
  * budget before the stack is: a 100 000-paren input throws `ExprLimitError`,
@@ -20,13 +21,13 @@
 import { attempt } from '@arki/failure';
 import { InvalidArgumentError } from '@arki/math/errors';
 
-import type { ArrayElement, BinaryNode, CallNode, Equation, Expr, Node, UnaryNode, Warning } from './ast.js';
+import type { BinaryNode, CallNode, Equation, Expr, Node, UnaryNode, Warning } from './ast.js';
 import type { FunctionSpec, Language } from './language.js';
 import type { Token } from './lexer.js';
 import type { Limits, ResolvedLimits } from './limits.js';
 import type { Syntax } from './syntax.js';
 import { ExprLimitError, ParseError, parseFailure } from './errors.js';
-import { isLanguage, scientific } from './language.js';
+import { arrays, isLanguage, scientific } from './language.js';
 import { tokenize } from './lexer.js';
 import { resolveLimits } from './limits.js';
 import { splitLetters } from './resolve.js';
@@ -51,15 +52,16 @@ const OPERAND = ['number', 'name', '(', '|', '√', '-', '+'] as const;
 
 type Context = 'paren' | 'bar';
 
-function describe(token: Token, source: string): string {
+export function describe(token: Token, source: string): string {
   return token.kind === 'end' ? 'end of input' : source.slice(token.start, token.end);
 }
 
-class Parser {
+/** The parser. `src/arrays.ts` extends it for array constants, so the members it reads are protected. */
+export class Parser {
   readonly warnings: Warning[] = [];
-  private readonly source: string;
-  private readonly tokens: readonly Token[];
-  private readonly language: Language;
+  protected readonly source: string;
+  protected readonly tokens: readonly Token[];
+  protected readonly language: Language;
   /** `power: 'left'`: `^` is left-associative. */
   private readonly leftPower: boolean;
   /** `negation: 'before-power'`: a sign binds tighter than `^`. */
@@ -68,11 +70,11 @@ class Parser {
   private readonly limits: ResolvedLimits;
   private readonly contexts: Context[] = [];
   private readonly last: Token;
-  private index = 0;
+  protected index = 0;
   private nodeCount = 0;
   private nest = 0;
   /** Depth of the node most recently returned by a parse method (a leaf is 1). */
-  private depth = 0;
+  protected depth = 0;
 
   constructor(
     source: string,
@@ -270,7 +272,7 @@ class Parser {
     return node;
   }
 
-  private parsePrimary(): Node {
+  protected parsePrimary(): Node {
     const token = this.current;
     switch (token.kind) {
       case 'number': {
@@ -285,9 +287,6 @@ class Parser {
       }
       case '|': {
         return this.parseBars();
-      }
-      case '{': {
-        return this.parseArray();
       }
       case 'radical': {
         this.advance();
@@ -397,79 +396,6 @@ class Parser {
     return this.finish(call, deepest + 1);
   }
 
-  /** `{1,2;3,4}`: rows split by `row` tokens, values by `column` tokens, every row the same length. */
-  private parseArray(): Node {
-    const open = this.advance();
-    this.enter();
-    const rows: ArrayElement[][] = [];
-    let row: ArrayElement[] = [];
-    let deepest = 0;
-    let close: Token | undefined;
-    while (close === undefined) {
-      row.push(this.parseArrayElement());
-      deepest = Math.max(deepest, this.depth);
-      const token = this.current;
-      if (token.kind === 'column') {
-        this.advance();
-        continue;
-      }
-      if (token.kind !== 'row' && token.kind !== '}') {
-        if (token.kind === 'end') throw this.error('unexpected-end', open, 'This "{" is never closed', ['}']);
-        throw this.error('unexpected-token', token, `Expected "}" but found "${describe(token, this.source)}"`, [
-          'column',
-          'row',
-          '}',
-        ]);
-      }
-      const first = rows[0];
-      if (first !== undefined && row.length !== first.length) {
-        throw this.error(
-          'unexpected-token',
-          token,
-          `Every row of an array constant needs the same number of values: the first row has ${first.length}, this one ${row.length}`,
-          [],
-        );
-      }
-      rows.push(row);
-      this.advance();
-      if (token.kind === '}') close = token;
-      row = [];
-    }
-    this.leave();
-    return this.finish({ kind: 'array', rows, span: { start: open.start, end: close.end } }, deepest + 1);
-  }
-
-  /** A value of an array constant: a number, a signed number, or a constant of the language. */
-  private parseArrayElement(): ArrayElement {
-    const token = this.current;
-    const next = this.tokens[this.index + 1];
-    if (token.kind === 'number') {
-      this.advance();
-      return this.finish({ kind: 'number', raw: token.text, span: { start: token.start, end: token.end } }, 1);
-    }
-    if ((token.kind === '-' || token.kind === '+') && next?.kind === 'number') {
-      this.advance();
-      this.advance();
-      const arg = this.finish({ kind: 'number', raw: next.text, span: { start: next.start, end: next.end } }, 1);
-      return this.finish({ kind: 'unary', op: token.kind, arg, span: { start: token.start, end: next.end } }, 2);
-    }
-    const constant = token.kind === 'name' ? this.language.constantSpec(token.text) : undefined;
-    if (constant !== undefined) {
-      this.advance();
-      return this.finish({ kind: 'name', name: constant.name, span: { start: token.start, end: token.end } }, 1);
-    }
-    const message =
-      token.kind === '{'
-        ? 'An array constant cannot hold another array'
-        : token.kind === 'column' || token.kind === 'row' || token.kind === '}'
-          ? 'Missing value in the array constant: write a number, such as 0'
-          : `An array constant holds numbers and constants such as TRUE, not "${describe(token, this.source)}"`;
-    throw this.error(token.kind === 'end' ? 'unexpected-end' : 'unexpected-token', token, message, [
-      'number',
-      'constant',
-    ]);
-  }
-
   private parseGroup(): Node {
     const open = this.advance();
     this.enter();
@@ -541,7 +467,7 @@ class Parser {
     return this.finish(node, Math.max(leftDepth, this.depth) + 1);
   }
 
-  private finish<N extends Node>(node: N, depth: number): N {
+  protected finish<N extends Node>(node: N, depth: number): N {
     this.nodeCount++;
     if (this.nodeCount > this.limits.nodes) throw new ExprLimitError('nodes', this.limits.nodes, this.nodeCount);
     if (depth > this.limits.depth) throw new ExprLimitError('depth', this.limits.depth, depth);
@@ -549,17 +475,17 @@ class Parser {
     return node;
   }
 
-  private enter(): void {
+  protected enter(): void {
     this.nest++;
     // Each nesting level adds at least one tree level, so this never rejects a tree within budget.
     if (this.nest >= this.limits.depth) throw new ExprLimitError('depth', this.limits.depth, this.nest + 1);
   }
 
-  private leave(): void {
+  protected leave(): void {
     this.nest--;
   }
 
-  private error(code: ParseError['code'], token: Token, message: string, expected: readonly string[]): ParseError {
+  protected error(code: ParseError['code'], token: Token, message: string, expected: readonly string[]): ParseError {
     return new ParseError(message, {
       code,
       span: { start: token.start, end: token.end },
@@ -582,7 +508,8 @@ function start(text: string, options: ParseOptions): Parser {
   if (!isLanguage(language)) throw new InvalidArgumentError('options.language must be built by defineLanguage');
   const syntax = validSyntax(options.syntax);
   const variables = options.variables === undefined ? undefined : new Set(options.variables);
-  const tokens = tokenize(text, syntax, limits.tokens, language.rules.dottedNames, language.rules.arrayConstants);
+  if (language.rules.arrayConstants) return arrays().parser(text, syntax, limits, language, variables);
+  const tokens = tokenize(text, syntax, limits.tokens, language.rules.dottedNames);
   return new Parser(text, tokens, language, variables, limits);
 }
 

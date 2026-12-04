@@ -5,7 +5,8 @@
  * registered function with a valid arity; the length, depth and node budgets
  * run as in `parse`. The result is a fresh copy, never the input, and always
  * the current version: a version-1 tree (before `percent`) or version-2 tree
- * (before `array`) reads as version 3.
+ * (before `array`) reads as version 3. An `array` node is read only for a
+ * language with `arrayConstants`, by the array support that language installed.
  * In a case-insensitive language, names are stored in their registered
  * spelling, whatever case the JSON used.
  */
@@ -13,12 +14,12 @@ import { attempt } from '@arki/failure';
 import { InvalidArgumentError } from '@arki/math/errors';
 import { is, plainObjectSchema } from '@arki/schema';
 
-import type { ArrayElement, AstVersion, CallNotation, Equation, Expr, Node, Warning, WarningCode } from './ast.js';
+import type { AstVersion, CallNotation, Equation, Expr, Node, Warning, WarningCode } from './ast.js';
 import type { Span } from './errors.js';
 import type { Language } from './language.js';
 import type { Limits, ResolvedLimits } from './limits.js';
 import { ExprLimitError, ParseError, parseFailure } from './errors.js';
-import { isLanguage, scientific } from './language.js';
+import { arrays, isLanguage, scientific } from './language.js';
 import { isName, isNumberLiteral } from './lexer.js';
 import { resolveLimits } from './limits.js';
 
@@ -74,7 +75,7 @@ function describe(value: unknown): string {
   return typeof value;
 }
 
-function invalid(path: string, expected: readonly string[], found: unknown, span: Span = NO_SPAN): ParseError {
+export function invalid(path: string, expected: readonly string[], found: unknown, span: Span = NO_SPAN): ParseError {
   return new ParseError(`Invalid AST at ${path}: expected ${expected.join(' or ')}, found ${describe(found)}`, {
     code: 'unexpected-token',
     span,
@@ -88,9 +89,10 @@ function oneOf<T extends string>(options: readonly T[], value: unknown): value i
   return typeof value === 'string' && names.includes(value);
 }
 
-class Reader {
-  private readonly language: Language;
-  private readonly limits: ResolvedLimits;
+/** Reads stored trees. `src/arrays.ts` reads an array's rows through it. */
+export class Reader {
+  readonly language: Language;
+  readonly limits: ResolvedLimits;
   private sourceLength = 0;
   private nodeCount = 0;
   /** The version the stored tree says it is; version 1 predates the `percent` node, version 2 the `array` node. */
@@ -220,44 +222,13 @@ class Reader {
         return this.call(node, path, span, next);
       }
       case 'array': {
+        // Outside input: an array in an older version or another language is a failure, never a throw.
         if (this.version < 3 || !this.language.rules.arrayConstants) {
           throw invalid(`${path}.kind`, ['a node kind of this language and version'], kind, span);
         }
-        return { kind, rows: this.rows(node.rows, `${path}.rows`, span, next), span };
+        return { kind, rows: arrays().readRows(this, node.rows, `${path}.rows`, span, next), span };
       }
     }
-  }
-
-  /** The rows of an array constant: at least one, all the same non-zero length, of literal values. */
-  private rows(value: unknown, path: string, span: Span, next: number): ArrayElement[][] {
-    if (!Array.isArray(value)) throw invalid(path, ['an array of rows'], value, span);
-    const rows: unknown[] = value;
-    if (rows.length === 0) throw invalid(path, ['at least one row'], 'no rows', span);
-    if (rows.length > this.limits.nodes) throw new ExprLimitError('nodes', this.limits.nodes, rows.length);
-    let columns = -1;
-    return rows.map((row, index) => {
-      const rowPath = `${path}[${index}]`;
-      if (!Array.isArray(row)) throw invalid(rowPath, ['an array of values'], row, span);
-      const items: unknown[] = row;
-      if (items.length === 0 || (columns !== -1 && items.length !== columns)) {
-        throw invalid(rowPath, [columns === -1 ? 'at least one value' : `${columns} values`], items.length, span);
-      }
-      columns = items.length;
-      return items.map((item, column) => {
-        const itemPath = `${rowPath}[${column}]`;
-        return this.element(this.node(item, itemPath, next), itemPath);
-      });
-    });
-  }
-
-  /** A value of an array constant: a number, a signed number or a constant of the language. */
-  private element(node: Node, path: string): ArrayElement {
-    if (node.kind === 'number') return node;
-    if (node.kind === 'unary' && node.arg.kind === 'number') {
-      return { kind: node.kind, op: node.op, arg: node.arg, span: node.span };
-    }
-    if (node.kind === 'name' && this.language.constantSpec(node.name) !== undefined) return node;
-    throw invalid(path, ['a number, a signed number or a constant'], node.kind, node.span);
   }
 
   private call(node: Fields, path: string, span: Span, next: number): Node {

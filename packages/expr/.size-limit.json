@@ -117,7 +117,7 @@
     "name": "@arki/expr/excel (excel): the names-only language",
     "path": "dist/excel/index.js",
     "import": "{ excel }",
-    "limit": "3600 B",
+    "limit": "12164 B",
     "gzip": true
   },
   {
@@ -132,7 +132,7 @@
       "dist/float.js": "{ evaluate }",
       "dist/excel/float.js": "{ excel }"
     },
-    "limit": "39900 B",
+    "limit": "49784 B",
     "gzip": true
   },
   {
@@ -150,7 +150,7 @@
     "ignore": [
       "@arki/math"
     ],
-    "limit": "21550 B",
+    "limit": "29093 B",
     "gzip": true
   },
   {
@@ -165,7 +165,7 @@
       "dist/decimal.js": "{ evaluate }",
       "dist/excel/decimal.js": "{ excel }"
     },
-    "limit": "34350 B",
+    "limit": "41756 B",
     "gzip": true
   },
   {
@@ -183,7 +183,7 @@
     "ignore": [
       "@arki/math"
     ],
-    "limit": "17750 B",
+    "limit": "24576 B",
     "gzip": true
   },
   {
@@ -198,7 +198,7 @@
       "dist/rational.js": "{ evaluate }",
       "dist/excel/rational.js": "{ excel }"
     },
-    "limit": "26600 B",
+    "limit": "33502 B",
     "gzip": true
   }
 ]

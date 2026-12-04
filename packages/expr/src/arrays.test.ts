@@ -17,6 +17,7 @@ import fc from 'fast-check';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
 import type { ArrayArgument, ArrayFunction } from './arrays.js';
+import { withArrayConstants } from './arrays.js';
 import type { ArrayNode, Node } from './ast.js';
 import type { FloatTable } from './excel/tables.js';
 import type { FunctionSpec, Language } from './language.js';
@@ -37,22 +38,29 @@ import { evaluate as evaluateRational } from './rational.js';
 import { decimalComma, defineSyntax } from './syntax.js';
 
 /** A test-local language: two functions that take arrays, one that does not. */
-const proofNames = defineLanguage({
-  rules: { case: 'insensitive', arrayConstants: true },
-  functions: {
-    SUMPRODUCT: { arity: [1, 255], arrayArguments: { from: 0 } },
-    LARGE: { arity: 2, arrayArguments: [0] },
-    HALF: { arity: 1 },
-  },
-  constants: { TRUE: {}, FALSE: {} },
-});
+const proofNames = withArrayConstants(
+  defineLanguage({
+    rules: { case: 'insensitive', arrayConstants: true },
+    functions: {
+      SUMPRODUCT: { arity: [1, 255], arrayArguments: { from: 0 } },
+      LARGE: { arity: 2, arrayArguments: [0] },
+      HALF: { arity: 1 },
+      LOGICALS: { arity: 1, arrayArguments: [0] },
+    },
+    constants: { TRUE: {}, FALSE: {} },
+  }),
+);
 
 /** A scalar is a 1×1 array, as Excel reads `SUMPRODUCT(5)`. */
 function asArray<T>(arg: T | ArrayArgument<T>, isValue: (value: unknown) => value is T): ArrayArgument<T> {
   return isValue(arg) ? { rows: 1, columns: 1, values: [arg] } : arg;
 }
 
-/** SUMPRODUCT in any number type: the arrays must share one shape (Excel: #VALUE! otherwise). */
+/**
+ * SUMPRODUCT in any number type: the arrays must share one shape (Excel:
+ * #VALUE! otherwise), and a TRUE or FALSE inside an array counts as 0, as in
+ * Excel (`SUMPRODUCT({TRUE},{5})` is 0).
+ */
 function sumProduct<T>(
   arrays: readonly ArrayArgument<T>[],
   zero: T,
@@ -65,13 +73,21 @@ function sumProduct<T>(
     throw new ExcelError('#VALUE!', 'SUMPRODUCT needs arrays of one size');
   }
   let sum = zero;
-  for (const [index, value] of first.values.entries()) {
-    sum = plus(sum, rest.reduce((product, array) => times(product, array.values[index] ?? zero), value));
+  const at = (array: ArrayArgument<T>, index: number): T =>
+    array.logical?.[index] === true ? zero : (array.values[index] ?? zero);
+  for (const index of first.values.keys()) {
+    sum = plus(
+      sum,
+      rest.reduce((product, array) => times(product, at(array, index)), at(first, index)),
+    );
   }
   return sum;
 }
 
 const isNumber = (value: unknown): value is number => typeof value === 'number';
+
+/** How many values of `array` were written TRUE or FALSE. */
+const logicals = <T>(array: ArrayArgument<T>): number => (array.logical ?? []).filter(Boolean).length;
 
 const floatSumProduct: ArrayFunction<number> = {
   arrays: (...args) =>
@@ -96,6 +112,7 @@ const proofFloat = bindFloat(proofNames, {
       },
     },
     HALF: x => x / 2,
+    LOGICALS: { arrays: array => logicals(asArray(array, isNumber)) },
   },
   constants: { TRUE: 1, FALSE: 0 },
 });
@@ -111,6 +128,7 @@ const proofDecimal = bindDecimal(proofNames, {
           (a, b) => a.times(b),
         ),
     },
+    LOGICALS: { arrays: args => decimal(args.reduce((count, arg) => count + logicals(asArray(arg, isDecimal)), 0)) },
   },
   constants: { TRUE: decimal(1), FALSE: decimal(0) },
 });
@@ -126,6 +144,7 @@ const proofRational = bindRational(proofNames, {
           (a, b) => a.times(b),
         ),
     },
+    LOGICALS: { arrays: args => ratio(args.reduce((count, arg) => count + logicals(asArray(arg, isRational)), 0)) },
   },
   constants: { TRUE: ratio(1), FALSE: ratio(0) },
 });
@@ -143,10 +162,11 @@ function code(text: string): string | undefined {
   return isFailure(result) && result.cause instanceof ParseError ? result.cause.message : undefined;
 }
 
-/** Defines a two-argument function with an untyped `arrayArguments`, for the runtime check. */
+/** Turns arrays on for a two-argument function with an untyped `arrayArguments`, for the runtime check. */
 function define(arrayArguments: unknown): unknown {
   // @ts-expect-error -- untyped input on purpose: the runtime check is under test.
-  return defineLanguage({ functions: { f: { arity: 2, arrayArguments } } });
+  const language = defineLanguage({ rules: { arrayConstants: true }, functions: { f: { arity: 2, arrayArguments } } });
+  return withArrayConstants(language);
 }
 
 function parseError(run: () => unknown): ParseError {
@@ -294,7 +314,10 @@ describe('array constants: compile', () => {
     // Microsoft's SUMPRODUCT example with array constants: 3*2 + 4*7 + 8*6 + 6*7 + 1*5 + 9*3 = 156.
     const microsoft = 'SUMPRODUCT({3,4;8,6;1,9}, {2,7;6,7;5,3})';
     expect(evaluate(microsoft, { language: proofFloat })).toBe(156);
-    expect(evaluate('sumproduct({1,TRUE,FALSE}, {5,6,7})', { language: proofFloat })).toBe(11);
+    // Excel skips TRUE and FALSE inside arrays: only 1*5 counts.
+    expect(evaluate('sumproduct({1,TRUE,FALSE}, {5,6,7})', { language: proofFloat })).toBe(5);
+    // LARGE counts them: TRUE still reads as the language's 1.
+    expect(evaluate('LARGE({TRUE,0}, 1)', { language: proofFloat })).toBe(1);
     expect(evaluate('LARGE({3,-1,2}, 1) + LARGE({3;-1;2}, 3)', { language: proofFloat })).toBe(2);
     // A scalar where an array is taken arrives as a number: Excel reads it as a 1×1 array.
     const f = compile(parseText('SUMPRODUCT(x, 2) + HALF(x)', { language: proofFloat }), {
@@ -316,7 +339,12 @@ describe('array constants: compile', () => {
       language: proofDecimal,
     });
     expect(exact.detailed()).toMatchObject({ exact: true });
-    expect(exact().toString()).toBe('0.3');
+    expect(exact().toString()).toBe('0.1');
+    // Each domain flags TRUE and FALSE, so the proof SUMPRODUCT skips them in all three.
+    const flagged = 'SUMPRODUCT({TRUE},{5}) + 10 * LOGICALS({1,true;-2,FALSE})';
+    expect(evaluate(flagged, { language: proofFloat })).toBe(20);
+    expect(orThrow(evaluateDecimal(flagged, { language: proofDecimal })).toString()).toBe('20');
+    expect(orThrow(evaluateRational(flagged, { language: proofRational })).toString()).toBe('20');
     expect(orThrow(evaluateRational('SUMPRODUCT({0.1,-0.25}, {1,2})', { language: proofRational })).toString()).toBe(
       '-2/5',
     );
@@ -349,10 +377,9 @@ describe('array constants: compile', () => {
   });
 
   it('host functions take arrays too, through options.functions', () => {
-    const hostNames = defineLanguage({
-      rules: { arrayConstants: true },
-      functions: { count: { arity: 1, arrayArguments: [0] } },
-    });
+    const hostNames = withArrayConstants(
+      defineLanguage({ rules: { arrayConstants: true }, functions: { count: { arity: 1, arrayArguments: [0] } } }),
+    );
     const count = { arrays: (array: number | ArrayArgument<number>) => (isNumber(array) ? 1 : array.values.length) };
     expect(evaluate('count({1,2;3,4}) + count(7)', { language: hostNames, functions: { count } })).toBe(5);
     const decimalCount = {
@@ -361,10 +388,9 @@ describe('array constants: compile', () => {
     const counted = evaluateDecimal('count({1,2,3})', { language: hostNames, functions: { count: decimalCount } });
     expect(orThrow(counted).toString()).toBe('3');
     // Only argument 0 of pair takes an array; Decimal rejects one in the scalar position too.
-    const pairNames = defineLanguage({
-      rules: { arrayConstants: true },
-      functions: { pair: { arity: 2, arrayArguments: [0] } },
-    });
+    const pairNames = withArrayConstants(
+      defineLanguage({ rules: { arrayConstants: true }, functions: { pair: { arity: 2, arrayArguments: [0] } } }),
+    );
     const pair = { arrays: () => decimal(0) };
     const misplaced = evaluateDecimal('pair({1}, {2})', { language: pairNames, functions: { pair } });
     expect(isFailure(misplaced) && misplaced.cause).toMatchObject({ code: 'misplaced-array' });
@@ -374,7 +400,12 @@ describe('array constants: compile', () => {
   it('an implementation that does not match its definition is a bug and throws', () => {
     const plain = bindFloat(proofNames, {
       // bindFloat accepts either shape for any name; the mismatch with the definition is caught at compile.
-      functions: { SUMPRODUCT: (x: number) => x, LARGE: { arrays: () => 0 }, HALF: { arrays: () => 0 } },
+      functions: {
+        SUMPRODUCT: (x: number) => x,
+        LARGE: { arrays: () => 0 },
+        HALF: { arrays: () => 0 },
+        LOGICALS: { arrays: () => 0 },
+      },
       constants: { TRUE: 1, FALSE: 0 },
     });
     const run = (text: string): unknown => compile(parseText(text, { language: plain }), { language: plain });
@@ -385,7 +416,7 @@ describe('array constants: compile', () => {
 });
 
 describe('array constants: definitions and types', () => {
-  it('defineLanguage checks arrayArguments against the arity', () => {
+  it('withArrayConstants checks arrayArguments against the arity, and needs the rule', () => {
     expect(() => define([2])).toThrow(InvalidArgumentError);
     expect(() => define([])).toThrow(InvalidArgumentError);
     expect(() => define([-1])).toThrow(InvalidArgumentError);
@@ -393,8 +424,16 @@ describe('array constants: definitions and types', () => {
     expect(() => define('all')).toThrow(InvalidArgumentError);
     expect(proofNames.functionSpec('LARGE')?.arrayArguments).toEqual([0]);
     expect(proofNames.functionSpec('SUMPRODUCT')?.arrayArguments).toEqual({ from: 0 });
-    expect(Object.isFrozen(proofNames.functionSpec('LARGE')?.arrayArguments)).toBe(true);
     expect(proofNames.functionSpec('HALF')?.arrayArguments).toBeUndefined();
+    expect(() => withArrayConstants(defineLanguage({}))).toThrow(/arrayConstants rule/);
+    // A language that extends one with arrays gets new array functions checked when a call compiles.
+    const extended = defineLanguage({ extends: proofFloat, functions: { BAD: { arity: 1, arrayArguments: [3] } } });
+    const run = (): unknown =>
+      compile(parseText('BAD({1})', { language: extended }), {
+        language: extended,
+        functions: { BAD: { arrays: () => 0 } },
+      });
+    expect(run).toThrow(/arrayArguments must be argument positions below 1/);
   });
 
   it('types: the spec field, the argument, and an Excel table that needs { arrays } where the names declare it', () => {
@@ -402,6 +441,7 @@ describe('array constants: definitions and types', () => {
       readonly number[] | { readonly from: number } | undefined
     >();
     expectTypeOf<ArrayArgument<Decimal>['values']>().toEqualTypeOf<readonly Decimal[]>();
+    expectTypeOf<ArrayArgument<Rational>['logical']>().toEqualTypeOf<readonly boolean[] | undefined>();
     expectTypeOf<ArrayNode['rows'][number][number]['kind']>().toEqualTypeOf<'number' | 'name' | 'unary'>();
     type TableNames = {
       readonly TOTAL: { readonly arity: 1; readonly arrayArguments: readonly [0] };

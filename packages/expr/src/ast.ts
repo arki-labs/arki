@@ -126,9 +126,7 @@ export function children(node: Node): readonly Node[] {
       return [node.inner];
     }
     case 'array': {
-      const elements: Node[] = [];
-      for (const row of node.rows) elements.push(...row);
-      return elements;
+      return node.rows.flat();
     }
   }
 }

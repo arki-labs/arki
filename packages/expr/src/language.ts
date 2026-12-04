@@ -10,6 +10,7 @@
  */
 import { InvalidArgumentError } from '@arki/math/errors';
 
+import type { ArraySupport } from './arrays.js';
 import type { Node } from './ast.js';
 import { isName } from './lexer.js';
 
@@ -240,25 +241,12 @@ function latexOf(name: string, definition: unknown): string | undefined {
   return latex;
 }
 
-/** A frozen copy of `arrayArguments`: positions below the arity's maximum, or `{ from }` below it. */
-function arrayArgumentsOf(name: string, value: unknown, max: number): FunctionDefinition['arrayArguments'] {
-  if (value === undefined) return undefined;
-  const fits = (index: unknown): index is number => isCount(index) && index < max;
-  if (Array.isArray(value)) {
-    const items: unknown[] = value;
-    const positions: number[] = [];
-    for (const index of items) if (fits(index)) positions.push(index);
-    if (positions.length > 0 && positions.length === items.length) return Object.freeze(positions);
-  } else if (typeof value === 'object' && value !== null) {
-    const from: unknown = Reflect.get(value, 'from');
-    if (fits(from)) return Object.freeze({ from });
-  }
-  throw new InvalidArgumentError(
-    `Function "${name}": arrayArguments must be argument positions below ${max}, or { from } below it`,
-  );
-}
-
-function functionSpecOf(name: string, entry: unknown, extraCost: FunctionDefinition['extraCost']): FunctionSpec {
+function functionSpecOf(
+  name: string,
+  entry: unknown,
+  extraCost: FunctionDefinition['extraCost'],
+  arrayArguments: FunctionDefinition['arrayArguments'],
+): FunctionSpec {
   const latex = latexOf(name, entry);
   const has = (key: string): unknown =>
     typeof entry === 'object' && entry !== null && key in entry ? Reflect.get(entry, key) : undefined;
@@ -267,7 +255,7 @@ function functionSpecOf(name: string, entry: unknown, extraCost: FunctionDefinit
   if (typeof cost !== 'number' || !Number.isSafeInteger(cost) || cost < 1) {
     throw new InvalidArgumentError(`Function "${name}": cost must be a positive integer`);
   }
-  const arrayArguments = arrayArgumentsOf(name, has('arrayArguments'), arity[1]);
+  // `arrayArguments` is checked by the array support (`src/arrays.ts`), which only the languages with arrays load.
   return Object.freeze({ name, arity, latex, cost, extraCost, arrayArguments });
 }
 
@@ -362,7 +350,8 @@ export function defineLanguage(definition: LanguageDefinition): Language {
   if (functionTable !== undefined) {
     for (const name of Object.keys(functionTable)) {
       if (!isOwnKey(functionTable, name)) continue;
-      functions.set(claim(name), functionSpecOf(name, functionTable[name], functionTable[name]?.extraCost));
+      const entry = functionTable[name];
+      functions.set(claim(name), functionSpecOf(name, entry, entry?.extraCost, entry?.arrayArguments));
       functionNames.push(name);
     }
   }
@@ -394,6 +383,20 @@ export function defineLanguage(definition: LanguageDefinition): Language {
   languages.add(language);
   if (base?.bound !== undefined) boundBases.set(language, boundBases.get(base) ?? base);
   return language;
+}
+
+/** The array-constant support, installed by the excel language (`withArrayConstants`); absent everywhere else. */
+let installedArrays: ArraySupport | undefined;
+
+/** Installs the array support. Only `src/arrays.ts` calls it, for a language that turns `arrayConstants` on. */
+export function installArrays(support: ArraySupport): void {
+  installedArrays = support;
+}
+
+/** The array support; an array constant without it is misuse (the rule set on a language that is not Excel's). */
+export function arrays(): ArraySupport {
+  if (installedArrays === undefined) throw new InvalidArgumentError('Array constants need the excel language');
+  return installedArrays;
 }
 
 /** True when the language registers exactly this spelling, so a domain built-in of that name may serve it. */

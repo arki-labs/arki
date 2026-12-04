@@ -15,7 +15,7 @@ import { DivisionByZeroError, InvalidArgumentError } from '@arki/math/errors';
 import { factorial } from '@arki/math/integer';
 
 import type { ArrayArgument, ArrayFunction } from './arrays.js';
-import type { ArrayNode, Equation, Expr, Node, Warning } from './ast.js';
+import type { Equation, Expr, Node, Warning } from './ast.js';
 import type { Part, Reading } from './bind.js';
 import type { Binding } from './bindings.js';
 import type { AbortSignalLike } from './float.js';
@@ -24,17 +24,15 @@ import type {
   CarriedFunctionOf,
   ConstantNameOf,
   FunctionNameOf,
-  FunctionSpec,
   Language,
   ScientificConstant,
   ScientificFunction,
 } from './language.js';
 import type { ExactLimits, Limits } from './limits.js';
 import type { Syntax } from './syntax.js';
-import { arrayArgument, checkArrayShape, misplacedArray, takesArray } from './arrays.js';
 import { Binder } from './bind.js';
 import { ExprLimitError, ParseError } from './errors.js';
-import { boundTable, extraSteps, isLanguage, registersExactly, scientific } from './language.js';
+import { arrays, boundTable, extraSteps, isLanguage, registersExactly, scientific } from './language.js';
 import { resolveCompileLimits, resolveDigits } from './limits.js';
 import { parseText } from './parser.js';
 
@@ -89,6 +87,14 @@ export type Domain<T, S> = {
 };
 
 type ExactBinding<T, S> = Binding<Builtin<T, S>, T>;
+
+/** What the array support needs from a builder: build a node, fold a call, count a step, check a host result. */
+export type ExactTree<T, S> = {
+  readonly build: (node: Node, depth: number) => Ir<T, S>;
+  readonly fold: (ir: Ir<T, S>) => Ir<T, S>;
+  readonly step: () => void;
+  readonly domain: Domain<T, S>;
+};
 
 /** Options of a single call. */
 export type CallOptions = {
@@ -146,7 +152,7 @@ type Tables<FunctionName extends string, ConstantName extends string, F, C> = ([
     ? { readonly constants?: Readonly<Record<string, C>> }
     : { readonly constants: Readonly<Record<ConstantName, C>> });
 
-type HostFunction<T> = (...args: T[]) => T;
+export type HostFunction<T> = (...args: T[]) => T;
 
 /** The options every exact domain's `compile` reads, untyped by language. */
 export type ExactOptions<T> = {
@@ -159,7 +165,8 @@ export type ExactOptions<T> = {
 export type ExactEvaluateOptions<T> = Omit<ExactOptions<T>, 'limits'> &
   CallOptions & { readonly syntax?: Syntax; readonly limits?: Limits & ExactLimits };
 
-type Ir<T, S> =
+/** The resolved tree. Exported for the array support (`src/arrays.ts`) only; no entry re-exports it. */
+export type Ir<T, S> =
   | { readonly k: 'num'; readonly value: T; readonly exact: boolean }
   | { readonly k: 'var'; readonly slot: number }
   | { readonly k: 'const'; readonly f: (env: Env<S>) => T }
@@ -170,11 +177,7 @@ type Ir<T, S> =
       readonly f: Variadic<T, S>;
       readonly args: readonly Ir<T, S>[];
     }
-  | { readonly k: 'host'; readonly name: string; readonly fn: HostFunction<T>; readonly args: readonly Ir<T, S>[] }
-  | { readonly k: 'arrays'; readonly f: Arrays<T, S>; readonly args: readonly (Ir<T, S> | ArrayValue<T>)[] };
-
-/** An array argument, read once at compile; `exact` is false when a value rounded. */
-type ArrayValue<T> = { readonly k: 'array'; readonly value: ArrayArgument<T>; readonly exact: boolean };
+  | { readonly k: 'host'; readonly name: string; readonly fn: HostFunction<T>; readonly args: readonly Ir<T, S>[] };
 
 type Closure<T, S> = (values: readonly T[], env: Env<S>) => T;
 
@@ -329,25 +332,7 @@ function closure<T, S>(ir: Ir<T, S>, domain: Domain<T, S>): Closure<T, S> {
         return hostResult(domain, name, fn(...inputs));
       };
     }
-    case 'arrays': {
-      const args = ir.args.map(arg => (arg.k === 'array' ? arrayClosure<T, S>(arg) : closure(arg, domain)));
-      const { f } = ir;
-      return (values, env) => {
-        const inputs = args.map(arg => arg(values, env));
-        for (const input of inputs) if (domain.is(input)) checkSignal(domain, env, input);
-        return f(inputs, env);
-      };
-    }
   }
-}
-
-function arrayClosure<T, S>(arg: ArrayValue<T>): (values: readonly T[], env: Env<S>) => ArrayArgument<T> {
-  const { value } = arg;
-  if (arg.exact) return () => value;
-  return (_, env) => {
-    env.exact = false;
-    return value;
-  };
 }
 
 function isNum<T, S>(ir: Ir<T, S>): boolean {
@@ -453,8 +438,9 @@ function builder<T, S>(
         throw new ParseError(`${name} does not take ${args.length} arguments`, { code: 'arity', span, found: name });
       }
       if (bound !== undefined && spec !== undefined) cost += extraSteps(spec, args);
-      checkArrayShape(name, spec, builtin.arrays !== undefined);
-      if (builtin.arrays !== undefined) return arrays(builtin.arrays, spec, args, depth);
+      if (builtin.arrays !== undefined || spec?.arrayArguments !== undefined) {
+        return arrays().exact(tree, name, spec, args, depth, builtin);
+      }
       if (args.length === 1 && first !== undefined && builtin.unary !== undefined) {
         return fold({ k: 'unary', f: builtin.unary, arg: build(first, depth) });
       }
@@ -489,31 +475,10 @@ function builder<T, S>(
       throw new ParseError(`${name} does not take ${args.length} arguments`, { code: 'arity', span, found: name });
     }
     cost += extraSteps(spec, args);
-    checkArrayShape(name, spec, typeof fn !== 'function');
-    if (typeof fn === 'function') return { k: 'host', name, fn, args: args.map(arg => build(arg, depth)) };
-    return arrays(inputs => hostResult(domain, name, fn.arrays(...inputs)), spec, args, depth);
-  }
-
-  /** A call with array arguments: an array constant reaches only an argument the definition lists. */
-  function arrays(f: Arrays<T, S>, spec: FunctionSpec | undefined, args: readonly Node[], depth: number): Ir<T, S> {
-    const built = args.map((arg, index) =>
-      arg.kind === 'array' && takesArray(spec, index) ? array(arg, depth) : build(arg, depth),
-    );
-    return { k: 'arrays', f, args: built };
-  }
-
-  /** Each value is read by the domain's own literal and constant rules, and counts a step. */
-  function array(node: ArrayNode, depth: number): ArrayValue<T> {
-    if (depth > budgets.depth) throw new ExprLimitError('depth', budgets.depth, depth);
-    cost++;
-    let exact = true;
-    const value = arrayArgument(node, element => {
-      const ir = build(element, depth + 1);
-      if (ir.k !== 'num') throw new InvalidArgumentError('An array value must be a number literal or a constant');
-      exact &&= ir.exact;
-      return ir.value;
-    });
-    return { k: 'array', value, exact };
+    if (typeof fn !== 'function' || spec?.arrayArguments !== undefined) {
+      return arrays().exact(tree, name, spec, args, depth, undefined, fn);
+    }
+    return { k: 'host', name, fn, args: args.map(arg => build(arg, depth)) };
   }
 
   function build(node: Node, depth: number): Ir<T, S> {
@@ -561,7 +526,7 @@ function builder<T, S>(
         return binary(op, build(node.left, next), build(node.right, next));
       }
       case 'array': {
-        throw misplacedArray(node);
+        throw arrays().misplaced(node);
       }
       case 'call': {
         // pow(a, b) is a ^ b, where the language registers pow.
@@ -576,6 +541,14 @@ function builder<T, S>(
     }
   }
 
+  const tree: ExactTree<T, S> = {
+    build,
+    fold,
+    step: () => {
+      cost++;
+    },
+    domain,
+  };
   return { build: node => build(node, 1), fold, cost: () => cost };
 }
 
@@ -608,10 +581,10 @@ function checkFunctions(table: unknown): void {
   if (typeof table !== 'object' || table === null)
     throw new InvalidArgumentError('options.functions must be an object');
   for (const name of Object.keys(table)) {
-    const value: unknown = Reflect.get(table, name);
-    const arrays: unknown = typeof value === 'object' && value !== null ? Reflect.get(value, 'arrays') : undefined;
-    if (typeof value !== 'function' && typeof arrays !== 'function') {
-      throw new InvalidArgumentError(`options.functions.${name} must be a function or { arrays }`);
+    // An object is an `{ arrays }` implementation, checked by the array support when a call uses it.
+    const type = typeof Reflect.get(table, name);
+    if (type !== 'function' && type !== 'object') {
+      throw new InvalidArgumentError(`options.functions.${name} must be a function`);
     }
   }
 }
