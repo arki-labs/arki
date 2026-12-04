@@ -85,11 +85,14 @@ type ConstantTable = Readonly<Record<string, ConstantDefinition>>;
 export type LanguageDefinition<
   Functions extends FunctionTable = FunctionTable,
   Constants extends ConstantTable = ConstantTable,
-  BaseFunction extends string = string,
-  BaseConstant extends string = string,
+  Base extends Language = Language,
 > = {
-  /** Start from this language: its names and its rules. Redefining one of its names is a conflict. */
-  readonly extends?: Language<BaseFunction, BaseConstant>;
+  /**
+   * Start from this language: its names and its rules. Redefining one of its
+   * names is a conflict. From a bound language (`@arki/expr/excel/float`), the
+   * new language keeps the bound implementations; only its own names need code.
+   */
+  readonly extends?: Base;
   readonly functions?: Functions;
   readonly constants?: Constants;
   /** Rules that differ from the base language (or from the defaults). */
@@ -113,12 +116,54 @@ export type Language<FunctionName extends string = string, ConstantName extends 
   readonly bound?: string;
 };
 
-/** A language that carries one domain's implementations, so that domain's `compile` and `evaluate` need no `functions` option. */
+/** Keys the type-only record of the names a bound table implements; nothing is stored under it. */
+declare const carriedNames: unique symbol;
+
+/**
+ * A language that carries one domain's implementations, so that domain's
+ * `compile` and `evaluate` need no `functions` option for the carried names.
+ * A language built with `extends` from it carries the same ones; the names it
+ * adds are not carried and need host code.
+ */
 export type BoundLanguage<
   FunctionName extends string = string,
   ConstantName extends string = string,
   Domain extends string = string,
-> = Language<FunctionName, ConstantName> & { readonly bound: Domain };
+  CarriedFunction extends string = FunctionName,
+  CarriedConstant extends string = ConstantName,
+> = Language<FunctionName, ConstantName> & {
+  readonly bound: Domain;
+  /** Type only, never set: the names the bound table implements. */
+  readonly [carriedNames]?: { readonly functions: CarriedFunction; readonly constants: CarriedConstant };
+};
+
+/** The function names a bound language's table implements; `never` for a names-only language. */
+export type CarriedFunctionOf<L> = L extends {
+  readonly bound: string;
+  readonly [carriedNames]?: { readonly functions: infer Name extends string };
+}
+  ? Name
+  : never;
+/** The constant names a bound language's table implements; `never` for a names-only language. */
+export type CarriedConstantOf<L> = L extends {
+  readonly bound: string;
+  readonly [carriedNames]?: { readonly constants: infer Name extends string };
+}
+  ? Name
+  : never;
+
+/** What `defineLanguage` returns: bound when `Base` is, carrying exactly `Base`'s names. */
+type DefinedLanguage<FunctionName extends string, ConstantName extends string, Base> = Base extends {
+  readonly bound: infer Domain extends string;
+}
+  ? BoundLanguage<
+      FunctionName | FunctionNameOf<Base>,
+      ConstantName | ConstantNameOf<Base>,
+      Domain,
+      CarriedFunctionOf<Base>,
+      CarriedConstantOf<Base>
+    >
+  : Language<FunctionName | FunctionNameOf<Base>, ConstantName | ConstantNameOf<Base>>;
 
 /** The function names a language registers. */
 export type FunctionNameOf<L> = L extends Language<infer Name, string> ? Name : never;
@@ -126,6 +171,8 @@ export type FunctionNameOf<L> = L extends Language<infer Name, string> ? Name : 
 export type ConstantNameOf<L> = L extends Language<string, infer Name> ? Name : never;
 
 const languages = new WeakSet<object>();
+/** A language built with `extends` from a bound one, to the bound language whose table it shares. */
+const boundBases = new WeakMap<object, Language>();
 
 /** True when `value` was built by `defineLanguage`. */
 export function isLanguage(value: unknown): value is Language {
@@ -205,11 +252,12 @@ function rulesOf(own: Partial<LanguageRules> | undefined, base: LanguageRules): 
 export function defineLanguage<
   const Functions extends FunctionTable = Readonly<Record<never, FunctionDefinition>>,
   const Constants extends ConstantTable = Readonly<Record<never, ConstantDefinition>>,
-  BaseFunction extends string = never,
-  BaseConstant extends string = never,
+  Base extends Language = Language<never, never>,
 >(
-  definition: LanguageDefinition<Functions, Constants, BaseFunction, BaseConstant>,
-): Language<Extract<keyof Functions, string> | BaseFunction, Extract<keyof Constants, string> | BaseConstant> {
+  definition: LanguageDefinition<Functions, Constants, Base>,
+): DefinedLanguage<Extract<keyof Functions, string>, Extract<keyof Constants, string>, Base>;
+// The implementation signature: the overload above states the precise names, which only the types track.
+export function defineLanguage(definition: LanguageDefinition): Language {
   const base = definition.extends;
   if (base !== undefined && !isLanguage(base)) {
     throw new InvalidArgumentError('extends must be a language built by defineLanguage');
@@ -220,8 +268,8 @@ export function defineLanguage<
   // Keyed by the folded name when case-insensitive; each spec keeps the registered spelling.
   const functions = new Map<string, FunctionSpec>();
   const constants = new Map<string, ConstantSpec>();
-  const functionNames: (Extract<keyof Functions, string> | BaseFunction)[] = [];
-  const constantNames: (Extract<keyof Constants, string> | BaseConstant)[] = [];
+  const functionNames: string[] = [];
+  const constantNames: string[] = [];
 
   const claim = (name: string): string => {
     if (!isName(name, rules.dottedNames)) {
@@ -277,8 +325,11 @@ export function defineLanguage<
     functionNames: () => [...functionNames],
     constantNames: () => [...constantNames],
     rules,
+    // Extending a bound language keeps its domain: the new language shares the bound table.
+    ...(base?.bound === undefined ? {} : { bound: base.bound }),
   });
   languages.add(language);
+  if (base?.bound !== undefined) boundBases.set(language, boundBases.get(base) ?? base);
   return language;
 }
 
@@ -305,12 +356,13 @@ export function boundCopy<F extends string, C extends string, const D extends st
 }
 
 /**
- * The implementation table a domain bound to `language`, or `undefined` for a
- * names-only language. A language bound to another domain is misuse and throws.
+ * The implementation table a domain bound to `language` (or to the bound
+ * language it extends), or `undefined` for a names-only language. A language
+ * bound to another domain is misuse and throws.
  */
 export function boundTable<T>(tables: WeakMap<object, T>, language: Language, domain: string): T | undefined {
   if (language.bound === undefined) return undefined;
-  const table = tables.get(language);
+  const table = tables.get(boundBases.get(language) ?? language);
   if (table === undefined) {
     throw new InvalidArgumentError(
       `The language is bound to ${language.bound}, not ${domain}: import it from the ${domain} entry`,

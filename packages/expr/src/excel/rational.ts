@@ -12,7 +12,7 @@ import { compatibilityRational } from './compatibility/rational.js';
 import { engineeringRational } from './engineering/rational.js';
 import { ExcelError } from './errors.js';
 import { financialRational } from './financial/rational.js';
-import { excel as excelNames } from './index.js';
+import { excel as excelNames } from './language.js';
 import { mathTrigRational } from './math-trig/rational.js';
 import { statisticalRational } from './statistical/rational.js';
 

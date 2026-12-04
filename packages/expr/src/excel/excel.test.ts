@@ -4,25 +4,28 @@
  * them. Operator rules: https://support.microsoft.com/en-us/office/calculation-operators-and-precedence-in-excel-48be406d-4975-4d31-b2b8-7af9e0e2878a
  */
 import type { Decimal } from '@arki/math/decimal';
+import type { Rational } from '@arki/math/rational';
 import { isFailure, orThrow } from '@arki/failure';
 import { decimal } from '@arki/math/decimal';
-import { DivisionByZeroError, InvalidArgumentError } from '@arki/math/errors';
+import { DivisionByZeroError, InvalidArgumentError, NumericRangeError } from '@arki/math/errors';
+import { ratio } from '@arki/math/rational';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
+import type { BoundLanguage } from '../language.js';
 import type { ExcelConstant, ExcelErrorValue, ExcelFunction } from './index.js';
-import { bindDecimal } from '../bindings.js';
+import { bindDecimal, bindFloat, bindRational } from '../bindings.js';
 import { compile as compileDecimal, evaluate as evaluateDecimal } from '../decimal.js';
 import { compile, evaluate } from '../float.js';
 import { defineLanguage } from '../language.js';
 import { parse, parseText } from '../parser.js';
 import { print } from '../print.js';
-import { evaluate as evaluateRational } from '../rational.js';
+import { compile as compileRational, evaluate as evaluateRational } from '../rational.js';
 import { compatibilityNames } from './compatibility/names.js';
 import { excel as excelDecimal } from './decimal.js';
 import { engineeringNames } from './engineering/names.js';
 import { financialNames } from './financial/names.js';
 import { excel as excelFloat } from './float.js';
-import { EXCEL_ERROR_VALUES, excel, ExcelError, excelError } from './index.js';
+import { EXCEL_ERROR_VALUES, excel, excelDomains, ExcelError, excelError } from './index.js';
 import { mathTrigNames } from './math-trig/names.js';
 import { excel as excelRational } from './rational.js';
 import { statisticalNames } from './statistical/names.js';
@@ -182,6 +185,180 @@ describe('bound languages', () => {
 
   it('a bound language needs no functions option, and the parse keeps working without one', () => {
     expect(parse('sum', { language: excel })).toMatchObject({ version: 2 });
+  });
+});
+
+describe('a language built with extends from a bound one', () => {
+  // DOUBLE is bound in every domain; TRIPLE only in float, so it is not-in-domain in the exact ones.
+  const base = defineLanguage({
+    rules: { case: 'insensitive' },
+    functions: { DOUBLE: { arity: 1 }, TRIPLE: { arity: 1 } },
+  });
+  const baseFloat = bindFloat(base, { functions: { DOUBLE: x => 2 * x, TRIPLE: x => 3 * x }, constants: {} });
+  const baseDecimal = bindDecimal(base, { functions: { DOUBLE: { unary: x => x.times(2) } }, constants: {} });
+  const baseRational = bindRational(base, {
+    functions: { DOUBLE: { unary: x => x.times(ratio(2)) } },
+    constants: {},
+  });
+  const half = { arity: 1 } as const;
+
+  it('keeps the bound functions in float; only the new name needs code', () => {
+    const extended = defineLanguage({ extends: baseFloat, functions: { HALF: half } });
+    expect(extended.bound).toBe('float');
+    expect(evaluate('double(3) + TRIPLE(1) + HALF(8)', { language: extended, functions: { HALF: x => x / 2 } })).toBe(
+      13,
+    );
+  });
+
+  it('keeps the bound functions in Decimal, and a function the table leaves out stays not-in-domain', () => {
+    const extended = defineLanguage({ extends: baseDecimal, functions: { HALF: half } });
+    const functions = { HALF: (x: Decimal) => x.dividedBy(2) };
+    expect(orThrow(evaluateDecimal('DOUBLE(0.1) + HALF(0.5)', { language: extended, functions })).toString()).toBe(
+      '0.45',
+    );
+    expect(() => compileDecimal(parseText('TRIPLE(1)', { language: extended }), { language: extended, functions })).toThrow(
+      expect.objectContaining({ code: 'not-in-domain' }),
+    );
+  });
+
+  it('keeps the bound functions in Rational', () => {
+    const extended = defineLanguage({ extends: baseRational, functions: { HALF: half } });
+    const functions = { HALF: (x: Rational) => x.dividedBy(ratio(2)) };
+    expect(orThrow(evaluateRational('DOUBLE(1/3) + HALF(1)', { language: extended, functions })).toString()).toBe(
+      '7/6',
+    );
+  });
+
+  it('keeps Excel’s constants and its 0^0 rule, and an extension of the extension still carries them', () => {
+    const once = defineLanguage({ extends: excelFloat, functions: { HALF: half } });
+    const twice = defineLanguage({ extends: once, constants: { BONUS: {} } });
+    const functions = { HALF: (x: number) => x / 2 };
+    expect(evaluate('HALF(TRUE * 4) + BONUS', { language: twice, functions, constants: { BONUS: 5 } })).toBe(7);
+    expect(cell(evaluate('0^0', { language: twice, functions, constants: { BONUS: 5 } }))).toBe('#NUM!');
+    expect(orThrow(evaluateRational('TRUE + 1', { language: defineLanguage({ extends: excelRational }) })).toString()).toBe(
+      '2',
+    );
+  });
+
+  it('a new name with no code is the host’s missing implementation, not not-in-domain', () => {
+    const extended = defineLanguage({ extends: baseFloat, functions: { HALF: half } });
+    // @ts-expect-error HALF is the extension's own name: options.functions must implement it
+    expect(() => compile(parseText('HALF(1)', { language: extended }), { language: extended })).toThrow(
+      /pass it in options.functions/,
+    );
+    const rational = defineLanguage({ extends: baseRational, functions: { HALF: half } });
+    // @ts-expect-error the same holds in an exact domain
+    expect(() => compileRational(parseText('HALF(1)', { language: rational }), { language: rational })).toThrow(
+      /pass it in options.functions/,
+    );
+  });
+
+  it('stays bound to its domain: another domain rejects it', () => {
+    const extended = defineLanguage({ extends: baseFloat });
+    // @ts-expect-error a float-bound language does not type-check in the decimal domain
+    expect(() => compileDecimal(parseText('1', { language: extended }), { language: extended })).toThrow(
+      /bound to float/,
+    );
+  });
+
+  it('types: carries the base names, adds the new ones as host names', () => {
+    const extended = defineLanguage({ extends: baseFloat, functions: { HALF: half } });
+    expectTypeOf(extended).toEqualTypeOf<
+      BoundLanguage<'DOUBLE' | 'TRIPLE' | 'HALF', never, 'float', 'DOUBLE' | 'TRIPLE', never>
+    >();
+    expectTypeOf(defineLanguage({ extends: excelDecimal })).toEqualTypeOf<
+      BoundLanguage<ExcelFunction, ExcelConstant, 'decimal', ExcelFunction, ExcelConstant>
+    >();
+    expectTypeOf(defineLanguage({ extends: base, functions: { HALF: half } }).bound).toEqualTypeOf<
+      string | undefined
+    >();
+  });
+});
+
+function naOnOne(x: number): number {
+  if (x === 1) throw new ExcelError('#N/A', 'no value');
+  return x;
+}
+
+function rangeOnTwo(x: number): number {
+  if (x === 2) throw new NumericRangeError('too big');
+  return x;
+}
+
+describe('sampling an Excel formula', () => {
+  // Extends the bound float language: its gap rule covers the host functions too.
+  const withFail = defineLanguage({ extends: excelFloat, functions: { FAIL: { arity: 1 } } });
+  const sampled = (fail: (x: number) => number): number[] => {
+    const f = compile(parseText('FAIL(x)', { language: withFail }), {
+      language: withFail,
+      variables: ['x'],
+      functions: { FAIL: fail },
+    });
+    return [...f.sample(new Float64Array([1, 2]), new Float64Array(2))];
+  };
+
+  it('marks every point where Excel shows an error value as a gap', () => {
+    expect(sampled(naOnOne)).toEqual([Number.NaN, 2]);
+    // A math error Excel shows as #NUM! is a gap too, not only ExcelError.
+    expect(sampled(rangeOnTwo)).toEqual([1, Number.NaN]);
+  });
+
+  it('f.at and evaluate still report the error', () => {
+    const fail = (): number => {
+      throw new ExcelError('#N/A', 'no value');
+    };
+    const f = compile(parseText('FAIL(x)', { language: withFail }), {
+      language: withFail,
+      variables: ['x'],
+      functions: { FAIL: fail },
+    });
+    expect(() => f.at(1)).toThrow(ExcelError);
+    expect(cell(evaluate('FAIL(1)', { language: withFail, functions: { FAIL: fail } }))).toBe('#N/A');
+  });
+
+  it('an error with no Excel value is a bug and still ends the sampling', () => {
+    expect(() =>
+      sampled(() => {
+        throw new TypeError('host bug');
+      }),
+    ).toThrow(TypeError);
+  });
+});
+
+describe('excelDomains', () => {
+  it('lists, per function, exactly the domains whose compile accepts it', () => {
+    for (const name of excel.functionNames()) {
+      const spec = excel.functionSpec(name);
+      const call = `${name}(${Array.from({ length: spec?.arity[0] ?? 0 }, () => '1').join(', ')})`;
+      const accepted = [
+        ['float', () => compile(parseText(call, { language: excelFloat }), { language: excelFloat })],
+        ['decimal', () => compileDecimal(parseText(call, { language: excelDecimal }), { language: excelDecimal })],
+        [
+          'rational',
+          () => compileRational(parseText(call, { language: excelRational }), { language: excelRational }),
+        ],
+      ] as const;
+      const domains = accepted.filter(([, build]) => {
+        try {
+          build();
+          return true;
+        } catch (error) {
+          if (error instanceof Error && 'code' in error && error.code === 'not-in-domain') return false;
+          throw error;
+        }
+      });
+      expect(excelDomains(name), name).toEqual(domains.map(([domain]) => domain));
+      expect(excelDomains(name.toLowerCase()), name).toEqual(excelDomains(name));
+    }
+  });
+
+  it('is empty for a name Excel’s language lacks, and for a constant', () => {
+    expect(excelDomains('NOPE')).toEqual([]);
+    expect(excelDomains('TRUE')).toEqual([]);
+  });
+
+  it('types: the domains come from the bound languages', () => {
+    expectTypeOf(excelDomains('SUM')).toEqualTypeOf<('float' | 'decimal' | 'rational')[]>();
   });
 });
 

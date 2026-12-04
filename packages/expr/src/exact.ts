@@ -19,6 +19,8 @@ import type { Part, Reading } from './bind.js';
 import type { Binding } from './bindings.js';
 import type { AbortSignalLike } from './float.js';
 import type {
+  CarriedConstantOf,
+  CarriedFunctionOf,
   ConstantNameOf,
   FunctionNameOf,
   Language,
@@ -115,25 +117,24 @@ type HostConstantName<L> = Exclude<ConstantNameOf<L>, ScientificConstant>;
 /**
  * Implementations for the host names of `L`, required by the types when the
  * language declares names `scientific` lacks. A language bound to `Domain`
- * carries its own; a language bound to another domain is rejected (`never`).
+ * carries its own, so only the names a language built on it with `extends`
+ * added are required; a language bound to another domain is rejected (`never`).
  */
 export type HostTables<L, F, C, Domain extends string> = L extends {
   readonly bound: infer Bound extends string;
 }
   ? Domain extends Bound
-    ? {
-        readonly functions?: Readonly<Record<string, F>>;
-        readonly constants?: Readonly<Record<string, C>>;
-      }
+    ? Tables<Exclude<HostFunctionName<L>, CarriedFunctionOf<L>>, Exclude<HostConstantName<L>, CarriedConstantOf<L>>, F, C>
     : never
-  : UnboundTables<L, F, C>;
+  : Tables<HostFunctionName<L>, HostConstantName<L>, F, C>;
 
-type UnboundTables<L, F, C> = ([HostFunctionName<L>] extends [never]
+/** Required for each name with no other implementation; optional when there is none. */
+type Tables<FunctionName extends string, ConstantName extends string, F, C> = ([FunctionName] extends [never]
   ? { readonly functions?: Readonly<Record<string, F>> }
-  : { readonly functions: Readonly<Record<HostFunctionName<L>, F>> }) &
-  ([HostConstantName<L>] extends [never]
+  : { readonly functions: Readonly<Record<FunctionName, F>> }) &
+  ([ConstantName] extends [never]
     ? { readonly constants?: Readonly<Record<string, C>> }
-    : { readonly constants: Readonly<Record<HostConstantName<L>, C>> });
+    : { readonly constants: Readonly<Record<ConstantName, C>> });
 
 type HostFunction<T> = (...args: T[]) => T;
 
@@ -393,7 +394,7 @@ function builder<T, S>(
     if (builtin !== undefined) return fold({ k: 'const', f: builtin });
     const host = constants.get(name);
     if (host !== undefined) return { k: 'num', value: host, exact: true };
-    if (scientific.constantSpec(name) !== undefined || binding !== undefined) {
+    if (scientific.constantSpec(name) !== undefined || binding?.language.constantSpec(name) !== undefined) {
       throw new ParseError(`The ${domain.name} domain has no "${name}"`, {
         code: 'not-in-domain',
         span: node.span,
@@ -437,7 +438,8 @@ function builder<T, S>(
     }
     const fn = own(functions, name);
     if (fn === undefined) {
-      if (scientific.functionSpec(name) !== undefined || (spec !== undefined && binding !== undefined)) {
+      // A name of the bound language the table leaves out is not-in-domain; a name an `extends` added is the host's.
+      if (scientific.functionSpec(name) !== undefined || binding?.language.functionSpec(name) !== undefined) {
         throw new ParseError(`The ${domain.name} domain has no ${name}`, {
           code: 'not-in-domain',
           span,

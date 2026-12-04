@@ -15,9 +15,11 @@ import { DivisionByZeroError, InvalidArgumentError, NumericRangeError } from '@a
 
 import type { Equation, Expr, Node, Warning } from './ast.js';
 import type { Part, Reading } from './bind.js';
-import type { Binding, PowerCheck } from './bindings.js';
+import type { Binding, GapCheck, PowerCheck } from './bindings.js';
 import type { Angle, Binary, Builtin, Impl, Unary } from './float-builtins.js';
 import type {
+  CarriedConstantOf,
+  CarriedFunctionOf,
   ConstantNameOf,
   FunctionNameOf,
   Language,
@@ -85,26 +87,28 @@ type HostConstantName<L> = Exclude<ConstantNameOf<L>, ScientificConstant>;
 /**
  * Implementations for the host names of `L`: required by the types when the
  * language declares a function or constant that `scientific` does not have.
- * A language bound to this domain (`@arki/expr/excel/float`) carries its own;
+ * A language bound to this domain (`@arki/expr/excel/float`) carries its own,
+ * so only the names a language built on it with `extends` added are required;
  * a language bound to another domain is rejected (`never`).
  */
 export type HostImplementations<L> = L extends {
   readonly bound: infer Domain extends string;
 }
   ? 'float' extends Domain
-    ? {
-        readonly functions?: Readonly<Record<string, FloatFunction>>;
-        readonly constants?: Readonly<Record<string, number>>;
-      }
+    ? Implementations<
+        Exclude<HostFunctionName<L>, CarriedFunctionOf<L>>,
+        Exclude<HostConstantName<L>, CarriedConstantOf<L>>
+      >
     : never
-  : UnboundImplementations<L>;
+  : Implementations<HostFunctionName<L>, HostConstantName<L>>;
 
-type UnboundImplementations<L> = ([HostFunctionName<L>] extends [never]
+/** Required for each name with no other implementation; optional when there is none. */
+type Implementations<FunctionName extends string, ConstantName extends string> = ([FunctionName] extends [never]
   ? { readonly functions?: Readonly<Record<string, FloatFunction>> }
-  : { readonly functions: Readonly<Record<HostFunctionName<L>, FloatFunction>> }) &
-  ([HostConstantName<L>] extends [never]
+  : { readonly functions: Readonly<Record<FunctionName, FloatFunction>> }) &
+  ([ConstantName] extends [never]
     ? { readonly constants?: Readonly<Record<string, number>> }
-    : { readonly constants: Readonly<Record<HostConstantName<L>, number>> });
+    : { readonly constants: Readonly<Record<ConstantName, number>> });
 
 type CommonOptions<L> = {
   /** The language the expression was parsed with. Default `scientific`. */
@@ -167,7 +171,14 @@ type Ir =
   | { readonly k: 'bin'; readonly op: BinaryOp; readonly left: Ir; readonly right: Ir }
   | { readonly k: 'unary'; readonly impl: Impl<Unary>; readonly arg: Ir }
   | { readonly k: 'binary'; readonly impl: Impl<Binary>; readonly left: Ir; readonly right: Ir }
-  | { readonly k: 'host'; readonly name: string; readonly fn: FloatFunction; readonly args: readonly Ir[] };
+  | {
+      readonly k: 'host';
+      readonly name: string;
+      readonly fn: FloatFunction;
+      readonly args: readonly Ir[];
+      /** The bound language's gap rule: in `sample`, an error it accepts is `NaN`. */
+      readonly isGap: GapCheck | undefined;
+    };
 
 const NO_VALUES = new Float64Array(0);
 
@@ -250,7 +261,25 @@ function uncheckedBinary(op: BinaryOp, left: Closure, right: Closure, rightIr: I
   }
 }
 
-function hostClosure(name: string, fn: FloatFunction, args: readonly Closure[], checked: boolean): Closure {
+function hostClosure(
+  name: string,
+  fn: FloatFunction,
+  args: readonly Closure[],
+  checked: boolean,
+  isGap?: GapCheck,
+): Closure {
+  if (!checked && isGap !== undefined) {
+    // Sampling: a point where the language's function has no value (an Excel error) is a gap, as Excel leaves the cell.
+    const raw = hostClosure(name, fn, args, false);
+    return v => {
+      try {
+        return raw(v);
+      } catch (error) {
+        if (isGap(error)) return Number.NaN;
+        throw error;
+      }
+    };
+  }
   const [a, b] = args;
   if (checked) {
     if (args.length === 0) return () => hostResult(name, fn());
@@ -310,6 +339,7 @@ function closure(ir: Ir, checked: boolean): Closure {
         ir.fn,
         ir.args.map(arg => closure(arg, checked)),
         checked,
+        ir.isGap,
       );
     }
   }
@@ -450,7 +480,7 @@ class IrBuilder {
     if (builtin !== undefined) return { k: 'num', value: builtin };
     const host = own(this.constants, name);
     if (host !== undefined) return { k: 'num', value: host };
-    if (scientific.constantSpec(name) !== undefined || this.binding !== undefined) {
+    if (scientific.constantSpec(name) !== undefined || this.binding?.language.constantSpec(name) !== undefined) {
       throw new ParseError(`"${name}" is not a real number: the float domain has no "${name}"`, {
         code: 'not-in-domain',
         span: node.span,
@@ -469,7 +499,7 @@ class IrBuilder {
         throw new ParseError(`${name} does not take ${args.length} arguments`, { code: 'arity', span, found: name });
       }
       this.cost += spec.cost - 1;
-      return { k: 'host', name, fn: bound, args: args.map(arg => this.build(arg, depth)) };
+      return { k: 'host', name, fn: bound, args: args.map(arg => this.build(arg, depth)), isGap: this.binding?.isGap };
     }
     // A built-in serves only a name the language registers.
     const builtin = registersExactly(spec, name) ? this.table.get(name) : undefined;
@@ -496,7 +526,8 @@ class IrBuilder {
     }
     const fn = own(this.functions, name);
     if (fn === undefined) {
-      if (spec !== undefined && this.binding !== undefined) {
+      // A name of the bound language the table leaves out has no float meaning; a name an `extends` added is the host's.
+      if (this.binding?.language.functionSpec(name) !== undefined) {
         throw new ParseError(`The float domain has no ${name}`, { code: 'not-in-domain', span, found: name });
       }
       if (spec !== undefined) {
@@ -509,7 +540,7 @@ class IrBuilder {
     }
     this.cost += (spec?.cost ?? 1) - 1;
     this.hosts = true;
-    return { k: 'host', name, fn, args: args.map(arg => this.build(arg, depth)) };
+    return { k: 'host', name, fn, args: args.map(arg => this.build(arg, depth)), isGap: this.binding?.isGap };
   }
 }
 

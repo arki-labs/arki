@@ -12,7 +12,7 @@ import { compatibilityDecimal } from './compatibility/decimal.js';
 import { engineeringDecimal } from './engineering/decimal.js';
 import { ExcelError } from './errors.js';
 import { financialDecimal } from './financial/decimal.js';
-import { excel as excelNames } from './index.js';
+import { excel as excelNames } from './language.js';
 import { mathTrigDecimal } from './math-trig/decimal.js';
 import { statisticalDecimal } from './statistical/decimal.js';
 

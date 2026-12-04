@@ -3,7 +3,7 @@
     "name": "@arki/expr (parse, print, scientific)",
     "path": "dist/index.js",
     "import": "{ parse, print, scientific }",
-    "limit": "8000 B",
+    "limit": "8050 B",
     "gzip": true
   },
   {
@@ -23,7 +23,7 @@
     "name": "@arki/expr/latex (toLatex)",
     "path": "dist/latex.js",
     "import": "{ toLatex }",
-    "limit": "3300 B",
+    "limit": "3350 B",
     "gzip": true
   },
   {
