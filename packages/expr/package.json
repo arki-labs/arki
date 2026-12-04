@@ -128,6 +128,7 @@
     "fast-check": "^4.10.2",
     "fast-formula-parser": "1.0.19",
     "hot-formula-parser": "4.0.0",
+    "hyperformula": "^3",
     "mathjs": "catalog:",
     "size-limit": "^14.2.0",
     "vitest": "catalog:"

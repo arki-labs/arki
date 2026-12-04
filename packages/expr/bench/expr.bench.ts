@@ -20,6 +20,7 @@ import type { Expression } from 'expr-eval';
 import { Parser } from 'expr-eval';
 import FastFormulaParser from 'fast-formula-parser';
 import { Parser as HotFormulaParser } from 'hot-formula-parser';
+import { HyperFormula } from 'hyperformula';
 import {
   absDependencies,
   addDependencies,
@@ -176,6 +177,23 @@ const fastFormula = new FastFormulaParser();
 const hotFormula = new HotFormulaParser();
 
 /**
+ * HyperFormula 3.x (GPLv3, dev dependency only). It is a spreadsheet engine:
+ * formulas live in sheets. `precisionRounding: 15` is its documented setting
+ * for how many digits a result keeps; the default of 10 would round the
+ * answer before the 1e-12 contract is checked.
+ */
+const hyperFormula = HyperFormula.buildEmpty({ licenseKey: 'gpl-v3', precisionRounding: 15 });
+const hyperSheet = hyperFormula.getSheetId(hyperFormula.addSheet('bench'));
+/** HyperFormula reads boolean literals as `TRUE()` and `FALSE()`; bare `TRUE` is a name it does not know. */
+const hyperText = (text: string): string => `=${text.replaceAll('TRUE', 'TRUE()').replaceAll('FALSE', 'FALSE()')}`;
+/** The rate lives in A1 and the payment formula in B1: HyperFormula has no variables, only cells. */
+const hyperLoan = HyperFormula.buildFromArray([[0, '=PMT(A1/12, 360, 200000)']], {
+  licenseKey: 'gpl-v3',
+  precisionRounding: 15,
+});
+const hyperLoanSheet = hyperLoan.getSheetId('Sheet1');
+
+/**
  * The Excel contract as a normalization: a number within 1e-12 of the
  * reference, relatively (Excel shows 15 digits; libraries differ in the last
  * few bits), becomes that reference. Anything else stays as it is and fails
@@ -242,7 +260,7 @@ export default defineSuite({
     '`@arki/expr` resolves names, checks the language and the budgets at parse and compile time; `f()` and `f.at()` check every operation and throw typed errors instead of returning NaN or Infinity. `f.sample()` is the unchecked IEEE path, where NaN marks a gap.',
     'mathjs `compile().evaluate()` takes a scope object per point. expr-eval is timed through `Expression.evaluate`; its `toJSFunction` builds code with `new Function`, which `@arki/expr` never does, so it is timed as compile only.',
     'Parse results are compared by evaluating each parsed tree at x = 0.5 (untimed).',
-    'Excel groups: `@arki/expr` with the `excel` language from `@arki/expr/excel/float` against fast-formula-parser and hot-formula-parser, which read formula text, and formula.js, which has the functions but no parser (shown as a different contract). fast-formula-parser implements none of PMT, FV, NPV and RATE, so it has no row in the financial groups. hot-formula-parser has no compile step: it reads the text again for every rate. HyperFormula is not compared: version 4 is proprietary.',
+    'Excel groups: `@arki/expr` with the `excel` language from `@arki/expr/excel/float` against fast-formula-parser and hot-formula-parser, which read formula text, and formula.js, which has the functions but no parser (shown as a different contract). fast-formula-parser implements none of PMT, FV, NPV and RATE, so it has no row in the financial groups. hot-formula-parser has no compile step: it reads the text again for every rate. HyperFormula 3.x (GPLv3, the last free line; version 4 is proprietary) is a dev-only rival: it is a spreadsheet engine, so every HyperFormula row is `differs`, with `precisionRounding: 15` set (its default of 10 digits fails the 1e-12 contract). It needs `TRUE()` and `FALSE()` for the boolean literals, which the one-shot row rewrites inside the timed call.',
   ],
   groups: [
     compare<string>({
@@ -457,6 +475,14 @@ export default defineSuite({
           run: text => hotFormula.parse(text),
           normalize: parsed => excelNormal(hotValue(parsed)),
         }),
+        hyperFormula: c({
+          label: 'HyperFormula 3 calculateFormula',
+          package: 'hyperformula',
+          differs:
+            'a spreadsheet engine: the workbook and sheet are built outside the timed call, and TRUE/FALSE are rewritten to TRUE()/FALSE() inside it because HyperFormula does not read the bare words',
+          run: text => hyperFormula.calculateFormula(hyperText(text), hyperSheet),
+          normalize: excelNormal,
+        }),
       }),
     }),
     compare<string>({
@@ -480,6 +506,13 @@ export default defineSuite({
           package: 'hot-formula-parser',
           run: text => hotFormula.parse(text),
           normalize: parsed => financialNormal(hotValue(parsed)),
+        }),
+        hyperFormula: c({
+          label: 'HyperFormula 3 calculateFormula',
+          package: 'hyperformula',
+          differs: 'a spreadsheet engine: the workbook and sheet are built outside the timed call',
+          run: text => hyperFormula.calculateFormula(hyperText(text), hyperSheet),
+          normalize: financialNormal,
         }),
         formulajs: c({
           label: 'formula.js function call',
@@ -528,6 +561,22 @@ export default defineSuite({
           },
           normalize: loanNormal,
         }),
+        hyperFormula: c({
+          label: 'HyperFormula 3 setCellContents + getCellValue loop',
+          package: 'hyperformula',
+          differs:
+            'a spreadsheet engine: the formula sits in a cell outside the timed call, and each rate is a cell write that recalculates the dependent cell',
+          setup: () => new Float64Array(POINTS),
+          run: out => {
+            for (let index = 0; index < POINTS; index++) {
+              hyperLoan.setCellContents({ sheet: hyperLoanSheet, row: 0, col: 0 }, RATES[index] ?? 0);
+              const payment = hyperLoan.getCellValue({ sheet: hyperLoanSheet, row: 0, col: 1 });
+              out[index] = typeof payment === 'number' ? payment : Number.NaN;
+            }
+            return out;
+          },
+          normalize: loanNormal,
+        }),
         formulajs: c({
           label: 'formula.js PMT loop',
           package: '@formulajs/formulajs',
@@ -563,6 +612,12 @@ export default defineSuite({
           label: 'hot-formula-parser (Parser)',
           package: 'hot-formula-parser',
           source: "export { Parser } from 'hot-formula-parser';",
+        },
+        hyperFormula: {
+          label: 'HyperFormula 3',
+          package: 'hyperformula',
+          differs: 'a whole spreadsheet engine (sheets, cells, dependency graph), not only a formula reader',
+          source: "export { HyperFormula } from 'hyperformula';",
         },
       },
     }),
