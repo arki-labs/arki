@@ -79,10 +79,11 @@ Everything is a subpath import, tree-shakeable by concern. The root `@arki/math`
 | `@arki/math/rational`       | `ratio()`, `Rational` — exact fractions on `bigint`                                                                                                                                                                                          |
 | `@arki/math/number`         | `clamp`, `lerp`, `inverseLerp`, `remap`, `inRange`, `round`, `roundTo`, `roundToSignificant`, `significantDigits`, `approxEqual`, `range`, `linspace`                                                                                        |
 | `@arki/math/integer`        | `gcd`, `lcm`, `divmod`, `factorial`, `combinations`, `permutations`, `isPrime`, `primeFactors`, `divisors`, `modPow`, `modInverse`, `fibonacci`, `toBase`, `fromBase`                                                                        |
-| `@arki/math/stats`          | `sum`, `mean`, `median`, `mode`, `percentile`, `variance`, `stddev`, `minMax`, `correlation`, `zScore`, `confidenceInterval`, `sampleSize`, linear/exponential/logarithmic/power/polynomial regression; `mean`…`stddev` exact on `Decimal[]` |
+| `@arki/math/stats`          | `sum`, `mean`, `median`, `mode`, `percentile`, `variance`, `stddev`, `minMax`, `skewness`, `kurtosis`, `geometricMean`, `harmonicMean`, `correlation`, `zScore`, `confidenceInterval`, `sampleSize`, linear/exponential/logarithmic/power/polynomial regression; `mean`…`stddev` exact on `Decimal[]` |
 | `@arki/math/units`          | `convert`, `convertExact`, `formatUnit` — 22 categories, exact ratios                                                                                                                                                                        |
 | `@arki/math/finance`        | `payment`, `amortizationSchedule`, `futureValue`, `netPresentValue`, `internalRateOfReturn`, … — on `Decimal`; `finance/float` has the same verbs on `number`                                                                                |
-| `@arki/math/distributions`  | `normal`, `studentT`, `noncentralT`, `chiSquare`, `fisherF`, `exponential`, `uniform`, `binomial`, `poisson`, `erf`, `erfInv`, `gamma`, `gammaLn`, `beta`, …                                                                                 |
+| `@arki/math/distributions`  | `normal`, `studentT`, `noncentralT`, `chiSquare`, `fisherF`, `exponential`, `uniform`, `gammaDistribution`, `betaDistribution`, `lognormal`, `weibull`, `binomial`, `poisson`, `hypergeometric`, `negativeBinomial`, `erf`, `erfInv`, `gamma`, `gammaLn`, `beta`, … |
+| `@arki/math/special`        | `besselJ`, `besselY`, `besselI`, `besselK` — Bessel functions of integer order |
 | `@arki/math/geometry`       | `solveTriangle(s)`, `circle`, `circleSector`, `ellipse`, `regularPolygon`, solids, `distance`, `polygonArea`, `pythagoreanTriples`                                                                                                           |
 | `@arki/math/linear-algebra` | `solve`, `inverse`, `determinant`, LU, pivoted QR, Cholesky, SVD, `leastSquares`, `pseudoInverse`, `conditionNumber`, `rank`, eigenvalues and eigenvectors — on plain arrays (subpath only)                                                  |
 | `@arki/math/complex`        | `complex()`, `Complex` — arithmetic, polar form, `exp`, `ln`, `sqrt`, `pow`, `nthRoots`, `sin`…`atanh`                                                                                                                                       |
@@ -224,6 +225,7 @@ One page per module, with the full reference and examples. The accuracy claims a
 | `@arki/math/rational`       | [rational](docs/modules/rational.md)             |
 | `@arki/math/roots`          | [roots](docs/modules/roots.md)                   |
 | `@arki/math/rounding`       | [rounding](docs/modules/rounding.md)             |
+| `@arki/math/special`        | [special](docs/modules/special.md)               |
 | `@arki/math/stats`          | [stats](docs/modules/stats.md)                   |
 | `@arki/math/units`          | [units](docs/modules/units.md)                   |
 | `@arki/math/words`          | [words](docs/modules/words.md)                   |
@@ -277,7 +279,7 @@ throw `TypeError`.
 
 ## Accuracy
 
-Every claim is checked by a test against independent reference data: mpmath for `decimal-math`, the special functions and the distributions, and the NIST StRD certified values for statistics and regression. The guarantees come in three kinds: exact, correctly rounded, and accurate to a stated bound. The table of every row, with its evidence, is in [Accuracy](docs/accuracy.md).
+Every claim is checked by a test against independent reference data: mpmath for `decimal-math`, the special functions (Bessel included) and the distributions, and the NIST StRD certified values for statistics and regression. The guarantees come in three kinds: exact, correctly rounded, and accurate to a stated bound. The table of every row, with its evidence, is in [Accuracy](docs/accuracy.md).
 
 <!-- bench:start -->
 

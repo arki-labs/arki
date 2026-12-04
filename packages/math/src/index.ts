@@ -13,6 +13,7 @@ export { Rational, ratio, isRational } from './rational.js';
 export type { IntegerInput, MixedNumber, RationalInput } from './rational.js';
 export * from './stats.js';
 export * from './distributions.js';
+export * from './special.js';
 export * from './format.js';
 export * from './parse.js';
 export * from './random.js';

@@ -15,6 +15,7 @@ import type { ContinuousDistribution, DiscreteDistribution } from './distributio
 import fixture from '../test/reference/fixtures/distributions.json' with { type: 'json' };
 import {
   beta,
+  betaDistribution,
   betaLn,
   binomial,
   chiSquare,
@@ -24,13 +25,18 @@ import {
   exponential,
   fisherF,
   gamma,
+  gammaDistribution,
   gammaLn,
+  hypergeometric,
+  lognormal,
+  negativeBinomial,
   noncentralT,
   normal,
   poisson,
   regularizedBeta,
   regularizedGammaP,
   studentT,
+  weibull,
 } from './distributions.js';
 
 type Entry = (typeof fixture.entries)[number];
@@ -76,6 +82,30 @@ const BOUNDS: Record<string, Bound> = {
   'poisson.cdf': { relative: 8e-12 },
   'poisson.sf': { relative: 8e-12 },
   'poisson.quantile': 'exact',
+  'gammaDistribution.cdf': { relative: 2e-12 },
+  'gammaDistribution.sf': { relative: 2e-12 },
+  'gammaDistribution.pdf': { relative: 2e-12 },
+  'gammaDistribution.quantile': { relative: 3e-12 },
+  'betaDistribution.cdf': { relative: 1e-13 },
+  'betaDistribution.sf': { relative: 1e-13 },
+  'betaDistribution.pdf': { relative: 2e-13 },
+  'betaDistribution.quantile': { relative: 3e-12 },
+  'lognormal.cdf': { relative: 2e-13 },
+  'lognormal.sf': { relative: 2e-13 },
+  'lognormal.pdf': { relative: 1e-13 },
+  'lognormal.quantile': { relative: 3e-14 },
+  'weibull.cdf': { relative: 3e-15 },
+  'weibull.sf': { relative: 1e-12 },
+  'weibull.pdf': { relative: 1e-12 },
+  'weibull.quantile': { relative: 5e-14 },
+  'hypergeometric.pmf': { relative: 4e-13 },
+  'hypergeometric.cdf': { relative: 3e-13 },
+  'hypergeometric.sf': { relative: 3e-13 },
+  'hypergeometric.quantile': 'exact',
+  'negativeBinomial.pmf': { relative: 1e-13 },
+  'negativeBinomial.cdf': { relative: 1e-12 },
+  'negativeBinomial.sf': { relative: 2e-11 },
+  'negativeBinomial.quantile': 'exact',
 };
 
 const SPECIAL: Record<string, (...args: number[]) => number> = {
@@ -99,6 +129,13 @@ const DISTRIBUTIONS: Record<string, (...params: number[]) => ContinuousDistribut
   exponential: rate => exponential(rate ?? Number.NaN),
   binomial: (n, p) => binomial(n ?? Number.NaN, p ?? Number.NaN),
   poisson: lambda => poisson(lambda ?? Number.NaN),
+  gammaDistribution: (shape, scale) => gammaDistribution(shape ?? Number.NaN, scale),
+  betaDistribution: (a, b, min, max) => betaDistribution(a ?? Number.NaN, b ?? Number.NaN, min, max),
+  lognormal: (mu, sigma) => lognormal(mu, sigma),
+  weibull: (shape, scale) => weibull(shape ?? Number.NaN, scale),
+  hypergeometric: (population, successes, draws) =>
+    hypergeometric(population ?? Number.NaN, successes ?? Number.NaN, draws ?? Number.NaN),
+  negativeBinomial: (successes, p) => negativeBinomial(successes ?? Number.NaN, p ?? Number.NaN),
 };
 
 function evaluator(entry: Entry): (args: number[]) => number {

@@ -50,6 +50,25 @@ centered basis, because the power-basis `coefficients` lose digits there. The li
 the slope/intercept standard errors; these are `undefined` when no degrees of
 freedom are left (a line through two points).
 
+The shape of the data and the other two means follow Excel's definitions.
+`skewness` and `kurtosis` take the same `ddof` as `variance`: the default
+`ddof: 1` is Excel `SKEW` and `KURT` (the adjusted sample estimators),
+`ddof: 0` is `SKEW.P` and the population excess kurtosis. `kurtosis` is the
+excess (0 for normal data). They correct for the rounding of the mean, so data
+far from 0 keep their digits. `geometricMean` keeps the product as a mantissa
+and a power of two, so 1 000 values of 1e100 do not overflow, and it is good
+to about 1 ulp. Both means need positive values.
+
+```ts
+import { geometricMean, harmonicMean, kurtosis, skewness } from '@arki/math/stats';
+
+skewness([3, 4, 5, 2, 3, 4, 5, 6, 4, 7]); // 0.3595430714067975   SKEW
+skewness([3, 4, 5, 2, 3, 4, 5, 6, 4, 7], { ddof: 0 }); // 0.303193339354144   SKEW.P
+kurtosis([3, 4, 5, 2, 3, 4, 5, 6, 4, 7]); // -0.1517996372084139   KURT
+geometricMean([4, 5, 8, 7, 11, 4, 3]); // 5.476986969656962   GEOMEAN
+harmonicMean([4, 5, 8, 7, 11, 4, 3]); // 5.028375962061728   HARMEAN
+```
+
 Inference uses exact critical values from `distributions` (Student t by
 default, `method: 'z'` for the normal). `sampleSize` rounds up.
 `standardError` is `stddev / √n`, from the data (sample `stddev` unless you

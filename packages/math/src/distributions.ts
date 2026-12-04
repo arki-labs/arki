@@ -42,7 +42,8 @@ export type DiscreteDistribution = {
   sf(k: number): number;
   /**
    * Quantile: exactly the smallest integer k with `cdf(k) >= p`, using this object's own `cdf`
-   * (no tolerance), so `quantile(cdf(k)) === k`. p = 0 gives 0; p = 1 gives the support's upper bound.
+   * (no tolerance), so `quantile(cdf(k)) === k`. p = 0 gives the support's lower bound (0 except for
+   * `hypergeometric`); p = 1 gives its upper bound.
    */
   quantile(p: number): number;
   /** Expected value. */
@@ -989,6 +990,179 @@ export function uniform(min: number, max: number): ContinuousDistribution {
   };
 }
 
+/**
+ * Gamma distribution with `shape > 0` (k) and `scale > 0` (θ): density x^(k−1)·e^(−x/θ) / (Γ(k)·θ^k),
+ * mean kθ. Shape and scale as in Excel `GAMMA.DIST(x, alpha, beta)`, scipy and jStat; a rate λ is
+ * `scale = 1 / λ`. `chiSquare(df)` is `gammaDistribution(df / 2, 2)` and `exponential(rate)` is
+ * `gammaDistribution(1, 1 / rate)`.
+ */
+export function gammaDistribution(shape: number, scale = 1): ContinuousDistribution {
+  assertPositive(shape, 'shape');
+  assertPositive(scale, 'scale');
+  const gln = lnGamma(shape);
+  // The standard gamma (scale 1); x = scale · z, so tiny or huge scales never reach the solver.
+  const cdf = (z: number): number => (z <= 0 ? 0 : z === Infinity ? 1 : gammaPQ(shape, z, gln).p);
+  const sf = (z: number): number => (z <= 0 ? 1 : z === Infinity ? 0 : gammaPQ(shape, z, gln).q);
+  const pdf = (z: number): number => {
+    if (z < 0 || z === Infinity) return 0;
+    if (z === 0) return shape < 1 ? Infinity : shape === 1 ? 1 : 0;
+    return Math.exp((shape - 1) * Math.log(z) - z - gln);
+  };
+  const quantile = (p: number): number =>
+    solveQuantile(
+      p,
+      0,
+      Infinity,
+      () => scale * invertCdf(cdf, sf, p, { lo: 0, hi: Math.max(1, shape), loFixed: true }, pdf),
+    );
+  return {
+    pdf(x) {
+      assertPoint(x, 'x');
+      return noNegativeZero(pdf(x / scale) / scale);
+    },
+    cdf(x) {
+      assertPoint(x, 'x');
+      return noNegativeZero(cdf(x / scale));
+    },
+    sf(x) {
+      assertPoint(x, 'x');
+      return noNegativeZero(sf(x / scale));
+    },
+    quantile,
+    mean: shape * scale,
+    variance: shape * scale * scale,
+  };
+}
+
+/**
+ * Beta distribution with shapes `a > 0` (α) and `b > 0` (β) on `[min, max]` (default `[0, 1]`):
+ * density u^(a−1)·(1 − u)^(b−1) / (B(a, b)·(max − min)) at u = (x − min) / (max − min). The bounds
+ * are Excel `BETA.DIST(x, alpha, beta, cumulative, A, B)`'s `A` and `B`.
+ */
+export function betaDistribution(a: number, b: number, min = 0, max = 1): ContinuousDistribution {
+  assertPositive(a, 'a');
+  assertPositive(b, 'b');
+  assertFinite(min, 'min');
+  assertFinite(max, 'max');
+  if (!(min < max)) throw new InvalidArgumentError(`min (${min}) must be less than max (${max})`);
+  const width = max - min;
+  const lnB = lnBeta(a, b);
+  // The standard beta on [0, 1]. `u` and `y = 1 − u` come in separately so each tail keeps its digits.
+  const cdf = (u: number, y: number): number => betaI(u, y, a, b, lnB);
+  const sf = (u: number, y: number): number => betaI(y, u, b, a, lnB);
+  const pdf = (u: number, y: number): number => {
+    if (u < 0 || y < 0) return 0;
+    if (u === 0) return a < 1 ? Infinity : a === 1 ? b : 0;
+    if (y === 0) return b < 1 ? Infinity : b === 1 ? a : 0;
+    return Math.exp((a - 1) * Math.log(u) + (b - 1) * Math.log(y) - lnB);
+  };
+  const quantile = (p: number): number =>
+    solveQuantile(p, min, max, () => {
+      const u = invertCdf(
+        z => cdf(z, 1 - z),
+        z => sf(z, 1 - z),
+        p,
+        { lo: 0, hi: 1, loFixed: true },
+        z => pdf(z, 1 - z),
+      );
+      return Math.min(max, min + u * width);
+    });
+  return {
+    pdf(x) {
+      assertPoint(x, 'x');
+      return noNegativeZero(pdf((x - min) / width, (max - x) / width) / width);
+    },
+    cdf(x) {
+      assertPoint(x, 'x');
+      return x <= min ? 0 : x >= max ? 1 : noNegativeZero(cdf((x - min) / width, (max - x) / width));
+    },
+    sf(x) {
+      assertPoint(x, 'x');
+      return x <= min ? 1 : x >= max ? 0 : noNegativeZero(sf((x - min) / width, (max - x) / width));
+    },
+    quantile,
+    mean: min + (width * a) / (a + b),
+    variance: (width * width * a * b) / ((a + b) * (a + b) * (a + b + 1)),
+  };
+}
+
+/**
+ * Log-normal distribution: X with ln X ~ N(mu, sigma²), so `mu` and `sigma > 0` are the mean and
+ * standard deviation of ln X, not of X (as in Excel `LOGNORM.DIST(x, mean, standard_dev)`).
+ * Defaults to the standard log-normal. `mean` and `variance` overflow to `Infinity` for large `sigma`.
+ */
+export function lognormal(mu = 0, sigma = 1): ContinuousDistribution {
+  assertFinite(mu, 'mu');
+  assertPositive(sigma, 'sigma');
+  const pdfNorm = sigma * SQRT_2PI;
+  const erfcScale = sigma * SQRT2;
+  const quantile = (p: number): number => solveQuantile(p, 0, Infinity, () => Math.exp(mu + sigma * normalQuantile(p)));
+  return {
+    pdf(x) {
+      assertPoint(x, 'x');
+      if (x <= 0 || x === Infinity) return 0;
+      const z = (Math.log(x) - mu) / sigma;
+      return noNegativeZero(Math.exp(-0.5 * z * z - Math.log(x)) / pdfNorm);
+    },
+    cdf(x) {
+      assertPoint(x, 'x');
+      if (x <= 0) return 0;
+      return noNegativeZero(0.5 * erfcRaw(-(Math.log(x) - mu) / erfcScale));
+    },
+    sf(x) {
+      assertPoint(x, 'x');
+      if (x <= 0) return 1;
+      return noNegativeZero(0.5 * erfcRaw((Math.log(x) - mu) / erfcScale));
+    },
+    quantile,
+    mean: Math.exp(mu + (sigma * sigma) / 2),
+    variance: Math.expm1(sigma * sigma) * Math.exp(2 * mu + sigma * sigma),
+  };
+}
+
+/** Γ(x) for x ≥ 0.5, or `Infinity` where it overflows (a moment of a heavy-tailed shape). */
+function gammaOrInfinity(x: number): number {
+  return x > MAX_GAMMA_ARG ? Infinity : positiveGamma(x);
+}
+
+/**
+ * Weibull distribution with `shape > 0` (k) and `scale > 0` (λ): P(X ≤ x) = 1 − e^(−(x/λ)^k), as
+ * in Excel `WEIBULL.DIST(x, alpha, beta)` (alpha the shape, beta the scale). `mean` and `variance`
+ * overflow to `Infinity` for very small shapes.
+ */
+export function weibull(shape: number, scale = 1): ContinuousDistribution {
+  assertPositive(shape, 'shape');
+  assertPositive(scale, 'scale');
+  const lnFactor = Math.log(shape / scale);
+  const quantile = (p: number): number => solveQuantile(p, 0, Infinity, () => scale * (-Math.log1p(-p)) ** (1 / shape));
+  const g1 = gammaOrInfinity(1 + 1 / shape);
+  const g2 = gammaOrInfinity(1 + 2 / shape);
+  return {
+    pdf(x) {
+      assertPoint(x, 'x');
+      if (x < 0 || x === Infinity) return 0;
+      if (x === 0) return shape < 1 ? Infinity : shape === 1 ? 1 / scale : 0;
+      const z = x / scale;
+      const t = z ** shape;
+      const direct = (shape / scale) * (t / z) * Math.exp(-t);
+      // Where a factor overflows or underflows on its own, the same product in logs.
+      if (Number.isFinite(direct) && direct > 0) return direct;
+      return noNegativeZero(Math.exp(lnFactor + (shape - 1) * Math.log(z) - t));
+    },
+    cdf(x) {
+      assertPoint(x, 'x');
+      return x <= 0 ? 0 : noNegativeZero(-Math.expm1(-((x / scale) ** shape)));
+    },
+    sf(x) {
+      assertPoint(x, 'x');
+      return x <= 0 ? 1 : noNegativeZero(Math.exp(-((x / scale) ** shape)));
+    },
+    quantile,
+    mean: scale * g1,
+    variance: Number.isFinite(g2) ? scale * scale * (g2 - g1 * g1) : Infinity,
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Discrete distributions
 // ---------------------------------------------------------------------------
@@ -1089,6 +1263,208 @@ export function poisson(lambda: number): DiscreteDistribution {
     quantile,
     mean: lambda,
     variance: lambda,
+  };
+}
+
+// Loader's saddle-point form of the binomial density ("Fast and accurate computation of binomial
+// probabilities", 2000; R's dbinom_raw): relative accuracy near 1e-15 even when n is in the
+// billions, where differences of ln Γ values lose most of their digits.
+
+/** ln Γ(n + 1) − (n + ½)·ln n + n − ln √(2π), for n = 1 … 15 (mpmath, 40 digits). */
+const STIRLING_ERRORS = [
+  0.081_061_466_795_327_26, 0.041_340_695_955_409_3, 0.027_677_925_684_998_34, 0.020_790_672_103_765_093,
+  0.016_644_691_189_821_193, 0.013_876_128_823_070_748, 0.011_896_709_945_891_77, 0.010_411_265_261_972_096,
+  0.009_255_462_182_712_733, 0.008_330_563_433_362_87, 0.007_573_675_487_951_841, 0.006_942_840_107_209_53,
+  0.006_408_994_188_004_207, 0.005_951_370_112_758_847_5, 0.005_554_733_551_962_801,
+];
+const LN_SQRT_2PI = 0.5 * LN_2PI;
+
+/** The error of Stirling's formula for ln n!, for n > 0. */
+function stirlingError(n: number): number {
+  if (n <= 15) {
+    if (Number.isInteger(n)) return STIRLING_ERRORS[n - 1] ?? 0;
+    return lnGamma(n + 1) - (n + 0.5) * Math.log(n) + n - LN_SQRT_2PI;
+  }
+  const nn = n * n;
+  if (n > 500) return (1 / 12 - 1 / 360 / nn) / n;
+  if (n > 80) return (1 / 12 - (1 / 360 - 1 / 1260 / nn) / nn) / n;
+  if (n > 35) return (1 / 12 - (1 / 360 - (1 / 1260 - 1 / 1680 / nn) / nn) / nn) / n;
+  return (1 / 12 - (1 / 360 - (1 / 1260 - (1 / 1680 - 1 / 1188 / nn) / nn) / nn) / nn) / n;
+}
+
+/** The deviance term x·ln(x / m) + m − x, without cancellation when x is close to m. */
+function deviance(x: number, m: number): number {
+  if (Math.abs(x - m) < 0.1 * (x + m)) {
+    const v = (x - m) / (x + m);
+    let s = (x - m) * v;
+    let term = 2 * x * v;
+    const v2 = v * v;
+    for (let j = 1; j < 1000; j++) {
+      term *= v2;
+      const next = s + term / (2 * j + 1);
+      if (next === s) return next;
+      s = next;
+    }
+    return s;
+  }
+  return x * Math.log(x / m) + m - x;
+}
+
+/** P(X = x) for X ~ Binomial(n, p), with q = 1 − p given separately; x and n may be non-integer (the gamma form). */
+function binomialDensity(x: number, n: number, p: number, q: number): number {
+  if (p === 0) return x === 0 ? 1 : 0;
+  if (q === 0) return x === n ? 1 : 0;
+  if (x === 0) {
+    if (n === 0) return 1;
+    return Math.exp(p < 0.1 ? -deviance(n, n * q) - n * p : n * Math.log(q));
+  }
+  if (x === n) return Math.exp(q < 0.1 ? -deviance(n, n * p) - n * q : n * Math.log(p));
+  if (x < 0 || x > n) return 0;
+  const lc = stirlingError(n) - stirlingError(x) - stirlingError(n - x) - deviance(x, n * p) - deviance(n - x, n * q);
+  const lf = LN_2PI + Math.log(x) + Math.log1p(-x / n);
+  return Math.exp(lc - 0.5 * lf);
+}
+
+function assertCount(value: number, name: string): void {
+  if (typeof value !== 'number') throw new TypeError(`${name} must be a number`);
+  if (!Number.isSafeInteger(value) || value < 0)
+    throw new InvalidArgumentError(`${name} must be a non-negative safe integer, got ${value}`);
+}
+
+/** P(X = k) for k draws without replacement: `marked` marked items among `marked + unmarked`, `draws` drawn. */
+function hypergeometricDensity(k: number, marked: number, unmarked: number, draws: number): number {
+  const p = draws / (marked + unmarked);
+  const q = (marked + unmarked - draws) / (marked + unmarked);
+  return (
+    (binomialDensity(k, marked, p, q) * binomialDensity(draws - k, unmarked, p, q)) /
+    binomialDensity(draws, marked + unmarked, p, q)
+  );
+}
+
+/**
+ * P(X ≤ k) for integer k, summed on the small side: when k is above the mean the tail is taken
+ * from the mirrored problem (unmarked items counted instead), as in R's phyper.
+ */
+function hypergeometricTail(k: number, marked: number, unmarked: number, draws: number, lower: boolean): number {
+  let x = k;
+  let m = marked;
+  let u = unmarked;
+  let lowerTail = lower;
+  if (x * (m + u) > draws * m) {
+    [m, u] = [u, m];
+    x = draws - x - 1;
+    lowerTail = !lowerTail;
+  }
+  if (x < 0 || x < draws - u) return lowerTail ? 0 : 1;
+  if (x >= m || x >= draws) return lowerTail ? 1 : 0;
+  // Σ_{i ≤ x} P(i) / P(x), by the ratio P(i − 1) / P(i), stopped once a term no longer counts.
+  let sum = 0;
+  let term = 1;
+  for (let i = x; i > 0 && term >= Number.EPSILON * sum; i--) {
+    term *= (i * (u - draws + i)) / ((draws + 1 - i) * (m + 1 - i));
+    sum += term;
+  }
+  const value = hypergeometricDensity(x, m, u, draws) * (1 + sum);
+  return lowerTail ? Math.min(1, value) : Math.max(0, 1 - value);
+}
+
+/**
+ * Hypergeometric distribution: the number of marked items among `draws` items drawn without
+ * replacement from `population` items, `successes` of them marked (all non-negative safe integers,
+ * `successes` and `draws` at most `population`). Excel `HYPGEOM.DIST(sample_s, number_sample,
+ * population_s, number_pop)` is `hypergeometric(number_pop, population_s, number_sample)` at
+ * `sample_s`. The support is `max(0, draws − (population − successes))` to `min(draws, successes)`.
+ */
+export function hypergeometric(population: number, successes: number, draws: number): DiscreteDistribution {
+  assertCount(population, 'population');
+  assertCount(successes, 'successes');
+  assertCount(draws, 'draws');
+  if (successes > population)
+    throw new InvalidArgumentError(`successes (${successes}) must be at most population (${population})`);
+  if (draws > population) throw new InvalidArgumentError(`draws (${draws}) must be at most population (${population})`);
+  const unmarked = population - successes;
+  const lower = Math.max(0, draws - unmarked);
+  const upper = Math.min(draws, successes);
+  const cdf = (k: number): number => {
+    if (k < lower) return 0;
+    if (k >= upper) return 1;
+    return hypergeometricTail(Math.floor(k), successes, unmarked, draws, true);
+  };
+  const quantile = (q: number): number => {
+    assertProbability(q);
+    if (q === 0) return lower;
+    if (q === 1) return upper;
+    return searchDiscrete(cdf, q, upper);
+  };
+  const fraction = successes / population;
+  return {
+    pmf(k) {
+      assertPoint(k, 'k');
+      if (!Number.isInteger(k) || k < lower || k > upper) return 0;
+      if (lower === upper) return 1;
+      return noNegativeZero(hypergeometricDensity(k, successes, unmarked, draws));
+    },
+    cdf(k) {
+      assertPoint(k, 'k');
+      return noNegativeZero(cdf(k));
+    },
+    sf(k) {
+      assertPoint(k, 'k');
+      if (k < lower) return 1;
+      if (k >= upper) return 0;
+      return noNegativeZero(hypergeometricTail(Math.floor(k), successes, unmarked, draws, false));
+    },
+    quantile,
+    mean: population === 0 ? 0 : draws * fraction,
+    variance: population <= 1 ? 0 : (draws * fraction * (1 - fraction) * (population - draws)) / (population - 1),
+  };
+}
+
+/**
+ * Negative binomial distribution: the number of failures before the `successes`-th success, each
+ * trial succeeding with probability `p` in (0, 1]. `successes > 0` may be fractional (the Pólya
+ * form). Excel `NEGBINOM.DIST(number_f, number_s, probability_s)` is
+ * `negativeBinomial(number_s, probability_s)` at `number_f`.
+ */
+export function negativeBinomial(successes: number, p: number): DiscreteDistribution {
+  assertPositive(successes, 'successes');
+  assertFinite(p, 'p');
+  if (!(p > 0 && p <= 1)) throw new InvalidArgumentError(`p must be in (0, 1], got ${p}`);
+  const q = 1 - p;
+  const cdf = (k: number): number => {
+    if (k < 0) return 0;
+    if (k === Infinity) return 1;
+    return betaI(p, q, successes, Math.floor(k) + 1);
+  };
+  const quantile = (level: number): number => {
+    assertProbability(level);
+    if (level === 0) return 0;
+    if (level === 1) return q === 0 ? 0 : Infinity;
+    let hi = Math.max(1, Math.ceil((successes * q) / p));
+    while (cdf(hi) < level) hi *= 2;
+    return searchDiscrete(cdf, level, hi);
+  };
+  return {
+    pmf(k) {
+      assertPoint(k, 'k');
+      if (!Number.isInteger(k) || k < 0 || k === Infinity) return 0;
+      // P(k) = successes / (successes + k) · P(Binomial(successes + k, p) = successes).
+      return noNegativeZero((successes / (successes + k)) * binomialDensity(successes, successes + k, p, q));
+    },
+    cdf(k) {
+      assertPoint(k, 'k');
+      return noNegativeZero(cdf(k));
+    },
+    sf(k) {
+      assertPoint(k, 'k');
+      if (k < 0) return 1;
+      if (k === Infinity) return 0;
+      // P(X > k) = I_q(k + 1, successes), the complement of the cdf's I_p(successes, k + 1).
+      return noNegativeZero(betaI(q, p, Math.floor(k) + 1, successes));
+    },
+    quantile,
+    mean: (successes * q) / p,
+    variance: (successes * q) / (p * p),
   };
 }
 

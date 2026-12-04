@@ -339,6 +339,92 @@ for lam in (0.5, 3, 50, 1000):
     # sf sums the masses past `upper` too, far enough (to 3 x upper) that the rest is below 1e-50 of it.
     discrete('poisson', [lam], poisson_pmf(lam), list(range(upper + 1)), range(upper + 1, 3 * upper + 100))
 
+# ---------------------------------------------------------------------------
+# Gamma, beta, log-normal, Weibull (continuous) and hypergeometric, negative binomial
+# (discrete), added 2026-12-04. They come after every earlier entry, so the seeded
+# random draws above, and the fixture values they produce, stay the same.
+# ---------------------------------------------------------------------------
+
+for shape, scale in ((0.1, 10), (0.5, 1), (1, 2), (9, 2), (50, 0.1), (1000, 1)):
+    k, th = mp.mpf(shape), mp.mpf(scale)
+    cdf = lambda x, k=k, th=th: mp.gammainc(k, 0, x / th, regularized=True) if x > 0 else mp.mpf(0)  # noqa: E731
+    sf = lambda x, k=k, th=th: mp.gammainc(k, x / th, mp.inf, regularized=True) if x > 0 else mp.mpf(1)  # noqa: E731
+    pdf = lambda x, k=k, th=th: (x / th) ** (k - 1) * mp.exp(-x / th) / (th * mp.gamma(k)) if x > 0 else mp.mpf(0)  # noqa: E731
+    xs_ = [shape * scale * x for x in logspace(-4, 1, 30)] + [scale * (shape + 40 * math.sqrt(shape) + 10 * i * shape + 50) for i in range(4)]
+    ps_ = logspace(-100, -1, 12) + linspace(0.05, 0.95, 10) + [1 - 10.0**-e for e in (2, 4, 6, 8, 10, 12)]
+    continuous('gammaDistribution', [shape, scale], cdf, sf, pdf, xs_, ps_, lambda p, cdf=cdf, sf=sf, shape=shape, scale=scale: find_quantile(cdf, sf, p, st.gamma.ppf(float(p), shape, scale=scale), positive=True))
+
+
+def beta_parts(a, b, lo, hi):
+    a, b, lo, hi = mp.mpf(a), mp.mpf(b), mp.mpf(lo), mp.mpf(hi)
+    w = hi - lo
+    cdf = lambda x: mp.mpf(0) if x <= lo else mp.mpf(1) if x >= hi else mp.betainc(a, b, 0, (x - lo) / w, regularized=True)  # noqa: E731
+    sf = lambda x: mp.mpf(1) if x <= lo else mp.mpf(0) if x >= hi else mp.betainc(b, a, 0, (hi - x) / w, regularized=True)  # noqa: E731
+    pdf = lambda x: ((x - lo) / w) ** (a - 1) * ((hi - x) / w) ** (b - 1) / (mp.beta(a, b) * w) if lo < x < hi else mp.mpf(0)  # noqa: E731
+    return cdf, sf, pdf
+
+
+for a, b, lo, hi in ((0.5, 0.5, 0, 1), (2, 5, 0, 1), (8, 10, 1, 3), (0.2, 3, 0, 1), (50, 50, -1, 1), (1, 1, 0, 1)):
+    cdf, sf, pdf = beta_parts(a, b, lo, hi)
+    us = logspace(-8, -1, 8) + linspace(0.05, 0.95, 19) + [1 - u for u in logspace(-8, -1, 8)]
+    xs_ = [lo + (hi - lo) * u for u in us]
+    xs_ = [x for x in xs_ if lo < x < hi]
+    ps_ = logspace(-30, -1, 8) + linspace(0.05, 0.95, 10) + [1 - 10.0**-e for e in (2, 4, 6, 8)]
+    ucdf, usf, _ = beta_parts(a, b, 0, 1)
+
+    def beta_quantile(p, ucdf=ucdf, usf=usf, a=a, b=b, lo=lo, hi=hi):
+        u = find_quantile(ucdf, usf, p, st.beta.ppf(float(p), a, b), positive=True)
+        return mp.mpf(lo) + (mp.mpf(hi) - mp.mpf(lo)) * u
+
+    continuous('betaDistribution', [a, b, lo, hi], cdf, sf, pdf, xs_, ps_, beta_quantile)
+
+for mu, sigma in ((0, 1), (3.5, 1.2), (-2, 0.25), (1, 3)):
+    m, s = mp.mpf(mu), mp.mpf(sigma)
+    continuous(
+        'lognormal',
+        [mu, sigma],
+        lambda x, m=m, s=s: norm_cdf((mp.log(x) - m) / s) if x > 0 else mp.mpf(0),
+        lambda x, m=m, s=s: norm_sf((mp.log(x) - m) / s) if x > 0 else mp.mpf(1),
+        lambda x, m=m, s=s: norm_pdf((mp.log(x) - m) / s) / (s * x) if x > 0 else mp.mpf(0),
+        [math.exp(mu + sigma * z) for z in linspace(-30, 30, 61)],
+        logspace(-300, -1, 12) + linspace(0.05, 0.95, 10) + [1 - 10.0**-e for e in (2, 6, 10, 14)],
+        lambda p, m=m, s=s: mp.exp(m + s * norm_quantile(p)),
+    )
+
+for shape, scale in ((0.1, 1), (0.5, 1), (1, 2), (3.4, 0.01), (20, 100)):
+    k, lam = mp.mpf(shape), mp.mpf(scale)
+    continuous(
+        'weibull',
+        [shape, scale],
+        lambda x, k=k, lam=lam: -mp.expm1(-((x / lam) ** k)) if x > 0 else mp.mpf(0),
+        lambda x, k=k, lam=lam: mp.exp(-((x / lam) ** k)) if x > 0 else mp.mpf(1),
+        lambda x, k=k, lam=lam: k / lam * (x / lam) ** (k - 1) * mp.exp(-((x / lam) ** k)) if x > 0 else mp.mpf(0),
+        [scale * t ** (1 / shape) for t in logspace(-10, 2.8, 40)],
+        logspace(-300, -1, 12) + linspace(0.05, 0.95, 10) + [1 - 10.0**-e for e in (2, 6, 10, 14)],
+        lambda p, k=k, lam=lam: lam * (-mp.log1p(-mp.mpf(p))) ** (1 / k),
+    )
+
+
+def hypergeometric_pmf(population, successes, draws):
+    total = mp.binomial(population, draws)
+    return lambda k: mp.binomial(successes, k) * mp.binomial(population - successes, draws - k) / total
+
+
+for population, successes, draws in ((20, 8, 4), (50, 10, 20), (1000, 300, 100), (10000, 9000, 5000), (10**9, 4 * 10**8, 1000)):
+    lower, upper = max(0, draws - (population - successes)), min(draws, successes)
+    discrete('hypergeometric', [population, successes, draws], hypergeometric_pmf(population, successes, draws), list(range(lower, upper + 1)))
+
+
+def negative_binomial_pmf(r, p):
+    rm, pm = mp.mpf(r), mp.mpf(p)
+    return lambda k: mp.gamma(k + rm) / (mp.gamma(rm) * mp.factorial(k)) * pm**rm * (1 - pm) ** k
+
+
+for r, p in ((5, 0.25), (1, 0.5), (0.5, 0.1), (20, 0.9), (30, 0.05)):
+    mean, sd = r * (1 - p) / p, math.sqrt(r * (1 - p)) / p
+    upper = int(mean + 40 * sd + 40)
+    discrete('negativeBinomial', [r, p], negative_binomial_pmf(r, p), list(range(upper + 1)), range(upper + 1, 3 * upper + 100))
+
 out = Path(__file__).parent / 'fixtures' / 'distributions.json'
 payload = {
     'generator': 'test/reference/gen_distributions.py',

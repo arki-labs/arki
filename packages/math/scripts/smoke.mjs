@@ -3,6 +3,7 @@
 // It exercises one call per module; the unit tests cover the details.
 
 import * as floatFinance from '../dist/finance-float.js';
+import { besselJ } from '../dist/special.js';
 import {
   complex,
   confidenceInterval,
@@ -18,6 +19,7 @@ import {
   formatPercent,
   fromBase,
   gamma,
+  gammaDistribution,
   gcd,
   integrate,
   isPrime,
@@ -31,6 +33,7 @@ import {
   round,
   roundToSignificant,
   sampleSize,
+  skewness,
   solveTriangles,
   spellNumber,
   spellOrdinal,
@@ -90,6 +93,9 @@ const checks = [
   ['seeded random', createRandom(42).int(1, 6), createRandom(42).int(1, 6)],
   ['fluent', num(127.3).clamp(0, 100).roundTo(5).value(), 100],
   ['distributions', round(normal().quantile(0.975), 6), 1.959964],
+  ['gamma distribution (Excel GAMMA.DIST)', round(gammaDistribution(9, 2).cdf(10.000_011_31), 6), 0.068_094],
+  ['special: Bessel J', round(besselJ(2, 1.9), 9), 0.329_925_728],
+  ['sample skewness (Excel SKEW)', round(skewness([3, 4, 5, 2, 3, 4, 5, 6, 4, 7]), 6), 0.359_543],
   ['decimal-math', sqrt(2, { scale: 10 }).toString(), '1.4142135624'],
   ['words', spellOrdinal(21), 'twenty-first'],
   ['words locale subpath', spellNumber(21_000, { locale: ro }), 'douăzeci și una de mii'],

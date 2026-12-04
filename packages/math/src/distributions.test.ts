@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 
-import type { ContinuousDistribution } from './distributions.js';
+import type { ContinuousDistribution, DiscreteDistribution } from './distributions.js';
 import {
   beta,
+  betaDistribution,
   betaLn,
   binomial,
   chiSquare,
@@ -12,7 +13,11 @@ import {
   exponential,
   fisherF,
   gamma,
+  gammaDistribution,
   gammaLn,
+  hypergeometric,
+  lognormal,
+  negativeBinomial,
   noncentralT,
   normal,
   poisson,
@@ -20,6 +25,7 @@ import {
   regularizedGammaP,
   studentT,
   uniform,
+  weibull,
 } from './distributions.js';
 import { InvalidArgumentError, NumericRangeError } from './errors.js';
 
@@ -655,5 +661,283 @@ describe('parameters so large the result is not computable', () => {
 
   it('betaLn overflow is a NumericRangeError, not an InvalidArgumentError about finiteness', () => {
     expect(() => betaLn(1e308, 1e308)).toThrow(NumericRangeError);
+  });
+});
+
+describe("gamma, beta, log-normal, Weibull, hypergeometric and negative binomial: Excel's documented examples", () => {
+  // Each formula is from its Microsoft Support page; the page shows the digits compared here.
+  it('GAMMA.DIST and GAMMA.INV', () => {
+    // https://support.microsoft.com/en-us/office/gamma-dist-function-9b6f1538-d11c-4d5f-8966-21f6a2201def
+    const d = gammaDistribution(9, 2);
+    expect(d.pdf(10.000_011_31).toFixed(6)).toBe('0.032639');
+    expect(d.cdf(10.000_011_31).toFixed(6)).toBe('0.068094');
+    // https://support.microsoft.com/en-us/office/gamma-inv-function-74991443-c2b0-4be5-aaab-1aa4d71fbb18
+    expect(d.quantile(0.068_094).toFixed(7)).toBe('10.0000112');
+  });
+
+  it('BETA.DIST and BETA.INV with bounds A = 1, B = 3', () => {
+    // https://support.microsoft.com/en-us/office/beta-dist-function-11188c9c-780a-42c7-ba43-9ecb5a878d31
+    const d = betaDistribution(8, 10, 1, 3);
+    expect(d.cdf(2).toFixed(7)).toBe('0.6854706');
+    expect(d.pdf(2).toFixed(7)).toBe('1.4837646');
+    // https://support.microsoft.com/en-us/office/beta-inv-function-e84cb8aa-8df0-4cf6-9892-83a341d252eb
+    expect(d.quantile(0.685_470_581).toFixed(7)).toBe('2.0000000');
+  });
+
+  it('LOGNORM.DIST and LOGNORM.INV', () => {
+    // https://support.microsoft.com/en-us/office/lognorm-dist-function-eb60d00b-48a9-4217-be2b-6074aee6b070
+    const d = lognormal(3.5, 1.2);
+    expect(d.cdf(4).toFixed(7)).toBe('0.0390836');
+    expect(d.pdf(4).toFixed(7)).toBe('0.0176176');
+    // https://support.microsoft.com/en-us/office/lognorm-inv-function-fe79751a-f1f2-4af8-a0a1-e151b2d4f600
+    expect(d.quantile(0.039_084).toFixed(7)).toBe('4.0000252');
+  });
+
+  it('WEIBULL.DIST', () => {
+    // https://support.microsoft.com/en-us/office/weibull-dist-function-4e783c39-9325-49be-bbc9-a83ef82b45db
+    const d = weibull(20, 100);
+    expect(d.cdf(105).toFixed(6)).toBe('0.929581');
+    expect(d.pdf(105).toFixed(6)).toBe('0.035589');
+  });
+
+  it('HYPGEOM.DIST(1, 4, 8, 20) is hypergeometric(20, 8, 4) at 1', () => {
+    // https://support.microsoft.com/en-us/office/hypgeom-dist-function-6dbd547f-1d12-4b1f-8ae5-b0d9e3d22fbf
+    const d = hypergeometric(20, 8, 4);
+    expect(d.cdf(1).toFixed(4)).toBe('0.4654');
+    expect(d.pmf(1).toFixed(4)).toBe('0.3633');
+  });
+
+  it('NEGBINOM.DIST(10, 5, 0.25) is negativeBinomial(5, 0.25) at 10', () => {
+    // https://support.microsoft.com/en-us/office/negbinom-dist-function-c8239f89-c2d0-45bd-b6af-172e570f8599
+    const d = negativeBinomial(5, 0.25);
+    expect(d.cdf(10).toFixed(7)).toBe('0.3135141');
+    expect(d.pmf(10).toFixed(7)).toBe('0.0550487');
+  });
+});
+
+describe('gamma, beta, log-normal and Weibull', () => {
+  const cases: [string, ContinuousDistribution][] = [
+    ['gamma', gammaDistribution(2.5, 3)],
+    ['gamma small shape', gammaDistribution(0.3, 0.01)],
+    ['beta', betaDistribution(2, 5)],
+    ['beta U-shaped on [0, 7]', betaDistribution(0.4, 0.6, 0, 7)],
+    ['beta on [-2, 7]', betaDistribution(3, 2, -2, 7)],
+    ['lognormal', lognormal(0.5, 0.8)],
+    ['weibull', weibull(1.7, 4)],
+    ['weibull small shape', weibull(0.4, 2)],
+  ];
+  for (const [name, d] of cases) {
+    it(`${name}: cdf(quantile(p)) = p, sf complements cdf, cdf is monotonic`, () => {
+      for (const p of [1e-9, 0.001, 0.05, 0.5, 0.95, 0.999]) {
+        expect(Math.abs(d.cdf(d.quantile(p)) - p)).toBeLessThan(1e-12 * Math.max(p, 1e-3));
+      }
+      let previous = -1;
+      for (let i = -40; i <= 120; i++) {
+        const x = i / 4;
+        expect(Math.abs(d.sf(x) + d.cdf(x) - 1)).toBeLessThan(1e-14);
+        expect(d.cdf(x)).toBeGreaterThanOrEqual(previous);
+        expect(d.pdf(x)).toBeGreaterThanOrEqual(0);
+        previous = d.cdf(x);
+      }
+    });
+  }
+
+  it('the special cases are the distributions they name', () => {
+    for (const x of [0.1, 1, 3.7, 12]) {
+      expect(gammaDistribution(1, 1 / 0.7).cdf(x)).toBeCloseTo(exponential(0.7).cdf(x), 14);
+      expect(gammaDistribution(2.5, 2).sf(x)).toBeCloseTo(chiSquare(5).sf(x), 14);
+      expect(weibull(1, 1 / 0.7).pdf(x)).toBeCloseTo(exponential(0.7).pdf(x), 14);
+      expect(betaDistribution(1, 1, 0, 20).cdf(x)).toBeCloseTo(uniform(0, 20).cdf(x), 14);
+      expect(lognormal(0.3, 1.1).cdf(x)).toBeCloseTo(normal(0.3, 1.1).cdf(Math.log(x)), 14);
+    }
+    expect(betaDistribution(3, 4, 0, 1).cdf(0.3)).toBeCloseTo(regularizedBeta(0.3, 3, 4), 14);
+  });
+
+  it('moments', () => {
+    expect(gammaDistribution(9, 2).mean).toBe(18);
+    expect(gammaDistribution(9, 2).variance).toBe(36);
+    expect(betaDistribution(8, 10, 1, 3).mean).toBeCloseTo(1 + (2 * 8) / 18, 15);
+    expect(betaDistribution(2, 3).variance).toBeCloseTo(6 / (25 * 6), 15);
+    expect(lognormal(0, 1).mean).toBeCloseTo(Math.exp(0.5), 15);
+    expect(weibull(1, 3).mean).toBeCloseTo(3, 14);
+    expect(weibull(2, 1).variance).toBeCloseTo(1 - Math.PI / 4, 14);
+    expect(weibull(0.001, 1).mean).toBe(Infinity);
+    expect(weibull(0.001, 1).variance).toBe(Infinity);
+  });
+
+  it('support bounds and densities at the edges', () => {
+    const b = betaDistribution(2, 3, 1, 3);
+    expect(b.cdf(1)).toBe(0);
+    expect(b.cdf(0)).toBe(0);
+    expect(b.cdf(3)).toBe(1);
+    expect(b.sf(3)).toBe(0);
+    expect(b.pdf(0.5)).toBe(0);
+    expect(b.pdf(4)).toBe(0);
+    expect(b.quantile(0)).toBe(1);
+    expect(b.quantile(1)).toBe(3);
+    expect(betaDistribution(0.5, 2).pdf(0)).toBe(Infinity);
+    expect(betaDistribution(1, 2).pdf(0)).toBe(2);
+    expect(betaDistribution(2, 1).pdf(1)).toBe(2);
+    expect(betaDistribution(2, 2).pdf(0)).toBe(0);
+    expect(gammaDistribution(0.5).pdf(0)).toBe(Infinity);
+    expect(gammaDistribution(1, 4).pdf(0)).toBe(0.25);
+    expect(gammaDistribution(2).pdf(0)).toBe(0);
+    expect(gammaDistribution(2).cdf(-1)).toBe(0);
+    expect(gammaDistribution(2).sf(Infinity)).toBe(0);
+    expect(gammaDistribution(2).quantile(1)).toBe(Infinity);
+    expect(weibull(0.5).pdf(0)).toBe(Infinity);
+    expect(weibull(1, 4).pdf(0)).toBe(0.25);
+    expect(weibull(3).pdf(0)).toBe(0);
+    expect(weibull(3).pdf(-1)).toBe(0);
+    expect(weibull(3).cdf(0)).toBe(0);
+    expect(lognormal().pdf(0)).toBe(0);
+    expect(lognormal().cdf(0)).toBe(0);
+    expect(lognormal().sf(-1)).toBe(1);
+    expect(lognormal().quantile(0)).toBe(0);
+    expect(lognormal().quantile(0.5)).toBe(1);
+  });
+
+  it('weibull density keeps its digits where a factor alone would underflow', () => {
+    // At x = 1e-300 with scale 1e-100, z = x / scale = 1e-200 and z³ underflows to 0, so the plain
+    // product (k/λ)·(z³/z)·e^(−z³) is 0; the density itself, 3e100·z² = 3e-300, is a normal double.
+    expect(relative(weibull(3, 1e-100).pdf(1e-300), 3e-300)).toBeLessThan(1e-13);
+  });
+});
+
+function relative(got: number, want: number): number {
+  return Math.abs(got - want) / Math.abs(want);
+}
+
+describe('hypergeometric', () => {
+  it('pmf sums to the cdf, and sf complements it', () => {
+    const d = hypergeometric(50, 10, 20);
+    let sum = 0;
+    for (let k = 0; k <= 10; k++) {
+      sum += d.pmf(k);
+      expect(d.cdf(k)).toBeCloseTo(sum, 14);
+      expect(d.sf(k)).toBeCloseTo(1 - sum, 14);
+    }
+  });
+
+  it('has the support max(0, draws − failures) … min(draws, successes)', () => {
+    const d = hypergeometric(10, 7, 6); // at least 3 marked items must be drawn
+    expect(d.pmf(2)).toBe(0);
+    expect(d.cdf(2)).toBe(0);
+    expect(d.sf(2)).toBe(1);
+    expect(d.pmf(3)).toBeGreaterThan(0);
+    expect(d.cdf(6)).toBe(1);
+    expect(d.pmf(7)).toBe(0);
+    expect(d.pmf(3.5)).toBe(0);
+    expect(d.quantile(0)).toBe(3);
+    expect(d.quantile(1)).toBe(6);
+    for (let k = 3; k < 6; k++) expect(d.quantile(d.cdf(k))).toBe(k);
+  });
+
+  it('degenerate draws are certain', () => {
+    expect(hypergeometric(10, 4, 0).pmf(0)).toBe(1);
+    expect(hypergeometric(10, 4, 10).pmf(4)).toBe(1);
+    expect(hypergeometric(10, 0, 5).pmf(0)).toBe(1);
+    expect(hypergeometric(10, 10, 5).pmf(5)).toBe(1);
+    expect(hypergeometric(0, 0, 0).pmf(0)).toBe(1);
+    expect(hypergeometric(0, 0, 0).mean).toBe(0);
+    expect(hypergeometric(1, 1, 1).variance).toBe(0);
+  });
+
+  it('moments', () => {
+    const d = hypergeometric(20, 8, 4);
+    expect(d.mean).toBeCloseTo(1.6, 15);
+    expect(d.variance).toBeCloseTo((4 * 0.4 * 0.6 * 16) / 19, 15);
+  });
+
+  it('stays accurate for a population in the billions, where ln Γ differences lose digits', () => {
+    // P(X = 400) for 1000 draws from 1e9 items, 4e8 marked: mpmath gives 0.02574483167390156448.
+    expect(relative(hypergeometric(1e9, 4e8, 1000).pmf(400), 0.025_744_831_673_901_56)).toBeLessThan(1e-13);
+  });
+});
+
+describe('negativeBinomial', () => {
+  it('pmf sums to the cdf, and sf complements it', () => {
+    const d = negativeBinomial(3, 0.4);
+    let sum = 0;
+    for (let k = 0; k <= 40; k++) {
+      sum += d.pmf(k);
+      expect(d.cdf(k)).toBeCloseTo(sum, 14);
+      expect(d.sf(k)).toBeCloseTo(1 - sum, 14);
+    }
+  });
+
+  it('with one success it is the geometric distribution', () => {
+    for (let k = 0; k < 10; k++) expect(negativeBinomial(1, 0.3).pmf(k)).toBeCloseTo(0.3 * 0.7 ** k, 15);
+  });
+
+  it('takes a fractional number of successes (the Pólya form)', () => {
+    // Γ(k + r) / (Γ(r)·k!)·p^r·(1 − p)^k at r = 0.5, p = 0.2, k = 3: 0.0782623…
+    const want = ((0.5 * 1.5 * 2.5) / 6) * Math.sqrt(0.2) * 0.8 ** 3;
+    expect(relative(negativeBinomial(0.5, 0.2).pmf(3), want)).toBeLessThan(1e-14);
+  });
+
+  it('p = 1 means no failures', () => {
+    const d = negativeBinomial(4, 1);
+    expect(d.pmf(0)).toBe(1);
+    expect(d.pmf(1)).toBe(0);
+    expect(d.cdf(0)).toBe(1);
+    expect(d.sf(0)).toBe(0);
+    expect(d.quantile(1)).toBe(0);
+    expect(d.mean).toBe(0);
+  });
+
+  it('quantile is the smallest k with cdf(k) ≥ p', () => {
+    const d = negativeBinomial(5, 0.25);
+    for (let k = 0; k < 40; k++) expect(d.quantile(d.cdf(k))).toBe(k);
+    expect(d.quantile(0)).toBe(0);
+    expect(d.quantile(1)).toBe(Infinity);
+    expect(d.mean).toBe(15);
+    expect(d.variance).toBe(60);
+    expect(d.pmf(-1)).toBe(0);
+    expect(d.pmf(2.5)).toBe(0);
+    expect(d.cdf(-1)).toBe(0);
+    expect(d.sf(Infinity)).toBe(0);
+  });
+});
+
+describe('errors of the newer distributions', () => {
+  it('rejects invalid parameters', () => {
+    expect(() => gammaDistribution(0)).toThrow(InvalidArgumentError);
+    expect(() => gammaDistribution(1, -1)).toThrow(InvalidArgumentError);
+    expect(() => betaDistribution(0, 1)).toThrow(InvalidArgumentError);
+    expect(() => betaDistribution(1, Infinity)).toThrow(InvalidArgumentError);
+    expect(() => betaDistribution(1, 1, 3, 3)).toThrow(InvalidArgumentError);
+    expect(() => betaDistribution(1, 1, 3, 1)).toThrow(InvalidArgumentError);
+    expect(() => lognormal(Number.NaN)).toThrow(InvalidArgumentError);
+    expect(() => lognormal(0, 0)).toThrow(InvalidArgumentError);
+    expect(() => weibull(-1)).toThrow(InvalidArgumentError);
+    expect(() => weibull(1, 0)).toThrow(InvalidArgumentError);
+    expect(() => hypergeometric(10, 11, 1)).toThrow(InvalidArgumentError);
+    expect(() => hypergeometric(10, 1, 11)).toThrow(InvalidArgumentError);
+    expect(() => hypergeometric(10.5, 1, 1)).toThrow(InvalidArgumentError);
+    expect(() => hypergeometric(10, -1, 1)).toThrow(InvalidArgumentError);
+    expect(() => negativeBinomial(0, 0.5)).toThrow(InvalidArgumentError);
+    expect(() => negativeBinomial(1, 0)).toThrow(InvalidArgumentError);
+    expect(() => negativeBinomial(1, 1.5)).toThrow(InvalidArgumentError);
+  });
+
+  it('rejects NaN points and probabilities outside [0, 1]', () => {
+    for (const d of [gammaDistribution(2), betaDistribution(2, 2), lognormal(), weibull(2)]) {
+      expect(() => d.cdf(Number.NaN)).toThrow(InvalidArgumentError);
+      expect(() => d.quantile(1.5)).toThrow(InvalidArgumentError);
+    }
+    for (const d of [hypergeometric(10, 3, 4), negativeBinomial(2, 0.5)]) {
+      expect(() => d.pmf(Number.NaN)).toThrow(InvalidArgumentError);
+      expect(() => d.quantile(-0.1)).toThrow(InvalidArgumentError);
+    }
+  });
+
+  it('every constructor returns the shared distribution types', () => {
+    expectTypeOf(gammaDistribution).returns.toEqualTypeOf<ContinuousDistribution>();
+    expectTypeOf(betaDistribution).returns.toEqualTypeOf<ContinuousDistribution>();
+    expectTypeOf(lognormal).returns.toEqualTypeOf<ContinuousDistribution>();
+    expectTypeOf(weibull).returns.toEqualTypeOf<ContinuousDistribution>();
+    expectTypeOf(hypergeometric).returns.toEqualTypeOf<DiscreteDistribution>();
+    expectTypeOf(negativeBinomial).returns.toEqualTypeOf<DiscreteDistribution>();
   });
 });

@@ -5,9 +5,10 @@
  * plain numbers give a fast, approximate `number`; `Decimal` elements give an
  * exact `Decimal`. `sum` is number-only because an empty input cannot tell
  * which zero to return; use `Decimal.sum` for an exact total. `mode`,
- * `percentile`, `quantile`, `correlation` and `linearRegression` are
- * number-only: interpolation and regression are approximate by nature, so an
- * exact type would promise precision they lack.
+ * `percentile`, `quantile`, `skewness`, `kurtosis`, `geometricMean`,
+ * `harmonicMean`, `correlation` and `linearRegression` are number-only:
+ * interpolation, roots and regression are approximate by nature, so an exact
+ * type would promise precision they lack.
  *
  * Every input must be finite; `NaN` and `±Infinity` throw rather than spread.
  * Inputs may be any iterable but are read once and never modified (no in-place
@@ -1095,6 +1096,183 @@ export function stddev(values: NumericValues, options: VarianceOptions & Partial
     return decimalStddev(decimalsFrom(items), ddof, target);
   }
   return noNegativeZero(Math.sqrt(numberVariance(items, ddof)));
+}
+
+/**
+ * Standardized central sums of a validated number array: Σz², Σz³ and Σz⁴ for
+ * z = (x − c) / max|x − c|, c the mean. Dividing by the largest deviation keeps
+ * every power at most 1, so nothing overflows; the shape statistics are ratios
+ * in which that scale cancels. The rounding error of the mean is removed with
+ * the mean of the deviations (as in the corrected two-pass variance), which
+ * matters for skewness: a mean off by half an ulp moves m3 by 3·δ·m2, far more
+ * than m3 itself when the data sit far from 0 and are nearly symmetric. When
+ * the data span more than the double range, halves are used (an exact scaling
+ * that cancels). Throws `InvalidArgumentError` when every value is the same.
+ */
+function standardizedSums(items: readonly unknown[], what: string): { s2: number; s3: number; s4: number } {
+  const mean = meanOf(items);
+  let low = Infinity;
+  let high = -Infinity;
+  let residual = 0;
+  for (const value of items) {
+    if (typeof value !== 'number') continue; // unreachable: meanOf validated every element
+    if (value < low) low = value;
+    if (value > high) high = value;
+    residual += value - mean;
+  }
+  if (low === high) throw new InvalidArgumentError(`${what} is undefined when every value is the same`);
+  const factor = Number.isFinite(high - low) ? 1 : 0.5;
+  const center = mean * factor;
+  if (factor !== 1) {
+    residual = 0;
+    for (const value of items) {
+      if (typeof value !== 'number') continue; // unreachable, as above
+      residual += value * factor - center;
+    }
+  }
+  residual /= items.length;
+  const scale = Math.max(Math.abs(high * factor - center - residual), Math.abs(low * factor - center - residual));
+  let s2 = 0;
+  let s3 = 0;
+  let s4 = 0;
+  for (const value of items) {
+    if (typeof value !== 'number') continue; // unreachable, as above
+    const z = (value * factor - center - residual) / scale;
+    const z2 = z * z;
+    s2 += z2;
+    s3 += z2 * z;
+    s4 += z2 * z2;
+  }
+  return { s2, s3, s4 };
+}
+
+/** The validated number elements of `values`, with at least `minimum` of them. */
+function shapeData(values: Iterable<number>, minimum: number, what: string): readonly number[] {
+  const data = numbersFrom(materialize(values), 'values');
+  if (data.length < minimum) throw new EmptyDataError(`${what} needs at least ${minimum} value(s), got ${data.length}`);
+  return data;
+}
+
+/**
+ * Skewness, the asymmetry of the data around its mean. With `ddof: 1` (the
+ * default) the adjusted Fisher–Pearson sample skewness
+ * G1 = n / ((n − 1)(n − 2)) · Σ((x − mean) / s)³, s the sample standard
+ * deviation: Excel `SKEW`, pandas `skew`. With `ddof: 0` the population
+ * skewness g1 = m3 / m2^(3/2): Excel `SKEW.P`, scipy `skew`. Numbers only.
+ * Throws `EmptyDataError` with fewer than 3 values (`ddof: 1`) or none
+ * (`ddof: 0`), and `InvalidArgumentError` when every value is the same.
+ */
+export function skewness(values: Iterable<number>, options: VarianceOptions = {}): number {
+  const ddof = ddofOf(options);
+  const data = shapeData(values, ddof === 1 ? 3 : 1, 'skewness');
+  const n = data.length;
+  const { s2, s3 } = standardizedSums(data, 'skewness');
+  const population = s3 / n / (s2 / n) ** 1.5;
+  if (ddof === 0) return noNegativeZero(population);
+  // G1 = g1 · √(n(n − 1)) / (n − 2).
+  return noNegativeZero((population * Math.sqrt(n * (n - 1))) / (n - 2));
+}
+
+/**
+ * Excess kurtosis, the weight of the tails against a normal distribution (0
+ * for normal data). With `ddof: 1` (the default) the sample excess kurtosis
+ * G2 = n(n + 1) / ((n − 1)(n − 2)(n − 3)) · Σ((x − mean) / s)⁴ − 3(n − 1)² / ((n − 2)(n − 3)):
+ * Excel `KURT`, pandas `kurt`. With `ddof: 0` the population excess kurtosis
+ * g2 = m4 / m2² − 3: scipy `kurtosis`. Numbers only. Throws `EmptyDataError`
+ * with fewer than 4 values (`ddof: 1`) or none (`ddof: 0`), and
+ * `InvalidArgumentError` when every value is the same.
+ */
+export function kurtosis(values: Iterable<number>, options: VarianceOptions = {}): number {
+  const ddof = ddofOf(options);
+  const data = shapeData(values, ddof === 1 ? 4 : 1, 'kurtosis');
+  const n = data.length;
+  const { s2, s4 } = standardizedSums(data, 'kurtosis');
+  const ratio = (n * s4) / (s2 * s2); // m4 / m2²
+  if (ddof === 0) return noNegativeZero(ratio - 3);
+  // G2 = ((n + 1)·g2 + 6) · (n − 1) / ((n − 2)(n − 3)), with g2 = ratio − 3.
+  return noNegativeZero((((n + 1) * ratio - 3 * (n - 1)) * (n - 1)) / ((n - 2) * (n - 3)));
+}
+
+/** Multiplies by 2^power exactly (until the result leaves the double range), in steps a double can hold. */
+function timesPowerOfTwo(value: number, power: number): number {
+  let result = value;
+  let rest = power;
+  while (rest !== 0 && result !== 0 && Number.isFinite(result)) {
+    const step = Math.max(-1000, Math.min(1000, rest));
+    result *= 2 ** step;
+    rest -= step;
+  }
+  return result;
+}
+
+/** The validated, positive number elements of `values`, at least one. */
+function positiveData(values: Iterable<number>, what: string): readonly number[] {
+  const data = numbersFrom(materialize(values), 'values');
+  if (data.length === 0) throw new EmptyDataError(`${what} of an empty data set`);
+  const bad = data.findIndex(value => !(value > 0));
+  if (bad !== -1) throw new InvalidArgumentError(`${what} needs positive values; values[${bad}] is ${data[bad]}`);
+  return data;
+}
+
+const LOW = 2 ** -600;
+const HIGH = 2 ** 600;
+const MANTISSA_LOW = 2 ** -400;
+const MANTISSA_HIGH = 2 ** 400;
+
+/**
+ * Geometric mean (x1·x2·…·xn)^(1/n) of positive values: Excel `GEOMEAN`. The
+ * product is kept as a mantissa times a power of two, rescaled exactly, so it
+ * never overflows or underflows and the n-th root takes only the mantissa:
+ * about 1 ulp, where exp(mean(ln x)) loses |mean ln x| ulps. Numbers only.
+ * Throws `EmptyDataError` when empty and `InvalidArgumentError` for a value
+ * that is not greater than 0.
+ */
+export function geometricMean(values: Iterable<number>): number {
+  const data = positiveData(values, 'geometricMean');
+  let mantissa = 1;
+  let exponent = 0;
+  for (const value of data) {
+    let factor = value;
+    if (factor < LOW || factor > HIGH) {
+      const power = Math.floor(Math.log2(factor));
+      factor = timesPowerOfTwo(factor, -power);
+      exponent += power;
+    }
+    mantissa *= factor;
+    if (mantissa < MANTISSA_LOW || mantissa > MANTISSA_HIGH) {
+      const power = Math.floor(Math.log2(mantissa));
+      mantissa = timesPowerOfTwo(mantissa, -power);
+      exponent += power;
+    }
+  }
+  const power = Math.floor(Math.log2(mantissa));
+  mantissa = timesPowerOfTwo(mantissa, -power);
+  exponent += power;
+  // (m · 2^e)^(1/n) = m^(1/n) · 2^(r/n) · 2^q with e = q·n + r, 0 ≤ r < n: every factor exact or near 1.
+  const n = data.length;
+  const whole = Math.floor(exponent / n);
+  const remainder = exponent - whole * n;
+  return timesPowerOfTwo(mantissa ** (1 / n) * 2 ** (remainder / n), whole);
+}
+
+/**
+ * Harmonic mean n / Σ(1/x) of positive values: Excel `HARMEAN`, the average
+ * of rates. The reciprocals are summed with compensation. Numbers only.
+ * Throws `EmptyDataError` when empty and `InvalidArgumentError` for a value
+ * that is not greater than 0.
+ */
+export function harmonicMean(values: Iterable<number>): number {
+  const data = positiveData(values, 'harmonicMean');
+  // Neumaier-compensated sum of the reciprocals (each is finite and positive here).
+  let total = 0;
+  let compensation = 0;
+  for (const value of data) {
+    const reciprocal = 1 / value;
+    const next = total + reciprocal;
+    compensation += total >= reciprocal ? total - next + reciprocal : reciprocal - next + total;
+    total = next;
+  }
+  return data.length / (total + compensation);
 }
 
 /**

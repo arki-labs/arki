@@ -84,6 +84,11 @@
       "import": "./dist/distributions.js",
       "default": "./dist/distributions.js"
     },
+    "./special": {
+      "types": "./dist/special.d.ts",
+      "import": "./dist/special.js",
+      "default": "./dist/special.js"
+    },
     "./format": {
       "types": "./dist/format.d.ts",
       "import": "./dist/format.js",

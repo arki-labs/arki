@@ -48,7 +48,16 @@ import * as ss from 'simple-statistics';
 import { compare, defineSuite, scenario } from '@arki/bench';
 import { complex } from '@arki/math/complex';
 import { decimal } from '@arki/math/decimal';
-import { normal, studentT } from '@arki/math/distributions';
+import {
+  betaDistribution,
+  gammaDistribution,
+  hypergeometric,
+  lognormal,
+  negativeBinomial,
+  normal,
+  studentT,
+  weibull,
+} from '@arki/math/distributions';
 import {
   choleskyDecompose,
   determinant,
@@ -64,13 +73,18 @@ import {
 import { cubicRoots } from '@arki/math/polynomial';
 import { createRandom } from '@arki/math/random';
 import { ratio } from '@arki/math/rational';
+import { besselI, besselJ, besselK, besselY } from '@arki/math/special';
 import {
   exponentialRegression,
+  geometricMean,
+  harmonicMean,
+  kurtosis,
   linearRegression,
   mean,
   percentile,
   polynomialRegression,
   powerRegression,
+  skewness,
   stddev,
 } from '@arki/math/stats';
 
@@ -161,6 +175,15 @@ const datasets: readonly (readonly number[])[] = [
   Array.from({ length: 1000 }, (_, index) => -(index % 97) - 0.5),
   Array.from({ length: 1000 }, () => 42.5),
   seeded(1000, 99).map(value => Math.round(value * 1e6) / 100),
+];
+
+// The data sets with spread (shape statistics are undefined for constant data), and positive
+// data sets for the geometric and harmonic means.
+const spreadDatasets = datasets.filter(xs => xs.some(value => value !== xs[0]));
+const positiveDatasets: readonly (readonly number[])[] = [
+  Array.from({ length: 1000 }, (_, index) => 1 + Math.abs(Math.sin(index)) * 1000),
+  seeded(1000, 11).map(value => 1e9 + value * 1e6),
+  seeded(1000, 13).map(value => 0.001 + value),
 ];
 
 const fraction = ([numerator, denominator]: readonly [bigint, bigint]): Fraction =>
@@ -691,6 +714,383 @@ export default defineSuite({
           package: 'jstat',
           run: ({ p, df }: { p: number; df: number }) => jStat.studentt.inv(p, df),
         }),
+      }),
+    }),
+    // ---- Gamma, beta, log-normal, Weibull, hypergeometric and negative binomial ----
+    // Each timed call builds the distribution and evaluates it, as jstat does in every call,
+    // so the per-distribution setup (ln Γ, ln B) is inside the measurement on both rows.
+    compare<{ x: number; shape: number; scale: number }>({
+      id: 'gamma-cdf',
+      title: 'Gamma distribution cdf',
+      contract: { id: 'math-gamma-cdf/v1', description: 'P(X ≤ x) for Gamma(shape, scale), to 9 significant digits' },
+      inputs: [
+        { x: 10.000_011_31, shape: 9, scale: 2 },
+        { x: 0.5, shape: 0.5, scale: 1 },
+        { x: 150, shape: 100, scale: 1 },
+        { x: 0.001, shape: 2, scale: 3 },
+        { x: 40, shape: 9, scale: 2 },
+      ],
+      baseline: 'arki',
+      cases: c => ({
+        arki: c({
+          label: '@arki/math gammaDistribution().cdf',
+          package: '@arki/math',
+          run: ({ x, shape, scale }) => gammaDistribution(shape, scale).cdf(x),
+          normalize: sig9,
+        }),
+        jstat: c({
+          label: 'jstat gamma.cdf',
+          package: 'jstat',
+          run: ({ x, shape, scale }: { x: number; shape: number; scale: number }) => jStat.gamma.cdf(x, shape, scale),
+          normalize: sig9,
+        }),
+      }),
+    }),
+    compare<{ p: number; shape: number; scale: number }>({
+      id: 'gamma-quantile',
+      title: 'Gamma distribution quantile',
+      contract: {
+        id: 'math-gamma-quantile/v1',
+        description: 'the x with P(X ≤ x) = p for Gamma(shape, scale), to 9 significant digits',
+      },
+      inputs: [
+        { p: 0.068_094, shape: 9, scale: 2 },
+        { p: 0.001, shape: 9, scale: 2 },
+        { p: 0.5, shape: 0.5, scale: 1 },
+        { p: 0.999, shape: 100, scale: 1 },
+        { p: 0.25, shape: 2, scale: 3 },
+      ],
+      baseline: 'arki',
+      cases: c => ({
+        arki: c({
+          label: '@arki/math gammaDistribution().quantile',
+          package: '@arki/math',
+          run: ({ p, shape, scale }) => gammaDistribution(shape, scale).quantile(p),
+          normalize: sig9,
+        }),
+        jstat: c({
+          label: 'jstat gamma.inv',
+          package: 'jstat',
+          run: ({ p, shape, scale }: { p: number; shape: number; scale: number }) => jStat.gamma.inv(p, shape, scale),
+          normalize: sig9,
+        }),
+      }),
+    }),
+    scenario<{ x: number; a: number; b: number }>({
+      id: 'beta-cdf',
+      title: 'Beta distribution cdf',
+      inputs: [
+        { x: 0.5, a: 8, b: 10 },
+        { x: 0.1, a: 8, b: 10 },
+        { x: 0.3, a: 0.5, b: 0.5 },
+        { x: 0.9, a: 2, b: 5 },
+        { x: 0.45, a: 50, b: 60 },
+      ],
+      note: 'Not ranked: the two rows keep different accuracy. `@arki/math` is checked against mpmath to 1e-13 relative; jstat `beta.cdf` keeps about 8 significant digits (a = b = 0.5 at x = 0.3: 0.369010117 against the true 0.369010120).',
+      cases: c => ({
+        arki: c({
+          label: '@arki/math betaDistribution().cdf',
+          package: '@arki/math',
+          run: ({ x, a, b }) => betaDistribution(a, b).cdf(x),
+        }),
+        jstat: c({
+          label: 'jstat beta.cdf',
+          package: 'jstat',
+          run: ({ x, a, b }: { x: number; a: number; b: number }) => jStat.beta.cdf(x, a, b),
+        }),
+      }),
+    }),
+    scenario<{ p: number; a: number; b: number }>({
+      id: 'beta-quantile',
+      title: 'Beta distribution quantile',
+      inputs: [
+        { p: 0.685_470_581, a: 8, b: 10 },
+        { p: 0.01, a: 8, b: 10 },
+        { p: 0.5, a: 2, b: 5 },
+        { p: 0.99, a: 2, b: 5 },
+        { p: 0.3, a: 50, b: 60 },
+      ],
+      note: 'Not ranked: the two rows keep different accuracy. `@arki/math` solves the quantile until |cdf(x) − p| ≤ 1e-12; jstat `beta.inv` keeps about 8 significant digits (a = 50, b = 60, p = 0.3: 0.429409731 against the true 0.429409732).',
+      cases: c => ({
+        arki: c({
+          label: '@arki/math betaDistribution().quantile',
+          package: '@arki/math',
+          run: ({ p, a, b }) => betaDistribution(a, b).quantile(p),
+        }),
+        jstat: c({
+          label: 'jstat beta.inv',
+          package: 'jstat',
+          run: ({ p, a, b }: { p: number; a: number; b: number }) => jStat.beta.inv(p, a, b),
+        }),
+      }),
+    }),
+    compare<{ x: number; mu: number; sigma: number }>({
+      id: 'lognormal-cdf',
+      title: 'Log-normal distribution cdf',
+      contract: {
+        id: 'math-lognormal-cdf/v1',
+        description: 'P(X ≤ x) where ln X ~ N(mu, sigma²), to 9 significant digits',
+      },
+      inputs: [
+        { x: 4, mu: 3.5, sigma: 1.2 },
+        { x: 1, mu: 0, sigma: 1 },
+        { x: 100, mu: 3.5, sigma: 1.2 },
+        { x: 0.05, mu: -2, sigma: 0.25 },
+        { x: 30, mu: 1, sigma: 3 },
+      ],
+      baseline: 'arki',
+      cases: c => ({
+        arki: c({
+          label: '@arki/math lognormal().cdf',
+          package: '@arki/math',
+          run: ({ x, mu, sigma }) => lognormal(mu, sigma).cdf(x),
+          normalize: sig9,
+        }),
+        jstat: c({
+          label: 'jstat lognormal.cdf',
+          package: 'jstat',
+          run: ({ x, mu, sigma }: { x: number; mu: number; sigma: number }) => jStat.lognormal.cdf(x, mu, sigma),
+          normalize: sig9,
+        }),
+      }),
+    }),
+    compare<{ x: number; shape: number; scale: number }>({
+      id: 'weibull-cdf',
+      title: 'Weibull distribution cdf',
+      contract: {
+        id: 'math-weibull-cdf/v1',
+        description: 'P(X ≤ x) for Weibull(shape, scale), to 9 significant digits',
+      },
+      inputs: [
+        { x: 105, shape: 20, scale: 100 },
+        { x: 1, shape: 0.5, scale: 1 },
+        { x: 3, shape: 1.5, scale: 2 },
+        { x: 0.004, shape: 3.4, scale: 0.01 },
+        { x: 90, shape: 20, scale: 100 },
+      ],
+      baseline: 'arki',
+      cases: c => ({
+        arki: c({
+          label: '@arki/math weibull().cdf',
+          package: '@arki/math',
+          run: ({ x, shape, scale }) => weibull(shape, scale).cdf(x),
+          normalize: sig9,
+        }),
+        jstat: c({
+          label: 'jstat weibull.cdf',
+          package: 'jstat',
+          // jstat takes the scale first.
+          run: ({ x, shape, scale }: { x: number; shape: number; scale: number }) => jStat.weibull.cdf(x, scale, shape),
+          normalize: sig9,
+        }),
+      }),
+    }),
+    compare<{ k: number; population: number; successes: number; draws: number }>({
+      id: 'hypergeometric-cdf',
+      title: 'Hypergeometric distribution cdf',
+      contract: {
+        id: 'math-hypergeometric-cdf/v1',
+        description: 'P(X ≤ k) marked items among draws without replacement, to 9 significant digits',
+      },
+      inputs: [
+        { k: 1, population: 20, successes: 8, draws: 4 },
+        { k: 5, population: 50, successes: 10, draws: 20 },
+        { k: 30, population: 1000, successes: 300, draws: 100 },
+        { k: 25, population: 1000, successes: 300, draws: 100 },
+      ],
+      baseline: 'arki',
+      cases: c => ({
+        arki: c({
+          label: '@arki/math hypergeometric().cdf',
+          package: '@arki/math',
+          run: ({ k, population, successes, draws }) => hypergeometric(population, successes, draws).cdf(k),
+          normalize: sig9,
+        }),
+        jstat: c({
+          label: 'jstat hypgeom.cdf',
+          package: 'jstat',
+          run: ({
+            k,
+            population,
+            successes,
+            draws,
+          }: {
+            k: number;
+            population: number;
+            successes: number;
+            draws: number;
+          }) => jStat.hypgeom.cdf(k, population, successes, draws),
+          normalize: sig9,
+        }),
+      }),
+    }),
+    compare<{ k: number; successes: number; p: number }>({
+      id: 'negative-binomial-cdf',
+      title: 'Negative binomial distribution cdf',
+      contract: {
+        id: 'math-negative-binomial-cdf/v1',
+        description: 'P(at most k failures before the r-th success), to 9 significant digits',
+      },
+      inputs: [
+        { k: 10, successes: 5, p: 0.25 },
+        { k: 0, successes: 1, p: 0.5 },
+        { k: 30, successes: 5, p: 0.25 },
+        { k: 200, successes: 20, p: 0.1 },
+      ],
+      baseline: 'arki',
+      cases: c => ({
+        arki: c({
+          label: '@arki/math negativeBinomial().cdf',
+          package: '@arki/math',
+          run: ({ k, successes, p }) => negativeBinomial(successes, p).cdf(k),
+          normalize: sig9,
+        }),
+        jstat: c({
+          label: 'jstat negbin.cdf',
+          package: 'jstat',
+          run: ({ k, successes, p }: { k: number; successes: number; p: number }) => jStat.negbin.cdf(k, successes, p),
+          normalize: sig9,
+        }),
+      }),
+    }),
+    // ---- Shape statistics and the geometric and harmonic means (1,000 numbers) ----
+    // The constant data set is left out: skewness and kurtosis are undefined without spread.
+    compare<readonly number[]>({
+      id: 'skewness',
+      title: 'Sample skewness of 1,000 numbers',
+      contract: {
+        id: 'math-skewness-sample-1000/v1',
+        description: 'the adjusted Fisher–Pearson sample skewness (Excel SKEW), to 12 significant digits',
+      },
+      inputs: spreadDatasets,
+      baseline: 'arki',
+      cases: c => ({
+        arki: c({
+          label: '@arki/math skewness',
+          package: '@arki/math',
+          run: (xs: readonly number[]) => skewness(xs),
+          normalize: sig12,
+        }),
+        ss: c({
+          label: 'simple-statistics sampleSkewness',
+          package: 'simple-statistics',
+          setup: (xs: readonly number[]) => [...xs],
+          run: xs => ss.sampleSkewness(xs),
+          normalize: sig12,
+        }),
+      }),
+    }),
+    scenario<readonly number[]>({
+      id: 'skewness-population',
+      title: 'Population skewness of 1,000 numbers',
+      inputs: spreadDatasets,
+      note: 'Not ranked: the two rows keep different accuracy. On data far from 0 (1e9 plus noise of width 1e6) jstat `skewness` loses digits to the rounding of the mean: −0.00283178022050 against the exact −0.00283178021288; `@arki/math` corrects for it and gives −0.00283178021288.',
+      cases: c => ({
+        arki: c({
+          label: '@arki/math skewness({ ddof: 0 })',
+          package: '@arki/math',
+          run: (xs: readonly number[]) => skewness(xs, { ddof: 0 }),
+        }),
+        jstat: c({ label: 'jstat skewness', package: 'jstat', run: (xs: readonly number[]) => jStat.skewness(xs) }),
+      }),
+    }),
+    compare<readonly number[]>({
+      id: 'kurtosis',
+      title: 'Sample excess kurtosis of 1,000 numbers',
+      contract: {
+        id: 'math-kurtosis-sample-1000/v1',
+        description: 'the sample excess kurtosis (Excel KURT), to 12 significant digits',
+      },
+      inputs: spreadDatasets,
+      baseline: 'arki',
+      cases: c => ({
+        arki: c({
+          label: '@arki/math kurtosis',
+          package: '@arki/math',
+          run: (xs: readonly number[]) => kurtosis(xs),
+          normalize: sig12,
+        }),
+        ss: c({
+          label: 'simple-statistics sampleKurtosis',
+          package: 'simple-statistics',
+          setup: (xs: readonly number[]) => [...xs],
+          run: xs => ss.sampleKurtosis(xs),
+          normalize: sig12,
+        }),
+      }),
+    }),
+    compare<readonly number[]>({
+      id: 'geometric-mean',
+      title: 'Geometric mean of 1,000 positive numbers',
+      contract: {
+        id: 'math-geometric-mean-1000/v1',
+        description: 'the n-th root of the product of n positive numbers (Excel GEOMEAN), to 12 significant digits',
+      },
+      inputs: positiveDatasets,
+      baseline: 'arki',
+      cases: c => ({
+        arki: c({
+          label: '@arki/math geometricMean',
+          package: '@arki/math',
+          run: (xs: readonly number[]) => geometricMean(xs),
+          normalize: sig12,
+        }),
+        jstat: c({
+          label: 'jstat geomean',
+          package: 'jstat',
+          run: (xs: readonly number[]) => jStat.geomean(xs),
+          normalize: sig12,
+        }),
+        ss: c({
+          label: 'simple-statistics geometricMean',
+          package: 'simple-statistics',
+          setup: (xs: readonly number[]) => [...xs],
+          run: xs => ss.geometricMean(xs),
+          differs: 'multiplies the raw product, which overflows to Infinity on these data sets',
+        }),
+      }),
+    }),
+    compare<readonly number[]>({
+      id: 'harmonic-mean',
+      title: 'Harmonic mean of 1,000 positive numbers',
+      contract: {
+        id: 'math-harmonic-mean-1000/v1',
+        description: 'n divided by the sum of reciprocals (Excel HARMEAN), to 12 significant digits',
+      },
+      inputs: positiveDatasets,
+      baseline: 'arki',
+      cases: c => ({
+        arki: c({
+          label: '@arki/math harmonicMean',
+          package: '@arki/math',
+          run: (xs: readonly number[]) => harmonicMean(xs),
+          normalize: sig12,
+        }),
+        ss: c({
+          label: 'simple-statistics harmonicMean',
+          package: 'simple-statistics',
+          setup: (xs: readonly number[]) => [...xs],
+          run: xs => ss.harmonicMean(xs),
+          normalize: sig12,
+        }),
+      }),
+    }),
+    scenario<{ n: number; x: number }>({
+      id: 'bessel',
+      title: 'Bessel functions J, Y, I, K',
+      inputs: [
+        { n: 0, x: 1.9 },
+        { n: 2, x: 1.9 },
+        { n: 5, x: 12.5 },
+        { n: 1, x: 40 },
+        { n: 30, x: 8 },
+      ],
+      note: 'Not ranked: none of the compared libraries (jstat, simple-statistics, mathjs) has Bessel functions.',
+      cases: c => ({
+        j: c({ label: '@arki/math besselJ', package: '@arki/math', run: ({ n, x }) => besselJ(n, x) }),
+        y: c({ label: '@arki/math besselY', package: '@arki/math', run: ({ n, x }) => besselY(n, x) }),
+        i: c({ label: '@arki/math besselI', package: '@arki/math', run: ({ n, x }) => besselI(n, x) }),
+        k: c({ label: '@arki/math besselK', package: '@arki/math', run: ({ n, x }) => besselK(n, x) }),
       }),
     }),
     compare<Series>({

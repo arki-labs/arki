@@ -40,7 +40,7 @@ total.times('0.19').toScale(2, 'halfEven').toString(); // '11.45'
 ### Statistics, distributions and roots
 
 1. Use `stats` for `mean`, `median`, `stddev`, regression. `mean` to `stddev` are exact on `Decimal[]`.
-2. Use `distributions` for `normal`, `studentT`, `erf`, `gamma`.
+2. Use `distributions` for `normal`, `studentT`, `gammaDistribution`, `erf`, `gamma`; `special` for the Bessel functions.
 3. Use `roots.findRoot(f, [a, b])` with a bracket that changes sign.
 
 ### Money

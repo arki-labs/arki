@@ -74,11 +74,45 @@ up to `1 − 1e-15`.
 | `binomial` pmf, cdf, sf              | 2e-12                                            |  1 022 | n up to 1000, p from 0.01 to 0.9, the whole support      |
 | `poisson` pmf, cdf, sf               | 8e-12                                            |  1 558 | λ from 0.5 to 1000, out to λ + 40√λ + 40                 |
 | `binomial`, `poisson` quantile       | exact (the smallest k with cdf(k) ≥ p)           |    360 | random p                                                 |
+| `gammaDistribution` cdf, sf, pdf | 2e-12 | 610 | shape from 0.1 to 1000, x from shape·scale/10⁴ to far in the right tail |
+| `gammaDistribution` quantile | 3e-12 | 168 | p from 1e-100 to `1 − 1e-12` |
+| `betaDistribution` cdf, sf / pdf | 1e-13 / 2e-13 | 626 | (a, b) from (0.2, 3) to (50, 50), u from 1e-8 to `1 − 1e-8`, bounds [0, 1], [1, 3], [−1, 1] |
+| `betaDistribution` quantile | 3e-12 | 85 | p from 1e-30 to `1 − 1e-8` |
+| `lognormal` cdf, sf / pdf | 2e-13 / 1e-13 | 732 | ln x from μ − 30σ to μ + 30σ |
+| `lognormal` quantile | 3e-14 | 104 | p from 1e-300 to `1 − 1e-14` |
+| `weibull` cdf / sf, pdf | 3e-15 / 1e-12 | 599 | shape from 0.1 to 20, (x/scale)^shape from 1e-10 to 630 |
+| `weibull` quantile | 5e-14 | 130 | p from 1e-300 to `1 − 1e-14` |
+| `hypergeometric` pmf, cdf, sf | 4e-13 | 1 331 | population up to 1e9, the whole support |
+| `negativeBinomial` pmf / cdf / sf | 1e-13 / 1e-12 / 2e-11 | 2 094 | successes from 0.5 to 30, p from 0.05 to 0.9, out to mean + 40·sd + 40 |
+| `hypergeometric`, `negativeBinomial` quantile | exact (the smallest k with cdf(k) ≥ p) | 400 | random p |
 
 The noncentral t (AS 243) is accurate in absolute terms. Where its cdf is at
 least 1e-3, the relative error is at most 1.2e-12. Far down the lower tail, the
 relative error grows: 4e-7 where the cdf is 1e-8. For comparison, scipy (Boost)
 is off by up to 1.7e-8 relative on the same points.
+
+The `weibull` sf and pdf bounds come from the input, not the method: x / scale
+rounds once, and the power (x / scale)^shape multiplies that rounding by the
+shape (20 here), out where the sf is 1e-274. The `negativeBinomial` sf inherits
+the `regularizedBeta` bound.
+
+### Bessel functions (`@arki/math/special`)
+
+J and Y oscillate, so near each zero no method keeps relative accuracy. Their
+error is measured against the modulus M = √(J² + Y²), the size of the wave at
+x; below the turning point (x < n) M is |Y|, so there it is plain relative
+error. I and K are monotone: plain relative error. Reference: mpmath at 40
+digits (`test/reference/gen_special.py`).
+
+| Function  | Max error        | Points | Range covered                                                      |
+| --------- | ---------------- | -----: | ------------------------------------------------------------------ |
+| `besselJ` | 3e-15 of M       |    877 | n from 0 to 1000 (and negative), x from 1e-300 to 1e8, negative x  |
+| `besselY` | 8e-15 of M       |    787 | n from 0 to 1000, x from 1e-300 to 1e8                             |
+| `besselI` | 5e-15 (relative) |    812 | n from 0 to 1000, \|x\| up to 750                                  |
+| `besselK` | 2e-13 (relative) |    786 | n from 0 to 1000, x from 1e-300 to 1e8                             |
+
+`besselK` loses about n ulp to its forward recurrence, so its bound comes from
+order 1000; below order 60 it stays under 5e-15.
 
 ### Statistics and regression (NIST StRD)
 
