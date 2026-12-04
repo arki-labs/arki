@@ -9,6 +9,7 @@
 import type { Decimal } from '@arki/math/decimal';
 import { isFailure, orThrow } from '@arki/failure';
 import { RoundingNecessaryError } from '@arki/math/errors';
+import fc from 'fast-check';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
 import type { ExcelErrorValue, ExcelFunction } from '../index.js';
@@ -144,10 +145,28 @@ const EXAMPLES: Readonly<Record<string, readonly Example[]>> = {
     ['DOLLARFR(1.125, 16)', '1.02'],
     ['DOLLARFR(1.125, 32)', '1.04'],
   ],
+  // The array functions: the page's cell ranges are written as array constants.
+  // https://support.microsoft.com/en-us/office/irr-function-64925eaa-9988-495b-b290-3ad0c163c1bc
+  IRR: [
+    ['IRR({-70000, 12000, 15000, 18000, 21000})', '-0.021'],
+    ['IRR({-70000, 12000, 15000, 18000, 21000, 26000})', '0.087'],
+    ['IRR({-70000, 12000, 15000}, -0.1)', '-0.444'],
+  ],
+  // https://support.microsoft.com/en-us/office/mirr-function-b020f038-7492-4fb4-93c1-35c345b53524
+  MIRR: [
+    ['MIRR({-120000, 39000, 30000, 21000, 37000, 46000}, 0.1, 0.12)', '0.13'],
+    ['MIRR({-120000, 39000, 30000, 21000}, 0.1, 0.12)', '-0.05'],
+    ['MIRR({-120000, 39000, 30000, 21000, 37000, 46000}, 0.1, 0.14)', '0.13'],
+  ],
+  // https://support.microsoft.com/en-us/office/fvschedule-function-bec29522-bd87-4082-bab9-a241f3fb251d
+  FVSCHEDULE: [['FVSCHEDULE(1, {0.09, 0.11, 0.1})', '1.33089']],
 };
 
+/** Roots found by iteration: float-only, `not-in-domain` in Decimal and Rational. */
+const FLOAT_ONLY = new Set(['RATE', 'IRR', 'MIRR']);
+
 /** The functions Rational implements (exact for every input); the rest are `not-in-domain` there. */
-const RATIONAL = new Set(['ISPMT', 'SLN', 'SYD', 'DOLLARDE', 'DOLLARFR']);
+const RATIONAL = new Set(['ISPMT', 'SLN', 'SYD', 'DOLLARDE', 'DOLLARFR', 'FVSCHEDULE']);
 
 function decimalsOf(shown: string): number {
   return shown.split('.')[1]?.length ?? 0;
@@ -174,7 +193,7 @@ function rationalCell(formula: string): string | undefined {
 describe('the financial names', () => {
   it('are Excel function names of the language', () => {
     expectTypeOf<'PMT' | 'NPV' | 'VDB' | 'DOLLARFR'>().toExtend<ExcelFunction>();
-    expect(Object.keys(EXAMPLES)).toHaveLength(22);
+    expect(Object.keys(EXAMPLES)).toHaveLength(25);
   });
 });
 
@@ -184,7 +203,7 @@ describe('Microsoft’s worked examples', () => {
     expect(typeof value === 'number' ? value.toFixed(decimalsOf(shown)) : value).toBe(shown);
   });
 
-  it.each(examples.filter(({ name }) => name !== 'RATE'))('$formula shows $shown in Decimal', ({ formula, shown }) => {
+  it.each(examples.filter(({ name }) => !FLOAT_ONLY.has(name)))('$formula shows $shown in Decimal', ({ formula, shown }) => {
     const value = decimalCell(formula);
     expect(typeof value === 'object' ? value.toFixed(decimalsOf(shown), 'halfUp') : value).toBe(shown);
   });
@@ -357,6 +376,98 @@ describe('RATE', () => {
     expect(evaluateDecimal('RATE(48, -200, 8000)', { language: excelDecimal, rounding: 'halfEven' })).toMatchObject({
       cause: { code: 'not-in-domain' },
     });
+  });
+});
+
+/**
+ * Excel's IRR search as Microsoft describes it: from `guess`, at most 20
+ * Newton steps, done when a step moves the rate by under 0.00001 percent.
+ * `undefined` where Excel shows #NUM!.
+ */
+function excelIrrSearch(values: readonly number[], guess = 0.1): number | undefined {
+  let rate = guess;
+  for (let step = 0; step < 20; step++) {
+    let npv = 0;
+    let slope = 0;
+    for (const [period, value] of values.entries()) {
+      npv += value / (1 + rate) ** period;
+      slope -= (period * value) / (1 + rate) ** (period + 1);
+    }
+    const next = rate - npv / slope;
+    if (!Number.isFinite(next)) return undefined;
+    if (Math.abs(next - rate) < 1e-7) return next;
+    rate = next;
+  }
+  return undefined;
+}
+
+describe('IRR', () => {
+  it('returns the rate where Excel’s 20 steps from 10 % give #NUM! (a documented difference, as for RATE)', () => {
+    // Pay 1, receive 1 000 000 a period later: the rate is 999 999, about 20 doublings away from 10 %.
+    expect(excelIrrSearch([-1, 1_000_000])).toBeUndefined();
+    expect(floatCell('IRR({-1, 1000000})')).toBeCloseTo(999_999, 3);
+  });
+
+  it('finds the root the guess points away from: Microsoft’s two-year example needs a guess in Excel', () => {
+    // From 10 % Excel's steps leave the valid range (rate > -100 %); a guess of -10 % finds -44.4 %.
+    expect(excelIrrSearch([-70_000, 12_000, 15_000])).toBeLessThan(-1);
+    expect(floatCell('IRR({-70000, 12000, 15000})')).toBeCloseTo(-0.443_506_941_334_74, 12);
+  });
+
+  it('makes the net present value 0: NPV(IRR(v), v₁…) + v₀ = 0', () => {
+    const rate = floatCell('IRR({-70000, 12000, 15000, 18000, 21000, 26000})');
+    expect(Number(floatCell(`NPV(${String(rate)}, 12000, 15000, 18000, 21000, 26000) - 70000`))).toBeCloseTo(0, 6);
+  });
+
+  it('is #NUM! without a payment and an income, and for one value', () => {
+    expect(floatCell('IRR({100, 200})')).toBe('#NUM!');
+    expect(floatCell('IRR({-100, -200}, 0.2)')).toBe('#NUM!');
+    expect(floatCell('IRR(-100)')).toBe('#NUM!');
+  });
+
+  it('counts 20 steps per cash flow for its search', () => {
+    const expr = parseText('IRR({-10, 11})', { language: excelFloat });
+    // The call, the array and its values (the -10 is a sign and a number) are 5 steps; the search counts 40.
+    expect(() => compile(expr, { language: excelFloat, limits: { steps: 44 } })).toThrow(/steps/);
+    expect(compile(expr, { language: excelFloat, limits: { steps: 45 } })()).toBeCloseTo(0.1, 12);
+  });
+});
+
+describe('MIRR and FVSCHEDULE', () => {
+  it('MIRR without both a payment and an income is #DIV/0!, as Microsoft documents', () => {
+    expect(floatCell('MIRR({100, 200}, 0.1, 0.1)')).toBe('#DIV/0!');
+    expect(floatCell('MIRR({-100, 0}, 0.1, 0.1)')).toBe('#DIV/0!');
+  });
+
+  it('MIRR is the rate that grows the financed payments into the reinvested income', () => {
+    // Pay 100 now, receive 121 in two periods: 10 % a period, whatever the rates.
+    expect(floatCell('MIRR({-100, 0, 121}, 0.05, 0.3)')).toBeCloseTo(0.1, 14);
+  });
+
+  it('IRR and MIRR are float-only: their roots have no exact value', () => {
+    for (const formula of ['IRR({-100, 110})', 'MIRR({-100, 110}, 0.1, 0.1)']) {
+      expect(evaluateDecimal(formula, { language: excelDecimal, rounding: 'halfEven' }), formula).toMatchObject({
+        cause: { code: 'not-in-domain' },
+      });
+    }
+  });
+
+  it('FVSCHEDULE is exact in Decimal and Rational, and a scalar schedule is one rate', () => {
+    expect(rationalCell('FVSCHEDULE(1, {0.09, 0.11, 0.1})')).toBe('133089/100000');
+    expect(exact('FVSCHEDULE(1000, {0.1; 0.2})')).toBe('1320');
+    expect(floatCell('FVSCHEDULE(100, 0.05)')).toBeCloseTo(105, 12);
+  });
+
+  it('FVSCHEDULE with one rate n times is FV with that rate over n periods, exactly in Decimal', () => {
+    fc.assert(
+      fc.property(fc.integer({ min: -500, max: 500 }), fc.integer({ min: 1, max: 1_000_000 }), (basis, cents) => {
+        const rate = (basis / 10_000).toString();
+        const principal = (cents / 100).toString();
+        expect(exact(`FVSCHEDULE(${principal}, {${rate}, ${rate}, ${rate}})`)).toBe(
+          exact(`FV(${rate}, 3, 0, -${principal})`),
+        );
+      }),
+    );
   });
 });
 

@@ -5,15 +5,18 @@
  * function with no value at a point) the function throws `ExcelError`; an
  * overflow is #NUM! through the float domain.
  */
+import { determinant } from '@arki/math/linear-algebra';
 import { round, roundTo, roundToSignificant } from '@arki/math/number';
 import type { RoundingMode } from '@arki/math/rounding';
 import { sum } from '@arki/math/stats';
 
+import type { ArrayArgument } from '../../arrays.js';
 import type { FloatFunction } from '../../float.js';
 import { ExcelError } from '../errors.js';
 import type { FloatTable } from '../tables.js';
 import type { mathTrigNames } from './names.js';
 import type { DigitCheck } from './rules.js';
+import { arrayMathTrig, arrayOf, isNumber, squareArray, valueOf } from './arrays.js';
 import { combin, combina, fact, factDouble, gcdOf, lcmOf, MULTIPLE_RULES, multinomial } from './rules.js';
 
 /** Excel keeps 15 significant digits; ROUND, ROUNDUP and ROUNDDOWN round that value, so ROUND(1.005, 2) is 1.01. */
@@ -113,6 +116,42 @@ function power(base: number, exponent: number): number {
   return result;
 }
 
+const FLOAT_ARRAYS = arrayMathTrig({
+  isValue: isNumber,
+  zero: 0,
+  plus: (a, b) => a + b,
+  minus: (a, b) => a - b,
+  times: (a, b) => a * b,
+});
+
+/**
+ * SERIESSUM(x, n, m, coefficients): Σ aᵢ·x^(n + i·m). With x = 0 every term
+ * is 0, except that 0^0 is #NUM! (LibreOffice notes Excel does the same).
+ */
+function seriesSum(...args: (number | ArrayArgument<number>)[]): number {
+  const x = valueOf(args[0], isNumber);
+  const n = valueOf(args[1], isNumber);
+  const m = valueOf(args[2], isNumber);
+  if (x === 0 && n === 0) throw noValue('SERIESSUM', 'starts with 0^0, which has no value in Excel');
+  if (x === 0) return 0;
+  let total = 0;
+  let exponent = n;
+  for (const coefficient of arrayOf(args[3], isNumber).values) {
+    total += coefficient * x ** exponent;
+    exponent += m;
+  }
+  if (!Number.isFinite(total)) throw noValue('SERIESSUM', 'has no real value here');
+  return total;
+}
+
+/** MDETERM: LU with partial pivoting in doubles, as Excel computes it (about 16 digits). */
+function matrixDeterminant(...args: (number | ArrayArgument<number>)[]): number {
+  const { rows, values } = squareArray(args[0], isNumber);
+  const matrix: number[][] = [];
+  for (let row = 0; row < rows; row++) matrix.push(values.slice(row * rows, (row + 1) * rows));
+  return determinant(matrix);
+}
+
 export const mathTrigFloat: FloatTable<typeof mathTrigNames> = {
   ABS: Math.abs,
   SIGN: (x: number) => (x > 0 ? 1 : x < 0 ? -1 : 0),
@@ -207,4 +246,10 @@ export const mathTrigFloat: FloatTable<typeof mathTrigNames> = {
   SUM: (...values: number[]) => sum(values),
   PRODUCT: (...values: number[]) => values.reduce((product, value) => product * value, 1),
   SUMSQ: (...values: number[]) => sum(values.map(value => value * value)),
+  SUMPRODUCT: { arrays: (...args) => FLOAT_ARRAYS.SUMPRODUCT(args) },
+  SUMX2MY2: { arrays: (...args) => FLOAT_ARRAYS.SUMX2MY2(args) },
+  SUMX2PY2: { arrays: (...args) => FLOAT_ARRAYS.SUMX2PY2(args) },
+  SUMXMY2: { arrays: (...args) => FLOAT_ARRAYS.SUMXMY2(args) },
+  SERIESSUM: { arrays: seriesSum },
+  MDETERM: { arrays: matrixDeterminant },
 };

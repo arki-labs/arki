@@ -11,10 +11,13 @@
  * monthly rate keeps all its digits over hundreds of periods.
  */
 import { ConvergenceError, DivisionByZeroError } from '@arki/math/errors';
+import { internalRateOfReturn } from '@arki/math/finance/float';
 
+import type { ArrayArgument } from '../../arrays.js';
 import type { FloatTable } from '../tables.js';
 import type { financialNames } from './names.js';
 import { ExcelError } from '../errors.js';
+import { arrayOf, isNumber, valueOf } from '../math-trig/arrays.js';
 
 /** Excel's `type`: 0 is the end of the period, any other value the start. */
 function startFlag(type: number): 0 | 1 {
@@ -345,6 +348,54 @@ function priceFraction(name: string, fraction: number): number {
   return whole;
 }
 
+// ---------------------------------------------------------------------------
+// Cash flows in an array: IRR, MIRR, FVSCHEDULE
+// ---------------------------------------------------------------------------
+
+/**
+ * IRR(values, [guess = 0.1]). Excel takes at most 20 steps from the guess and
+ * shows #NUM! when they do not settle. `internalRateOfReturn` takes up to 100
+ * Newton steps, then bisects, and accepts a rate only when the net present
+ * value is 0 to 1e-10 of its terms: where Excel gives up but a rate exists,
+ * it returns that rate (the founder's rule for RATE). No sign change, fewer
+ * than two values or no rate at all is #NUM!, as in Excel.
+ */
+function irr(...args: (number | ArrayArgument<number>)[]): number {
+  const values = arrayOf(args[0], isNumber).values;
+  const guess = args[1] === undefined ? 0.1 : valueOf(args[1], isNumber);
+  return internalRateOfReturn(values, { guess });
+}
+
+/**
+ * MIRR(values, finance_rate, reinvest_rate): the income compounded to the
+ * last period at `reinvest_rate`, against the payments discounted to the first
+ * at `finance_rate`, as a rate over n − 1 periods. Without both a payment
+ * and an income it is #DIV/0!, as in Excel.
+ */
+function mirr(...args: (number | ArrayArgument<number>)[]): number {
+  const values = arrayOf(args[0], isNumber).values;
+  const financeRate = valueOf(args[1], isNumber);
+  const reinvestRate = valueOf(args[2], isNumber);
+  const last = values.length - 1;
+  let income = 0;
+  let payments = 0;
+  for (const [period, value] of values.entries()) {
+    if (value > 0) income += value * (1 + reinvestRate) ** (last - period);
+    else if (value < 0) payments -= value / (1 + financeRate) ** period;
+  }
+  if (income === 0 || payments === 0) {
+    throw new DivisionByZeroError('MIRR needs at least one positive and one negative value');
+  }
+  return (income / payments) ** (1 / last) - 1;
+}
+
+/** FVSCHEDULE(principal, schedule): principal·(1 + r₁)·(1 + r₂)·… */
+function fvSchedule(...args: (number | ArrayArgument<number>)[]): number {
+  let value = valueOf(args[0], isNumber);
+  for (const rate of arrayOf(args[1], isNumber).values) value *= 1 + rate;
+  return value;
+}
+
 export const financialFloat: FloatTable<typeof financialNames> = {
   PV: (rate, nper, pmt, fv = 0, type = 0) => presentValue(rate, nper, pmt, fv, startFlag(type)),
   FV: (rate, nper, pmt, pv = 0, type = 0) => futureValue(rate, nper, pmt, pv, startFlag(type)),
@@ -429,4 +480,7 @@ export const financialFloat: FloatTable<typeof financialNames> = {
     const whole = Math.trunc(decimalDollar);
     return whole + ((decimalDollar - whole) * denominator) / 10 ** denominatorDigits(denominator);
   },
+  IRR: { arrays: irr },
+  MIRR: { arrays: mirr },
+  FVSCHEDULE: { arrays: fvSchedule },
 };

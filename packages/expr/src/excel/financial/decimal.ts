@@ -16,10 +16,12 @@
  * rounded value in its last digit only when the true value lies within about
  * `10^-(scale + 15)` of a rounding boundary.
  *
- * RATE is float-only: it is the root of an equation, found by iteration.
+ * RATE, IRR and MIRR are float-only: RATE and IRR are roots of an equation,
+ * found by iteration, and MIRR is an (n − 1)th root.
  */
 import type { Decimal } from '@arki/math/decimal';
 import type { Rational } from '@arki/math/rational';
+import { isDecimal } from '@arki/math/decimal';
 import { exp, ln } from '@arki/math/decimal-math';
 import { DivisionByZeroError, InvalidArgumentError, RoundingNecessaryError } from '@arki/math/errors';
 import { ratio } from '@arki/math/rational';
@@ -30,11 +32,13 @@ import type { DecimalTable } from '../tables.js';
 import type { financialNames } from './names.js';
 import { powersEqual, rationalSize } from '../../exact.js';
 import { ExcelError } from '../errors.js';
+import { arrayOf, valueOf } from '../math-trig/arrays.js';
 import {
   argument,
   decimalToFractional,
   evenPrincipalInterest,
   fractionalToDecimal,
+  scheduleValue,
   straightLine,
   sumOfYears,
   truncate,
@@ -616,4 +620,12 @@ export const financialDecimal: DecimalTable<typeof financialNames> = {
     const fraction = at(args, 1);
     return decimalToFractional(dollar, fraction);
   }),
+  // Exact: a product of `1 + rate` terms always terminates.
+  FVSCHEDULE: {
+    arrays: args => {
+      const principal = valueOf(args[0], isDecimal).toRational();
+      const rates = arrayOf(args[1], isDecimal).values.map(rate => rate.toRational());
+      return scheduleValue(principal, rates).toDecimal();
+    },
+  },
 };

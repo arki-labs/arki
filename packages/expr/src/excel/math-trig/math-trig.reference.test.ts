@@ -303,6 +303,19 @@ const EXAMPLES: Readonly<Record<string, readonly (readonly [string, string])[]>>
     ['5*15*30', '2250'],
   ],
   [page('sumsq')]: [['SUMSQ(3, 4)', '25']],
+  // The array functions: the page's cell ranges are written as array constants.
+  [page('sumproduct')]: [['SUMPRODUCT({3,4;8,6;1,9}, {2,7;6,7;5,3})', '156']],
+  [page('sumx2my2')]: [['SUMX2MY2({2, 3, 9, 1, 8, 7, 5}, {6, 5, 11, 7, 5, 4, 4})', '-55']],
+  [page('sumx2py2')]: [['SUMX2PY2({2, 3, 9, 1, 8, 7, 5}, {6, 5, 11, 7, 5, 4, 4})', '521']],
+  [page('sumxmy2')]: [['SUMXMY2({2, 3, 9, 1, 8, 7, 5}, {6, 5, 11, 7, 5, 4, 4})', '79']],
+  // cos(π/4) from its series 1 − x²/2! + x⁴/4! − x⁶/6!; the page's cells hold =1, =-1/FACT(2), =1/FACT(4), =-1/FACT(6).
+  [page('seriessum')]: [['SERIESSUM(PI()/4, 0, 2, {1, -0.5, 0.0416666666666667, -0.00138888888888889})', '0.707103']],
+  [page('mdeterm')]: [
+    ['MDETERM({1,3,8,5;1,3,6,1;1,1,1,0;7,3,10,2})', '88'],
+    ['MDETERM({3,6,1;1,1,0;3,10,2})', '1'],
+    ['MDETERM({3,6;1,1})', '-3'],
+    ['MDETERM({1,3,8,5;1,3,6,1})', '#VALUE!'],
+  ],
 };
 
 const ROWS = Object.entries(EXAMPLES).flatMap(([url, rows]) =>

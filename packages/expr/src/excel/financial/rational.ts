@@ -2,18 +2,19 @@
  * Rational implementations of the financial functions. A name left out is `not-in-domain` in Rational.
  *
  * Rational holds the functions with an exact answer for every input: SLN,
- * SYD, ISPMT, DOLLARDE and DOLLARFR. The time-value-of-money functions take
+ * SYD, ISPMT, DOLLARDE, DOLLARFR and FVSCHEDULE. The time-value-of-money functions take
  * a power with any exponent, so they live in Decimal, which rounds. The exact
  * cores here are shared with Decimal (`./decimal.ts`).
  */
 import type { Rational } from '@arki/math/rational';
 import { invariant } from '@arki/failure';
 import { DivisionByZeroError } from '@arki/math/errors';
-import { ratio } from '@arki/math/rational';
+import { isRational, ratio } from '@arki/math/rational';
 
 import type { RationalTable } from '../tables.js';
 import type { financialNames } from './names.js';
 import { ExcelError } from '../errors.js';
+import { arrayOf, valueOf } from '../math-trig/arrays.js';
 
 /** Argument `index` of a call. The arity is checked at compile, so a missing one is a bug. */
 export function argument<T>(args: readonly T[], index: number): T {
@@ -81,6 +82,11 @@ export function decimalToFractional(dollar: Rational, fraction: Rational): Ratio
   return whole.plus(dollar.minus(whole).times(denominator).dividedBy(decimalPlaces(denominator)));
 }
 
+/** FVSCHEDULE: `principal·(1 + r₁)·(1 + r₂)·…`, exact. */
+export function scheduleValue(principal: Rational, rates: readonly Rational[]): Rational {
+  return rates.reduce((value, rate) => value.times(rate.plus(1)), principal);
+}
+
 export const financialRational: RationalTable<typeof financialNames> = {
   SLN: { variadic: args => straightLine(argument(args, 0), argument(args, 1), argument(args, 2)) },
   SYD: {
@@ -92,4 +98,7 @@ export const financialRational: RationalTable<typeof financialNames> = {
   },
   DOLLARDE: { binary: fractionalToDecimal },
   DOLLARFR: { binary: decimalToFractional },
+  FVSCHEDULE: {
+    arrays: args => scheduleValue(valueOf(args[0], isRational), arrayOf(args[1], isRational).values),
+  },
 };

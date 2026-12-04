@@ -29,6 +29,16 @@ function literalPeriods(node: Node | undefined): number | undefined {
   return Number.isSafeInteger(periods) ? Math.max(periods, 0) : Number.MAX_SAFE_INTEGER;
 }
 
+/** RATE and IRR search for a root: a call counts this many steps, and IRR counts it for every cash flow. */
+const SEARCH_STEPS = 20;
+
+/** IRR's search walks every cash flow on each step: 20 steps per value, as RATE counts 20 for its one equation. */
+function irrSearchCost(args: readonly Node[]): number {
+  const values = args[0];
+  const count = values?.kind === 'array' ? values.rows.length * (values.rows[0]?.length ?? 0) : 1;
+  return SEARCH_STEPS * count;
+}
+
 export const financialNames = {
   /** `PV(rate, nper, pmt, [fv], [type])`: the present value of a loan or investment. */
   PV: { arity: [3, 5] },
@@ -47,7 +57,7 @@ export const financialNames = {
   /** `CUMPRINC(rate, nper, pv, start_period, end_period, type)`: the principal paid between two periods. */
   CUMPRINC: { arity: 6 },
   /** `RATE(nper, pmt, pv, [fv], [type], [guess])`: the rate per period, found by iteration. */
-  RATE: { arity: [3, 6], cost: 20 },
+  RATE: { arity: [3, 6], cost: SEARCH_STEPS },
   /** `ISPMT(rate, per, nper, pv)`: the interest of period `per` (counted from 0) of an even-principal loan. */
   ISPMT: { arity: 4 },
   /** `NPV(rate, value1, …)`: the net present value; the first value is discounted one full period. */
@@ -74,4 +84,10 @@ export const financialNames = {
   DOLLARDE: { arity: 2 },
   /** `DOLLARFR(decimal_dollar, fraction)`: a decimal price as a fractional one. */
   DOLLARFR: { arity: 2 },
+  /** `IRR(values, [guess])`: the rate at which the cash flows' net present value is 0, found by iteration. */
+  IRR: { arity: [1, 2], arrayArguments: [0], extraCost: irrSearchCost },
+  /** `MIRR(values, finance_rate, reinvest_rate)`: the internal rate with payments financed and income reinvested. */
+  MIRR: { arity: 3, arrayArguments: [0] },
+  /** `FVSCHEDULE(principal, schedule)`: the principal after compounding by each rate of the schedule. */
+  FVSCHEDULE: { arity: 2, arrayArguments: [1] },
 } as const satisfies ExcelNames;

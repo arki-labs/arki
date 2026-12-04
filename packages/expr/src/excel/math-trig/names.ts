@@ -4,10 +4,27 @@
  * case-insensitive, so `sum` reads as `SUM`. Optional arguments widen the arity
  * (`LOG(x, [base])` is `[1, 2]`); each domain applies Excel's default.
  */
+import type { Node } from '../../ast.js';
 import type { ExcelNames } from '../tables.js';
 
 /** Excel's limit on the arguments of one call. */
 const MAX_ARGUMENTS = 255;
+
+/** MDETERM takes at most 73 rows by 73 columns (Excel's documented limit); a larger array is #VALUE!. */
+export const MAX_DETERMINANT_SIZE = 73;
+
+/**
+ * MDETERM eliminates an n×n array in about n³ steps, so a call counts n³
+ * against the steps budget. A non-square or too large array is #VALUE! before
+ * any elimination, and a scalar (a 1×1 array) costs nothing extra.
+ */
+function determinantCost(args: readonly Node[]): number {
+  const array = args[0];
+  if (array?.kind !== 'array') return 0;
+  const size = array.rows.length;
+  if (size !== array.rows[0]?.length || size > MAX_DETERMINANT_SIZE) return 0;
+  return size ** 3;
+}
 
 export const mathTrigNames = {
   ABS: { arity: 1 },
@@ -70,6 +87,18 @@ export const mathTrigNames = {
   SUM: { arity: [1, MAX_ARGUMENTS] },
   PRODUCT: { arity: [1, MAX_ARGUMENTS] },
   SUMSQ: { arity: [1, MAX_ARGUMENTS] },
+  /** `SUMPRODUCT(array1, [array2], …)`: the sum of the products of matching values; the arrays share one shape. */
+  SUMPRODUCT: { arity: [1, MAX_ARGUMENTS], arrayArguments: { from: 0 } },
+  /** `SUMX2MY2(array_x, array_y)`: the sum of x² − y² over matching values. */
+  SUMX2MY2: { arity: 2, arrayArguments: [0, 1] },
+  /** `SUMX2PY2(array_x, array_y)`: the sum of x² + y² over matching values. */
+  SUMX2PY2: { arity: 2, arrayArguments: [0, 1] },
+  /** `SUMXMY2(array_x, array_y)`: the sum of (x − y)² over matching values. */
+  SUMXMY2: { arity: 2, arrayArguments: [0, 1] },
+  /** `SERIESSUM(x, n, m, coefficients)`: the power series a₁·xⁿ + a₂·x^(n+m) + … */
+  SERIESSUM: { arity: 4, arrayArguments: [3] },
+  /** `MDETERM(array)`: the determinant of a square array. */
+  MDETERM: { arity: 1, arrayArguments: [0], extraCost: determinantCost },
 } as const satisfies ExcelNames;
 
 /** A math & trigonometry function name, in Excel's spelling. */

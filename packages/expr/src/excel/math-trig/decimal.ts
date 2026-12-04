@@ -6,18 +6,21 @@
  * `'unnecessary'` an inexact result throws `RoundingNecessaryError`.
  */
 import type { Decimal } from '@arki/math/decimal';
-import { decimal } from '@arki/math/decimal';
+import { decimal, isDecimal } from '@arki/math/decimal';
 import { exp, ln, PI, sqrt } from '@arki/math/decimal-math';
 import type { RoundingMode } from '@arki/math/rounding';
 
+import type { ArrayArgument } from '../../arrays.js';
 import type { Context, DecimalEnv } from '../../decimal-builtins.js';
 import type { Builtin } from '../../exact.js';
 import { atScale, irrational, logarithm, power } from '../../decimal-builtins.js';
 import { ExcelError } from '../errors.js';
 import type { DecimalTable } from '../tables.js';
 import type { ExactOps } from './exact-table.js';
-import { exactMathTrig } from './exact-table.js';
 import type { mathTrigNames } from './names.js';
+import { squareArray } from './arrays.js';
+import { exactDeterminant } from './determinant.js';
+import { exactMathTrig } from './exact-table.js';
 
 type DecimalBuiltin = Builtin<Decimal, Context>;
 
@@ -26,6 +29,7 @@ function pow10(exponent: number): bigint {
 }
 
 const DECIMAL_OPS: ExactOps<Decimal> = {
+  isValue: isDecimal,
   integer: value => decimal(value),
   quotient: (a, b, mode) => a.dividedBy(b, { scale: 0, rounding: mode }).toBigInt(),
   // A value with no more fraction digits than asked keeps its own scale: ROUND(2.5, 3) is 2.5, not 2.500.
@@ -107,7 +111,14 @@ const CONTEXT_ROUNDED = {
   },
 } as const satisfies Partial<Record<keyof typeof mathTrigNames, DecimalBuiltin>>;
 
+/** MDETERM: exact, since a determinant of decimals is a sum of their products. */
+function exactDecimalDeterminant(args: readonly (Decimal | ArrayArgument<Decimal>)[]): Decimal {
+  const { rows, columns, values } = squareArray(args[0], isDecimal);
+  return exactDeterminant({ rows, columns, values: values.map(value => value.toRational()) }).toDecimal();
+}
+
 export const mathTrigDecimal: DecimalTable<typeof mathTrigNames> = {
   ...exactMathTrig(DECIMAL_OPS),
   ...CONTEXT_ROUNDED,
+  MDETERM: { arrays: exactDecimalDeterminant },
 };

@@ -222,6 +222,9 @@ describe('Decimal agrees with float', () => {
             // NPER of a payment that is almost all interest is ill-conditioned (see above): float's
             // last-digit error can tip it to no answer while Decimal's 30 digits still find one.
             if (text.startsWith('NPER') && (1 + r) ** n > 1000) continue;
+            // With fv = −pv the payment is exactly the interest, so every period count solves the
+            // equation (0/0): Decimal says #NUM!, float's rounding noise picks some number.
+            if (text.startsWith('NPER') && a + b === 0) continue;
             // An argument with no answer (NPER on a payment that never covers the interest)
             // must have none in both domains.
             const expected = attempt(() => float(scope), error => ({ error }));

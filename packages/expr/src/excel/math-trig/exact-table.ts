@@ -10,21 +10,20 @@ import type { RoundingMode } from '@arki/math/rounding';
 import { ExprLimitError } from '../../errors.js';
 import type { Builtin, Env } from '../../exact.js';
 import { ExcelError } from '../errors.js';
+import type { ArrayOps } from './arrays.js';
 import type { MathTrigName } from './names.js';
+import { arrayMathTrig } from './arrays.js';
 import type { DigitCheck } from './rules.js';
 import { combin, combina, fact, factDouble, gcdOf, lcmOf, MULTIPLE_RULES, multinomial } from './rules.js';
 
-/** What a domain lends the shared exact table. */
-export type ExactOps<T> = {
+/** What a domain lends the shared exact table: the array functions' operations (`./arrays.ts`), and these. */
+export type ExactOps<T> = Omit<ArrayOps<T>, 'zero'> & {
   /** An integer as a value. */
   readonly integer: (value: bigint) => T;
   /** `a / b` rounded to an integer in `mode`; `b` is never zero. */
   readonly quotient: (a: T, b: T, mode: RoundingMode) => bigint;
   /** `value` rounded to `digits` fraction digits in `mode`; negative `digits` round to tens, hundreds, … */
   readonly places: (value: T, digits: number, mode: RoundingMode) => T;
-  readonly plus: (a: T, b: T) => T;
-  readonly minus: (a: T, b: T) => T;
-  readonly times: (a: T, b: T) => T;
   /** -1, 0 or 1. */
   readonly sign: (value: T) => number;
   readonly negate: (value: T) => T;
@@ -103,6 +102,8 @@ export function exactMathTrig<T>(ops: ExactOps<T>) {
     if (ops.sign(divisor) === 0) throw new ExcelError('#DIV/0!', `${name} divides by zero`);
   }
 
+  const arrays = arrayMathTrig({ ...ops, zero });
+
   return {
     ABS: { unary: abs },
     SIGN: { unary: value => ops.integer(BigInt(ops.sign(value))) },
@@ -147,5 +148,9 @@ export function exactMathTrig<T>(ops: ExactOps<T>) {
     SUM: { variadic: args => args.reduce((total, value) => ops.plus(total, value), zero) },
     PRODUCT: { variadic: args => args.reduce((product, value) => ops.times(product, value), one) },
     SUMSQ: { variadic: args => args.reduce((total, value) => ops.plus(total, ops.times(value, value)), zero) },
+    SUMPRODUCT: { arrays: args => arrays.SUMPRODUCT(args) },
+    SUMX2MY2: { arrays: args => arrays.SUMX2MY2(args) },
+    SUMX2PY2: { arrays: args => arrays.SUMX2PY2(args) },
+    SUMXMY2: { arrays: args => arrays.SUMXMY2(args) },
   } as const satisfies Partial<Record<MathTrigName, Builtin<T, unknown>>>;
 }

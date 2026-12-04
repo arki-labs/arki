@@ -3,8 +3,8 @@
  * the real bound languages. The documented examples are in
  * `math-trig.reference.test.ts`; these pin the rules those examples do not
  * reach: ROUND's 15-digit step, MOD's sign, the significance sign rules,
- * truncated integer arguments, error values, and exact results in Decimal and
- * Rational.
+ * truncated integer arguments, error values, the array functions' shape
+ * rules, and exact results in Decimal and Rational.
  */
 import type { Decimal } from '@arki/math/decimal';
 import type { Rational } from '@arki/math/rational';
@@ -15,10 +15,10 @@ import { describe, expect, expectTypeOf, it } from 'vitest';
 import type { ExcelFunction } from '../index.js';
 import type { MathTrigName } from './names.js';
 import { compile as compileDecimal, evaluate as evaluateDecimal } from '../../decimal.js';
-import { evaluate } from '../../float.js';
+import { compile, evaluate } from '../../float.js';
 import { parseText } from '../../parser.js';
 import { print } from '../../print.js';
-import { evaluate as evaluateRational } from '../../rational.js';
+import { compile as compileRational, evaluate as evaluateRational } from '../../rational.js';
 import { excel as excelDecimal } from '../decimal.js';
 import { excelError } from '../errors.js';
 import { excel as excelFloat } from '../float.js';
@@ -296,6 +296,171 @@ describe('Decimal rounds the inexact functions to { scale, rounding }', () => {
     }
     const total = evaluateDecimal('SUM(0.1, 0.2, 0.3) + SUMSQ(0.1) + PRODUCT(0.5, 0.5)', { language: excelDecimal });
     expect(orThrow(total).toString()).toBe('0.86');
+  });
+});
+
+/** `values` as an array constant of `columns` per row: `[1, 2, 3, 4]` by 2 is `{1,2;3,4}`. */
+function arrayText(values: readonly (number | string)[], columns: number): string {
+  const rows: string[] = [];
+  for (let start = 0; start < values.length; start += columns) rows.push(values.slice(start, start + columns).join(','));
+  return `{${rows.join(';')}}`;
+}
+
+/** The n×n identity as an array constant. */
+function identity(n: number): string {
+  return arrayText(
+    Array.from({ length: n * n }, (_, index) => (index % (n + 1) === 0 ? 1 : 0)),
+    n,
+  );
+}
+
+describe('the array functions follow Excel’s shape rules', () => {
+  it('SUMPRODUCT needs arrays of one shape, else #VALUE!; a scalar is a 1×1 array', () => {
+    expect(cell('SUMPRODUCT({1,2;3,4})')).toBe(10);
+    expect(cell('SUMPRODUCT(5, 3)')).toBe(15);
+    // https://learn.microsoft.com/office/vba/api/excel.worksheetfunction.sumproduct: "must have the same dimensions".
+    expect(cell('SUMPRODUCT({1,2}, {1;2})')).toBe('#VALUE!');
+    expect(cell('SUMPRODUCT({1,2,3}, {1,2})')).toBe('#VALUE!');
+    expect(decimalCell('SUMPRODUCT({1,2}, {1;2})')).toBe('#VALUE!');
+    expect(rationalCell('SUMPRODUCT({1,2,3}, {1,2})')).toBe('#VALUE!');
+  });
+
+  it('SUMX2MY2, SUMX2PY2 and SUMXMY2 pair the values in reading order; a different count is #N/A', () => {
+    // Microsoft: a different number of values returns #N/A. A row and a column of one count still pair.
+    expect(cell('SUMXMY2({1,2,3}, {1;2;5})')).toBe(4);
+    for (const name of ['SUMX2MY2', 'SUMX2PY2', 'SUMXMY2']) {
+      expect(cell(`${name}({1,2}, {1,2,3})`), name).toBe('#N/A');
+      expect(decimalCell(`${name}({1,2}, {1,2,3})`), name).toBe('#N/A');
+      expect(rationalCell(`${name}({1;2;3}, 4)`), name).toBe('#N/A');
+    }
+  });
+
+  it('MDETERM needs a square array of at most 73 rows, else #VALUE!; a scalar is its own determinant', () => {
+    expect(cell('MDETERM({1,2;3,4;5,6})')).toBe('#VALUE!');
+    expect(rationalCell('MDETERM({1,2,3})')).toBe('#VALUE!');
+    expect(cell('MDETERM(5)')).toBe(5);
+    // 73 × 73 values pass the default parse limits; Excel's documented limit is 73 rows.
+    const limits = { length: 100_000, tokens: 100_000, nodes: 100_000 };
+    expect(evaluate(`MDETERM(${identity(73)})`, { language: excelFloat, limits })).toBe(1);
+    const over = evaluate(`MDETERM(${identity(74)})`, { language: excelFloat, limits });
+    expect(isFailure(over) && excelError(over)).toBe('#VALUE!');
+    const exactOver = evaluateRational(`MDETERM(${identity(74)})`, { language: excelRational, limits });
+    expect(isFailure(exactOver) && excelError(exactOver)).toBe('#VALUE!');
+  });
+
+  it('an array where no array is taken is #VALUE!', () => {
+    expect(cell('SERIESSUM({1,2}, 1, 1, {1})')).toBe('#VALUE!');
+    expect(cell('SUM({1,2})')).toBe('#VALUE!');
+  });
+});
+
+describe('MDETERM', () => {
+  it('is exact in Decimal and Rational; float carries about 16 digits, as Microsoft documents', () => {
+    // Microsoft: "the determinant of a singular matrix may differ from zero by 1E-16".
+    expect(rationalCell('MDETERM({1,2,3;4,5,6;7,8,9})')).toBe('0');
+    expect(decimalCell('MDETERM({1,2,3;4,5,6;7,8,9})')).toBe('0');
+    expect(Math.abs(Number(cell('MDETERM({1,2,3;4,5,6;7,8,9})')))).toBeLessThan(1e-14);
+    expect(rationalCell('MDETERM({0.1,0.2;0.3,0.4})')).toBe('-1/50');
+    expect(decimalCell('MDETERM({0.1,0.2;0.3,0.4})')).toBe('-0.02');
+    expect(Number(cell('MDETERM({0.1,0.2;0.3,0.4})'))).toBeCloseTo(-0.02, 15);
+  });
+
+  it('swaps rows at a zero pivot, which flips the sign', () => {
+    expect(rationalCell('MDETERM({0,1;1,0})')).toBe('-1');
+    expect(decimalCell('MDETERM({0,2,0;1,0,0;0,0,3})')).toBe('-6');
+    expect(rationalCell('MDETERM({0,1;0,1})')).toBe('0');
+    expect(cell('MDETERM({0,1;1,0})')).toBe(-1);
+  });
+
+  it('of a product is the product of the determinants, exactly in Rational', () => {
+    const matrix = fc.array(fc.integer({ min: -3, max: 3 }), { minLength: 9, maxLength: 9 });
+    fc.assert(
+      fc.property(matrix, matrix, (a, b) => {
+        const product = Array.from({ length: 9 }, (_, index) => {
+          const row = Math.trunc(index / 3);
+          const column = index % 3;
+          return [0, 1, 2].reduce((total, k) => total + (a[row * 3 + k] ?? 0) * (b[k * 3 + column] ?? 0), 0);
+        });
+        const formula = `MDETERM(${arrayText(product, 3)}) - MDETERM(${arrayText(a, 3)})*MDETERM(${arrayText(b, 3)})`;
+        expect(rationalCell(formula), formula).toBe('0');
+        expect(Math.abs(Number(cell(formula))), formula).toBeLessThan(1e-9);
+      }),
+    );
+  });
+
+  it('counts n³ steps for its elimination', () => {
+    const expr = parseText('MDETERM({1,2;3,4})', { language: excelFloat });
+    // The call, the array and its 4 values are 6 steps; eliminating a 2×2 array counts 8 more.
+    expect(() => compile(expr, { language: excelFloat, limits: { steps: 13 } })).toThrow(/steps/);
+    expect(compile(expr, { language: excelFloat, limits: { steps: 14 } })()).toBeCloseTo(-2, 14);
+    const exact = parseText('MDETERM({1,2;3,4})', { language: excelRational });
+    expect(() => compileRational(exact, { language: excelRational, limits: { steps: 13 } })).toThrow(/steps/);
+    expect(compileRational(exact, { language: excelRational, limits: { steps: 14 } })().toString()).toBe('-2');
+  });
+});
+
+describe('the sums of squares and SUMPRODUCT', () => {
+  const values = fc.array(
+    fc.integer({ min: -100_000, max: 100_000 }).map(n => n / 1000),
+    { minLength: 1, maxLength: 9 },
+  );
+
+  it('SUMXMY2 = SUMX2PY2 − 2·SUMPRODUCT and SUMX2MY2 = SUMPRODUCT(x, x) − SUMPRODUCT(y, y), exactly', () => {
+    fc.assert(
+      fc.property(values, values, (x, y) => {
+        const n = Math.min(x.length, y.length);
+        const a = arrayText(x.slice(0, n), n);
+        const b = arrayText(y.slice(0, n), n);
+        const formulas = [
+          `SUMXMY2(${a}, ${b}) - (SUMX2PY2(${a}, ${b}) - 2*SUMPRODUCT(${a}, ${b}))`,
+          `SUMX2MY2(${a}, ${b}) - (SUMPRODUCT(${a}, ${a}) - SUMPRODUCT(${b}, ${b}))`,
+        ];
+        for (const formula of formulas) {
+          expect(rationalCell(formula), formula).toBe('0');
+          // Decimal keeps the scale of its terms: 0.000000 is exactly 0.
+          expect(Number(decimalCell(formula)), formula).toBe(0);
+        }
+      }),
+    );
+  });
+
+  it('Decimal and Rational agree on every array function', () => {
+    const nine = fc.array(
+      fc.integer({ min: -100_000, max: 100_000 }).map(n => (n / 1000).toString()),
+      { minLength: 9, maxLength: 9 },
+    );
+    fc.assert(
+      fc.property(nine, nine, (x, y) => {
+        const a = arrayText(x, 3);
+        const b = arrayText(y, 3);
+        const formulas = ['SUMPRODUCT', 'SUMX2MY2', 'SUMX2PY2', 'SUMXMY2'].map(name => `${name}(${a}, ${b})`);
+        for (const formula of [...formulas, `MDETERM(${a})`]) {
+          const viaDecimal = orThrow(evaluateDecimal(formula, { language: excelDecimal }));
+          const viaRational = orThrow(evaluateRational(formula, { language: excelRational }));
+          expect(viaDecimal.toRational().eq(viaRational), formula).toBe(true);
+        }
+      }),
+    );
+  });
+});
+
+describe('SERIESSUM', () => {
+  it('sums aᵢ·x^(n + i·m) over the coefficients in reading order', () => {
+    // 1·2¹ + 3·2³ + 5·2⁵ = 2 + 24 + 160.
+    expect(cell('SERIESSUM(2, 1, 2, {1,3;5,0})')).toBe(186);
+    expect(cell('SERIESSUM(2, 1, 2, 4)')).toBe(8);
+  });
+
+  it('0^0 is #NUM!, any other power of 0 gives 0, and a power with no real value is #NUM!', () => {
+    // LibreOffice: "0^0 is undefined, Excel returns #NUM! error".
+    expect(cell('SERIESSUM(0, 0, 1, {1,2})')).toBe('#NUM!');
+    expect(cell('SERIESSUM(0, 1, 1, {1,2})')).toBe(0);
+    expect(cell('SERIESSUM(-8, 0.5, 1, {1})')).toBe('#NUM!');
+  });
+
+  it('is float-only: its powers have any exponent', () => {
+    const result = evaluateDecimal('SERIESSUM(2, 1, 2, {1})', { language: excelDecimal });
+    expect(isFailure(result) ? result.cause : result).toMatchObject({ code: 'not-in-domain' });
   });
 });
 
