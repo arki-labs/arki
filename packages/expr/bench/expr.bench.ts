@@ -41,7 +41,7 @@ import {
   unaryMinusDependencies,
 } from 'mathjs';
 
-import { compare, defineSuite, size } from '@arki/bench';
+import { compare, defineSuite, scenario, size } from '@arki/bench';
 import { parse } from '@arki/expr';
 import { compile as compileDecimal, evaluate as evaluateDecimal } from '@arki/expr/decimal';
 import { excel as excelFloat } from '@arki/expr/excel/float';
@@ -241,12 +241,56 @@ const FINANCIAL_CALLS: Readonly<Record<(typeof FINANCIAL_INPUTS)[number], () => 
   'RATE(48, -200, 8000)': () => formulajs.RATE(48, -200, 8000),
 };
 
+/**
+ * Microsoft's documented examples for array functions, with the ranges
+ * written as array constants. fast-formula-parser reads these three; it has
+ * no PERCENTILE.INC, QUARTILE.INC, LARGE, SLOPE or IRR on array constants
+ * (each throws), and hot-formula-parser reads no array constant at all.
+ */
+const ARRAY_INPUTS = [
+  'SUMPRODUCT({3,4;8,6;1,9}, {2,7;6,7;5,3})',
+  'SUMX2MY2({2,3,9,1,8,7,5}, {6,5,11,7,5,4,4})',
+  'CORREL({3,2,4,5,6}, {9,7,12,15,17})',
+] as const;
+const ARRAY_CALLS: Readonly<Record<(typeof ARRAY_INPUTS)[number], () => unknown>> = {
+  'SUMPRODUCT({3,4;8,6;1,9}, {2,7;6,7;5,3})': () =>
+    formulajs.SUMPRODUCT(
+      [
+        [3, 4],
+        [8, 6],
+        [1, 9],
+      ],
+      [
+        [2, 7],
+        [6, 7],
+        [5, 3],
+      ],
+    ),
+  'SUMX2MY2({2,3,9,1,8,7,5}, {6,5,11,7,5,4,4})': () => formulajs.SUMX2MY2([2, 3, 9, 1, 8, 7, 5], [6, 5, 11, 7, 5, 4, 4]),
+  'CORREL({3,2,4,5,6}, {9,7,12,15,17})': () => formulajs.CORREL([3, 2, 4, 5, 6], [9, 7, 12, 15, 17]),
+};
+/** Array functions no formula-text rival reads from array constants; HyperFormula (a spreadsheet engine) does. */
+const ARRAY_STATS_INPUTS = [
+  'PERCENTILE.INC({1,3,2,4}, 0.3)',
+  'QUARTILE.INC({1,2,4,7,8,9,10,12}, 1)',
+  'LARGE({3,5,3,5,4;4,2,4,6,7}, 3)',
+  'SLOPE({2,3,9,1,8,7,5}, {6,5,11,7,5,4,4})',
+  'IRR({-70000,12000,15000,18000,21000,26000})',
+] as const;
+
 /** A loan payment at 10 000 annual rates from 1% to 20%. */
 const LOAN = 'PMT(rate/12, 360, 200000)';
 const RATES = Float64Array.from({ length: POINTS }, (_, index) => 0.01 + (0.19 * index) / POINTS);
 
 const excelNormal = within12Digits(EXCEL_INPUTS.map(text => excelAt(text)));
 const financialNormal = within12Digits(FINANCIAL_INPUTS.map(text => excelAt(text)));
+const arrayNormal = within12Digits(ARRAY_INPUTS.map(text => excelAt(text)));
+const arrayStatsNormal = within12Digits(ARRAY_STATS_INPUTS.map(text => excelAt(text)));
+// A scenario has no contract check, so the HyperFormula values are checked here, untimed.
+for (const text of ARRAY_STATS_INPUTS) {
+  const hyper = arrayStatsNormal(hyperFormula.calculateFormula(hyperText(text), hyperSheet));
+  if (hyper !== excelAt(text)) throw new Error(`HyperFormula differs on ${text}: ${String(hyper)}`);
+}
 const loan = compile(parse(LOAN, { language: excelFloat }), { language: excelFloat, variables: ['rate'] });
 const loanReference = Array.from(RATES, rate => loan({ rate }));
 const loanNormal = (values: ArrayLike<number>): number[] =>
@@ -261,6 +305,7 @@ export default defineSuite({
     'mathjs `compile().evaluate()` takes a scope object per point. expr-eval is timed through `Expression.evaluate`; its `toJSFunction` builds code with `new Function`, which `@arki/expr` never does, so it is timed as compile only.',
     'Parse results are compared by evaluating each parsed tree at x = 0.5 (untimed).',
     'Excel groups: `@arki/expr` with the `excel` language from `@arki/expr/excel/float` against fast-formula-parser and hot-formula-parser, which read formula text, and formula.js, which has the functions but no parser (shown as a different contract). fast-formula-parser implements none of PMT, FV, NPV and RATE, so it has no row in the financial groups. hot-formula-parser has no compile step: it reads the text again for every rate. HyperFormula 3.x (GPLv3, the last free line; version 4 is proprietary) is a dev-only rival: it is a spreadsheet engine, so every HyperFormula row is `differs`, with `precisionRounding: 15` set (its default of 10 digits fails the 1e-12 contract). It needs `TRUE()` and `FALSE()` for the boolean literals, which the one-shot row rewrites inside the timed call.',
+    'Excel array groups: Microsoft\'s documented examples with the ranges written as array constants. hot-formula-parser reads no array constant, so it has no row. fast-formula-parser reads SUMPRODUCT, SUMX2MY2 and CORREL but throws on PERCENTILE.INC, QUARTILE.INC, LARGE, SLOPE and IRR, and returns -181 for Microsoft\'s MDETERM example (Excel: 88), so the second group ranks no rival and MDETERM has no group. HyperFormula has no MDETERM. formula.js is left out of the second group: its IRR returns 0.0866309480595222 for Microsoft\'s example, 2.7e-10 away relatively, which fails the 1e-12 contract.',
   ],
   groups: [
     compare<string>({
@@ -521,6 +566,63 @@ export default defineSuite({
           setup: text => FINANCIAL_CALLS[text],
           run: call => call(),
           normalize: financialNormal,
+        }),
+      }),
+    }),
+    compare<string>({
+      id: 'excel-arrays',
+      title: 'Excel array constants one-shot: SUMPRODUCT, SUMX2MY2 and CORREL (parse and evaluate)',
+      contract: {
+        id: 'expr-excel-arrays/v1',
+        description: 'the value Excel shows, within 1e-12 relatively',
+      },
+      inputs: ARRAY_INPUTS,
+      baseline: 'arki',
+      cases: c => ({
+        arki: c({
+          label: '@arki/expr evaluate, language excel (float)',
+          package: '@arki/expr',
+          run: text => orThrow(evaluate(text, { language: excelFloat })),
+          normalize: arrayNormal,
+        }),
+        fastFormula: c({
+          label: 'fast-formula-parser parse',
+          package: 'fast-formula-parser',
+          run: (text): unknown => fastFormula.parse(text),
+          normalize: arrayNormal,
+        }),
+        hyperFormula: c({
+          label: 'HyperFormula 3 calculateFormula',
+          package: 'hyperformula',
+          differs: 'a spreadsheet engine: the workbook and sheet are built outside the timed call',
+          run: text => hyperFormula.calculateFormula(hyperText(text), hyperSheet),
+          normalize: arrayNormal,
+        }),
+        formulajs: c({
+          label: 'formula.js function call',
+          package: '@formulajs/formulajs',
+          differs: 'calls the JavaScript function with JavaScript arrays: no formula text is read',
+          setup: text => ARRAY_CALLS[text],
+          run: call => call(),
+          normalize: arrayNormal,
+        }),
+      }),
+    }),
+    scenario<string>({
+      id: 'excel-array-stats',
+      title: 'Excel array constants one-shot: PERCENTILE.INC, QUARTILE.INC, LARGE, SLOPE and IRR (parse and evaluate)',
+      note: 'No formula-text rival reads these from array constants, so nothing is ranked. HyperFormula is a spreadsheet engine (workbook and sheet built outside the timed call); its values match the `@arki/expr` values within 1e-12, checked when the suite loads.',
+      inputs: ARRAY_STATS_INPUTS,
+      cases: c => ({
+        arki: c({
+          label: '@arki/expr evaluate, language excel (float)',
+          package: '@arki/expr',
+          run: text => orThrow(evaluate(text, { language: excelFloat })),
+        }),
+        hyperFormula: c({
+          label: 'HyperFormula 3 calculateFormula',
+          package: 'hyperformula',
+          run: text => hyperFormula.calculateFormula(hyperText(text), hyperSheet),
         }),
       }),
     }),
