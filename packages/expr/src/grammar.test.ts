@@ -38,6 +38,9 @@ function sexpr(node: Node): string {
     case 'call': {
       return `(${node.fn}${node.notation === 'call' ? '' : `:${node.notation}`} ${node.args.map(arg => sexpr(arg)).join(' ')})`;
     }
+    case 'array': {
+      return `{${node.rows.map(row => row.map(value => sexpr(value)).join(' ')).join(' ; ')}}`;
+    }
   }
 }
 

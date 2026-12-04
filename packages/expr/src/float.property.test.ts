@@ -118,7 +118,7 @@ function exact(node: Node): Outcome {
 
 function float(root: Node): { readonly value: number } | { readonly error: unknown } {
   try {
-    return { value: compile({ version: 2, source: '', root, warnings: [] })() };
+    return { value: compile({ version: 3, source: '', root, warnings: [] })() };
   } catch (error) {
     return { error };
   }
@@ -167,7 +167,7 @@ describe('float against Rational', () => {
         fc.pre(expected.kind !== 'unbounded');
         let domain: { readonly value: Rational } | { readonly error: unknown };
         try {
-          domain = { value: compileRational({ version: 2, source: '', root, warnings: [] })() };
+          domain = { value: compileRational({ version: 3, source: '', root, warnings: [] })() };
         } catch (error) {
           domain = { error };
         }

@@ -170,6 +170,9 @@ function shape(node: Node, storage: boolean): unknown {
       const notation = storage && node.notation === 'radical' ? 'call' : node.notation;
       return { kind: node.kind, fn: node.fn, notation, args: node.args.map(arg => shape(arg, storage)) };
     }
+    case 'array': {
+      return { kind: node.kind, rows: node.rows.map(row => row.map(value => shape(value, storage))) };
+    }
   }
 }
 

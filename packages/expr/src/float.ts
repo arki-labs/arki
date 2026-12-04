@@ -13,7 +13,8 @@
 import { attempt } from '@arki/failure';
 import { DivisionByZeroError, InvalidArgumentError, NumericRangeError } from '@arki/math/errors';
 
-import type { Equation, Expr, Node, Warning } from './ast.js';
+import type { ArrayArgument, ArrayFunction } from './arrays.js';
+import type { ArrayNode, Equation, Expr, Node, Warning } from './ast.js';
 import type { Part, Reading } from './bind.js';
 import type { Binding, GapCheck, PowerCheck } from './bindings.js';
 import type { Angle, Binary, Builtin, Impl, Unary } from './float-builtins.js';
@@ -22,12 +23,14 @@ import type {
   CarriedFunctionOf,
   ConstantNameOf,
   FunctionNameOf,
+  FunctionSpec,
   Language,
   ScientificConstant,
   ScientificFunction,
 } from './language.js';
 import type { CompileLimits, Limits } from './limits.js';
 import type { Syntax } from './syntax.js';
+import { arrayArgument, checkArrayShape, misplacedArray, takesArray } from './arrays.js';
 import { Binder } from './bind.js';
 import { floatBindings } from './bindings.js';
 import { evaluationFailure, ExprLimitError, ParseError } from './errors.js';
@@ -41,6 +44,9 @@ export type { Reading } from './bind.js';
 
 /** A host function in this domain: numbers in, a number out. It never sees the AST or the scope. */
 export type FloatFunction = (...args: number[]) => number;
+
+/** A function's implementation: plain, or `{ arrays }` when its definition declares `arrayArguments`. */
+export type FloatImplementation = FloatFunction | ArrayFunction<number>;
 
 /** Values for the declared variables. Extra keys are ignored. */
 export type Scope<V extends string = string> = Readonly<Record<V, number>>;
@@ -104,8 +110,8 @@ export type HostImplementations<L> = L extends {
 
 /** Required for each name with no other implementation; optional when there is none. */
 type Implementations<FunctionName extends string, ConstantName extends string> = ([FunctionName] extends [never]
-  ? { readonly functions?: Readonly<Record<string, FloatFunction>> }
-  : { readonly functions: Readonly<Record<FunctionName, FloatFunction>> }) &
+  ? { readonly functions?: Readonly<Record<string, FloatImplementation>> }
+  : { readonly functions: Readonly<Record<FunctionName, FloatImplementation>> }) &
   ([ConstantName] extends [never]
     ? { readonly constants?: Readonly<Record<string, number>> }
     : { readonly constants: Readonly<Record<ConstantName, number>> });
@@ -133,13 +139,13 @@ type InternalOptions = {
   readonly language?: Language;
   readonly angle?: Angle;
   readonly limits?: CompileLimits;
-  readonly functions?: Readonly<Record<string, FloatFunction>>;
+  readonly functions?: Readonly<Record<string, FloatImplementation>>;
   readonly constants?: Readonly<Record<string, number>>;
 };
 
 type Closure = (values: Float64Array) => number;
 
-type FloatBinding = Binding<FloatFunction, number>;
+type FloatBinding = Binding<FloatImplementation, number>;
 
 /** `^` with a language's own rule checked first (Excel: `0^0` is #NUM!). */
 function checkedPower(check: PowerCheck<number>): Impl<Binary> {
@@ -177,6 +183,14 @@ type Ir =
       readonly fn: FloatFunction;
       readonly args: readonly Ir[];
       /** The bound language's gap rule: in `sample`, an error it accepts is `NaN`. */
+      readonly isGap: GapCheck | undefined;
+    }
+  | {
+      /** A function with array arguments: each array was read once, at compile. */
+      readonly k: 'arrays';
+      readonly name: string;
+      readonly fn: ArrayFunction<number>['arrays'];
+      readonly args: readonly (Ir | { readonly k: 'array'; readonly value: ArrayArgument<number> })[];
       readonly isGap: GapCheck | undefined;
     };
 
@@ -293,6 +307,27 @@ function hostClosure(
   return v => fn(...args.map(arg => arg(v)));
 }
 
+/** A call of a function with array arguments; like {@link hostClosure}, a sampled error it accepts is a gap. */
+function arraysClosure(ir: Extract<Ir, { readonly k: 'arrays' }>, checked: boolean): Closure {
+  const { name, fn, isGap } = ir;
+  const args = ir.args.map(arg => {
+    if (arg.k !== 'array') return closure(arg, checked);
+    const { value } = arg;
+    return () => value;
+  });
+  const call = (v: Float64Array): number => fn(...args.map(arg => arg(v)));
+  if (checked) return v => hostResult(name, call(v));
+  if (isGap === undefined) return call;
+  return v => {
+    try {
+      return call(v);
+    } catch (error) {
+      if (isGap(error)) return Number.NaN;
+      throw error;
+    }
+  };
+}
+
 /** Builds a closure tree. Recursion follows the IR, whose depth is bounded by the `depth` budget. */
 function closure(ir: Ir, checked: boolean): Closure {
   switch (ir.k) {
@@ -342,6 +377,9 @@ function closure(ir: Ir, checked: boolean): Closure {
         ir.isGap,
       );
     }
+    case 'arrays': {
+      return arraysClosure(ir, checked);
+    }
   }
 }
 
@@ -374,9 +412,14 @@ function checkTable(table: unknown, what: 'functions' | 'constants'): void {
   if (typeof table !== 'object' || table === null) throw new InvalidArgumentError(`options.${what} must be an object`);
   for (const name of Object.keys(table)) {
     const value: unknown = Reflect.get(table, name);
-    if (what === 'functions' ? typeof value !== 'function' : typeof value !== 'number' || !Number.isFinite(value)) {
+    const arrays: unknown = typeof value === 'object' && value !== null ? Reflect.get(value, 'arrays') : undefined;
+    const valid =
+      what === 'functions'
+        ? typeof value === 'function' || typeof arrays === 'function'
+        : typeof value === 'number' && Number.isFinite(value);
+    if (!valid) {
       throw new InvalidArgumentError(
-        `options.${what}.${name} must be ${what === 'functions' ? 'a function' : 'a finite number'}`,
+        `options.${what}.${name} must be ${what === 'functions' ? 'a function or { arrays }' : 'a finite number'}`,
       );
     }
   }
@@ -393,7 +436,7 @@ class IrBuilder {
   private readonly binding: FloatBinding | undefined;
   /** `^` with the language's own check first; undefined: the plain domain power. */
   private readonly power: Impl<Binary> | undefined;
-  private readonly functions: Readonly<Record<string, FloatFunction>> | undefined;
+  private readonly functions: Readonly<Record<string, FloatImplementation>> | undefined;
   private readonly constants: Readonly<Record<string, number>> | undefined;
   private readonly maxDepth: number;
 
@@ -465,7 +508,40 @@ class IrBuilder {
       case 'call': {
         return this.call(node.fn, node.args, node, next);
       }
+      case 'array': {
+        throw misplacedArray(node);
+      }
     }
+  }
+
+  /** A host or bound function's call: an array constant reaches only an argument its definition lists. */
+  private host(
+    name: string,
+    fn: FloatImplementation,
+    spec: FunctionSpec | undefined,
+    args: readonly Node[],
+    depth: number,
+  ): Ir {
+    const isGap = this.binding?.isGap;
+    checkArrayShape(name, spec, typeof fn !== 'function');
+    if (typeof fn === 'function') return { k: 'host', name, fn, args: args.map(arg => this.build(arg, depth)), isGap };
+    const built = args.map((arg, index) =>
+      arg.kind === 'array' && takesArray(spec, index)
+        ? { k: 'array' as const, value: this.array(arg, depth) }
+        : this.build(arg, depth),
+    );
+    return { k: 'arrays', name, fn: fn.arrays, args: built, isGap };
+  }
+
+  /** Each value of the array counts a step, as its node would anywhere else. */
+  private array(node: ArrayNode, depth: number): ArrayArgument<number> {
+    if (depth > this.maxDepth) throw new ExprLimitError('depth', this.maxDepth, depth);
+    this.cost++;
+    return arrayArgument(node, element => {
+      const ir = this.build(element, depth + 1);
+      if (ir.k !== 'num') throw new InvalidArgumentError('An array value must be a number literal or a constant');
+      return ir.value;
+    });
   }
 
   private part(part: Part, node: Node): Ir {
@@ -499,7 +575,7 @@ class IrBuilder {
         throw new ParseError(`${name} does not take ${args.length} arguments`, { code: 'arity', span, found: name });
       }
       this.cost += extraSteps(spec, args);
-      return { k: 'host', name, fn: bound, args: args.map(arg => this.build(arg, depth)), isGap: this.binding?.isGap };
+      return this.host(name, bound, spec, args, depth);
     }
     // A built-in serves only a name the language registers.
     const builtin = registersExactly(spec, name) ? this.table.get(name) : undefined;
@@ -540,7 +616,7 @@ class IrBuilder {
     }
     this.cost += extraSteps(spec, args);
     this.hosts = true;
-    return { k: 'host', name, fn, args: args.map(arg => this.build(arg, depth)), isGap: this.binding?.isGap };
+    return this.host(name, fn, spec, args, depth);
   }
 }
 

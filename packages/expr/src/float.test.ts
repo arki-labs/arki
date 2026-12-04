@@ -314,7 +314,7 @@ describe('budgets', () => {
     expect(compile(parseText(deep), { variables: ['x'] }).at(3)).toBe(3);
     let node: Node = { kind: 'name', name: 'x', span: { start: 0, end: 1 } };
     for (let index = 0; index < 300; index++) node = { kind: 'group', inner: node, span: { start: 0, end: 1 } };
-    const expr = { version: 2, source: 'x', root: node, warnings: [] } as const;
+    const expr = { version: 3, source: 'x', root: node, warnings: [] } as const;
     const error = thrown(() => compile(expr, { variables: ['x'] }));
     expect(error instanceof ExprLimitError && error.budget).toBe('depth');
   });

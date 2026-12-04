@@ -14,7 +14,8 @@ import type { Rational } from '@arki/math/rational';
 import { DivisionByZeroError, InvalidArgumentError } from '@arki/math/errors';
 import { factorial } from '@arki/math/integer';
 
-import type { Equation, Expr, Node, Warning } from './ast.js';
+import type { ArrayArgument, ArrayFunction } from './arrays.js';
+import type { ArrayNode, Equation, Expr, Node, Warning } from './ast.js';
 import type { Part, Reading } from './bind.js';
 import type { Binding } from './bindings.js';
 import type { AbortSignalLike } from './float.js';
@@ -23,12 +24,14 @@ import type {
   CarriedFunctionOf,
   ConstantNameOf,
   FunctionNameOf,
+  FunctionSpec,
   Language,
   ScientificConstant,
   ScientificFunction,
 } from './language.js';
 import type { ExactLimits, Limits } from './limits.js';
 import type { Syntax } from './syntax.js';
+import { arrayArgument, checkArrayShape, misplacedArray, takesArray } from './arrays.js';
 import { Binder } from './bind.js';
 import { ExprLimitError, ParseError } from './errors.js';
 import { boundTable, extraSteps, isLanguage, registersExactly, scientific } from './language.js';
@@ -49,11 +52,18 @@ export type Unary<T, S> = (a: T, env: Env<S>) => T;
 export type Binary<T, S> = (a: T, b: T, env: Env<S>) => T;
 /** Any number of arguments: a library function such as a decimal `SUM` or `PMT`, which sees the rounding context. */
 export type Variadic<T, S> = (args: readonly T[], env: Env<S>) => T;
-/** One function's implementations, picked by argument count: `unary` for 1, `binary` for 2, else `variadic`. */
+/** A library function with array arguments: each array argument arrives as an `ArrayArgument`, scalars as values. */
+export type Arrays<T, S> = (args: readonly (T | ArrayArgument<T>)[], env: Env<S>) => T;
+/**
+ * One function's implementations, picked by argument count: `unary` for 1,
+ * `binary` for 2, else `variadic`. A function whose definition declares
+ * `arrayArguments` has `arrays` instead, whatever the count.
+ */
 export type Builtin<T, S> = {
   readonly unary?: Unary<T, S>;
   readonly binary?: Binary<T, S>;
   readonly variadic?: Variadic<T, S>;
+  readonly arrays?: Arrays<T, S>;
 };
 export type BinaryOp = '+' | '-' | '*' | '/' | '^';
 
@@ -142,7 +152,7 @@ type HostFunction<T> = (...args: T[]) => T;
 export type ExactOptions<T> = {
   readonly language?: Language;
   readonly limits?: ExactLimits;
-  readonly functions?: Readonly<Record<string, HostFunction<T>>>;
+  readonly functions?: Readonly<Record<string, HostFunction<T> | ArrayFunction<T>>>;
   readonly constants?: Readonly<Record<string, unknown>>;
 };
 
@@ -160,7 +170,11 @@ type Ir<T, S> =
       readonly f: Variadic<T, S>;
       readonly args: readonly Ir<T, S>[];
     }
-  | { readonly k: 'host'; readonly name: string; readonly fn: HostFunction<T>; readonly args: readonly Ir<T, S>[] };
+  | { readonly k: 'host'; readonly name: string; readonly fn: HostFunction<T>; readonly args: readonly Ir<T, S>[] }
+  | { readonly k: 'arrays'; readonly f: Arrays<T, S>; readonly args: readonly (Ir<T, S> | ArrayValue<T>)[] };
+
+/** An array argument, read once at compile; `exact` is false when a value rounded. */
+type ArrayValue<T> = { readonly k: 'array'; readonly value: ArrayArgument<T>; readonly exact: boolean };
 
 type Closure<T, S> = (values: readonly T[], env: Env<S>) => T;
 
@@ -315,7 +329,25 @@ function closure<T, S>(ir: Ir<T, S>, domain: Domain<T, S>): Closure<T, S> {
         return hostResult(domain, name, fn(...inputs));
       };
     }
+    case 'arrays': {
+      const args = ir.args.map(arg => (arg.k === 'array' ? arrayClosure<T, S>(arg) : closure(arg, domain)));
+      const { f } = ir;
+      return (values, env) => {
+        const inputs = args.map(arg => arg(values, env));
+        for (const input of inputs) if (domain.is(input)) checkSignal(domain, env, input);
+        return f(inputs, env);
+      };
+    }
   }
+}
+
+function arrayClosure<T, S>(arg: ArrayValue<T>): (values: readonly T[], env: Env<S>) => ArrayArgument<T> {
+  const { value } = arg;
+  if (arg.exact) return () => value;
+  return (_, env) => {
+    env.exact = false;
+    return value;
+  };
 }
 
 function isNum<T, S>(ir: Ir<T, S>): boolean {
@@ -421,6 +453,8 @@ function builder<T, S>(
         throw new ParseError(`${name} does not take ${args.length} arguments`, { code: 'arity', span, found: name });
       }
       if (bound !== undefined && spec !== undefined) cost += extraSteps(spec, args);
+      checkArrayShape(name, spec, builtin.arrays !== undefined);
+      if (builtin.arrays !== undefined) return arrays(builtin.arrays, spec, args, depth);
       if (args.length === 1 && first !== undefined && builtin.unary !== undefined) {
         return fold({ k: 'unary', f: builtin.unary, arg: build(first, depth) });
       }
@@ -455,7 +489,31 @@ function builder<T, S>(
       throw new ParseError(`${name} does not take ${args.length} arguments`, { code: 'arity', span, found: name });
     }
     cost += extraSteps(spec, args);
-    return { k: 'host', name, fn, args: args.map(arg => build(arg, depth)) };
+    checkArrayShape(name, spec, typeof fn !== 'function');
+    if (typeof fn === 'function') return { k: 'host', name, fn, args: args.map(arg => build(arg, depth)) };
+    return arrays(inputs => hostResult(domain, name, fn.arrays(...inputs)), spec, args, depth);
+  }
+
+  /** A call with array arguments: an array constant reaches only an argument the definition lists. */
+  function arrays(f: Arrays<T, S>, spec: FunctionSpec | undefined, args: readonly Node[], depth: number): Ir<T, S> {
+    const built = args.map((arg, index) =>
+      arg.kind === 'array' && takesArray(spec, index) ? array(arg, depth) : build(arg, depth),
+    );
+    return { k: 'arrays', f, args: built };
+  }
+
+  /** Each value is read by the domain's own literal and constant rules, and counts a step. */
+  function array(node: ArrayNode, depth: number): ArrayValue<T> {
+    if (depth > budgets.depth) throw new ExprLimitError('depth', budgets.depth, depth);
+    cost++;
+    let exact = true;
+    const value = arrayArgument(node, element => {
+      const ir = build(element, depth + 1);
+      if (ir.k !== 'num') throw new InvalidArgumentError('An array value must be a number literal or a constant');
+      exact &&= ir.exact;
+      return ir.value;
+    });
+    return { k: 'array', value, exact };
   }
 
   function build(node: Node, depth: number): Ir<T, S> {
@@ -502,6 +560,9 @@ function builder<T, S>(
         const op = node.op === '^' ? power : domain.ops[node.op];
         return binary(op, build(node.left, next), build(node.right, next));
       }
+      case 'array': {
+        throw misplacedArray(node);
+      }
       case 'call': {
         // pow(a, b) is a ^ b, where the language registers pow.
         if (node.fn === 'pow' && node.args.length === 2 && registersExactly(language.functionSpec('pow'), 'pow')) {
@@ -547,8 +608,10 @@ function checkFunctions(table: unknown): void {
   if (typeof table !== 'object' || table === null)
     throw new InvalidArgumentError('options.functions must be an object');
   for (const name of Object.keys(table)) {
-    if (typeof Reflect.get(table, name) !== 'function') {
-      throw new InvalidArgumentError(`options.functions.${name} must be a function`);
+    const value: unknown = Reflect.get(table, name);
+    const arrays: unknown = typeof value === 'object' && value !== null ? Reflect.get(value, 'arrays') : undefined;
+    if (typeof value !== 'function' && typeof arrays !== 'function') {
+      throw new InvalidArgumentError(`options.functions.${name} must be a function or { arrays }`);
     }
   }
 }

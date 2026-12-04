@@ -6,12 +6,34 @@
  * `times: 'x'` turns an `x` or `X` that starts a word into `*`, and
  * `divide: ':'` turns `:` into `/`. Their tokens keep the source text and span.
  * A language with `dottedNames` lets `.` continue a word (`NORM.DIST`).
+ * A language with `arrayConstants` reads `{` and `}`; between them `;` ends a
+ * row and the column mark (`,`, or `.` when the decimal mark is `,`) splits
+ * values, and `.` never continues a word.
  */
 import type { Syntax } from './syntax.js';
 import { ExprLimitError, ParseError } from './errors.js';
 
 export type TokenKind =
-  'number' | 'name' | '+' | '-' | '*' | '/' | '^' | '!' | '%' | '(' | ')' | '|' | '=' | 'sep' | 'radical' | 'end';
+  | 'number'
+  | 'name'
+  | '+'
+  | '-'
+  | '*'
+  | '/'
+  | '^'
+  | '!'
+  | '%'
+  | '('
+  | ')'
+  | '|'
+  | '='
+  | 'sep'
+  | 'radical'
+  | '{'
+  | '}'
+  | 'column'
+  | 'row'
+  | 'end';
 
 export type Token = {
   readonly kind: TokenKind;
@@ -31,6 +53,8 @@ const MINUS = 45;
 const COLON = 58;
 const LOWER_X = 120;
 const UPPER_X = 88;
+const OPEN_BRACE = 123;
+const CLOSE_BRACE = 125;
 export const LOWER_E = 101;
 export const UPPER_E = 69;
 
@@ -145,10 +169,22 @@ function charAt(text: string, index: number): string {
   return String.fromCodePoint(code);
 }
 
-/** Splits `source` into tokens. `dottedNames` comes from the language: `.` then continues a word. */
-export function tokenize(source: string, syntax: Syntax, maxTokens: number, dottedNames = false): Token[] {
+/**
+ * Splits `source` into tokens. `dottedNames` and `arrayConstants` come from the
+ * language: `.` then continues a word, and `{…}` holds an array constant.
+ */
+export function tokenize(
+  source: string,
+  syntax: Syntax,
+  maxTokens: number,
+  dottedNames = false,
+  arrayConstants = false,
+): Token[] {
   const tokens: Token[] = [];
   const dot = codeAt(syntax.decimal, 0);
+  // Inside braces a decimal comma leaves `,` to numbers, so values split on `.`, as in Excel there.
+  const column = dot === DOT ? COMMA : DOT;
+  let braces = 0;
   const separator = codeAt(syntax.separator, 0);
   const times = syntax.times === 'x';
   const divide = syntax.divide === ':';
@@ -194,9 +230,20 @@ export function tokenize(source: string, syntax: Syntax, maxTokens: number, dott
       index++;
       continue;
     }
+    if (arrayConstants && (code === OPEN_BRACE || code === CLOSE_BRACE)) {
+      braces = code === OPEN_BRACE ? braces + 1 : Math.max(0, braces - 1);
+      push(code === OPEN_BRACE ? '{' : '}', index, index + 1, charAt(source, index));
+      index++;
+      continue;
+    }
+    if (braces > 0 && (code === column || code === SEMICOLON)) {
+      push(code === SEMICOLON ? 'row' : 'column', index, index + 1, charAt(source, index));
+      index++;
+      continue;
+    }
     if (isLetter(code)) {
       let end = index + 1;
-      while (end < source.length && continuesWord(source, end, dottedNames)) end++;
+      while (end < source.length && continuesWord(source, end, dottedNames && braces === 0)) end++;
       const name = source.slice(index, end);
       push('name', index, end, name);
       index = end;

@@ -20,6 +20,7 @@ import { DivisionByZeroError, InvalidArgumentError } from '@arki/math/errors';
 import { gcd } from '@arki/math/integer';
 import { isRoundingMode } from '@arki/math/rounding';
 
+import type { ArrayFunction } from './arrays.js';
 import type { Context, DecimalEnv } from './decimal-builtins.js';
 import { decimalBindings } from './bindings.js';
 import { atScale, irrational, logarithm, logIsExact, onlyTwosAndFives, power } from './decimal-builtins.js';
@@ -60,7 +61,7 @@ export type CompileOptions<L extends Language = Scientific, V extends string = s
   /** The variables, in slot order. Any other name must be a constant or split into declared letters. */
   readonly variables?: readonly V[];
   readonly limits?: ExactLimits;
-} & HostTables<L, DecimalFunction, DecimalInput, 'decimal'>;
+} & HostTables<L, DecimalFunction | ArrayFunction<Decimal>, DecimalInput, 'decimal'>;
 
 export type EvaluateOptions<L extends Language = Scientific> = DecimalContext &
   CallOptions & {
@@ -68,7 +69,7 @@ export type EvaluateOptions<L extends Language = Scientific> = DecimalContext &
     readonly syntax?: Syntax;
     /** Parse budgets plus the compile budgets. */
     readonly limits?: Limits & ExactLimits;
-  } & HostTables<L, DecimalFunction, DecimalInput, 'decimal'>;
+  } & HostTables<L, DecimalFunction | ArrayFunction<Decimal>, DecimalInput, 'decimal'>;
 
 const DEFAULT_SCALE = 20;
 

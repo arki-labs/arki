@@ -54,6 +54,7 @@ describe('the excel language', () => {
       power: 'left',
       negation: 'before-power',
       variablesShadowFunctions: true,
+      arrayConstants: true,
     });
     expect(print(parseText('true + False', { language: excel }))).toBe('TRUE + FALSE');
   });
@@ -184,7 +185,7 @@ describe('bound languages', () => {
   });
 
   it('a bound language needs no functions option, and the parse keeps working without one', () => {
-    expect(parse('sum', { language: excel })).toMatchObject({ version: 2 });
+    expect(parse('sum', { language: excel })).toMatchObject({ version: 3 });
   });
 });
 

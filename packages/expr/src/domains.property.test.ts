@@ -51,7 +51,7 @@ const trees = fc.letrec<{ node: Node }>(tie => ({
   ),
 })).node;
 
-const expr = (root: Node): Expr => ({ version: 2, source: '', root, warnings: [] });
+const expr = (root: Node): Expr => ({ version: 3, source: '', root, warnings: [] });
 
 type Outcome<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: unknown };
 

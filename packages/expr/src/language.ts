@@ -24,6 +24,8 @@ export type FunctionSpec = {
   readonly cost: number;
   /** Steps a call counts on top of `cost`, read from its arguments; see {@link FunctionDefinition}. */
   readonly extraCost: FunctionDefinition['extraCost'];
+  /** The arguments that take an array constant; see {@link FunctionDefinition}. */
+  readonly arrayArguments: FunctionDefinition['arrayArguments'];
 };
 
 export type ConstantSpec = {
@@ -45,6 +47,15 @@ export type FunctionDefinition = {
    * count its worst case, since the budget is checked before any call runs.
    */
   readonly extraCost?: (args: readonly Node[]) => number;
+  /**
+   * The arguments that take an array constant (`{1,2;3,4}`, in a language with
+   * the `arrayConstants` rule): zero-based positions (`[0]` for Excel's
+   * `LARGE(array, k)`), or `{ from }` for every argument from that position on
+   * (`{ from: 0 }` for `SUMPRODUCT`). The implementation is then
+   * `{ arrays: (...args) => value }` and receives each array as an
+   * `ArrayArgument`. Each array value counts one step.
+   */
+  readonly arrayArguments?: readonly number[] | { readonly from: number };
 };
 
 export type ConstantDefinition = { readonly latex?: string };
@@ -74,6 +85,14 @@ const RULE_VALUES = {
    * function name always needs `(`.
    */
   variablesShadowFunctions: [false, true],
+  /**
+   * Reads array constants: `{1,2,3}` (a row), `{1;2;3}` (a column),
+   * `{1,2;3,4}` (two rows). Values are numbers, signed numbers and constants
+   * (`TRUE`). Rows are always split by `;`; values in a row by `,`, or by `.`
+   * when the syntax writes decimals with `,` (Excel's convention there).
+   * Default `false`.
+   */
+  arrayConstants: [false, true],
 } as const;
 
 /** How a language reads names and operators. `scientific` uses every default. */
@@ -87,6 +106,7 @@ const DEFAULT_RULES: LanguageRules = Object.freeze({
   power: 'right',
   negation: 'after-power',
   variablesShadowFunctions: false,
+  arrayConstants: false,
 });
 
 type FunctionTable = Readonly<Record<string, FunctionDefinition>>;
@@ -220,6 +240,24 @@ function latexOf(name: string, definition: unknown): string | undefined {
   return latex;
 }
 
+/** A frozen copy of `arrayArguments`: positions below the arity's maximum, or `{ from }` below it. */
+function arrayArgumentsOf(name: string, value: unknown, max: number): FunctionDefinition['arrayArguments'] {
+  if (value === undefined) return undefined;
+  const fits = (index: unknown): index is number => isCount(index) && index < max;
+  if (Array.isArray(value)) {
+    const items: unknown[] = value;
+    const positions: number[] = [];
+    for (const index of items) if (fits(index)) positions.push(index);
+    if (positions.length > 0 && positions.length === items.length) return Object.freeze(positions);
+  } else if (typeof value === 'object' && value !== null) {
+    const from: unknown = Reflect.get(value, 'from');
+    if (fits(from)) return Object.freeze({ from });
+  }
+  throw new InvalidArgumentError(
+    `Function "${name}": arrayArguments must be argument positions below ${max}, or { from } below it`,
+  );
+}
+
 function functionSpecOf(name: string, entry: unknown, extraCost: FunctionDefinition['extraCost']): FunctionSpec {
   const latex = latexOf(name, entry);
   const has = (key: string): unknown =>
@@ -229,7 +267,8 @@ function functionSpecOf(name: string, entry: unknown, extraCost: FunctionDefinit
   if (typeof cost !== 'number' || !Number.isSafeInteger(cost) || cost < 1) {
     throw new InvalidArgumentError(`Function "${name}": cost must be a positive integer`);
   }
-  return Object.freeze({ name, arity, latex, cost, extraCost });
+  const arrayArguments = arrayArgumentsOf(name, has('arrayArguments'), arity[1]);
+  return Object.freeze({ name, arity, latex, cost, extraCost, arrayArguments });
 }
 
 /**

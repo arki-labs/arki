@@ -9,7 +9,11 @@ import { financialNames } from './financial/names.js';
 import { mathTrigNames } from './math-trig/names.js';
 import { statisticalNames } from './statistical/names.js';
 
-/** The Excel language: every function of phase 1, and the constants `TRUE` (1) and `FALSE` (0). */
+/**
+ * The Excel language: every function of phase 1, the constants `TRUE` (1) and
+ * `FALSE` (0), and array constants (`{1,2;3,4}`) as inputs to the functions
+ * that take arrays.
+ */
 export const excel = defineLanguage({
   rules: {
     case: 'insensitive',
@@ -17,6 +21,7 @@ export const excel = defineLanguage({
     power: 'left',
     negation: 'before-power',
     variablesShadowFunctions: true,
+    arrayConstants: true,
   },
   functions: {
     ...mathTrigNames,

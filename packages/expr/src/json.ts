@@ -4,7 +4,8 @@
  * exactly the expected keys; every field is checked; calls must name a
  * registered function with a valid arity; the length, depth and node budgets
  * run as in `parse`. The result is a fresh copy, never the input, and always
- * the current version: a version-1 tree (before `percent`) reads as version 2.
+ * the current version: a version-1 tree (before `percent`) or version-2 tree
+ * (before `array`) reads as version 3.
  * In a case-insensitive language, names are stored in their registered
  * spelling, whatever case the JSON used.
  */
@@ -12,7 +13,7 @@ import { attempt } from '@arki/failure';
 import { InvalidArgumentError } from '@arki/math/errors';
 import { is, plainObjectSchema } from '@arki/schema';
 
-import type { AstVersion, CallNotation, Equation, Expr, Node, Warning, WarningCode } from './ast.js';
+import type { ArrayElement, AstVersion, CallNotation, Equation, Expr, Node, Warning, WarningCode } from './ast.js';
 import type { Span } from './errors.js';
 import type { Language } from './language.js';
 import type { Limits, ResolvedLimits } from './limits.js';
@@ -38,6 +39,7 @@ const NODE_KEYS: Readonly<Record<Node['kind'], readonly string[]>> = {
   factorial: ['kind', 'arg', 'span'],
   percent: ['kind', 'arg', 'span'],
   group: ['kind', 'inner', 'span'],
+  array: ['kind', 'rows', 'span'],
 };
 
 const NODE_KINDS: readonly Node['kind'][] = [
@@ -49,6 +51,7 @@ const NODE_KINDS: readonly Node['kind'][] = [
   'factorial',
   'percent',
   'group',
+  'array',
 ];
 const WARNING_CODES: readonly WarningCode[] = [
   'implicit-after-division',
@@ -90,8 +93,8 @@ class Reader {
   private readonly limits: ResolvedLimits;
   private sourceLength = 0;
   private nodeCount = 0;
-  /** The version the stored tree says it is; version 1 predates the `percent` node. */
-  private version: 1 | AstVersion = 2;
+  /** The version the stored tree says it is; version 1 predates the `percent` node, version 2 the `array` node. */
+  private version: 1 | 2 | AstVersion = 3;
 
   constructor(options: FromJSONOptions) {
     const language = options.language ?? scientific;
@@ -115,7 +118,7 @@ class Reader {
   }
 
   readVersion(value: unknown): void {
-    if (value !== 1 && value !== 2) throw invalid('version', ['1', '2'], value);
+    if (value !== 1 && value !== 2 && value !== 3) throw invalid('version', ['1', '2', '3'], value);
     this.version = value;
   }
 
@@ -216,7 +219,45 @@ class Reader {
       case 'call': {
         return this.call(node, path, span, next);
       }
+      case 'array': {
+        if (this.version < 3 || !this.language.rules.arrayConstants) {
+          throw invalid(`${path}.kind`, ['a node kind of this language and version'], kind, span);
+        }
+        return { kind, rows: this.rows(node.rows, `${path}.rows`, span, next), span };
+      }
     }
+  }
+
+  /** The rows of an array constant: at least one, all the same non-zero length, of literal values. */
+  private rows(value: unknown, path: string, span: Span, next: number): ArrayElement[][] {
+    if (!Array.isArray(value)) throw invalid(path, ['an array of rows'], value, span);
+    const rows: unknown[] = value;
+    if (rows.length === 0) throw invalid(path, ['at least one row'], 'no rows', span);
+    if (rows.length > this.limits.nodes) throw new ExprLimitError('nodes', this.limits.nodes, rows.length);
+    let columns = -1;
+    return rows.map((row, index) => {
+      const rowPath = `${path}[${index}]`;
+      if (!Array.isArray(row)) throw invalid(rowPath, ['an array of values'], row, span);
+      const items: unknown[] = row;
+      if (items.length === 0 || (columns !== -1 && items.length !== columns)) {
+        throw invalid(rowPath, [columns === -1 ? 'at least one value' : `${columns} values`], items.length, span);
+      }
+      columns = items.length;
+      return items.map((item, column) => {
+        const itemPath = `${rowPath}[${column}]`;
+        return this.element(this.node(item, itemPath, next), itemPath);
+      });
+    });
+  }
+
+  /** A value of an array constant: a number, a signed number or a constant of the language. */
+  private element(node: Node, path: string): ArrayElement {
+    if (node.kind === 'number') return node;
+    if (node.kind === 'unary' && node.arg.kind === 'number') {
+      return { kind: node.kind, op: node.op, arg: node.arg, span: node.span };
+    }
+    if (node.kind === 'name' && this.language.constantSpec(node.name) !== undefined) return node;
+    throw invalid(path, ['a number, a signed number or a constant'], node.kind, node.span);
   }
 
   private call(node: Fields, path: string, span: Span, next: number): Node {
@@ -262,11 +303,11 @@ class Reader {
 /**
  * Rebuilds an expression or equation from AST JSON (the value, not the
  * text: pass `JSON.parse(text)`). Returns `InvalidExpression` (the
- * `ParseError` is the `cause`) for anything that is not a valid version-1 or
- * version-2 tree in `options.language`, and `ExpressionOverBudget` when it is
- * over budget. Version 1 is version 2 without the `percent` node, so it reads
- * unchanged and comes back as version 2. A language not built by
- * `defineLanguage` is a bug and still throws.
+ * `ParseError` is the `cause`) for anything that is not a valid version-1,
+ * version-2 or version-3 tree in `options.language`, and `ExpressionOverBudget`
+ * when it is over budget. Version 2 is version 3 without the `array` node, and
+ * version 1 also lacks `percent`, so both read unchanged and come back as
+ * version 3. A language not built by `defineLanguage` is a bug and still throws.
  */
 export function fromJSON(value: unknown, options: FromJSONOptions = {}) {
   return attempt(() => readTree(value, options), parseFailure);
@@ -287,7 +328,7 @@ function readTree(value: unknown, options: FromJSONOptions): Expr | Equation {
   if (isEquation) {
     const left = reader.node(record.left, 'left', 1);
     const right = reader.node(record.right, 'right', 1);
-    return { version: 2, source, left, right, warnings };
+    return { version: 3, source, left, right, warnings };
   }
-  return { version: 2, source, root: reader.node(record.root, 'root', 1), warnings };
+  return { version: 3, source, root: reader.node(record.root, 'root', 1), warnings };
 }

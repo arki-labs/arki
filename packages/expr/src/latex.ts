@@ -2,7 +2,8 @@
  * `@arki/expr/latex`: LaTeX for display (RFC §12, C-26). `\frac{}{}` for
  * `/`, `^{}` for powers, `\sqrt{}` and `\sqrt[n]{}`, `\left| \right|`,
  * floor and ceiling brackets, `\sin`-style commands, `\pi`, `n!`, `n\%`, `\cdot`
- * for an explicit `*` and plain juxtaposition for an implicit one. A
+ * for an explicit `*` and plain juxtaposition for an implicit one, and a
+ * `bmatrix` for an array constant. A
  * function's command comes from the language; a function without one is
  * `\operatorname{name}`. Output only: LaTeX is never parsed back.
  */
@@ -111,6 +112,10 @@ class LatexPrinter {
       }
       case 'group': {
         return `\\left(${this.print(node.inner, next)}\\right)`;
+      }
+      case 'array': {
+        const rows = node.rows.map(row => row.map(value => this.print(value, next)).join(' & '));
+        return `\\begin{bmatrix}${rows.join(' \\\\ ')}\\end{bmatrix}`;
       }
       case 'unary': {
         return `${node.op}${this.afterOperator(node.arg, UNARY, next)}`;

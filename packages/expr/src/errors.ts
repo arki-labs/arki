@@ -25,7 +25,8 @@ export type ParseErrorCode =
   | 'unknown-name'
   | 'arity'
   | 'name-conflict'
-  | 'not-in-domain';
+  | 'not-in-domain'
+  | 'misplaced-array';
 
 /** The input text (or a stored AST) is not an expression this language accepts. */
 export class ParseError extends MathError {

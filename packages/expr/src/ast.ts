@@ -49,8 +49,23 @@ export type PercentNode = { readonly kind: 'percent'; readonly arg: Node; readon
 /** Parentheses the user wrote. */
 export type GroupNode = { readonly kind: 'group'; readonly inner: Node; readonly span: Span };
 
+/** One value of an array constant: a number, a signed number (`-1`), or a constant of the language (`TRUE`). */
+export type ArrayElement = NumberNode | NameNode | (UnaryNode & { readonly arg: NumberNode });
+
+/**
+ * An array constant, `{1,2;3,4}` in Excel: rows of literal values, every row
+ * the same length. Only a language with the `arrayConstants` rule reads one,
+ * and only a function argument its definition lists in `arrayArguments` takes
+ * one: an array is a function input, never a result.
+ */
+export type ArrayNode = {
+  readonly kind: 'array';
+  readonly rows: readonly (readonly ArrayElement[])[];
+  readonly span: Span;
+};
+
 export type Node =
-  NumberNode | NameNode | UnaryNode | BinaryNode | CallNode | FactorialNode | PercentNode | GroupNode;
+  NumberNode | NameNode | UnaryNode | BinaryNode | CallNode | FactorialNode | PercentNode | GroupNode | ArrayNode;
 
 /**
  * `implicit-after-division` and `implicit-after-power` come from `parse`;
@@ -69,10 +84,10 @@ export type Warning = {
 };
 
 /**
- * The AST version `parse` writes. 2 added the `percent` node; `fromJSON` still
- * reads version 1, which cannot hold one.
+ * The AST version `parse` writes. 2 added the `percent` node, 3 the `array`
+ * node; `fromJSON` still reads versions 1 and 2, which cannot hold them.
  */
-export type AstVersion = 2;
+export type AstVersion = 3;
 
 export type Expr = {
   readonly version: AstVersion;
@@ -109,6 +124,11 @@ export function children(node: Node): readonly Node[] {
     }
     case 'group': {
       return [node.inner];
+    }
+    case 'array': {
+      const elements: Node[] = [];
+      for (const row of node.rows) elements.push(...row);
+      return elements;
     }
   }
 }

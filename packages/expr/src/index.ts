@@ -3,7 +3,10 @@
  * and prints; it holds no numeric code. Evaluation lives in the domain
  * entries.
  */
+export type { ArrayArgument, ArrayFunction } from './arrays.js';
 export type {
+  ArrayElement,
+  ArrayNode,
   BinaryNode,
   BinaryOperator,
   CallNode,

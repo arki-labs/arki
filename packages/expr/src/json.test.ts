@@ -30,11 +30,11 @@ describe('fromJSON', () => {
     expect(fromJSON(input)).not.toBe(input);
   });
 
-  it('reads versions 1 and 2 and writes 2: trees stored before the percent node still load', () => {
+  it('reads versions 1, 2 and 3 and writes 3: trees stored before the percent and array nodes still load', () => {
     const json = { ...parseText('x') };
-    rejection({ ...json, version: 3 });
+    rejection({ ...json, version: 4 });
     rejection({ ...json, version: '2' });
-    // A version-1 tree, as fromJSON stored it before percent existed: it reads back as version 2.
+    // A version-1 tree, as fromJSON stored it before percent existed: it reads back as version 3.
     const stored = {
       version: 1,
       source: '2x^2 + sin(x)',
@@ -72,6 +72,10 @@ describe('fromJSON', () => {
     // Version 1 has no percent node, so a version-1 tree that holds one is not a tree any release wrote.
     expect(fromJSON(viaJSON(parseText('5%')))).toEqual(parseText('5%'));
     rejection(viaJSON({ ...parseText('5%'), version: 1 }));
+    // A version-2 tree, as parse wrote it before array constants: it reads back unchanged, as version 3.
+    const versionTwo = viaJSON({ ...parseText('5% + log(x, 2)'), version: 2 });
+    expect(fromJSON(versionTwo)).toEqual(parseText('5% + log(x, 2)'));
+    expect(fromJSON(viaJSON({ ...parseText('x'), version: 2 }))).toMatchObject({ version: 3 });
   });
 
   it('rejects unknown kinds, extra or missing keys and non-plain objects', () => {
@@ -123,7 +127,7 @@ describe('fromJSON', () => {
     rejection({ ...base, root: { kind: 'call', fn: 'sin', args: [x], notation: 'infix', span } });
     const custom = defineLanguage({ functions: { hypot: { arity: [2, 16] } } });
     const call = { ...base, root: { kind: 'call', fn: 'hypot', args: [x, x], notation: 'call', span } };
-    expect(fromJSON(call, { language: custom })).toEqual(call);
+    expect(fromJSON(call, { language: custom })).toEqual({ ...call, version: 3 });
     rejection(call, 'not-a-function');
   });
 

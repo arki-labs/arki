@@ -9,7 +9,7 @@ import type { Rational } from '@arki/math/rational';
 
 import type { DecimalContext } from './decimal.js';
 import type { Builtin } from './exact.js';
-import type { FloatFunction } from './float.js';
+import type { FloatImplementation } from './float.js';
 import type { BoundLanguage, Language } from './language.js';
 import { boundCopy } from './language.js';
 
@@ -44,7 +44,7 @@ type Table<Functions, T, C extends string> = {
 
 type DecimalSettings = Required<DecimalContext>;
 
-export const floatBindings = new WeakMap<object, Binding<FloatFunction, number>>();
+export const floatBindings = new WeakMap<object, Binding<FloatImplementation, number>>();
 export const decimalBindings = new WeakMap<object, Binding<Builtin<Decimal, DecimalSettings>, Decimal>>();
 export const rationalBindings = new WeakMap<object, Binding<Builtin<Rational, undefined>, Rational>>();
 
@@ -76,7 +76,7 @@ export function bindsFunction(language: Language, name: string): boolean {
 /** Binds float implementations for every function of `language`. */
 export function bindFloat<F extends string, C extends string>(
   language: Language<F, C>,
-  table: Table<Readonly<Record<F, FloatFunction>>, number, C>,
+  table: Table<Readonly<Record<F, FloatImplementation>>, number, C>,
 ): BoundLanguage<F, C, 'float'> {
   return bind(floatBindings, 'float', language, table);
 }

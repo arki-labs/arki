@@ -10,6 +10,8 @@
  * makes `^` left-associative (`2^3^2` is 64), and `negation: 'before-power'`
  * lets a sign bind tighter than `^` (`-2^2` is 4). In a case-insensitive
  * language the tree stores each function's and constant's registered spelling.
+ * With `arrayConstants`, `{1,2;3,4}` is a primary holding literal values only;
+ * where an array may stand is `compile`'s check (`misplaced-array`).
  *
  * Every recursion passes through `enter`, so nesting is bounded by the depth
  * budget before the stack is: a 100 000-paren input throws `ExprLimitError`,
@@ -18,7 +20,7 @@
 import { attempt } from '@arki/failure';
 import { InvalidArgumentError } from '@arki/math/errors';
 
-import type { BinaryNode, CallNode, Equation, Expr, Node, UnaryNode, Warning } from './ast.js';
+import type { ArrayElement, BinaryNode, CallNode, Equation, Expr, Node, UnaryNode, Warning } from './ast.js';
 import type { FunctionSpec, Language } from './language.js';
 import type { Token } from './lexer.js';
 import type { Limits, ResolvedLimits } from './limits.js';
@@ -284,6 +286,9 @@ class Parser {
       case '|': {
         return this.parseBars();
       }
+      case '{': {
+        return this.parseArray();
+      }
       case 'radical': {
         this.advance();
         const fn = this.requireFunction('sqrt', token, 1);
@@ -392,6 +397,79 @@ class Parser {
     return this.finish(call, deepest + 1);
   }
 
+  /** `{1,2;3,4}`: rows split by `row` tokens, values by `column` tokens, every row the same length. */
+  private parseArray(): Node {
+    const open = this.advance();
+    this.enter();
+    const rows: ArrayElement[][] = [];
+    let row: ArrayElement[] = [];
+    let deepest = 0;
+    let close: Token | undefined;
+    while (close === undefined) {
+      row.push(this.parseArrayElement());
+      deepest = Math.max(deepest, this.depth);
+      const token = this.current;
+      if (token.kind === 'column') {
+        this.advance();
+        continue;
+      }
+      if (token.kind !== 'row' && token.kind !== '}') {
+        if (token.kind === 'end') throw this.error('unexpected-end', open, 'This "{" is never closed', ['}']);
+        throw this.error('unexpected-token', token, `Expected "}" but found "${describe(token, this.source)}"`, [
+          'column',
+          'row',
+          '}',
+        ]);
+      }
+      const first = rows[0];
+      if (first !== undefined && row.length !== first.length) {
+        throw this.error(
+          'unexpected-token',
+          token,
+          `Every row of an array constant needs the same number of values: the first row has ${first.length}, this one ${row.length}`,
+          [],
+        );
+      }
+      rows.push(row);
+      this.advance();
+      if (token.kind === '}') close = token;
+      row = [];
+    }
+    this.leave();
+    return this.finish({ kind: 'array', rows, span: { start: open.start, end: close.end } }, deepest + 1);
+  }
+
+  /** A value of an array constant: a number, a signed number, or a constant of the language. */
+  private parseArrayElement(): ArrayElement {
+    const token = this.current;
+    const next = this.tokens[this.index + 1];
+    if (token.kind === 'number') {
+      this.advance();
+      return this.finish({ kind: 'number', raw: token.text, span: { start: token.start, end: token.end } }, 1);
+    }
+    if ((token.kind === '-' || token.kind === '+') && next?.kind === 'number') {
+      this.advance();
+      this.advance();
+      const arg = this.finish({ kind: 'number', raw: next.text, span: { start: next.start, end: next.end } }, 1);
+      return this.finish({ kind: 'unary', op: token.kind, arg, span: { start: token.start, end: next.end } }, 2);
+    }
+    const constant = token.kind === 'name' ? this.language.constantSpec(token.text) : undefined;
+    if (constant !== undefined) {
+      this.advance();
+      return this.finish({ kind: 'name', name: constant.name, span: { start: token.start, end: token.end } }, 1);
+    }
+    const message =
+      token.kind === '{'
+        ? 'An array constant cannot hold another array'
+        : token.kind === 'column' || token.kind === 'row' || token.kind === '}'
+          ? 'Missing value in the array constant: write a number, such as 0'
+          : `An array constant holds numbers and constants such as TRUE, not "${describe(token, this.source)}"`;
+    throw this.error(token.kind === 'end' ? 'unexpected-end' : 'unexpected-token', token, message, [
+      'number',
+      'constant',
+    ]);
+  }
+
   private parseGroup(): Node {
     const open = this.advance();
     this.enter();
@@ -463,7 +541,7 @@ class Parser {
     return this.finish(node, Math.max(leftDepth, this.depth) + 1);
   }
 
-  private finish(node: Node, depth: number): Node {
+  private finish<N extends Node>(node: N, depth: number): N {
     this.nodeCount++;
     if (this.nodeCount > this.limits.nodes) throw new ExprLimitError('nodes', this.limits.nodes, this.nodeCount);
     if (depth > this.limits.depth) throw new ExprLimitError('depth', this.limits.depth, depth);
@@ -504,7 +582,7 @@ function start(text: string, options: ParseOptions): Parser {
   if (!isLanguage(language)) throw new InvalidArgumentError('options.language must be built by defineLanguage');
   const syntax = validSyntax(options.syntax);
   const variables = options.variables === undefined ? undefined : new Set(options.variables);
-  const tokens = tokenize(text, syntax, limits.tokens, language.rules.dottedNames);
+  const tokens = tokenize(text, syntax, limits.tokens, language.rules.dottedNames, language.rules.arrayConstants);
   return new Parser(text, tokens, language, variables, limits);
 }
 
@@ -524,7 +602,7 @@ export function parseText(text: string, options: ParseOptions = {}): Expr {
   const parser = start(text, options);
   const root = parser.parseSum();
   parser.expectEnd(false);
-  return { version: 2, source: text, root, warnings: parser.warnings };
+  return { version: 3, source: text, root, warnings: parser.warnings };
 }
 
 /** Parses `lhs = rhs`, with exactly one `=`. Returns the same failures as {@link parse}. */
@@ -551,5 +629,5 @@ export function parseEquationText(text: string, options: ParseOptions = {}): Equ
   parser.advance();
   const right = parser.parseSum();
   parser.expectEnd(true);
-  return { version: 2, source: text, left, right, warnings: parser.warnings };
+  return { version: 3, source: text, left, right, warnings: parser.warnings };
 }

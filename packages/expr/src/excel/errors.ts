@@ -43,7 +43,8 @@ function errorOf(problem: EvaluateFailure | Error): unknown {
  * The Excel error value for what `evaluate` returned instead of a number (or
  * for an error a compiled function threw): `#DIV/0!` for a division by zero
  * or an empty data set, `#NUM!` for a value out of range or a search that did
- * not converge, `#NAME?` for an unknown name. `undefined` when Excel has no
+ * not converge, `#NAME?` for an unknown name, `#VALUE!` for an array constant
+ * where no array is taken. `undefined` when Excel has no
  * value for it, such as an over-budget expression or a Decimal step that needs
  * a rounding mode.
  *
@@ -70,5 +71,7 @@ export function excelError(problem: EvaluateFailure | Error): ExcelErrorValue | 
   if (error instanceof ParseError && (error.code === 'unknown-name' || error.code === 'not-a-function')) {
     return '#NAME?';
   }
+  // An array where Excel wants one value: the wrong type of argument.
+  if (error instanceof ParseError && error.code === 'misplaced-array') return '#VALUE!';
   return undefined;
 }
