@@ -168,6 +168,61 @@ const EXAMPLES: Readonly<Record<string, readonly Example[]>> = {
     ['PERMUTATIONA(3,2)', '9'],
     ['PERMUTATIONA(2,2)', '4'],
   ],
+  // The array functions: a range on the page is an array constant here, its rows split by `;`.
+  // large-function: A2:B6 holds 3, 4 / 5, 2 / 3, 4 / 5, 6 / 4, 7.
+  large: [
+    ['LARGE({3,4;5,2;3,4;5,6;4,7},3)', '5'],
+    ['LARGE({3,4;5,2;3,4;5,6;4,7},7)', '4'],
+  ],
+  small: [
+    ['SMALL({3,4,5,2,3,4,5,6,4},4)', '4'],
+    ['SMALL({1,4,8,3,7,12,54,8,23},2)', '3'],
+  ],
+  'percentile-inc': [['PERCENTILE.INC({1,3,2,4},0.3)', '1.9']],
+  'percentile-exc': [['PERCENTILE.EXC({1,2,3,6,6,6,7,8,9},0.25)', '2.5']],
+  'quartile-inc': [['QUARTILE.INC({1,2,4,7,8,9,10,12},1)', '3.5']],
+  'quartile-exc': [
+    ['QUARTILE.EXC({6,7,15,36,39,40,41,42,43,47,49},1)', '15'],
+    ['QUARTILE.EXC({6,7,15,36,39,40,41,42,43,47,49},3)', '43'],
+  ],
+  'percentrank-inc': [
+    ['PERCENTRANK.INC({13,12,11,8,4,3,2,1,1,1},2)', '0.333'],
+    ['PERCENTRANK.INC({13,12,11,8,4,3,2,1,1,1},4)', '0.555'],
+    ['PERCENTRANK.INC({13,12,11,8,4,3,2,1,1,1},8)', '0.666'],
+    ['PERCENTRANK.INC({13,12,11,8,4,3,2,1,1,1},5)', '0.583'],
+  ],
+  'percentrank-exc': [
+    ['PERCENTRANK.EXC({1,2,3,6,6,6,7,8,9},7)', '0.7'],
+    ['PERCENTRANK.EXC({1,2,3,6,6,6,7,8,9},5.43)', '0.381'],
+    ['PERCENTRANK.EXC({1,2,3,6,6,6,7,8,9},5.43,1)', '0.3'],
+  ],
+  trimmean: [['TRIMMEAN({4,5,6,7,2,3,4,5,1,2,3},0.2)', '3.777778']],
+  prob: [
+    ['PROB({0,1,2,3},{0.2,0.3,0.1,0.4},2)', '0.1'],
+    ['PROB({0,1,2,3},{0.2,0.3,0.1,0.4},1,3)', '0.8'],
+  ],
+  correl: [['CORREL({3,2,4,5,6},{9,7,12,15,17})', '0.997054486']],
+  pearson: [['PEARSON({9,7,5,3,1},{10,6,1,5,3})', '0.699379']],
+  rsq: [['RSQ({2,3,9,1,8,7,5},{6,5,11,7,5,4,4})', '0.05795']],
+  slope: [['SLOPE({2,3,9,1,8,7,5},{6,5,11,7,5,4,4})', '0.305556']],
+  intercept: [['INTERCEPT({2,3,9,1,8},{6,5,11,7,5})', '0.0483871']],
+  steyx: [['STEYX({2,3,9,1,8,7,5},{6,5,11,7,5,4,4})', '3.305719']],
+  'covariance-p': [['COVARIANCE.P({3,2,4,5,6},{9,7,12,15,17})', '5.2']],
+  'covariance-s': [['COVARIANCE.S({2,4,8},{5,11,12})', '9.666666667']],
+  // forecast-and-forecast-linear-functions: one page for both names.
+  forecast: [
+    ['FORECAST(30,{6,7,9,15,21},{20,28,31,38,40})', '10.607253'],
+    ['FORECAST.LINEAR(30,{6,7,9,15,21},{20,28,31,38,40})', '10.607253'],
+  ],
+  't-test': [['T.TEST({3,4,5,8,9,1,2,4,5},{6,19,3,2,14,4,5,17,1},2,1)', '0.196016']],
+  'f-test': [['F.TEST({6,7,9,15,21},{20,28,31,38,40})', '0.648318']],
+  // chisq-test-function: actual A3:B5 against expected A9:B11.
+  'chisq-test': [['CHISQ.TEST({58,35;11,25;10,23},{45.35,47.65;17.56,18.44;16.09,16.91})', '0.0003082']],
+  'z-test': [
+    ['Z.TEST({3,6,7,8,6,5,4,2,1,9},4)', '0.090574'],
+    ['Z.TEST({3,6,7,8,6,5,4,2,1,9},6)', '0.863043'],
+    ['2*MIN(Z.TEST({3,6,7,8,6,5,4,2,1,9},4),1-Z.TEST({3,6,7,8,6,5,4,2,1,9},4))', '0.181148'],
+  ],
 };
 
 /** The examples whose page shows an error value: [formula, value]. */
@@ -175,6 +230,11 @@ const ERROR_EXAMPLES: Readonly<Record<string, readonly (readonly [string, string
   gamma: [
     ['GAMMA(0)', '#NUM!'],
     ['GAMMA(-2)', '#NUM!'],
+  ],
+  'percentile-exc': [
+    ['PERCENTILE.EXC({1,2,3,6,6,6,7,8,9},0)', '#NUM!'],
+    ['PERCENTILE.EXC({1,2,3,6,6,6,7,8,9},0.01)', '#NUM!'],
+    ['PERCENTILE.EXC({1,2,3,6,6,6,7,8,9},2)', '#NUM!'],
   ],
 };
 

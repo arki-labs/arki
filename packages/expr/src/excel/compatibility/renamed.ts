@@ -31,10 +31,11 @@ export function renamed<A extends unknown[], R>(call: (...args: A) => R, old: st
 
 /** An exact-domain twin's implementation, with its errors named for `old`. */
 export function renamedBuiltin<T, S>(builtin: Builtin<T, S>, old: string, twin: string): Builtin<T, S> {
-  const { unary, binary, variadic } = builtin;
+  const { unary, binary, variadic, arrays } = builtin;
   return {
     ...(unary === undefined ? {} : { unary: renamed(unary, old, twin) }),
     ...(binary === undefined ? {} : { binary: renamed(binary, old, twin) }),
     ...(variadic === undefined ? {} : { variadic: renamed(variadic, old, twin) }),
+    ...(arrays === undefined ? {} : { arrays: renamed(arrays, old, twin) }),
   };
 }

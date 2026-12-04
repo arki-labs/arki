@@ -87,6 +87,23 @@ const EXAMPLES: Readonly<Record<string, readonly Example[]>> = {
     ['WEIBULL(105,20,100,FALSE)', '0.035589'],
   ],
   confidence: [['CONFIDENCE(0.05,2.5,50)', '0.692952']],
+  // The array names: a range on the page is an array constant here.
+  percentile: [['PERCENTILE({1,3,2,4},0.3)', '1.9']],
+  percentrank: [
+    ['PERCENTRANK({13,12,11,8,4,3,2,1,1,1},2)', '0.333'],
+    ['PERCENTRANK({13,12,11,8,4,3,2,1,1,1},4)', '0.555'],
+    ['PERCENTRANK({13,12,11,8,4,3,2,1,1,1},8)', '0.666'],
+    ['PERCENTRANK({13,12,11,8,4,3,2,1,1,1},5)', '0.583'],
+  ],
+  quartile: [['QUARTILE({1,2,4,7,8,9,10,12},1)', '3.5']],
+  covar: [['COVAR({3,2,4,5,6},{9,7,12,15,17})', '5.2']],
+  chitest: [['CHITEST({58,35;11,25;10,23},{45.35,47.65;17.56,18.44;16.09,16.91})', '0.0003082']],
+  ftest: [['FTEST({6,7,9,15,21},{20,28,31,38,40})', '0.648318']],
+  ttest: [['TTEST({3,4,5,8,9,1,2,4,5},{6,19,3,2,14,4,5,17,1},2,1)', '0.196016']],
+  ztest: [
+    ['ZTEST({3,6,7,8,6,5,4,2,1,9},4)', '0.090574'],
+    ['ZTEST({3,6,7,8,6,5,4,2,1,9},6)', '0.863043'],
+  ],
 };
 
 /** Fraction digits the page shows. */
@@ -105,14 +122,19 @@ describe('compatibility functions: Microsoft examples (float)', () => {
     expect(result).toBeCloseTo(Number(shown), shownDigits(shown));
   });
 
-  it('has an example for each of the 29 names', () => {
-    expect(Object.keys(EXAMPLES)).toHaveLength(29);
+  it('has an example for each of the 37 names', () => {
+    expect(Object.keys(EXAMPLES)).toHaveLength(37);
   });
 });
 
 /** The function a formula calls: `VAR(1, 2)` → `VAR`. */
 function nameOf(formula: string): string {
   return formula.slice(0, formula.indexOf('('));
+}
+
+/** Each function the rows call, once, in order. */
+function names(selected: typeof rows): string[] {
+  return [...new Set(selected.map(({ formula }) => nameOf(formula)))];
 }
 
 describe('compatibility functions: Microsoft examples in the exact domains', () => {
@@ -131,8 +153,9 @@ describe('compatibility functions: Microsoft examples in the exact domains', () 
     );
   });
 
-  it('runs the spreads and the mode in Decimal, the variances and the mode in Rational', () => {
-    expect(decimalRows.map(({ formula }) => nameOf(formula))).toEqual(['STDEV', 'STDEVP', 'VAR', 'VARP', 'MODE']);
-    expect(rationalRows.map(({ formula }) => nameOf(formula))).toEqual(['VAR', 'VARP', 'MODE']);
+  it('runs the spreads, the mode and the exact array names in Decimal; Rational has no roots', () => {
+    const exactArrays = ['PERCENTILE', 'PERCENTRANK', 'QUARTILE', 'COVAR'];
+    expect(names(decimalRows)).toEqual(['STDEV', 'STDEVP', 'VAR', 'VARP', 'MODE', ...exactArrays]);
+    expect(names(rationalRows)).toEqual(['VAR', 'VARP', 'MODE', ...exactArrays]);
   });
 });

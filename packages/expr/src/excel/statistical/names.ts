@@ -7,6 +7,10 @@
  * a continued fraction (about 10 steps); an inverse searches over that
  * cumulative distribution (about 50 steps). The costs keep `sample` over many
  * points inside the `steps` budget.
+ *
+ * The array functions take array constants (`LARGE({3,5,4}, 2)`) in the
+ * positions `arrayArguments` names; each array value counts one more step. A
+ * scalar there is a 1×1 array, as Excel reads it.
  */
 import type { ExcelNames } from '../tables.js';
 
@@ -14,6 +18,10 @@ import type { ExcelNames } from '../tables.js';
 const LIST = { arity: [1, 255] } as const;
 const SERIES = 10;
 const SEARCH = 50;
+/** An array of data, then scalars: `LARGE(array, k)`. */
+const DATA = { arity: 2, arrayArguments: [0] } as const;
+/** Two arrays of paired data: `CORREL(array1, array2)`. */
+const PAIRS = { arity: 2, arrayArguments: [0, 1] } as const;
 
 export const statisticalNames = {
   // Lists of numbers.
@@ -91,4 +99,30 @@ export const statisticalNames = {
   FISHERINV: { arity: 1 },
   PERMUT: { arity: 2 },
   PERMUTATIONA: { arity: 2 },
+  // An array of data and a scalar.
+  LARGE: DATA,
+  SMALL: DATA,
+  'PERCENTILE.INC': DATA,
+  'PERCENTILE.EXC': DATA,
+  'QUARTILE.INC': DATA,
+  'QUARTILE.EXC': DATA,
+  'PERCENTRANK.INC': { arity: [2, 3], arrayArguments: [0] },
+  'PERCENTRANK.EXC': { arity: [2, 3], arrayArguments: [0] },
+  TRIMMEAN: DATA,
+  PROB: { arity: [3, 4], arrayArguments: [0, 1] },
+  'Z.TEST': { arity: [2, 3], arrayArguments: [0] },
+  // Two arrays: paired data, or two samples for a test.
+  CORREL: PAIRS,
+  PEARSON: PAIRS,
+  RSQ: PAIRS,
+  SLOPE: PAIRS,
+  INTERCEPT: PAIRS,
+  STEYX: PAIRS,
+  'COVARIANCE.P': PAIRS,
+  'COVARIANCE.S': PAIRS,
+  FORECAST: { arity: 3, arrayArguments: [1, 2] },
+  'FORECAST.LINEAR': { arity: 3, arrayArguments: [1, 2] },
+  'T.TEST': { arity: 4, arrayArguments: [0, 1], cost: SERIES },
+  'F.TEST': { ...PAIRS, cost: SERIES },
+  'CHISQ.TEST': { ...PAIRS, cost: SERIES },
 } as const satisfies ExcelNames;

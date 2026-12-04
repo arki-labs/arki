@@ -40,6 +40,7 @@ import {
 
 import type { FloatTable } from '../tables.js';
 import { ExcelError } from '../errors.js';
+import { arrayFloat } from './array-float.js';
 import { firstMode } from './mode.js';
 import type { statisticalNames } from './names.js';
 
@@ -450,4 +451,5 @@ export const statisticalFloat: FloatTable<typeof statisticalNames> = {
   FISHERINV: y => finite(Math.tanh(y), 'FISHERINV'),
   PERMUT: permut,
   PERMUTATIONA: permutationA,
+  ...arrayFloat,
 };

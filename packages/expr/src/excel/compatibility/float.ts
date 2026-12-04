@@ -5,9 +5,11 @@
  * cannot drift. Only the argument shape differs: a name without the
  * `cumulative` flag fixes it (NORMSDIST, LOGNORMDIST and BETADIST are the
  * cumulative distribution; HYPGEOMDIST and NEGBINOMDIST the probability mass),
- * and TDIST picks the tail. An error names the old function the formula
+ * and TDIST picks the tail. The array names (PERCENTILE, QUARTILE, COVAR,
+ * TTEST, …) take the twin's array arguments unchanged. An error names the old function the formula
  * called, never the twin (`renamed.ts`).
  */
+import type { ArrayFunction } from '../../arrays.js';
 import { ExcelError } from '../errors.js';
 import type { FloatFunction } from '../../float.js';
 import { statisticalFloat } from '../statistical/float.js';
@@ -17,14 +19,24 @@ import { renamed } from './renamed.js';
 
 type OldName = Extract<keyof typeof compatibilityNames, string>;
 type TwinName = keyof typeof statisticalFloat;
+/** The twins that take plain numbers; the others take array constants. */
+type ScalarTwin = {
+  [Name in TwinName]: (typeof statisticalFloat)[Name] extends FloatFunction ? Name : never;
+}[TwinName];
+type ArrayTwin = Exclude<TwinName, ScalarTwin>;
 
 /** The twin under the old name: same arguments, errors named for `old`. */
-function alias(old: OldName, twin: TwinName): FloatFunction {
+function alias(old: OldName, twin: ScalarTwin): FloatFunction {
   return renamed(statisticalFloat[twin], old, twin);
 }
 
+/** An array twin under the old name: same array arguments, errors named for `old`. */
+function arrayAlias(old: OldName, twin: ArrayTwin): ArrayFunction<number> {
+  return { arrays: renamed(statisticalFloat[twin].arrays, old, twin) };
+}
+
 /** An adapter around the twin, with the twin's errors named for `old`. */
-function adapted(old: OldName, twin: TwinName, call: FloatFunction): FloatFunction {
+function adapted(old: OldName, twin: ScalarTwin, call: FloatFunction): FloatFunction {
   return renamed(call, old, twin);
 }
 
@@ -85,4 +97,12 @@ export const compatibilityFloat: FloatTable<typeof compatibilityNames> = {
   POISSON: alias('POISSON', 'POISSON.DIST'),
   WEIBULL: alias('WEIBULL', 'WEIBULL.DIST'),
   CONFIDENCE: alias('CONFIDENCE', 'CONFIDENCE.NORM'),
+  PERCENTILE: arrayAlias('PERCENTILE', 'PERCENTILE.INC'),
+  PERCENTRANK: arrayAlias('PERCENTRANK', 'PERCENTRANK.INC'),
+  QUARTILE: arrayAlias('QUARTILE', 'QUARTILE.INC'),
+  COVAR: arrayAlias('COVAR', 'COVARIANCE.P'),
+  CHITEST: arrayAlias('CHITEST', 'CHISQ.TEST'),
+  FTEST: arrayAlias('FTEST', 'F.TEST'),
+  TTEST: arrayAlias('TTEST', 'T.TEST'),
+  ZTEST: arrayAlias('ZTEST', 'Z.TEST'),
 };

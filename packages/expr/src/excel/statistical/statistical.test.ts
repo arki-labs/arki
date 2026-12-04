@@ -41,8 +41,8 @@ function rationalCell(formula: string): string | undefined {
 }
 
 describe('the statistical names', () => {
-  it('lists the 68 phase-1 functions, each with a float implementation', () => {
-    expect(Object.keys(statisticalNames)).toHaveLength(68);
+  it('lists the 68 phase-1 functions and the 24 array functions, each with a float implementation', () => {
+    expect(Object.keys(statisticalNames)).toHaveLength(92);
     expect(Object.keys(statisticalFloat).toSorted()).toEqual(Object.keys(statisticalNames).toSorted());
   });
 

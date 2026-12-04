@@ -97,13 +97,57 @@ function argumentsOf([min, max]: readonly [number, number]) {
   return fc.array(argument, { minLength: min, maxLength: max });
 }
 
+/** The array names and their twins; each takes the twin's array arguments unchanged. */
+const ARRAY_TWINS = [
+  ['PERCENTILE', 'PERCENTILE.INC'],
+  ['PERCENTRANK', 'PERCENTRANK.INC'],
+  ['QUARTILE', 'QUARTILE.INC'],
+  ['COVAR', 'COVARIANCE.P'],
+  ['CHITEST', 'CHISQ.TEST'],
+  ['FTEST', 'F.TEST'],
+  ['TTEST', 'T.TEST'],
+  ['ZTEST', 'Z.TEST'],
+] as const;
+
+/** An array constant of 1 to 6 quarters, some negative, some repeated. */
+const arrayText = fc
+  .array(
+    fc.integer({ min: -12, max: 12 }).map(n => n / 4),
+    { minLength: 1, maxLength: 6 },
+  )
+  .map(values => `{${values.join(',')}}`);
+
+/** Arguments for an array name: its arrays, then scalars inside and outside the documented ranges. */
+function arrayArguments(old: (typeof ARRAY_TWINS)[number][0]): fc.Arbitrary<string> {
+  const scalar = fc.oneof(fc.integer({ min: -1, max: 5 }), fc.double({ min: -0.5, max: 1.5, noNaN: true }));
+  switch (old) {
+    case 'PERCENTILE':
+    case 'QUARTILE': {
+      return fc.tuple(arrayText, scalar).map(args => args.join(', '));
+    }
+    case 'PERCENTRANK':
+    case 'ZTEST': {
+      return fc
+        .tuple(arrayText, scalar, fc.option(scalar, { nil: undefined }))
+        .map(args => args.filter(arg => arg !== undefined).join(', '));
+    }
+    case 'TTEST': {
+      return fc.tuple(arrayText, arrayText, scalar, scalar).map(args => args.join(', '));
+    }
+    default: {
+      return fc.tuple(arrayText, arrayText).map(args => args.join(', '));
+    }
+  }
+}
+
 describe('the compatibility names', () => {
-  it('lists the 29 phase-1 names, each with a float implementation', () => {
-    expect(Object.keys(compatibilityNames)).toHaveLength(29);
+  it('lists the 29 phase-1 names and the 8 array names, each with a float implementation', () => {
+    expect(Object.keys(compatibilityNames)).toHaveLength(37);
     expect(Object.keys(compatibilityFloat).toSorted()).toEqual(Object.keys(compatibilityNames).toSorted());
+    const arrayNames = new Set<string>(ARRAY_TWINS.map(([old]) => old));
     expect(TWINS.map(([old]) => old).toSorted()).toEqual(
       Object.keys(compatibilityNames)
-        .filter(name => name !== 'TDIST' && name !== 'BETADIST')
+        .filter(name => name !== 'TDIST' && name !== 'BETADIST' && !arrayNames.has(name))
         .toSorted(),
     );
   });
@@ -184,6 +228,46 @@ describe('each old name equals its modern twin', () => {
         }
       }),
       { numRuns: 60 },
+    );
+  });
+});
+
+describe('each array name equals its modern twin', () => {
+  it.each(ARRAY_TWINS)('%s is %s on varied arrays, value or error value alike, in every domain', (old, twin) => {
+    fc.assert(
+      fc.property(arrayArguments(old), text => {
+        expect(cell(`${old}(${text})`)).toBe(cell(`${twin}(${text})`));
+        expect(decimalCell(`${old}(${text})`)).toBe(decimalCell(`${twin}(${text})`));
+        expect(rationalCell(`${old}(${text})`)).toBe(rationalCell(`${twin}(${text})`));
+      }),
+      { numRuns: 60 },
+    );
+  });
+
+  it.each(ARRAY_TWINS)('%s: every error it shows names it, never %s', (old, twin) => {
+    fc.assert(
+      fc.property(arrayArguments(old), text => {
+        const result = evaluate(`${old}(${text})`, { language: excelFloat });
+        if (typeof result === 'number' || excelError(result) === undefined) return;
+        const message = messageOf(result);
+        expect(message).toMatch(new RegExp(`^#[A-Z0-9/!?]+ ${old}[ :]`));
+        expect(message).not.toContain(twin);
+      }),
+      { numRuns: 40 },
+    );
+  });
+
+  it('lives in the same domains as its twin', () => {
+    for (const [old, twin] of ARRAY_TWINS) expect(excelDomains(old), old).toEqual(excelDomains(twin));
+    expect(excelDomains('COVAR')).toEqual(['float', 'decimal', 'rational']);
+    expect(excelDomains('TTEST')).toEqual(['float']);
+  });
+
+  it('names the old function in Decimal and Rational too', () => {
+    const settings = { language: excelDecimal, scale: 20, rounding: 'halfEven' } as const;
+    expect(messageOf(evaluateDecimal('PERCENTILE({1,2}, 2)', settings))).toBe('#NUM! PERCENTILE needs k from 0 to 1, got 2');
+    expect(messageOf(evaluateRational('COVAR({1,2}, {1})', { language: excelRational }))).toBe(
+      '#N/A COVAR needs two arrays with one count of values, got 2 and 1',
     );
   });
 });

@@ -43,4 +43,13 @@ export const compatibilityNames = {
   POISSON: statisticalNames['POISSON.DIST'],
   WEIBULL: statisticalNames['WEIBULL.DIST'],
   CONFIDENCE: statisticalNames['CONFIDENCE.NORM'],
+  // Array functions: the same array arguments as the twin.
+  PERCENTILE: statisticalNames['PERCENTILE.INC'],
+  PERCENTRANK: statisticalNames['PERCENTRANK.INC'],
+  QUARTILE: statisticalNames['QUARTILE.INC'],
+  COVAR: statisticalNames['COVARIANCE.P'],
+  CHITEST: statisticalNames['CHISQ.TEST'],
+  FTEST: statisticalNames['F.TEST'],
+  TTEST: statisticalNames['T.TEST'],
+  ZTEST: statisticalNames['Z.TEST'],
 } as const satisfies ExcelNames;

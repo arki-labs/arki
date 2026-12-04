@@ -2,7 +2,8 @@
  * Decimal implementations of the compatibility functions. A name left out is `not-in-domain` in Decimal.
  *
  * Decimal has the old names whose modern twin it has, and uses the twin's
- * code: the spreads and the mode. Every distribution is `not-in-domain`, as
+ * code: the spreads, the mode, the percentiles, the quartiles, the percent
+ * rank and the covariance. Every distribution and test is `not-in-domain`, as
  * its twin is (no float fallback).
  */
 import { invariant } from '@arki/failure';
@@ -25,4 +26,8 @@ export const compatibilityDecimal: DecimalTable<typeof compatibilityNames> = {
   VAR: alias('VAR', 'VAR.S'),
   VARP: alias('VARP', 'VAR.P'),
   MODE: alias('MODE', 'MODE.SNGL'),
+  PERCENTILE: alias('PERCENTILE', 'PERCENTILE.INC'),
+  PERCENTRANK: alias('PERCENTRANK', 'PERCENTRANK.INC'),
+  QUARTILE: alias('QUARTILE', 'QUARTILE.INC'),
+  COVAR: alias('COVAR', 'COVARIANCE.P'),
 };
