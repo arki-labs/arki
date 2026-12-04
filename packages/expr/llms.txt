@@ -7,8 +7,8 @@ Never store the user's raw text. Store `print(tree)` of a parsed tree, and treat
 ## Import paths
 
 <!-- llms:start -->
-- `@arki/expr`: a safe expression language on `@arki/math`. `ExprLimitError`, `ParseError`, `canonical`, `children`, `decimalComma`, `defineLanguage`, `defineSyntax`, `fromJSON`, `names`, `parse`, `parseEquation`, `parseSyntax`; and 39 more.
-- `@arki/expr/float`: the float domain (RFC §8, §10). `compile`, `compileEquation`, `evaluate`; types `AbortSignalLike`, `Angle`, `CompileOptions`, `CompiledEquation`, `CompiledFunction`, `EvaluateOptions`, `FloatFunction`, `HostImplementations`, `Reading`; and 2 more.
+- `@arki/expr`: a safe expression language on `@arki/math`. `ExprLimitError`, `ParseError`, `canonical`, `children`, `decimalComma`, `defineLanguage`, `defineSyntax`, `fromJSON`, `names`, `parse`, `parseEquation`, `parseSyntax`; and 43 more.
+- `@arki/expr/float`: the float domain (RFC §8, §10). `compile`, `compileEquation`, `evaluate`; types `AbortSignalLike`, `Angle`, `CompileOptions`, `CompiledEquation`, `CompiledFunction`, `EvaluateOptions`, `FloatFunction`, `FloatImplementation`, `HostImplementations`; and 3 more.
 - `@arki/expr/latex`: LaTeX for display (RFC §12, C-26). `toLatex`; types `LatexOptions`.
 - `@arki/expr/decimal`: the Decimal domain (RFC §8). `Decimal`, `compile`, `compileEquation`, `evaluate`; types `AbortSignalLike`, `CallOptions`, `CompileOptions`, `CompiledEquation`, `CompiledFunction`, `DecimalContext`, `DecimalFunction`, `DecimalInput`; and 6 more.
 - `@arki/expr/rational`: the Rational domain (RFC §8). `Rational`, `compile`, `compileEquation`, `evaluate`; types `AbortSignalLike`, `CallOptions`, `CompileOptions`, `CompiledEquation`, `CompiledFunction`, `Detailed`, `EvaluateOptions`, `ExactLimits`; and 4 more.
@@ -29,6 +29,7 @@ Never store the user's raw text. Store `print(tree)` of a parsed tree, and treat
 
 - [Evaluate what a user typed](docs/agent-guide.md#evaluate-what-a-user-typed)
 - [Evaluate an Excel formula](docs/agent-guide.md#evaluate-an-excel-formula)
+- [Pass an array to an Excel function](docs/agent-guide.md#pass-an-array-to-an-excel-function)
 - [Read calculator input](docs/agent-guide.md#read-calculator-input)
 - [Store and reload a formula](docs/agent-guide.md#store-and-reload-a-formula)
 - [Show a formula](docs/agent-guide.md#show-a-formula)
@@ -41,4 +42,5 @@ Never store the user's raw text. Store `print(tree)` of a parsed tree, and treat
 - No domain falls back to float; a missing function is `not-in-domain`.
 - `n%` is always `n / 100` and binds tighter than `^`. `times: 'x'` and `divide: ':'` on the syntax are input only; `print` stores `*` and `/`.
 - Every input has a budget; text over it returns `ExpressionOverBudget`, and a compile over it throws `ExprLimitError`.
-- `excel` follows Excel's operator rules: `-2^2` is 4, `2^3^2` is 64. Its 194 functions are listed per category in `src/excel/*/names.ts`; `excelDomains(name)` says which domains have one.
+- `excel` follows Excel's operator rules: `-2^2` is 4, `2^3^2` is 64. Its 235 functions are listed per category in `src/excel/*/names.ts`; `excelDomains(name)` says which domains have one.
+- Excel array constants (`{1,2;3,4}`) are inputs only, for the functions whose `arrayArguments` take them; anywhere else is `misplaced-array` (`#VALUE!`). Ranges do not parse. A host function gets an `ArrayArgument` and reads `logical` to treat TRUE and FALSE as Excel does.

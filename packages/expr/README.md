@@ -138,7 +138,7 @@ Every input has a budget. A text or stored AST that goes over one is returned as
 
 `sample` checks `{ signal }` every 1 024 points. Compiled functions are closures: no `eval`, no `new Function`. Bundle budgets (min + gzip, checked by `size-limit` in `test`): root ≤ 6 kB, root + float ≤ 15 kB, latex ≤ 3 kB; root + decimal, root + rational and root + complex ≤ 10 kB each with `@arki/math` left out (the 6 kB core budget plus 4 kB of domain glue), and the full cost with the `@arki/math` subpaths they import is gated too (≈ 17.4 kB decimal, ≈ 14.7 kB rational, ≈ 13 kB complex).
 
-The Excel entries are gated the same way: the names-only `@arki/expr/excel` at 3.6 kB, and root + domain + `excel/<domain>` at 39.9 kB for float, 21.55 kB (glue) and 34.35 kB (full) for Decimal, 17.75 kB and 26.6 kB for Rational.
+The Excel entries are gated the same way: the names-only `@arki/expr/excel` at 12.2 kB (it installs the array support, which needs the parser), and root + domain + `excel/<domain>` at 50.4 kB for float, 29.8 kB (glue) and 42.5 kB (full) for Decimal, 25.1 kB and 34 kB for Rational. The array code loads only with the excel language; the other entries carry about 100 to 200 B for the hook and its "Array constants need the excel language" error.
 
 **Size budgets re-baselined 2026-10-30** (founder decision). `.size-limit.json` limits are the measured gzip size rounded up to the next 100 B, plus 5%, rounded up to the next 50 B; the figures quoted in the sentence above are the older ones. Why: typed parse failures from @arki/failure add the defineFailure core to entries that parse. Commits: 5d5b7b14a1, 420db90f62, 8323e0c892, 0b70840f74.
 
@@ -169,6 +169,8 @@ The Excel language has these limits of its own:
 - **BESSELI, BESSELJ, BESSELK, BESSELY** take orders up to 100 000 (`MAX_BESSEL_ORDER` in `@arki/math/special`); a larger order is `#NUM!`. A call counts its order against `steps`, an order that is not a literal at 100 000.
 - **CHISQ.INV.RT** computes `quantile(1 - p)`, because `@arki/math` has no inverse survival function: below p ≈ 1e-8 the result loses accuracy. F.INV.RT is exact (it swaps the degrees of freedom).
 - **RATE** returns the rate where Excel shows `#NUM!`: Excel stops after 20 Newton steps, this solver takes up to 100 and then bisects, and accepts a rate only when the payment equation holds to 1e-10. With no rate at all it is still `#NUM!`.
+- **IRR** does the same: where Excel's 20 steps from the guess do not settle but a rate exists, it returns the rate (net present value 0 to 1e-10 of its terms). No sign change, fewer than two values or no rate at all is `#NUM!`. A call counts the search steps per array value against `steps`.
+- **MDETERM** takes a square array of at most 73 rows (a larger one is `#VALUE!`) and counts n³ steps for n rows, the cost of its elimination. In Decimal and Rational the determinant is exact.
 
 Boundary example: a text of 10 001 characters returns `ExpressionOverBudget` whose `cause` is an `ExprLimitError` with `budget: 'length'`, `limit: 10000` and `actual: 10001`. A text of 10 000 characters parses.
 
@@ -313,9 +315,42 @@ if (typeof root === 'number' || excelError(root) !== '#NUM!') throw new Error('S
 
 - **Excel's reading.** Names in any case (`sum` stores as `SUM`), dotted names (`NORM.DIST`), `TRUE` and `FALSE`, and Excel's operator rules: `-2^2` is 4, `2^3^2` is 64, `0^0` is `#NUM!`. A function name without `(` reads as a variable. The extras of `scientific` that Excel rejects (`2x`, `5!`, `|x|`, `√`) stay accepted.
 - **One import per domain.** `excel` from `@arki/expr/excel/float`, `/decimal` or `/rational` carries that domain's functions, so `evaluate(text, { language: excel })` needs no `functions` option. `@arki/expr/excel` holds the names only, for `parse` and `print`.
-- **Float has all 194; the exact domains have the exact ones.** Decimal implements 97 and Rational 64. Elsewhere a function is `not-in-domain` at compile, never a silent float (law 7). Route a formula with `excelDomains(name)`: it reads the bound tables and loads every domain's code, so import it only where formulas are routed.
+- **Float has all 235; the exact domains have the exact ones.** Decimal implements 128 and Rational 91. Elsewhere a function is `not-in-domain` at compile, never a silent float (law 7). Route a formula with `excelDomains(name)`: it reads the bound tables and loads every domain's code, so import it only where formulas are routed.
 - **Extending.** `defineLanguage({ extends: excel, functions })` from a bound `excel` keeps its functions; only the new names need `options.functions`.
-- **Arrays and ranges** (`{1,2,3}`, `A1:B2`) do not parse. Functions that take a range in Excel take their values as separate arguments: `SUM(1, 2, 3)`.
+- **Ranges** (`A1:B2`) do not parse. Functions that take a range in Excel take their values as separate arguments (`SUM(1, 2, 3)`) or as an array constant.
+
+### Array constants
+
+`{1,2,3}` is a row, `{1;2;3}` a column and `{1,2;3,4}` two rows of two: `,` separates values and `;` ends a row. Values are number literals, signed literals and `TRUE` or `FALSE`. An array is an input only: it reaches the functions that take one, such as `SUMPRODUCT({1,2;3,4}, {5,6;7,8})`. Nothing spills, and an array anywhere else (under `+`, as a scalar argument, as the whole result) is the `misplaced-array` error: `parse` keeps the tree, `compile` throws a `ParseError` with that code, `evaluate` returns it as the `cause` of `InvalidExpression`, and `excelError` shows `#VALUE!`. A scalar where an array is taken is a 1×1 array, as in Excel.
+
+- **Decimal comma.** When the syntax writes decimals with `,` (`decimalComma`), `.` separates the values of a row, as Excel does there: `{1,5.2,5;3.4}` is two rows, `[1.5, 2.5]` and `[3, 4]`.
+- **TRUE and FALSE follow Excel per function.** Inside an array the value is 1 or 0, and the function decides as Microsoft documents: SUMPRODUCT counts them as 0 (`SUMPRODUCT({TRUE},{5})` is 0); the statistical functions, IRR and MIRR skip them; the SUMX family and the paired statistics (CORREL, SLOPE) drop the pair; MDETERM, SERIESSUM and FVSCHEDULE show `#VALUE!`. A `TRUE` typed outside braces still counts as 1.
+- **41 functions take arrays**, in every domain where they have an exact value (31 in Decimal, 27 in Rational). Math & trig: SUMPRODUCT, the SUMX family, SERIESSUM, MDETERM. Financial: IRR, MIRR, FVSCHEDULE. Statistical: percentiles, quartiles, ranks, LARGE and SMALL, CORREL, covariance, regression (SLOPE, INTERCEPT, RSQ, STEYX, FORECAST), PROB, TRIMMEAN and the tests (T, F, Z, chi-squared). Compatibility: their old names. Each category's table, with the argument positions that take arrays, is `src/excel/<category>/names.ts`.
+- **Stored trees.** An array node makes the AST version 3. `fromJSON` reads a tree with an array only for a language with the `arrayConstants` rule (the `excel` language has it); other languages return `InvalidExpression`.
+
+A host function takes arrays when its definition lists `arrayArguments` (positions, or `{ from: n }` for every argument from `n` on). Its implementation is `{ arrays: (...args) => value }`, an `ArrayFunction`: each array argument arrives as an `ArrayArgument` (`rows`, `columns`, row-major `values`, and `logical[i]`, true where value `i` was written `TRUE` or `FALSE`), a scalar as a plain value.
+
+```ts run
+import type { ArrayArgument, ArrayFunction } from '@arki/expr';
+import { defineLanguage } from '@arki/expr';
+import { excel } from '@arki/expr/excel/float';
+import { evaluate } from '@arki/expr/float';
+
+// TOTAL sums every value written as a number; TRUE and FALSE inside an array are skipped.
+const numbers = (arg: number | ArrayArgument<number>) =>
+  typeof arg === 'number' ? [arg] : arg.values.filter((_, index) => arg.logical[index] !== true);
+const TOTAL: ArrayFunction<number> = { arrays: (...args) => args.flatMap(numbers).reduce((sum, value) => sum + value, 0) };
+
+const language = defineLanguage({
+  extends: excel,
+  functions: { TOTAL: { arity: [1, 255], arrayArguments: { from: 0 } } },
+});
+const total = evaluate('TOTAL({1,2;3,TRUE}, 10)', { language, functions: { TOTAL } });
+if (total !== 16) throw new Error(`TOTAL drifted: ${String(total)}`);
+
+const product = evaluate('SUMPRODUCT({1,2;3,4}, {5,6;7,8})', { language: excel });
+if (product !== 70) throw new Error(`SUMPRODUCT drifted: ${String(product)}`);
+```
 
 ## LaTeX (`@arki/expr/latex`)
 

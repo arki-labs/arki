@@ -19,6 +19,8 @@ A safe expression language for user-typed formulas. Read these before you change
 11. Excel tables never enter the root or the other domain entries. Only `@arki/expr/excel/<domain>` and `excelDomains` load them.
 12. An Excel function matches Excel's documented results, errors included. A deliberate difference is written in the README `Limits`.
 13. A function whose work grows with an argument declares `extraCost(args)`. An argument that is not a literal counts its worst case.
+14. Array constant code lives in `src/arrays.ts` and loads only with the excel language. The core reaches it only through the `arrays()` hook; an app on `scientific` never pays for it.
+15. An array function follows Excel's own rule for TRUE and FALSE inside arrays (count as 0, skip, drop the pair, or `#VALUE!`), read from `ArrayArgument.logical`. Never read `values` alone where Excel treats a logical differently from its 1 or 0.
 
 ## Changing this package
 

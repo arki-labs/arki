@@ -49,6 +49,24 @@ const result = evaluate('ROUND(PMT(0.05/12, 360, 200000), 2)', { language: excel
 const shown = isFailure(result) ? excelError(result) : result.toString(); // '-1073.64'
 ```
 
+### Pass an array to an Excel function
+
+1. Write an array constant: `{1,2,3}` is a row, `{1;2;3}` a column, `{1,2;3,4}` two rows. With the `decimalComma` syntax, `.` separates the values: `{1,5.2,5}`.
+2. Use it only where the function takes an array (`excel.functionSpec(name)?.arrayArguments` lists the positions). Anywhere else `evaluate` returns `misplaced-array` (`#VALUE!`); `parse` alone accepts it, since the check needs the domain's functions.
+3. For a host function, list `arrayArguments` in its `defineLanguage` definition and pass `{ arrays: (...args) => value }`. An array argument arrives as an `ArrayArgument` (`rows`, `columns`, `values`, `logical`); a scalar as a plain value.
+
+```ts
+import type { ArrayArgument, ArrayFunction } from '@arki/expr';
+import { defineLanguage } from '@arki/expr';
+import { excel } from '@arki/expr/excel/float';
+import { evaluate } from '@arki/expr/float';
+
+const count = (arg: number | ArrayArgument<number>) => (typeof arg === 'number' ? 1 : arg.values.length);
+const CELLS: ArrayFunction<number> = { arrays: (...args) => args.map(count).reduce((sum, cells) => sum + cells, 0) };
+const language = defineLanguage({ extends: excel, functions: { CELLS: { arity: 1, arrayArguments: [0] } } });
+evaluate('CELLS({1,2;3,4}) + SUMPRODUCT({1,2}, {3,4})', { language, functions: { CELLS } }); // 15
+```
+
 ### Read calculator input
 
 1. Build the syntax once: `defineSyntax({ decimal: '.', separator: ',', times: 'x', divide: ':' })`. Load a stored one with `parseSyntax`.
@@ -83,12 +101,17 @@ const shown = isFailure(result) ? excelError(result) : result.toString(); // '-1
 - An Excel function with no exact value (`NORM.S.DIST`, `SIN`, `RATE`) is `not-in-domain` in Decimal and Rational. Never fall back to float silently.
 - `VDB` counts one step per period. With neither `life` nor `end_period` a literal, `compile` throws `ExprLimitError`.
 - `excelDomains` loads every domain's Excel table. Import it only where formulas are routed.
+- Array constants are inputs only: no spill, no ranges (`A1:B2` does not parse). `{1,2}+1` is `misplaced-array`.
+- TRUE and FALSE inside an array follow each function's Excel rule: SUMPRODUCT counts 0, statistics skip them, MDETERM is `#VALUE!`. A host function reads `logical[i]` to choose.
+- A stored tree with an array is AST version 3; `fromJSON` reads it only for a language with `arrayConstants` (such as `excel`).
+- A language you define with `arrayConstants: true` needs the excel language imported; else `parse` throws "Array constants need the excel language". Extend `excel` instead.
 
 ## Errors
 
 | Error                                                                | Meaning                                | What to do                                       |
 | -------------------------------------------------------------------- | -------------------------------------- | ------------------------------------------------ |
 | `InvalidExpression` returned (`cause.code`: `unexpected-token`, ...) | The text is not an expression          | Show the user `cause.span` and `cause.expected`  |
+| `misplaced-array` cause (`compile` throws, `evaluate` returns)       | An array where no array is taken       | Show `excelError(result)` (`#VALUE!`)            |
 | `ExpressionOverBudget` returned, or `ExprLimitError` thrown          | An input went over a budget            | Reject the input, or raise the budget on purpose |
 | `DivisionByZeroError`, `InvalidArgumentError`, `NumericRangeError`   | The value has no result                | Show a message; do not retry                     |
 | `RoundingNecessaryError`                                             | A Decimal or Rational step would round | Pass a `rounding` mode, or accept the throw      |
