@@ -1,6 +1,8 @@
 /**
  * Recursive-descent parser for the grammar of RFC §4. Precedence, high to low:
- * literals/names/calls/groups/bars/radicals, postfix `!`, right-associative
+ * literals/names/calls/groups/bars/radicals, postfix `!` and `%` (left to
+ * right, so `5!%` is (5!)%; `%` binds tighter than `^` as in a spreadsheet:
+ * `10^200%` is 10^2), right-associative
  * `^` (whose exponent is a unary), unary `-`/`+`, `*` `/` and implicit
  * multiplication (left to right), binary `+`/`-`, and `=` in equations only.
  *
@@ -215,10 +217,14 @@ class Parser {
 
   private parsePostfix(): Node {
     let node = this.parsePrimary();
-    for (let token = this.current; token.kind === '!'; token = this.current) {
+    for (let token = this.current; token.kind === '!' || token.kind === '%'; token = this.current) {
       this.advance();
       node = this.finish(
-        { kind: 'factorial', arg: node, span: { start: node.span.start, end: token.end } },
+        {
+          kind: token.kind === '!' ? 'factorial' : 'percent',
+          arg: node,
+          span: { start: node.span.start, end: token.end },
+        },
         this.depth + 1,
       );
     }

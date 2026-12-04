@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Breaking (AST):** a new node kind, `percent` (`PercentNode`). Postfix `n%` is the spreadsheet percent, `n / 100` in every domain (`200*20%` = 40, `200-20%` = 199.8). It binds tighter than `^`; `!` and `%` apply left to right. It prints as `20%`, LaTeX `20\%`, and round-trips through `fromJSON`. A consumer's exhaustive `switch` on `node.kind` needs a `percent` case.
+- `Syntax` takes two optional input marks: `times: 'x'` (an `x` or `X` that starts a word is `*`) and `divide: ':'`. `defineSyntax` and `parseSyntax` accept them; the presets do not change; `print` still writes `*` and `/`.
 - `toLatex` puts a signed operand after `+`, `-`, `\cdot` or another sign in parentheses: `x + -1` is `x + \left(-1\right)`, `--x` is `-\left(-x\right)`.
 
 Complex domain (RFC `2026-10-14-arki-expr` §21 step 4).

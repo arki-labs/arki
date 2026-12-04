@@ -45,6 +45,24 @@ print(orThrow(parse('log(0,5; 2)', { syntax: decimalComma }))); // 'log(0.5, 2)'
 
 `walk(node, visit)` visits a parsed tree parent first, left to right; return `false` from `visit` to skip that node's children. It uses a loop, so deep trees never overflow the stack. `syntaxFor(locale)` picks the `decimalComma` preset for locales that write `1,5`, and `canonical` otherwise. It throws `UnsupportedFeatureError` where `Intl.NumberFormat#formatToParts` is missing (Hermes on iOS); pass a preset there.
 
+### Calculator input: `x`, `:` and `%`
+
+`n%` is the spreadsheet percent, always on: `n / 100` in every domain. `20%` is 0.2, `200*20%` is 40, `200-20%` is 199.8 (not 180), `50%*50%` is 0.25. It binds tighter than `^`, like the percent of a spreadsheet: `10^200%` is `10^2`. Postfix `!` and `%` apply left to right, so `5!%` is 1.2, `20%%` is 0.002 and `20%!` is the factorial of 0.2 (a failure in the exact domains, which take integer factorials only). A number after `%` is an error, never a modulo: `20%3` is rejected.
+
+Two optional marks on the syntax read what a shopper types on a calculator. `times: 'x'` reads `x` and `X` as `*` when they start a word; an `x` inside a word stays part of it, so `exp`, `max` and `fix` keep working. With it on, `x` is never a variable. `divide: ':'` reads `:` as `/`. Both are input only: `print` stores `*` and `/`, so the stored text reads back without the marks. Error spans point into the typed text.
+
+```ts run
+import { defineSyntax, parse, print } from '@arki/expr';
+import { evaluate } from '@arki/expr/decimal';
+import { orThrow } from '@arki/failure';
+
+const calculator = defineSyntax({ decimal: '.', separator: ',', times: 'x', divide: ':' });
+const total = orThrow(evaluate('19.99x3', { syntax: calculator })).toString();
+if (total !== '59.97') throw new Error(`times mark drifted: ${total}`);
+const stored = print(orThrow(parse('10:4 + 200*20%', { syntax: calculator })));
+if (stored !== '10 / 4 + 200 * 20%') throw new Error(`stored form drifted: ${stored}`);
+```
+
 A name followed by `(` is a call only when the language registers it as a function. To read a variable before `(` as a product (`x(y+1)`), pass the variables: `parse('x(y+1)', { variables: ['x', 'y'] })`.
 
 ## When not to use this
@@ -86,7 +104,7 @@ Parsers of outside values return, builders throw. Nothing returns `NaN`, `Infini
 - **`parse(text)`, `parseEquation(text)` and `fromJSON(stored)`** read outside text or stored JSON, so they return the tree or a failure from `PARSE_FAILURES`: `InvalidExpression` (`expr.invalid_text`) or `ExpressionOverBudget` (`expr.over_budget`). The thrown `ParseError` or `ExprLimitError` is kept as `cause`: `cause.span` places the caret, `cause.code` says why (`unexpected-token`, `unknown-name`, `arity`, `not-in-domain`, and the others in `ParseErrorCode`), `cause.expected` lists what would fit. Show the user the span; do not retry the same text. Code that parses text it wrote itself uses `orThrow(parse(text))` from `@arki/failure`.
 - **`evaluate(text)`** in every domain reads outside text, so it returns the value or a failure from `EVALUATE_FAILURES` (the parse failures, then `NoValue`): `InvalidExpression` (`expr.invalid_text`), `ExpressionOverBudget` (`expr.over_budget`) or `NoValue` (`expr.no_value`, for example `0^i` or `1/0`). The thrown error is kept as `cause`, so `cause.span` still places the caret.
 - **`syntaxFor(locale)`** returns `InvalidLocale` (`expr.invalid_locale`) for a tag `Intl` rejects, and reads the mark with `format`, so Hermes on iOS works without `formatToParts`.
-- **`parseSyntax(stored)`** reads a stored setting and returns `InvalidSyntax` (`expr.invalid_syntax`). `defineSyntax` is the builder for syntax written in code and throws.
+- **`parseSyntax(stored)`** reads a stored setting and returns `InvalidSyntax` (`expr.invalid_syntax`), also for a `times` other than `'x'` or a `divide` other than `':'`. `defineSyntax` is the builder for syntax written in code and throws.
 
 `compile`, `compileEquation`, `defineLanguage` and compiled functions are builders: they take a tree or a definition that code made, so they throw. A bug in the call (a non-string text, a language that `defineLanguage` did not build) throws from the parsers too.
 
@@ -245,4 +263,4 @@ import { orThrow } from '@arki/failure';
 toLatex(orThrow(parse('sqrt(x)/2 + |x|'))); // '\\frac{\\sqrt{x}}{2} + \\left|x\\right|'
 ```
 
-`\frac` for `/`, `^{}`, `\sqrt[n]{}`, `\sin`-style commands, `\pi`, `n!`, `\cdot` for an explicit `*` and juxtaposition for an implicit one. Host functions use their language `latex` command, otherwise `\operatorname{name}`.
+`\frac` for `/`, `^{}`, `\sqrt[n]{}`, `\sin`-style commands, `\pi`, `n!`, `n\%`, `\cdot` for an explicit `*` and juxtaposition for an implicit one. Host functions use their language `latex` command, otherwise `\operatorname{name}`.

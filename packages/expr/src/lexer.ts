@@ -2,13 +2,15 @@
  * A hand-written, single-pass lexer (RFC §4.1, §15: no regular expressions
  * anywhere on the parse path). Aliases are folded here: `×` and `·` read as
  * `*`, `÷` as `/`, `−` (U+2212) as `-`, `π` as the name `pi`, and `√` becomes
- * the radical token.
+ * the radical token. The syntax's optional operator marks are read here too:
+ * `times: 'x'` turns an `x` or `X` that starts a word into `*`, and
+ * `divide: ':'` turns `:` into `/`. Their tokens keep the source text and span.
  */
 import type { Syntax } from './syntax.js';
 import { ExprLimitError, ParseError } from './errors.js';
 
 export type TokenKind =
-  'number' | 'name' | '+' | '-' | '*' | '/' | '^' | '!' | '(' | ')' | '|' | '=' | 'sep' | 'radical' | 'end';
+  'number' | 'name' | '+' | '-' | '*' | '/' | '^' | '!' | '%' | '(' | ')' | '|' | '=' | 'sep' | 'radical' | 'end';
 
 export type Token = {
   readonly kind: TokenKind;
@@ -25,6 +27,9 @@ const COMMA = 44;
 const SEMICOLON = 59;
 const PLUS = 43;
 const MINUS = 45;
+const COLON = 58;
+const LOWER_X = 120;
+const UPPER_X = 88;
 export const LOWER_E = 101;
 export const UPPER_E = 69;
 
@@ -114,6 +119,7 @@ const SINGLE: Readonly<Record<string, TokenKind>> = {
   '÷': '/',
   '^': '^',
   '!': '!',
+  '%': '%',
   '(': '(',
   ')': ')',
   '|': '|',
@@ -130,6 +136,8 @@ export function tokenize(source: string, syntax: Syntax, maxTokens: number): Tok
   const tokens: Token[] = [];
   const dot = codeAt(syntax.decimal, 0);
   const separator = codeAt(syntax.separator, 0);
+  const times = syntax.times === 'x';
+  const divide = syntax.divide === ':';
   const push = (kind: TokenKind, start: number, end: number, text: string): void => {
     if (tokens.length >= maxTokens) throw new ExprLimitError('tokens', maxTokens, tokens.length + 1);
     tokens.push({ kind, start, end, text });
@@ -159,6 +167,17 @@ export function tokenize(source: string, syntax: Syntax, maxTokens: number): Tok
       const text = source.slice(index, end);
       push('number', index, end, dot === DOT ? text : text.replace(syntax.decimal, '.'));
       index = end;
+      continue;
+    }
+    // Only an x that starts a word is an operator: the word loop below keeps the x in `exp` or `max`.
+    if (times && (code === LOWER_X || code === UPPER_X)) {
+      push('*', index, index + 1, source.slice(index, index + 1));
+      index++;
+      continue;
+    }
+    if (divide && code === COLON) {
+      push('/', index, index + 1, ':');
+      index++;
       continue;
     }
     if (isLetter(code)) {

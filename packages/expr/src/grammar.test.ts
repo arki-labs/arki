@@ -26,6 +26,9 @@ function sexpr(node: Node): string {
     case 'factorial': {
       return `(! ${sexpr(node.arg)})`;
     }
+    case 'percent': {
+      return `(% ${sexpr(node.arg)})`;
+    }
     case 'group': {
       return `[${sexpr(node.inner)}]`;
     }

@@ -15,6 +15,7 @@ export type {
   NameNode,
   Node,
   NumberNode,
+  PercentNode,
   UnaryNode,
   Warning,
   WarningCode,

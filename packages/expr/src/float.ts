@@ -372,6 +372,10 @@ class IrBuilder {
         if (impl === undefined) throw new InvalidArgumentError('factorial is missing from the float built-ins');
         return fold({ k: 'unary', impl, arg: this.build(node.arg, next) });
       }
+      case 'percent': {
+        // n% is n / 100, the spreadsheet rule; the divisor is never zero, so no division check is needed.
+        return fold({ k: 'bin', op: '/', left: this.build(node.arg, next), right: { k: 'num', value: 100 } });
+      }
       case 'binary': {
         if (node.op === '/') this.binder.checkDivision(node);
         const left = this.build(node.left, next);

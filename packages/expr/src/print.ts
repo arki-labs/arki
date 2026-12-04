@@ -48,7 +48,8 @@ function level(node: Node): number {
     case 'unary': {
       return UNARY;
     }
-    case 'factorial': {
+    case 'factorial':
+    case 'percent': {
       return POSTFIX;
     }
     default: {
@@ -61,13 +62,13 @@ function level(node: Node): number {
 function leadingPrimary(node: Node): Node | undefined {
   let current = node;
   for (;;) {
-    if (current.kind === 'factorial') current = current.arg;
+    if (current.kind === 'factorial' || current.kind === 'percent') current = current.arg;
     else if (current.kind === 'binary' && current.op === '^') current = current.left;
     else return level(current) === PRIMARY ? current : undefined;
   }
 }
 
-/** The leaf printed last, when the text ends in a word character (a name or number, not `)`, `|` or `!`). */
+/** The leaf printed last, when the text ends in a word character (a name or number, not `)`, `|`, `!` or `%`). */
 function rightmostLeaf(node: Node): Node {
   let current = node;
   for (;;) {
@@ -113,6 +114,9 @@ class Printer {
       }
       case 'factorial': {
         return `${this.operand(node.arg, POSTFIX, next, inBar)}!`;
+      }
+      case 'percent': {
+        return `${this.operand(node.arg, POSTFIX, next, inBar)}%`;
       }
       case 'group': {
         return `(${this.print(node.inner, next, false)})`;

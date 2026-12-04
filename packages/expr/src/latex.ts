@@ -1,7 +1,7 @@
 /**
  * `@arki/expr/latex`: LaTeX for display (RFC §12, C-26). `\frac{}{}` for
  * `/`, `^{}` for powers, `\sqrt{}` and `\sqrt[n]{}`, `\left| \right|`,
- * floor and ceiling brackets, `\sin`-style commands, `\pi`, `n!`, `\cdot`
+ * floor and ceiling brackets, `\sin`-style commands, `\pi`, `n!`, `n\%`, `\cdot`
  * for an explicit `*` and plain juxtaposition for an implicit one. A
  * function's command comes from the language; a function without one is
  * `\operatorname{name}`. Output only: LaTeX is never parsed back.
@@ -55,7 +55,8 @@ function level(node: Node): number {
     case 'unary': {
       return UNARY;
     }
-    case 'factorial': {
+    case 'factorial':
+    case 'percent': {
       return POSTFIX;
     }
     default: {
@@ -116,6 +117,9 @@ class LatexPrinter {
       }
       case 'factorial': {
         return `${this.operand(node.arg, POSTFIX, next)}!`;
+      }
+      case 'percent': {
+        return `${this.operand(node.arg, POSTFIX, next)}\\%`;
       }
       case 'call': {
         return this.call(node.fn, node.args, next);

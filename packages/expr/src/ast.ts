@@ -43,10 +43,14 @@ export type CallNode = {
 
 export type FactorialNode = { readonly kind: 'factorial'; readonly arg: Node; readonly span: Span };
 
+/** Postfix `n%`, the spreadsheet percent: `n / 100` in every domain, so `200*20%` is 40 and `200-20%` is 199.8. */
+export type PercentNode = { readonly kind: 'percent'; readonly arg: Node; readonly span: Span };
+
 /** Parentheses the user wrote. */
 export type GroupNode = { readonly kind: 'group'; readonly inner: Node; readonly span: Span };
 
-export type Node = NumberNode | NameNode | UnaryNode | BinaryNode | CallNode | FactorialNode | GroupNode;
+export type Node =
+  NumberNode | NameNode | UnaryNode | BinaryNode | CallNode | FactorialNode | PercentNode | GroupNode;
 
 /**
  * `implicit-after-division` and `implicit-after-power` come from `parse`;
@@ -87,7 +91,8 @@ export function children(node: Node): readonly Node[] {
       return [];
     }
     case 'unary':
-    case 'factorial': {
+    case 'factorial':
+    case 'percent': {
       return [node.arg];
     }
     case 'binary': {

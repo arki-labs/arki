@@ -111,13 +111,14 @@ export const InvalidLocale = /* @__PURE__ */ defineFailure('expr.invalid_locale'
 /**
  * `parseSyntax` got a stored value that is not a syntax: an unknown mark, or a decimal comma with the `,` separator.
  *
- * @fix Store `canonical` or `decimalComma`, or `{ decimal: '.', separator: ',' | ';' }` or `{ decimal: ',', separator: ';' }`.
+ * @fix Store `canonical` or `decimalComma`, or `{ decimal: '.', separator: ',' | ';' }` or `{ decimal: ',', separator: ';' }`, optionally with `times: 'x'` and `divide: ':'`.
  * @verify cd packages/expr && bun run vitest run src/language.test.ts
  */
 export const InvalidSyntax = /* @__PURE__ */ defineFailure('expr.invalid_syntax', {
   status: 400,
   message: 'The stored value is not a syntax.',
-  remediation: 'Store a decimal mark of "." or "," and a separator of "," or ";", never "," for both.',
+  remediation:
+    'Store a decimal mark of "." or "," and a separator of "," or ";", never "," for both; times may be "x" and divide ":".',
 });
 
 /** What `parse`, `parseEquation` and `fromJSON` return instead of a tree. The one list; {@link ParseFailure} is derived from it. */

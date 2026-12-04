@@ -7,7 +7,7 @@ Never store the user's raw text. Store `print(tree)` of a parsed tree, and treat
 ## Import paths
 
 <!-- llms:start -->
-- `@arki/expr`: a safe expression language on `@arki/math`. `ExprLimitError`, `ParseError`, `canonical`, `children`, `decimalComma`, `defineLanguage`, `defineSyntax`, `fromJSON`, `names`, `parse`, `parseEquation`, `print`; and 34 more.
+- `@arki/expr`: a safe expression language on `@arki/math`. `ExprLimitError`, `ParseError`, `canonical`, `children`, `decimalComma`, `defineLanguage`, `defineSyntax`, `fromJSON`, `names`, `parse`, `parseEquation`, `print`; and 36 more.
 - `@arki/expr/float`: the float domain (RFC §8, §10). `compile`, `compileEquation`, `evaluate`; types `AbortSignalLike`, `Angle`, `CompileOptions`, `CompiledEquation`, `CompiledFunction`, `EvaluateOptions`, `FloatFunction`, `HostImplementations`, `Reading`; and 2 more.
 - `@arki/expr/latex`: LaTeX for display (RFC §12, C-26). `toLatex`; types `LatexOptions`.
 - `@arki/expr/decimal`: the Decimal domain (RFC §8). `Decimal`, `compile`, `compileEquation`, `evaluate`; types `AbortSignalLike`, `CallOptions`, `CompileOptions`, `CompiledEquation`, `CompiledFunction`, `DecimalContext`, `DecimalFunction`, `DecimalInput`; and 6 more.
@@ -24,6 +24,7 @@ Never store the user's raw text. Store `print(tree)` of a parsed tree, and treat
 ## By task
 
 - [Evaluate what a user typed](docs/agent-guide.md#evaluate-what-a-user-typed)
+- [Read calculator input](docs/agent-guide.md#read-calculator-input)
 - [Store and reload a formula](docs/agent-guide.md#store-and-reload-a-formula)
 - [Show a formula](docs/agent-guide.md#show-a-formula)
 - [Plot a formula](docs/agent-guide.md#plot-a-formula)
@@ -33,4 +34,5 @@ Never store the user's raw text. Store `print(tree)` of a parsed tree, and treat
 - Only `f.sample` returns `NaN`. Bad outside text or stored JSON returns a failure from `parse`, `parseEquation`, `fromJSON` and `evaluate`; `compile` and compiled functions throw.
 - The Decimal domain throws `RoundingNecessaryError` until you pass a rounding mode.
 - No domain falls back to float; a missing function is `not-in-domain`.
+- `n%` is always `n / 100` and binds tighter than `^`. `times: 'x'` and `divide: ':'` on the syntax are input only; `print` stores `*` and `/`.
 - Every input has a budget; text over it returns `ExpressionOverBudget`, and a compile over it throws `ExprLimitError`.

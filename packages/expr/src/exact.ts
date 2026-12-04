@@ -419,6 +419,10 @@ function builder<T, S>(
       case 'factorial': {
         return call('factorial', [node.arg], node, next);
       }
+      case 'percent': {
+        // n% is n / 100 with the domain's own division, so a Decimal keeps its exactness and rounding rules.
+        return binary(domain.ops['/'], build(node.arg, next), { k: 'num', value: domain.literal('100'), exact: true });
+      }
       case 'binary': {
         if (node.op === '/') binder.checkDivision(node);
         return binary(domain.ops[node.op], build(node.left, next), build(node.right, next));

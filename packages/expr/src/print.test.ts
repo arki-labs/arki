@@ -124,7 +124,7 @@ function generate(seed: number, size: number): Node {
         };
       }
       case POSTFIX: {
-        return { kind: 'factorial', arg: node(POSTFIX, next, inBar), span: SPAN };
+        return { kind: pick(['factorial', 'percent'] as const), arg: node(POSTFIX, next, inBar), span: SPAN };
       }
       default: {
         return primary(next, inBar, true, true);
@@ -149,7 +149,8 @@ function shape(node: Node, storage: boolean): unknown {
     case 'unary': {
       return { kind: node.kind, op: node.op, arg: shape(node.arg, storage) };
     }
-    case 'factorial': {
+    case 'factorial':
+    case 'percent': {
       return { kind: node.kind, arg: shape(node.arg, storage) };
     }
     case 'group': {

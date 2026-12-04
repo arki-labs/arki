@@ -33,10 +33,20 @@ const NODE_KEYS: Readonly<Record<Node['kind'], readonly string[]>> = {
   binary: ['kind', 'op', 'left', 'right', 'implicit', 'span'],
   call: ['kind', 'fn', 'args', 'notation', 'span'],
   factorial: ['kind', 'arg', 'span'],
+  percent: ['kind', 'arg', 'span'],
   group: ['kind', 'inner', 'span'],
 };
 
-const NODE_KINDS: readonly Node['kind'][] = ['number', 'name', 'unary', 'binary', 'call', 'factorial', 'group'];
+const NODE_KINDS: readonly Node['kind'][] = [
+  'number',
+  'name',
+  'unary',
+  'binary',
+  'call',
+  'factorial',
+  'percent',
+  'group',
+];
 const WARNING_CODES: readonly WarningCode[] = [
   'implicit-after-division',
   'implicit-after-power',
@@ -171,7 +181,8 @@ class Reader {
         if (op !== '-' && op !== '+') throw invalid(`${path}.op`, ['-', '+'], op, span);
         return { kind, op, arg: this.node(node.arg, `${path}.arg`, next), span };
       }
-      case 'factorial': {
+      case 'factorial':
+      case 'percent': {
         return { kind, arg: this.node(node.arg, `${path}.arg`, next), span };
       }
       case 'group': {

@@ -31,6 +31,12 @@ const total = compile(orThrow(parse('base * (1 + rate)')), {
 total({ base: '19.99', rate: '0.19' }).toString(); // '23.7881'
 ```
 
+### Read calculator input
+
+1. Build the syntax once: `defineSyntax({ decimal: '.', separator: ',', times: 'x', divide: ':' })`. Load a stored one with `parseSyntax`.
+2. Pass it to `parse` or `evaluate`. `19.99x3`, `10:4` and `200*20%` read as `*`, `/` and percent.
+3. Store `print(tree)`: it writes `*` and `/`, so the stored text needs no syntax.
+
 ### Store and reload a formula
 
 1. Save `print(ast)` of a parsed tree, or the JSON of the AST.
@@ -48,6 +54,8 @@ total({ base: '19.99', rate: '0.19' }).toString(); // '23.7881'
 
 ## Rules that bite
 
+- `n%` is `n / 100` (spreadsheet rule), always on: `200-20%` is 199.8, not 180. It binds tighter than `^`, so `1/3%` is `1/(3%)`, which is 100/3; write `(1/3)%` for the other reading.
+- With `times: 'x'`, an `x` that starts a word is `*` and never a variable. An `x` inside a word stays (`exp`, `max`). Without the mark, `2x3` is `2 * x3`.
 - `1/2x` parses as `(1/2)x` and adds a warning. Print it back and show the hint.
 - `parse` needs `variables` to read `x(y+1)` as a product.
 - Decimal division that does not terminate throws until you pass a rounding mode.
