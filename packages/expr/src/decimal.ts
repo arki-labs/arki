@@ -15,43 +15,21 @@
 import { attempt } from '@arki/failure';
 import type { Decimal, DecimalInput, RoundingMode } from '@arki/math/decimal';
 import { decimal, isDecimal } from '@arki/math/decimal';
-import { E, exp, ln, log, log2, log10, nthRoot, PI, pow } from '@arki/math/decimal-math';
-import {
-  DivisionByZeroError,
-  InvalidArgumentError,
-  ResourceLimitError,
-  RoundingNecessaryError,
-} from '@arki/math/errors';
+import { E, exp, ln, log2, log10, nthRoot, PI } from '@arki/math/decimal-math';
+import { DivisionByZeroError, InvalidArgumentError } from '@arki/math/errors';
 import { gcd } from '@arki/math/integer';
 import { isRoundingMode } from '@arki/math/rounding';
 
+import type { Context, DecimalEnv } from './decimal-builtins.js';
 import { decimalBindings } from './bindings.js';
+import { atScale, irrational, logarithm, logIsExact, onlyTwosAndFives, power } from './decimal-builtins.js';
 import { evaluationFailure } from './errors.js';
 import type { Equation, Expr } from './ast.js';
-import type {
-  Builtin,
-  CallOptions,
-  Domain,
-  Env,
-  ExactEquation,
-  ExactFunction,
-  HostTables,
-  Scientific,
-} from './exact.js';
+import type { Builtin, CallOptions, Domain, ExactEquation, ExactFunction, HostTables, Scientific } from './exact.js';
 import type { Language } from './language.js';
 import type { ExactLimits, Limits } from './limits.js';
 import type { Syntax } from './syntax.js';
-import {
-  compileEquationExact,
-  compileExact,
-  evaluateExact,
-  factorialOf,
-  LARGE,
-  log10Abs,
-  powerBudget,
-  powersEqual,
-  unitPower,
-} from './exact.js';
+import { compileEquationExact, compileExact, evaluateExact, factorialOf, LARGE, powersEqual } from './exact.js';
 
 export type { Decimal, DecimalInput, RoundingMode } from '@arki/math/decimal';
 export type { Reading } from './bind.js';
@@ -66,9 +44,6 @@ export type DecimalContext = {
   /** How a step that cannot be exact rounds. Default `'unnecessary'`: such a step throws `RoundingNecessaryError`. */
   readonly rounding?: RoundingMode;
 };
-
-type Context = Required<DecimalContext>;
-type DecimalEnv = Env<Context>;
 
 /** A host function in this domain: Decimals in, a Decimal out. */
 export type DecimalFunction = (...args: Decimal[]) => Decimal;
@@ -108,56 +83,12 @@ function contextOf(options: DecimalContext | undefined): Context {
   return { scale, rounding };
 }
 
-/** Digits of the larger part: the coefficient or the fraction digits (`0.1^n` has n of them). */
-function size(value: Decimal): number {
-  return Math.max(log10Abs(value.coefficient), value.scale);
-}
-
-/** Whether 1/value terminates: its only prime factors are 2 and 5. */
-function onlyTwosAndFives(value: bigint): boolean {
-  let rest = value < 0n ? -value : value;
-  if (rest === 0n) return true;
-  rest /= rest & -rest;
-  while (rest % 5n === 0n) rest /= 5n;
-  return rest === 1n;
-}
-
-/** A function result at `scale`. It is exact when rounding is `'unnecessary'` (math throws otherwise) or `isExact` says so. */
-function atScale(
-  env: DecimalEnv,
-  compute: (context: Context) => Decimal,
-  isExact: (result: Decimal) => boolean,
-): Decimal {
-  const result = compute(env.settings);
-  if (env.exact && env.settings.rounding !== 'unnecessary' && !isExact(result)) env.exact = false;
-  return result;
-}
-
 function divide(a: Decimal, b: Decimal, env: DecimalEnv): Decimal {
   if (b.isZero()) throw new DivisionByZeroError(`Division by zero: ${a.toString()} / 0`);
   // a/b = (ca·10^sb) / (cb·10^sa): it terminates when cb / gcd(ca, cb) has no prime factor but 2 and 5.
   if (onlyTwosAndFives(b.coefficient / gcd(a.coefficient, b.coefficient))) return a.dividedBy(b);
   env.exact = false;
   return a.dividedBy(b, env.settings);
-}
-
-function power(a: Decimal, b: Decimal, env: DecimalEnv): Decimal {
-  if (!b.isInteger()) {
-    powerBudget(size(a), Number(b.toString()), env.digits);
-    const exponent = b.toRational();
-    return atScale(
-      env,
-      context => pow(a, b, context),
-      result => powersEqual(result.toRational(), exponent.denominator, a.toRational(), exponent.numerator),
-    );
-  }
-  const n = b.toBigInt();
-  const digits = size(a);
-  if (digits === 0) return decimal(unitPower(a.sign(), n));
-  powerBudget(digits, Number(n), env.digits);
-  if (n >= 0n || onlyTwosAndFives(a.coefficient)) return a.pow(Number(n));
-  env.exact = false;
-  return pow(a, b, env.settings);
 }
 
 function root(x: Decimal, n: number, env: DecimalEnv): Decimal {
@@ -174,20 +105,6 @@ function degree(n: Decimal): number {
   throw new InvalidArgumentError(`nthRoot needs a positive integer degree, got ${n.toString()}`);
 }
 
-/** log_base(x) = r is exact when x^q = base^p, with r = p/q. */
-function logIsExact(x: Decimal, base: Decimal, result: Decimal): boolean {
-  const r = result.toRational();
-  return powersEqual(x.toRational(), r.denominator, base.toRational(), r.numerator);
-}
-
-function logarithm(x: Decimal, base: Decimal, env: DecimalEnv): Decimal {
-  return atScale(
-    env,
-    context => log(x, base, context),
-    result => logIsExact(x, base, result),
-  );
-}
-
 /** Floored modulo, as in float: the result has the sign of the divisor. */
 function mod(a: Decimal, b: Decimal): Decimal {
   if (b.isZero()) throw new DivisionByZeroError(`mod(${a.toString()}, 0) divides by zero`);
@@ -202,25 +119,6 @@ function factorial(x: Decimal, env: DecimalEnv): Decimal {
     );
   }
   return decimal(factorialOf(x.toBigInt(), env.digits, x.toString()));
-}
-
-/** π or e at `scale` in the caller's rounding mode, from a few guard digits more (Ziv's strategy). */
-function irrational(name: string, digits: (scale: number) => Decimal): (env: DecimalEnv) => Decimal {
-  return env => {
-    const { scale, rounding } = env.settings;
-    if (rounding === 'unnecessary') {
-      throw new RoundingNecessaryError(`${name} has infinitely many digits: pass a rounding mode such as "halfEven"`);
-    }
-    env.exact = false;
-    for (let guard = 4; guard <= 1024; guard *= 2) {
-      // Within half a unit of its last digit, so the true value lies in [approximation ± unit].
-      const approximation = digits(scale + guard);
-      const unit = decimal(`1e-${scale + guard}`);
-      const low = approximation.minus(unit).toScale(scale, rounding);
-      if (low.eq(approximation.plus(unit).toScale(scale, rounding))) return low;
-    }
-    throw new ResourceLimitError(`${name} could not be rounded at scale ${scale}`);
-  };
 }
 
 /** A function computed at `scale`; `isExact(x, result)` decides whether the result is the exact value. */
