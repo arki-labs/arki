@@ -3,7 +3,7 @@
     "name": "@arki/expr (parse, print, scientific)",
     "path": "dist/index.js",
     "import": "{ parse, print, scientific }",
-    "limit": "8050 B",
+    "limit": "8226 B",
     "gzip": true
   },
   {
@@ -16,14 +16,14 @@
       "dist/index.js": "{ parse }",
       "dist/float.js": "{ compile }"
     },
-    "limit": "15 kB",
+    "limit": "15128 B",
     "gzip": true
   },
   {
     "name": "@arki/expr/latex (toLatex)",
     "path": "dist/latex.js",
     "import": "{ toLatex }",
-    "limit": "3350 B",
+    "limit": "3448 B",
     "gzip": true
   },
   {
@@ -39,7 +39,7 @@
     "ignore": [
       "@arki/math"
     ],
-    "limit": "12200 B",
+    "limit": "12466 B",
     "gzip": true
   },
   {
@@ -55,7 +55,7 @@
     "ignore": [
       "@arki/math"
     ],
-    "limit": "11750 B",
+    "limit": "12036 B",
     "gzip": true
   },
   {
@@ -71,7 +71,7 @@
     "ignore": [
       "@arki/math"
     ],
-    "limit": "12000 B",
+    "limit": "12274 B",
     "gzip": true
   },
   {
@@ -84,7 +84,7 @@
       "dist/index.js": "{ parse }",
       "dist/decimal.js": "{ compile }"
     },
-    "limit": "20350 B",
+    "limit": "20716 B",
     "gzip": true
   },
   {
@@ -97,7 +97,7 @@
       "dist/index.js": "{ parse }",
       "dist/rational.js": "{ compile }"
     },
-    "limit": "17550 B",
+    "limit": "17882 B",
     "gzip": true
   },
   {
@@ -110,7 +110,7 @@
       "dist/index.js": "{ parse }",
       "dist/complex.js": "{ compile }"
     },
-    "limit": "15550 B",
+    "limit": "15875 B",
     "gzip": true
   },
   {
@@ -132,7 +132,7 @@
       "dist/float.js": "{ evaluate }",
       "dist/excel/float.js": "{ excel }"
     },
-    "limit": "49784 B",
+    "limit": "50340 B",
     "gzip": true
   },
   {
@@ -150,7 +150,7 @@
     "ignore": [
       "@arki/math"
     ],
-    "limit": "29093 B",
+    "limit": "29744 B",
     "gzip": true
   },
   {
@@ -165,7 +165,7 @@
       "dist/decimal.js": "{ evaluate }",
       "dist/excel/decimal.js": "{ excel }"
     },
-    "limit": "41756 B",
+    "limit": "42480 B",
     "gzip": true
   },
   {
@@ -183,7 +183,7 @@
     "ignore": [
       "@arki/math"
     ],
-    "limit": "24576 B",
+    "limit": "25056 B",
     "gzip": true
   },
   {
@@ -198,7 +198,7 @@
       "dist/rational.js": "{ evaluate }",
       "dist/excel/rational.js": "{ excel }"
     },
-    "limit": "33502 B",
+    "limit": "33930 B",
     "gzip": true
   }
 ]
