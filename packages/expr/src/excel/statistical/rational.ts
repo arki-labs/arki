@@ -17,7 +17,7 @@ import {
   trimMean,
 } from './array-exact.js';
 import type { Data, IsValue } from './arrays.js';
-import { arrayOf, scalarOf } from './arrays.js';
+import { numbersOf, pairsOf, scalarOf } from './arrays.js';
 import {
   average,
   averageDeviation,
@@ -42,12 +42,14 @@ type Arg = Rational | ArrayArgument<Rational>;
 
 const isValue: IsValue<Rational> = (value): value is Rational => isRational(value);
 
-function array(arg: Arg | undefined): Data<Rational> {
-  return arrayOf(arg, isValue);
+/** A data array's numbers: TRUE and FALSE ignored, none left `#NUM!`. */
+function values(arg: Arg | undefined, name: string): readonly Rational[] {
+  return numbersOf(arg, isValue, name);
 }
 
-function values(arg: Arg | undefined): readonly Rational[] {
-  return arrayOf(arg, isValue).values;
+/** Two arrays' paired numbers, a pair with TRUE or FALSE dropped; `empty` when none is left. */
+function pairs(args: readonly Arg[], at: number, name: string, empty?: '#N/A'): [Data<Rational>, Data<Rational>] {
+  return pairsOf(args[at], args[at + 1], isValue, name, empty);
 }
 
 function scalar(arg: Arg | undefined): Rational {
@@ -63,7 +65,7 @@ function significance(arg: Arg | undefined): Rational {
 function forecast(name: string) {
   return {
     arrays: (args: readonly Arg[]) => {
-      const { slope, intercept } = line(array(args[1]), array(args[2]), name);
+      const { slope, intercept } = line(...pairs(args, 1, name, '#N/A'), name);
       return intercept.plus(slope.times(scalar(args[0])));
     },
   };
@@ -103,32 +105,32 @@ export const statisticalRational: RationalTable<typeof statisticalNames> = {
   STANDARDIZE: { variadic: standardize },
   PERMUT: { binary: (n, k, env) => ratio(permut(truncated(n), truncated(k), env.digits)) },
   PERMUTATIONA: { binary: (n, k, env) => ratio(permutationsWithRepetition(truncated(n), truncated(k), env.digits)) },
-  LARGE: { arrays: args => ranked(values(args[0]), scalar(args[1]), true, (a, b) => a.compareTo(b)) },
-  SMALL: { arrays: args => ranked(values(args[0]), scalar(args[1]), false, (a, b) => a.compareTo(b)) },
-  'PERCENTILE.INC': { arrays: args => percentileInc(values(args[0]), scalar(args[1])) },
-  'PERCENTILE.EXC': { arrays: args => percentileExc(values(args[0]), scalar(args[1])) },
-  'QUARTILE.INC': { arrays: args => quartile(values(args[0]), scalar(args[1]), true) },
-  'QUARTILE.EXC': { arrays: args => quartile(values(args[0]), scalar(args[1]), false) },
+  LARGE: { arrays: args => ranked(values(args[0], 'LARGE'), scalar(args[1]), true, (a, b) => a.compareTo(b)) },
+  SMALL: { arrays: args => ranked(values(args[0], 'SMALL'), scalar(args[1]), false, (a, b) => a.compareTo(b)) },
+  'PERCENTILE.INC': { arrays: args => percentileInc(values(args[0], 'PERCENTILE.INC'), scalar(args[1])) },
+  'PERCENTILE.EXC': { arrays: args => percentileExc(values(args[0], 'PERCENTILE.EXC'), scalar(args[1])) },
+  'QUARTILE.INC': { arrays: args => quartile(values(args[0], 'QUARTILE.INC'), scalar(args[1]), true) },
+  'QUARTILE.EXC': { arrays: args => quartile(values(args[0], 'QUARTILE.EXC'), scalar(args[1]), false) },
   'PERCENTRANK.INC': {
     arrays: (args, env) =>
-      percentRank(values(args[0]), scalar(args[1]), significance(args[2]), true, env.digits),
+      percentRank(values(args[0], 'PERCENTRANK.INC'), scalar(args[1]), significance(args[2]), true, env.digits),
   },
   'PERCENTRANK.EXC': {
     arrays: (args, env) =>
-      percentRank(values(args[0]), scalar(args[1]), significance(args[2]), false, env.digits),
+      percentRank(values(args[0], 'PERCENTRANK.EXC'), scalar(args[1]), significance(args[2]), false, env.digits),
   },
-  TRIMMEAN: { arrays: args => trimMean(values(args[0]), scalar(args[1])) },
+  TRIMMEAN: { arrays: args => trimMean(values(args[0], 'TRIMMEAN'), scalar(args[1])) },
   PROB: {
     arrays: args => {
       const lower = scalar(args[2]);
-      return prob(array(args[0]), array(args[1]), lower, args[3] === undefined ? lower : scalar(args[3]));
+      return prob(...pairs(args, 0, 'PROB'), lower, args[3] === undefined ? lower : scalar(args[3]));
     },
   },
-  RSQ: { arrays: args => signedSquare(array(args[0]), array(args[1]), 'RSQ').square },
-  SLOPE: { arrays: args => line(array(args[0]), array(args[1]), 'SLOPE').slope },
-  INTERCEPT: { arrays: args => line(array(args[0]), array(args[1]), 'INTERCEPT').intercept },
-  'COVARIANCE.P': { arrays: args => covariance(array(args[0]), array(args[1]), 0) },
-  'COVARIANCE.S': { arrays: args => covariance(array(args[0]), array(args[1]), 1) },
+  RSQ: { arrays: args => signedSquare(...pairs(args, 0, 'RSQ', '#N/A'), 'RSQ').square },
+  SLOPE: { arrays: args => line(...pairs(args, 0, 'SLOPE', '#N/A'), 'SLOPE').slope },
+  INTERCEPT: { arrays: args => line(...pairs(args, 0, 'INTERCEPT', '#N/A'), 'INTERCEPT').intercept },
+  'COVARIANCE.P': { arrays: args => covariance(...pairs(args, 0, 'COVARIANCE.P'), 0) },
+  'COVARIANCE.S': { arrays: args => covariance(...pairs(args, 0, 'COVARIANCE.S'), 1) },
   FORECAST: forecast('FORECAST'),
   'FORECAST.LINEAR': forecast('FORECAST.LINEAR'),
 };

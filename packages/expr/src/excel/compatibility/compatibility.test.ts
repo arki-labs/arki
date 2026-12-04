@@ -109,10 +109,13 @@ const ARRAY_TWINS = [
   ['ZTEST', 'Z.TEST'],
 ] as const;
 
-/** An array constant of 1 to 6 quarters, some negative, some repeated. */
+/** An array constant of 1 to 6 quarters, some negative, some repeated, now and then TRUE or FALSE. */
 const arrayText = fc
   .array(
-    fc.integer({ min: -12, max: 12 }).map(n => n / 4),
+    fc.oneof(
+      { weight: 6, arbitrary: fc.integer({ min: -12, max: 12 }).map(n => `${n / 4}`) },
+      { weight: 1, arbitrary: fc.constantFrom('TRUE', 'FALSE') },
+    ),
     { minLength: 1, maxLength: 6 },
   )
   .map(values => `{${values.join(',')}}`);
@@ -263,9 +266,22 @@ describe('each array name equals its modern twin', () => {
     expect(excelDomains('TTEST')).toEqual(['float']);
   });
 
+  it('ignores TRUE and FALSE inside an array as its twin does', () => {
+    expect(cell('PERCENTILE({1,TRUE,3}, 0.5)')).toBe(2);
+    expect(rationalCell('QUARTILE({FALSE,1,2,3,4,5}, 1)')).toBe('2');
+    expect(decimalCell('PERCENTRANK({1,TRUE,3}, 2)')).toBe('0.5');
+    expect(rationalCell('COVAR({1,TRUE,3}, {1,2,4})')).toBe('3/2');
+    expect(cell('TTEST({1,2,TRUE,4}, {2,3,5,6}, 2, 1)')).toBe(cell('TTEST({1,2,4}, {2,3,6}, 2, 1)'));
+    expect(cell('FTEST({1,2,TRUE,4}, {2,3,5})')).toBe(cell('FTEST({1,2,4}, {2,3,5})'));
+    expect(cell('CHITEST({3,5,TRUE}, {4,4,4})')).toBe(cell('CHISQ.TEST({3,5,TRUE}, {4,4,4})'));
+    expect(cell('ZTEST({TRUE,FALSE}, 1)')).toBe('#N/A');
+  });
+
   it('names the old function in Decimal and Rational too', () => {
     const settings = { language: excelDecimal, scale: 20, rounding: 'halfEven' } as const;
-    expect(messageOf(evaluateDecimal('PERCENTILE({1,2}, 2)', settings))).toBe('#NUM! PERCENTILE needs k from 0 to 1, got 2');
+    expect(messageOf(evaluateDecimal('PERCENTILE({1,2}, 2)', settings))).toBe(
+      '#NUM! PERCENTILE needs k from 0 to 1, got 2',
+    );
     expect(messageOf(evaluateRational('COVAR({1,2}, {1})', { language: excelRational }))).toBe(
       '#N/A COVAR needs two arrays with one count of values, got 2 and 1',
     );

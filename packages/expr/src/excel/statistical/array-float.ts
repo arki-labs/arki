@@ -27,9 +27,12 @@ import {
   allSame,
   arrayOf,
   chiSquareFreedom,
+  chiSquarePairs,
   noSpread,
+  numbersOf,
   outOfRange,
   outsideData,
+  pairsOf,
   samePairs,
   scalarOf,
 } from './arrays.js';
@@ -38,8 +41,14 @@ type Arg = number | ArrayArgument<number>;
 
 const isNumber = (value: Arg): value is number => typeof value === 'number';
 
-function data(arg: Arg | undefined): readonly number[] {
-  return arrayOf(arg, isNumber).values;
+/** The numbers of a data array, TRUE and FALSE ignored; none left is `#NUM!` (`#N/A` for Z.TEST). */
+function data(arg: Arg | undefined, name: string): readonly number[] {
+  return numbersOf(arg, isNumber, name, name === 'Z.TEST' ? '#N/A' : '#NUM!');
+}
+
+/** Paired numbers of two arrays, a pair with TRUE or FALSE dropped; `empty` when none is left. */
+function paired(args: readonly Arg[], at: number, name: string, empty?: '#N/A') {
+  return pairsOf(args[at], args[at + 1], isNumber, name, empty);
 }
 
 function scalar(arg: Arg | undefined): number {
@@ -171,7 +180,7 @@ function covariance(first: Data<number>, second: Data<number>, ddof: 0 | 1): num
   const name = ddof === 0 ? 'COVARIANCE.P' : 'COVARIANCE.S';
   samePairs(first, second, name);
   const n = first.values.length;
-  if (n <= ddof) throw noSpread(name, 'at least 2 pairs');
+  if (n <= ddof) throw noSpread(name, ddof === 0 ? 'a pair of numbers' : 'at least 2 pairs');
   return finite(centered(first.values, second.values).sxy / (n - ddof), name);
 }
 
@@ -228,20 +237,26 @@ function tStatistic(first: readonly number[], second: readonly number[], type: n
   return [gap / Math.sqrt(e1 + e2), 1 / (share ** 2 / (n1 - 1) + (1 - share) ** 2 / (n2 - 1))];
 }
 
-function tTest(first: Data<number>, second: Data<number>, tailsArg: number, typeArg: number): number {
+/** The paired type drops a pair with TRUE or FALSE; the two-sample types drop each sample's own. */
+function tTest(args: readonly Arg[], tailsArg: number, typeArg: number): number {
   const tails = Math.trunc(tailsArg);
   const type = Math.trunc(typeArg);
   if (tails !== 1 && tails !== 2) throw outOfRange('T.TEST', 'tails of 1 or 2', tailsArg);
   if (type !== 1 && type !== 2 && type !== 3) throw outOfRange('T.TEST', 'type of 1, 2 or 3', typeArg);
-  if (type === 1) samePairs(first, second, 'T.TEST');
-  if (first.values.length < 2 || second.values.length < 2) throw noSpread('T.TEST', 'at least 2 values in each array');
-  const [t, df] = tStatistic(first.values, second.values, type);
+  const [first, second] =
+    type === 1
+      ? paired(args, 0, 'T.TEST').map(sample => sample.values)
+      : [numbersOf(args[0], isNumber, 'T.TEST', '#DIV/0!'), numbersOf(args[1], isNumber, 'T.TEST', '#DIV/0!')];
+  invariant(first !== undefined && second !== undefined, 'two samples');
+  if (first.length < 2 || second.length < 2) throw noSpread('T.TEST', 'at least 2 values in each array');
+  const [t, df] = tStatistic(first, second, type);
   return finite(tails * studentT(df).sf(t), 'T.TEST');
 }
 
 /** Two-tailed: twice the smaller tail of F = s1² / s2² with (n1 − 1, n2 − 1) degrees of freedom. */
-function fTest(first: Data<number>, second: Data<number>): number {
-  const [xs, ys] = [first.values, second.values];
+function fTest(args: readonly Arg[]): number {
+  const xs = numbersOf(args[0], isNumber, 'F.TEST', '#DIV/0!');
+  const ys = numbersOf(args[1], isNumber, 'F.TEST', '#DIV/0!');
   if (xs.length < 2 || ys.length < 2) throw noSpread('F.TEST', 'at least 2 values in each array');
   if (allSame(xs, equal) || allSame(ys, equal)) throw noSpread('F.TEST', 'arrays whose values are not all the same');
   const f = variance(xs) / variance(ys);
@@ -250,12 +265,11 @@ function fTest(first: Data<number>, second: Data<number>): number {
 }
 
 /** The chance of a χ² at least Σ(A − E)²/E under independence. */
-function chiSquareTest(actual: Data<number>, expected: Data<number>): number {
+function chiSquareTest(actual: ArrayArgument<number>, expected: ArrayArgument<number>): number {
   const df = chiSquareFreedom(actual, expected);
   let chi = 0;
-  for (const [index, e] of expected.values.entries()) {
+  for (const [a, e] of chiSquarePairs(actual, expected)) {
     if (e === 0) throw new ExcelError('#DIV/0!', 'CHISQ.TEST needs expected values that are not 0');
-    const a = actual.values[index] ?? e;
     chi += (a - e) ** 2 / e;
   }
   if (!(chi >= 0)) throw outOfRange('CHISQ.TEST', 'expected values above 0', chi);
@@ -282,7 +296,7 @@ function optional(arg: Arg | undefined): number | undefined {
 }
 
 function forecast(args: readonly Arg[], name: string): number {
-  const fit = line(arrayOf(args[1], isNumber), arrayOf(args[2], isNumber), name);
+  const fit = line(...paired(args, 1, name, '#N/A'), name);
   return finite(fit.intercept + fit.slope * scalar(args[0]), name);
 }
 
@@ -291,54 +305,53 @@ export const arrayFloat = {
   LARGE: {
     arrays: (...args) => {
       const k = scalar(args[1]);
-      return ranked(data(args[0]), Math.ceil(fifteen(k)), true, k);
+      return ranked(data(args[0], 'LARGE'), Math.ceil(fifteen(k)), true, k);
     },
   },
   SMALL: {
     arrays: (...args) => {
       const k = scalar(args[1]);
-      return ranked(data(args[0]), Math.floor(fifteen(k)), false, k);
+      return ranked(data(args[0], 'SMALL'), Math.floor(fifteen(k)), false, k);
     },
   },
-  'PERCENTILE.INC': { arrays: (...args) => percentileInc(data(args[0]), scalar(args[1]), 'PERCENTILE.INC') },
-  'PERCENTILE.EXC': { arrays: (...args) => percentileExc(data(args[0]), scalar(args[1]), 'PERCENTILE.EXC') },
-  'QUARTILE.INC': { arrays: (...args) => quartile(data(args[0]), scalar(args[1]), true) },
-  'QUARTILE.EXC': { arrays: (...args) => quartile(data(args[0]), scalar(args[1]), false) },
+  'PERCENTILE.INC': {
+    arrays: (...args) => percentileInc(data(args[0], 'PERCENTILE.INC'), scalar(args[1]), 'PERCENTILE.INC'),
+  },
+  'PERCENTILE.EXC': {
+    arrays: (...args) => percentileExc(data(args[0], 'PERCENTILE.EXC'), scalar(args[1]), 'PERCENTILE.EXC'),
+  },
+  'QUARTILE.INC': { arrays: (...args) => quartile(data(args[0], 'QUARTILE.INC'), scalar(args[1]), true) },
+  'QUARTILE.EXC': { arrays: (...args) => quartile(data(args[0], 'QUARTILE.EXC'), scalar(args[1]), false) },
   'PERCENTRANK.INC': {
-    arrays: (...args) => percentRank(data(args[0]), scalar(args[1]), optional(args[2]) ?? 3, true),
+    arrays: (...args) => percentRank(data(args[0], 'PERCENTRANK.INC'), scalar(args[1]), optional(args[2]) ?? 3, true),
   },
   'PERCENTRANK.EXC': {
-    arrays: (...args) => percentRank(data(args[0]), scalar(args[1]), optional(args[2]) ?? 3, false),
+    arrays: (...args) => percentRank(data(args[0], 'PERCENTRANK.EXC'), scalar(args[1]), optional(args[2]) ?? 3, false),
   },
-  TRIMMEAN: { arrays: (...args) => trimMean(data(args[0]), scalar(args[1])) },
+  TRIMMEAN: { arrays: (...args) => trimMean(data(args[0], 'TRIMMEAN'), scalar(args[1])) },
   PROB: {
     arrays: (...args) => {
       const lower = scalar(args[2]);
-      return prob(arrayOf(args[0], isNumber), arrayOf(args[1], isNumber), lower, optional(args[3]) ?? lower);
+      return prob(...paired(args, 0, 'PROB'), lower, optional(args[3]) ?? lower);
     },
   },
-  'Z.TEST': { arrays: (...args) => zTest(data(args[0]), scalar(args[1]), optional(args[2])) },
-  CORREL: { arrays: (...args) => pearson(arrayOf(args[0], isNumber), arrayOf(args[1], isNumber), 'CORREL') },
-  PEARSON: { arrays: (...args) => pearson(arrayOf(args[0], isNumber), arrayOf(args[1], isNumber), 'PEARSON') },
+  'Z.TEST': { arrays: (...args) => zTest(data(args[0], 'Z.TEST'), scalar(args[1]), optional(args[2])) },
+  CORREL: { arrays: (...args) => pearson(...paired(args, 0, 'CORREL'), 'CORREL') },
+  PEARSON: { arrays: (...args) => pearson(...paired(args, 0, 'PEARSON', '#N/A'), 'PEARSON') },
   RSQ: {
     arrays: (...args) => {
-      const r = pearson(arrayOf(args[0], isNumber), arrayOf(args[1], isNumber), 'RSQ');
+      const r = pearson(...paired(args, 0, 'RSQ', '#N/A'), 'RSQ');
       return r * r;
     },
   },
-  SLOPE: { arrays: (...args) => line(arrayOf(args[0], isNumber), arrayOf(args[1], isNumber), 'SLOPE').slope },
-  INTERCEPT: {
-    arrays: (...args) => line(arrayOf(args[0], isNumber), arrayOf(args[1], isNumber), 'INTERCEPT').intercept,
-  },
-  STEYX: { arrays: (...args) => steyx(arrayOf(args[0], isNumber), arrayOf(args[1], isNumber)) },
-  'COVARIANCE.P': { arrays: (...args) => covariance(arrayOf(args[0], isNumber), arrayOf(args[1], isNumber), 0) },
-  'COVARIANCE.S': { arrays: (...args) => covariance(arrayOf(args[0], isNumber), arrayOf(args[1], isNumber), 1) },
+  SLOPE: { arrays: (...args) => line(...paired(args, 0, 'SLOPE', '#N/A'), 'SLOPE').slope },
+  INTERCEPT: { arrays: (...args) => line(...paired(args, 0, 'INTERCEPT', '#N/A'), 'INTERCEPT').intercept },
+  STEYX: { arrays: (...args) => steyx(...paired(args, 0, 'STEYX')) },
+  'COVARIANCE.P': { arrays: (...args) => covariance(...paired(args, 0, 'COVARIANCE.P'), 0) },
+  'COVARIANCE.S': { arrays: (...args) => covariance(...paired(args, 0, 'COVARIANCE.S'), 1) },
   FORECAST: { arrays: (...args) => forecast(args, 'FORECAST') },
   'FORECAST.LINEAR': { arrays: (...args) => forecast(args, 'FORECAST.LINEAR') },
-  'T.TEST': {
-    arrays: (...args) =>
-      tTest(arrayOf(args[0], isNumber), arrayOf(args[1], isNumber), scalar(args[2]), scalar(args[3])),
-  },
-  'F.TEST': { arrays: (...args) => fTest(arrayOf(args[0], isNumber), arrayOf(args[1], isNumber)) },
+  'T.TEST': { arrays: (...args) => tTest(args, scalar(args[2]), scalar(args[3])) },
+  'F.TEST': { arrays: (...args) => fTest(args) },
   'CHISQ.TEST': { arrays: (...args) => chiSquareTest(arrayOf(args[0], isNumber), arrayOf(args[1], isNumber)) },
 } satisfies Readonly<Record<string, ArrayFunction<number>>>;

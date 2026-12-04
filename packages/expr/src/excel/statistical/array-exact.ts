@@ -164,7 +164,7 @@ export function covariance(first: Data<Rational>, second: Data<Rational>, ddof: 
   const name = ddof === 0 ? 'COVARIANCE.P' : 'COVARIANCE.S';
   samePairs(first, second, name);
   const n = first.values.length;
-  if (n <= ddof) throw noSpread(name, 'at least 2 pairs');
+  if (n <= ddof) throw noSpread(name, ddof === 0 ? 'a pair of numbers' : 'at least 2 pairs');
   return centered(first.values, second.values).sxy.dividedBy(n - ddof);
 }
 

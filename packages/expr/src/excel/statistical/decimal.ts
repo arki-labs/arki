@@ -25,7 +25,7 @@ import {
   trimMean,
 } from './array-exact.js';
 import type { Data, IsValue } from './arrays.js';
-import { arrayOf, scalarOf } from './arrays.js';
+import { numbersOf, pairsOf, scalarOf } from './arrays.js';
 import type { DecimalEnv } from './exact.js';
 import {
   average,
@@ -93,10 +93,18 @@ type Arg = Decimal | ArrayArgument<Decimal>;
 
 const isValue: IsValue<Decimal> = (value): value is Decimal => isDecimal(value);
 
-/** An array argument as exact fractions. */
-function fractionArray(arg: Arg | undefined): Data<Rational> {
-  const { rows, columns, values } = arrayOf(arg, isValue);
-  return { rows, columns, values: fractions(values) };
+/** A data array's numbers as exact fractions: TRUE and FALSE ignored, none left `#NUM!`. */
+function numbers(arg: Arg | undefined, name: string): Rational[] {
+  return fractions(numbersOf(arg, isValue, name));
+}
+
+/** Two arrays' paired numbers as fractions, a pair with TRUE or FALSE dropped; `empty` when none is left. */
+function pairs(args: readonly Arg[], at: number, name: string, empty?: '#N/A'): [Data<Rational>, Data<Rational>] {
+  const [first, second] = pairsOf(args[at], args[at + 1], isValue, name, empty);
+  return [
+    { rows: first.rows, columns: first.columns, values: fractions(first.values) },
+    { rows: second.rows, columns: second.columns, values: fractions(second.values) },
+  ];
 }
 
 function fraction(arg: Arg | undefined): Rational {
@@ -132,7 +140,7 @@ function signedRoot(square: Rational, negative: boolean, env: DecimalEnv): Decim
 function correlation(name: string) {
   return {
     arrays: (args: readonly Arg[], env: DecimalEnv) => {
-      const { square, negative } = signedSquare(fractionArray(args[0]), fractionArray(args[1]), name);
+      const { square, negative } = signedSquare(...pairs(args, 0, name, name === 'PEARSON' ? '#N/A' : undefined), name);
       return signedRoot(square, negative, env);
     },
   };
@@ -141,7 +149,7 @@ function correlation(name: string) {
 /** FORECAST(x, known_y's, known_x's): the line's value at x. */
 function forecast(name: string) {
   return exactArrays(args => {
-    const { slope, intercept } = line(fractionArray(args[1]), fractionArray(args[2]), name);
+    const { slope, intercept } = line(...pairs(args, 1, name, '#N/A'), name);
     return intercept.plus(slope.times(fraction(args[0])));
   });
 }
@@ -153,9 +161,10 @@ function significance(arg: Arg | undefined): Rational {
 
 /** LARGE and SMALL return a value of the data itself, its digits kept. */
 function rankedValue(fromTop: boolean) {
+  const name = fromTop ? 'LARGE' : 'SMALL';
   return {
     arrays: (args: readonly Arg[]) =>
-      ranked(arrayOf(args[0], isValue).values, fraction(args[1]), fromTop, (a, b) => a.compareTo(b)),
+      ranked(numbersOf(args[0], isValue, name), fraction(args[1]), fromTop, (a, b) => a.compareTo(b)),
   };
 }
 
@@ -203,33 +212,33 @@ export const statisticalDecimal: DecimalTable<typeof statisticalNames> = {
   PERMUTATIONA: { binary: (n, k, env) => decimal(permutationsWithRepetition(truncated(n), truncated(k), env.digits)) },
   LARGE: rankedValue(true),
   SMALL: rankedValue(false),
-  'PERCENTILE.INC': exactArrays(args => percentileInc(fractionArray(args[0]).values, fraction(args[1]))),
-  'PERCENTILE.EXC': exactArrays(args => percentileExc(fractionArray(args[0]).values, fraction(args[1]))),
-  'QUARTILE.INC': exactArrays(args => quartile(fractionArray(args[0]).values, fraction(args[1]), true)),
-  'QUARTILE.EXC': exactArrays(args => quartile(fractionArray(args[0]).values, fraction(args[1]), false)),
+  'PERCENTILE.INC': exactArrays(args => percentileInc(numbers(args[0], 'PERCENTILE.INC'), fraction(args[1]))),
+  'PERCENTILE.EXC': exactArrays(args => percentileExc(numbers(args[0], 'PERCENTILE.EXC'), fraction(args[1]))),
+  'QUARTILE.INC': exactArrays(args => quartile(numbers(args[0], 'QUARTILE.INC'), fraction(args[1]), true)),
+  'QUARTILE.EXC': exactArrays(args => quartile(numbers(args[0], 'QUARTILE.EXC'), fraction(args[1]), false)),
   'PERCENTRANK.INC': exactArrays((args, env) =>
-    percentRank(fractionArray(args[0]).values, fraction(args[1]), significance(args[2]), true, env.digits),
+    percentRank(numbers(args[0], 'PERCENTRANK.INC'), fraction(args[1]), significance(args[2]), true, env.digits),
   ),
   'PERCENTRANK.EXC': exactArrays((args, env) =>
-    percentRank(fractionArray(args[0]).values, fraction(args[1]), significance(args[2]), false, env.digits),
+    percentRank(numbers(args[0], 'PERCENTRANK.EXC'), fraction(args[1]), significance(args[2]), false, env.digits),
   ),
-  TRIMMEAN: exactArrays(args => trimMean(fractionArray(args[0]).values, fraction(args[1]))),
+  TRIMMEAN: exactArrays(args => trimMean(numbers(args[0], 'TRIMMEAN'), fraction(args[1]))),
   PROB: exactArrays(args => {
     const lower = fraction(args[2]);
     const upper = args[3] === undefined ? lower : fraction(args[3]);
-    return prob(fractionArray(args[0]), fractionArray(args[1]), lower, upper);
+    return prob(...pairs(args, 0, 'PROB'), lower, upper);
   }),
   CORREL: correlation('CORREL'),
   PEARSON: correlation('PEARSON'),
-  RSQ: exactArrays(args => signedSquare(fractionArray(args[0]), fractionArray(args[1]), 'RSQ').square),
-  SLOPE: exactArrays(args => line(fractionArray(args[0]), fractionArray(args[1]), 'SLOPE').slope),
-  INTERCEPT: exactArrays(args => line(fractionArray(args[0]), fractionArray(args[1]), 'INTERCEPT').intercept),
+  RSQ: exactArrays(args => signedSquare(...pairs(args, 0, 'RSQ', '#N/A'), 'RSQ').square),
+  SLOPE: exactArrays(args => line(...pairs(args, 0, 'SLOPE', '#N/A'), 'SLOPE').slope),
+  INTERCEPT: exactArrays(args => line(...pairs(args, 0, 'INTERCEPT', '#N/A'), 'INTERCEPT').intercept),
   STEYX: {
     arrays: (args: readonly Arg[], env: DecimalEnv) =>
-      signedRoot(steyxSquare(fractionArray(args[0]), fractionArray(args[1])), false, env),
+      signedRoot(steyxSquare(...pairs(args, 0, 'STEYX')), false, env),
   },
-  'COVARIANCE.P': exactArrays(args => covariance(fractionArray(args[0]), fractionArray(args[1]), 0)),
-  'COVARIANCE.S': exactArrays(args => covariance(fractionArray(args[0]), fractionArray(args[1]), 1)),
+  'COVARIANCE.P': exactArrays(args => covariance(...pairs(args, 0, 'COVARIANCE.P'), 0)),
+  'COVARIANCE.S': exactArrays(args => covariance(...pairs(args, 0, 'COVARIANCE.S'), 1)),
   FORECAST: forecast('FORECAST'),
   'FORECAST.LINEAR': forecast('FORECAST.LINEAR'),
 };

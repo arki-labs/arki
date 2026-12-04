@@ -393,6 +393,71 @@ describe('the tests: T.TEST, F.TEST, CHISQ.TEST, Z.TEST', () => {
   });
 });
 
+describe('TRUE and FALSE inside an array are not numbers', () => {
+  // Microsoft: "If an array or reference argument contains text, logical values, or empty cells, those values
+  // are ignored." A paired function drops the pair; a typed scalar TRUE still counts as 1.
+  it.each([
+    ['LARGE({1,TRUE,3}, 2)', 'LARGE({1,3}, 2)'],
+    ['SMALL({FALSE,4,3}, 1)', 'SMALL({4,3}, 1)'],
+    ['PERCENTILE.INC({1,TRUE,3}, 0.5)', 'PERCENTILE.INC({1,3}, 0.5)'],
+    ['PERCENTILE.EXC({1,2,TRUE,3}, 0.5)', 'PERCENTILE.EXC({1,2,3}, 0.5)'],
+    ['QUARTILE.INC({FALSE,1,2,3,4,5}, 1)', 'QUARTILE.INC({1,2,3,4,5}, 1)'],
+    ['QUARTILE.EXC({1,2,3,TRUE,4,5,6,7}, 1)', 'QUARTILE.EXC({1,2,3,4,5,6,7}, 1)'],
+    ['PERCENTRANK.INC({1,TRUE,3}, 2)', 'PERCENTRANK.INC({1,3}, 2)'],
+    ['PERCENTRANK.EXC({1,FALSE,3}, 2)', 'PERCENTRANK.EXC({1,3}, 2)'],
+    ['TRIMMEAN({1,TRUE,3,10}, 0)', 'TRIMMEAN({1,3,10}, 0)'],
+    ['PROB({0,TRUE,2}, {0.5,0.2,0.5}, 0, 2)', 'PROB({0,2}, {0.5,0.5}, 0, 2)'],
+    ['Z.TEST({1,TRUE,3,4}, 2)', 'Z.TEST({1,3,4}, 2)'],
+    ['CORREL({1,TRUE,3,4}, {2,5,6,9})', 'CORREL({1,3,4}, {2,6,9})'],
+    ['PEARSON({1,3,4,5}, {2,6,FALSE,9})', 'PEARSON({1,3,5}, {2,6,9})'],
+    ['RSQ({1,TRUE,3,4}, {2,5,6,9})', 'RSQ({1,3,4}, {2,6,9})'],
+    ['SLOPE({1,2,3}, {FALSE,2,4})', 'SLOPE({2,3}, {2,4})'],
+    ['INTERCEPT({1,2,3,7}, {1,TRUE,4,5})', 'INTERCEPT({1,3,7}, {1,4,5})'],
+    ['STEYX({2,3,9,1,TRUE}, {6,5,11,7,5})', 'STEYX({2,3,9,1}, {6,5,11,7})'],
+    ['COVARIANCE.P({1,TRUE,3}, {1,2,4})', 'COVARIANCE.P({1,3}, {1,4})'],
+    ['COVARIANCE.S({1,2,3}, {1,2,FALSE})', 'COVARIANCE.S({1,2}, {1,2})'],
+    ['FORECAST(2, {1,TRUE,3,5}, {1,2,3,4})', 'FORECAST(2, {1,3,5}, {1,3,4})'],
+    ['FORECAST.LINEAR(2, {1,2,3,5}, {1,2,TRUE,4})', 'FORECAST.LINEAR(2, {1,2,5}, {1,2,4})'],
+    ['T.TEST({1,2,TRUE,4}, {2,3,5,6}, 2, 1)', 'T.TEST({1,2,4}, {2,3,6}, 2, 1)'],
+    ['T.TEST({1,2,TRUE,4}, {2,3,5}, 2, 2)', 'T.TEST({1,2,4}, {2,3,5}, 2, 2)'],
+    ['T.TEST({1,2,4}, {2,FALSE,3,5}, 1, 3)', 'T.TEST({1,2,4}, {2,3,5}, 1, 3)'],
+    ['F.TEST({1,2,TRUE,4}, {2,3,5})', 'F.TEST({1,2,4}, {2,3,5})'],
+    ['CHISQ.TEST({3,5,TRUE,4}, {4,4,4,4})', 'CHISQ.DIST.RT(0.5, 3)'],
+  ])('%s is %s, in every domain that has it', (formula, plain) => {
+    expect(cell(formula)).toBe(cell(plain));
+    expect(decimalCell(formula)).toBe(decimalCell(plain));
+    expect(rationalCell(formula)).toBe(rationalCell(plain));
+  });
+
+  it('a typed scalar TRUE is still 1', () => {
+    expect(cell('LARGE(TRUE, 1)')).toBe(1);
+    expect(rationalCell('PERCENTILE.INC({1,2,3}, TRUE)')).toBe('3');
+  });
+
+  it('data left with no number is the error the page names', () => {
+    for (const name of ['LARGE', 'SMALL', 'PERCENTILE.INC', 'QUARTILE.INC', 'TRIMMEAN']) {
+      expect(cell(`${name}({TRUE,FALSE}, 0)`), name).toBe('#NUM!');
+      expect(rationalCell(`${name}({TRUE,FALSE}, 0)`), name).toBe('#NUM!');
+    }
+    expect(cell('PERCENTRANK.INC({TRUE}, 1)')).toBe('#NUM!');
+    expect(cell('Z.TEST({TRUE,FALSE}, 1)')).toBe('#N/A');
+    for (const name of ['PEARSON', 'RSQ', 'SLOPE', 'INTERCEPT']) {
+      expect(cell(`${name}({TRUE,1}, {1,FALSE})`), name).toBe('#N/A');
+      expect(decimalCell(`${name}({TRUE,1}, {1,FALSE})`), name).toBe('#N/A');
+    }
+    expect(cell('FORECAST(1, {TRUE}, {2})')).toBe('#N/A');
+    expect(cell('CORREL({TRUE}, {1})')).toBe('#DIV/0!');
+    expect(cell('COVARIANCE.P({TRUE}, {1})')).toBe('#DIV/0!');
+    expect(cell('STEYX({TRUE,1,2}, {1,2,3})')).toBe('#DIV/0!');
+    expect(cell('CHISQ.TEST({TRUE,FALSE}, {1,2})')).toBe('#N/A');
+    expect(cell('F.TEST({TRUE,1}, {1,2})')).toBe('#DIV/0!');
+  });
+
+  it('the counts are checked before a pair is dropped', () => {
+    expect(cell('CORREL({1,2,TRUE}, {1,2})')).toBe('#N/A');
+  });
+});
+
 describe('the exact domains', () => {
   const exactSet = [
     'LARGE(A, 2)',

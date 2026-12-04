@@ -15,9 +15,85 @@ export type IsValue<T> = (value: T | ArrayArgument<T>) => value is T;
 export type Data<T> = Pick<ArrayArgument<T>, 'rows' | 'columns' | 'values'>;
 
 /** The values of an array argument, row by row. A scalar is a 1×1 array, as Excel reads `LARGE(5, 1)`. */
-export function arrayOf<T>(arg: T | ArrayArgument<T> | undefined, isValue: IsValue<T>): Data<T> {
+export function arrayOf<T>(arg: T | ArrayArgument<T> | undefined, isValue: IsValue<T>): ArrayArgument<T> {
   invariant(arg !== undefined, 'the language checks the arity before the call');
   return isValue(arg) ? { rows: 1, columns: 1, values: [arg] } : arg;
+}
+
+/** An Excel error value a function can throw. */
+type ErrorValue = ConstructorParameters<typeof ExcelError>[0];
+
+/** Whether value `index` of the array was written TRUE or FALSE. */
+function isLogical<T>(array: ArrayArgument<T>, index: number): boolean {
+  return array.logical?.[index] === true;
+}
+
+/**
+ * The numbers of a data array. Excel ignores TRUE and FALSE inside an array
+ * argument (a typed scalar TRUE still counts as 1). Data left with no number
+ * is the `empty` error: Excel's `#NUM!` for most functions.
+ */
+export function numbersOf<T>(
+  arg: T | ArrayArgument<T> | undefined,
+  isValue: IsValue<T>,
+  name: string,
+  empty: ErrorValue = '#NUM!',
+): readonly T[] {
+  const array = arrayOf(arg, isValue);
+  const values = array.values.filter((_, index) => !isLogical(array, index));
+  if (values.length === 0) {
+    throw new ExcelError(empty, `${name} needs a number; TRUE and FALSE in an array are ignored`);
+  }
+  return values;
+}
+
+/**
+ * Two arrays paired by position. They must hold one count of values (`#N/A`
+ * otherwise); then a pair is dropped when either side was TRUE or FALSE, as
+ * Excel drops a pair with a value that is not a number. `empty` is the error
+ * when no pair is left, for a function whose page names one.
+ */
+export function pairsOf<T>(
+  first: T | ArrayArgument<T> | undefined,
+  second: T | ArrayArgument<T> | undefined,
+  isValue: IsValue<T>,
+  name: string,
+  empty?: ErrorValue,
+): [Data<T>, Data<T>] {
+  const [a, b] = [arrayOf(first, isValue), arrayOf(second, isValue)];
+  samePairs(a, b, name);
+  const xs: T[] = [];
+  const ys: T[] = [];
+  for (const [index, x] of a.values.entries()) {
+    const y = b.values[index];
+    if (y === undefined || isLogical(a, index) || isLogical(b, index)) continue;
+    xs.push(x);
+    ys.push(y);
+  }
+  if (xs.length === 0 && empty !== undefined) {
+    throw new ExcelError(empty, `${name} needs a pair of numbers; a pair with TRUE or FALSE is dropped`);
+  }
+  return [
+    { rows: 1, columns: xs.length, values: xs },
+    { rows: 1, columns: ys.length, values: ys },
+  ];
+}
+
+/**
+ * The (actual, expected) pairs of CHISQ.TEST, after its shape check: a pair
+ * with TRUE or FALSE on either side is left out of the sum, and none left is
+ * `#N/A`.
+ */
+export function chiSquarePairs<T>(actual: ArrayArgument<T>, expected: ArrayArgument<T>): [T, T][] {
+  const kept: [T, T][] = [];
+  for (const [index, a] of actual.values.entries()) {
+    const e = expected.values[index];
+    if (e !== undefined && !isLogical(actual, index) && !isLogical(expected, index)) kept.push([a, e]);
+  }
+  if (kept.length === 0) {
+    throw new ExcelError('#N/A', 'CHISQ.TEST needs a pair of numbers; a pair with TRUE or FALSE is dropped');
+  }
+  return kept;
 }
 
 /** A scalar argument: the language passes an array only where the definition lists one. */
