@@ -141,7 +141,7 @@ function ChatPage() {
 2. Replace custom `AIChat` component with `@arki/chat-ui` primitives
 3. Replace custom `useAIChat` hook with `useChatRuntime` from `@assistant-ui/react-ai-sdk`
 
-### From Brandability (tRPC subscriptions)
+### From CanIBrandIt (tRPC subscriptions)
 
 1. The tRPC streaming approach is more complex. Options:
    a. Add a separate `/api/chat` Next.js route alongside tRPC for the chat feature

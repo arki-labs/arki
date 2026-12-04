@@ -478,7 +478,7 @@ export { idempotencyKeys };
 
 ### 7.3 Every other start app (Tier-1 only)
 
-For each of: `loonyjobs/start`, `sudoku/start`, `ekuation/start`, `manuscribed/start`, `domodoro/start`, `brandability/start`, `typeroom/start`, `novelette/start`, `structurize/start`, `hyphenate/start`, `toolsforwords/start`, `ucssr/start`, `diffdigg/start`, `kapodopera/start`, `evervest/start` (where applicable):
+For each of: `loonyjobs/start`, `sudoku/start`, `ekuation/start`, `manuscribed/start`, `domodoro/start`, `canibrandit/start`, `typeroom/start`, `novelette/start`, `structurize/start`, `hyphenate/start`, `toolsforwords/start`, `ucssr/start`, `diffdigg/start`, `kapodopera/start`, `evervest/start` (where applicable):
 
 1. Add `@arki/offline` to `package.json` deps.
 2. Wire `createOfflineRuntime({ tier: 'cache-only', appId, rpc, devtools: true })` in `src/lib/offline.ts` and `src/root-provider.tsx` (mirrors template).
@@ -612,7 +612,7 @@ For each remaining start app, a separate task:
 - Add `registerOfflineRoutes(...)` to `src/service-worker.ts`.
 - Run `turbo typecheck --filter=@{app}/start`.
 
-Apps in scope: `loonyjobs/start`, `sudoku/start`, `ekuation/start`, `manuscribed/start`, `domodoro/start`, `brandability/start`, `typeroom/start`, `novelette/start`, `structurize/start`, `hyphenate/start`, `toolsforwords/start`, `ucssr/start`, `diffdigg/start`, `kapodopera/start`, `evervest/start` (verify which actually have a `start/` web layer first; some may be backend-only or marketing-only).
+Apps in scope: `loonyjobs/start`, `sudoku/start`, `ekuation/start`, `manuscribed/start`, `domodoro/start`, `canibrandit/start`, `typeroom/start`, `novelette/start`, `structurize/start`, `hyphenate/start`, `toolsforwords/start`, `ucssr/start`, `diffdigg/start`, `kapodopera/start`, `evervest/start` (verify which actually have a `start/` web layer first; some may be backend-only or marketing-only).
 
 ### Phase 6 — Documentation (sequential, 1 task)
 

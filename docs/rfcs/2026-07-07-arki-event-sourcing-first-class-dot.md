@@ -25,7 +25,7 @@
 invisible. `eventSourcing({ projections, commandHandlers })` forces the app
 root to enumerate every feature's handlers, and nothing it registers lands
 in the manifest: `dot explain` renders an event-sourced app as if it did
-nothing. Meanwhile four backends (brandability, everseek, loonyjobs,
+nothing. Meanwhile four backends (canibrandit, everseek, loonyjobs,
 typeroom) don't use the pip at all — each hand-wires `getEventStore` in a
 `store.ts`, the ES replay of the "bring your own Hono" problem the http RFC
 eliminated.
@@ -284,7 +284,7 @@ Coded errors, extending the existing table:
   third binding.
 - **Apps:** migrate ALL FOUR hand-wired backends (founder decision C) —
   ordered smallest-first inside Phase C: loonyjobs → typeroom → everseek →
-  brandability. The first migration is the proving ground; gaps it surfaces
+  canibrandit. The first migration is the proving ground; gaps it surfaces
   are fixed before the remaining three proceed. (everseek note: its 62
   per-site eslint-disables are never relaxed centrally — edits stay
   surgical.) **Config invariant:** these apps read `env.DB_URL`; the pip's
@@ -325,7 +325,7 @@ there); ES becomes binding #3 and a second zero-kernel-diff proof.
 | --- | --- | --- | --- |
 | A | `es.bundle`/`es.handle`, `eventSourcing({ bundles })`, `stop` dispatcher close, E002–E007, pip-version alignment, zero-config boot test | bundle-collected handler dispatches through the bus in package tests; `eventSourcing()` no-args boots; **shutdown sequence proven**: an in-flight dispatch completes, a post-`stop` send rejects with E005, and `dispose` closes the pool only after the in-flight dispatch finished | PLANNED |
 | B | `toDotAction()` on command/event builders (incl. no-`@arki/dot` import test) + `./projection` (event catalog, golden test) | `dot explain` shows es actions; `--as event-catalog` byte-stable on the proving app; **manifest honesty proven**: bundle-declared actions appear, dynamic 0.1.x handlers do not; E007 fires on an unsupported schema | PLANNED |
-| C | Migrate all four hand-wired backends (loonyjobs → typeroom → everseek → brandability; first is the proving ground, gaps fixed before the rest proceed) | every `store.ts` deleted; all four apps boot via `.use(eventSourcing(...))` passing `dbUrl: env.DB_URL` explicitly (zero new Coolify env vars); **at least one real ES command flow per app covered by integration/e2e**, not just boot + typecheck; **kernel diff = 0 lines** | PLANNED |
+| C | Migrate all four hand-wired backends (loonyjobs → typeroom → everseek → canibrandit; first is the proving ground, gaps fixed before the rest proceed) | every `store.ts` deleted; all four apps boot via `.use(eventSourcing(...))` passing `dbUrl: env.DB_URL` explicitly (zero new Coolify env vars); **at least one real ES command flow per app covered by integration/e2e**, not just boot + typecheck; **kernel diff = 0 lines** | PLANNED |
 
 ## Review log (2026-07-07)
 
@@ -379,7 +379,7 @@ B. **Catalog format name: `event-catalog`.** Honest custom format; an
    AsyncAPI projection can be added later if a real consumer appears.
 C. **Migration scope: all four backends in Phase C.** Founder chose the
    full sweep over the one-proving-ground recommendation — ordered
-   smallest-first (loonyjobs → typeroom → everseek → brandability), with
+   smallest-first (loonyjobs → typeroom → everseek → canibrandit), with
    the first migration acting as the in-phase proving ground so gaps are
    fixed before the remaining three proceed.
 D. **0.1.x options kept as the dynamic path.** `{ projections,

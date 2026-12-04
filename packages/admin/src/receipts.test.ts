@@ -450,7 +450,7 @@ describe('T(admin-receipts) the KV store', () => {
   it('two apps on one KV never see each other’s receipts: every key carries the namespace', async () => {
     const kv = memoryKv(new MockClock(T0));
     const novelette = kvReceiptStore(kv, { namespace: 'novelette:prod' });
-    const brandability = kvReceiptStore(kv, { namespace: 'brandability:prod' });
+    const canibrandit = kvReceiptStore(kv, { namespace: 'canibrandit:prod' });
     const claim = {
       status: 'pending',
       executionId: 'exe_shared',
@@ -458,12 +458,12 @@ describe('T(admin-receipts) the KV store', () => {
       claimedAt: T0.toISOString(),
     } as const;
     expect(await novelette.claim(claim)).toEqual({ claimed: true });
-    expect(await brandability.get('exe_shared')).toBeUndefined();
+    expect(await canibrandit.get('exe_shared')).toBeUndefined();
     // The other app's claim on the same id is its own, not "already taken".
-    expect(await brandability.claim(claim)).toEqual({ claimed: true });
+    expect(await canibrandit.claim(claim)).toEqual({ claimed: true });
     expect(await novelette.get('exe_shared')).toMatchObject({ status: 'pending' });
     expect(
-      [...kv.entries.keys()].every(key => key.includes('novelette:prod') || key.includes('brandability:prod')),
+      [...kv.entries.keys()].every(key => key.includes('novelette:prod') || key.includes('canibrandit:prod')),
     ).toBe(true);
   });
 

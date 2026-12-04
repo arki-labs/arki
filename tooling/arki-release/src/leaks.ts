@@ -151,7 +151,7 @@ export const DEFAULT_LEAK_PATTERNS: readonly LeakPattern[] = [
   { id: 'app-ekuation', description: 'Private app: ekuation', pattern: /\bekuation\b/i, severity: 'error' },
   { id: 'app-everseek', description: 'Private app: everseek', pattern: /\beverseek\b/i, severity: 'error' },
   { id: 'app-novelette', description: 'Private app: novelette', pattern: /\bnovelette\b/i, severity: 'error' },
-  { id: 'app-brandability', description: 'Private app: brandability', pattern: /\bbrandability\b/i, severity: 'error' },
+  { id: 'app-canibrandit', description: 'Private app: canibrandit', pattern: /\bcanibrandit\b/i, severity: 'error' },
   { id: 'app-toolsforwords', description: 'Private app: toolsforwords', pattern: /\btoolsforwords\b/i, severity: 'error' },
   { id: 'app-sudoku', description: 'App ref: sudoku (verify intentional)', pattern: /\bsudoku\b/i, severity: 'warning' },
   { id: 'app-evervest', description: 'Private app: evervest', pattern: /\bevervest\b/i, severity: 'error' },

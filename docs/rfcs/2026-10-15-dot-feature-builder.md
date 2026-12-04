@@ -169,11 +169,11 @@ Entrypoint payloads are published as one record under `feature.<name>` (exactly 
 | Avocabo: app core (`core/orpc.ts`, `contract.ts`, `root.ts`, `gateway.ts`, `app.server.ts`, `routes/api` mounts + exemptions) | 1.0 |
 | Avocabo: 21 features + gateway unit — contract-first (schemas), four folders, chain, cron routes (dominant cost; same in object form) | 10.0 |
 | Novelette: backend 20 features + server 3 on `@arki/http` descriptors (`endpoints(core, …)`); queue adapter | 4.0 |
-| kapodopera 2, lottomato 2, brandability 1 | 1.0 |
+| kapodopera 2, lottomato 2, canibrandit 1 | 1.0 |
 | Verification: `turbo typecheck`, prod `vite build` leak check, e2e runs, `dot explain` snapshots per app | 1.5 |
 | **Total** | **28.5** |
 
-Feature-declaring units in the monorepo: 51 (`feature(` call sites: Avocabo 23 incl. gateway, Novelette 20 + 3, kapodopera 2, lottomato 2, brandability 1) — Revision 1 said 49. The chain premium over the object form is still ~1.5 days, all inside the first row; everything else is identical. 28.5 days is about six working weeks for one implementer — the honest number; the earlier 21 undercounted queue, journal collection, tests, docs and verification.
+Feature-declaring units in the monorepo: 51 (`feature(` call sites: Avocabo 23 incl. gateway, Novelette 20 + 3, kapodopera 2, lottomato 2, canibrandit 1) — Revision 1 said 49. The chain premium over the object form is still ~1.5 days, all inside the first row; everything else is identical. 28.5 days is about six working weeks for one implementer — the honest number; the earlier 21 undercounted queue, journal collection, tests, docs and verification.
 
 ### R2.4 One breaking release, no dual API
 
@@ -282,7 +282,7 @@ Both forms need the same things: the folder move, contract-first, `core.ts`/`fea
 | `@arki/dot/orpc` (needsMiddleware, rpc, type tests) | 0.5 d | 0.5 d |
 | `@arki/schedule/dot`, `@arki/journal/dot` (projections/effects + collector), `@arki/http/dot` | 2 d | 2 d |
 | template | 0.5 d | 0.5 d |
-| apps: 49 features (Avocabo 21+2, Novelette 20+3, kapodopera 2, lottomato 2, brandability 1), 21 `schedules(` files, 4 app chains — dominated by contract-first + folders, identical in both | ~14 d | ~14 d |
+| apps: 49 features (Avocabo 21+2, Novelette 20+3, kapodopera 2, lottomato 2, canibrandit 1), 21 `schedules(` files, 4 app chains — dominated by contract-first + folders, identical in both | ~14 d | ~14 d |
 | **total** | **~21 d** | **~19.5 d** |
 
 The chain costs about 1.5 days more, all in Dot, and nothing in the apps. What it buys: the feature reads like the app (`defineApp` is already a chain), stage order is a type error instead of a convention, and each step names its folder. What it costs beyond the days: five stage interfaces to maintain (a new slot = a new stage), and a misplaced step reports "property does not exist on type UsecasesStage" rather than a named error. Verdict: worth it at 1.5 days; it is not over-engineering because the runtime, files and app migration are identical. If the founder prefers the object form, nothing else in this design changes.
@@ -298,7 +298,7 @@ Pre-1.0 means no aliases, but 49 features cannot move in one commit, so the old 
 5. Template: app chain, example feature (four folders, `core.ts`, one `oc.route` procedure, one schedule), `contract.ts` export, ESLint `feature-layers`, the two vitest guards.
 6. Avocabo app: `core/orpc.ts` (RequestContext, bind, authed, admin, cronSecret), `contract.ts`, `root.ts`, `gateway.ts`, `app.server.ts` chain, `routes/api/{orpc.$,api.$}.ts` + `exemptions.ts`; `health` and `waitlist` converted end to end (contract-first + folders + chain).
 7–10. Avocabo features in four batches of ~5 by traffic, one commit per feature (folders, contract, core/feature split, cron routes of that feature); `features.ts` and `contract.ts` updated per feature.
-11. Novelette backend + server on `@arki/http` descriptors; lottomato, kapodopera, brandability.
+11. Novelette backend + server on `@arki/http` descriptors; lottomato, kapodopera, canibrandit.
 12. Delete `feature()`, `plug`, `use`, `useAll`, `serve`, `composeRouter`, `composeRepos`, `schedules(needs, …)`, `journalHandlers`; changeset (minor).
 
 ## Open risks
