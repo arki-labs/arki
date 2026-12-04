@@ -106,6 +106,19 @@ describe('theme classes', () => {
     expect(new Set(root.classList)).toEqual(new Set(['dark', 'is-dark']));
   });
 
+  it('provider: colorScheme follows the classes the page gets, so a named dark theme reads as dark', () => {
+    const appThemes = ['light', 'evening', 'dark', 'system'] as const;
+    const appClasses = { evening: ['dark', 'evening'] } as const;
+    const view = mountProvider({ themes: appThemes, themeClasses: appClasses, defaultTheme: 'light' });
+    for (const theme of ['light', 'evening', 'dark'] as const) {
+      act(() => view.result.current.setTheme(theme));
+      expect(view.result.current.resolvedTheme).toBe(theme);
+      expect(view.result.current.colorScheme).toBe(has('dark') ? 'dark' : 'light');
+      expect(root.style.colorScheme).toBe(view.result.current.colorScheme);
+    }
+    expect(view.result.current.themes).toBe(appThemes);
+  });
+
   it('provider: the transition-blocking style node may be gone before its timer fires', () => {
     vi.useFakeTimers();
     try {

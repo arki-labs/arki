@@ -131,6 +131,8 @@ export function Shell({ children }: { children: ReactNode }) {
 
 `system` is a theme name, not a result: the provider turns it into `light` or `dark` with `prefers-color-scheme`. For a custom name such as `sepia`, pass the same `themes` list to `ThemeProvider` and `themeScript`. For `attribute="data-theme"`, pass it to both too; the `dark` class is still toggled, so Tailwind `dark:` keeps working.
 
+A named theme can also be dark: `themeClasses: { evening: ['dark', 'evening'] }` puts both classes on the page and a dark `color-scheme`. Pass the same `themes` and `themeClasses` (one `as const` object) to `ThemeProvider` and `themeScript`. For a part that only knows light and dark, such as a code editor, read `useTheme().colorScheme`, not `resolvedTheme === 'dark'`.
+
 ### Add a component
 
 Create `src/<name>.tsx` with a one-line summary comment first. Wrap a Base UI primitive, use `cva` for variants, `cn` for classes and semantic tokens for colour. Add the `exports` row, regenerate `llms.txt`, add it to the README table. Check it in atelier, workbench and arena.

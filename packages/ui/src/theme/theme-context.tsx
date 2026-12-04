@@ -23,8 +23,8 @@ export type ThemeProviderProps = {
   enableSystem?: boolean;
   /** Storage key for theme persistence (default: 'theme') */
   storageKey?: string;
-  /** List of available themes (default: ['light', 'dark', 'system']) */
-  themes?: string[];
+  /** List of available themes (default: ['light', 'dark', 'system']); a readonly `as const` list works. */
+  themes?: readonly string[];
   /** Disable transitions during theme change */
   disableTransitionOnChange?: boolean;
   /** Force a specific theme (overrides user preference) */
@@ -42,17 +42,39 @@ export type UseThemeReturn = {
   setTheme: (theme: string) => void;
   /** Resolved theme (actual applied theme: 'light' or 'dark') */
   resolvedTheme: ResolvedTheme | undefined;
+  /**
+   * The resolved theme's color scheme: `dark` when the theme's classes include `dark` (see
+   * `themeClasses`), otherwise `light`. Use it for parts that only know light and dark, such as a
+   * code editor's theme, so a named theme like `evening: ['dark', 'evening']` still gets the dark one.
+   */
+  colorScheme: 'light' | 'dark' | undefined;
   /** System theme preference */
   systemTheme: ResolvedTheme | undefined;
   /** List of available themes */
-  themes: string[];
+  themes: readonly string[];
   /** Forced theme if set */
   forcedTheme: string | undefined;
 };
 
 const ThemeContext = createContext<UseThemeReturn | undefined>(undefined);
 
-const defaultThemes = ['light', 'dark', 'system'];
+const defaultThemes: readonly string[] = ['light', 'dark', 'system'];
+
+/**
+ * The color scheme of a resolved theme, by the same rule `themeDetectionFn` applies to the page:
+ * the theme's mapped classes (or, without a mapping, its own name as a class) include `dark`.
+ * `themeDetectionFn` is serialized into an inline script and cannot call this, so the rule is
+ * written in both places; `theme-classes.test.tsx` checks they agree.
+ */
+function colorSchemeOf(
+  theme: ResolvedTheme,
+  attribute: NonNullable<ThemeProviderProps['attribute']>,
+  themeClasses: ThemeProviderProps['themeClasses'],
+): 'light' | 'dark' {
+  const mapped = themeClasses && Object.hasOwn(themeClasses, theme) ? themeClasses[theme] : undefined;
+  const classes = mapped ?? (attribute === 'class' || theme === 'dark' ? [theme] : []);
+  return classes.includes('dark') ? 'dark' : 'light';
+}
 
 /**
  * Get the system theme preference
@@ -233,11 +255,12 @@ export function ThemeProvider({
       theme: forcedTheme ?? theme,
       setTheme,
       resolvedTheme,
+      colorScheme: colorSchemeOf(resolvedTheme, attribute, themeClasses),
       systemTheme,
       themes,
       forcedTheme,
     }),
-    [theme, setTheme, resolvedTheme, systemTheme, themes, forcedTheme],
+    [theme, setTheme, resolvedTheme, attribute, themeClasses, systemTheme, themes, forcedTheme],
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
@@ -253,6 +276,7 @@ const defaultContext: UseThemeReturn = {
     /* No ThemeProvider mounted: nothing to update. */
   },
   resolvedTheme: undefined,
+  colorScheme: undefined,
   systemTheme: undefined,
   themes: defaultThemes,
   forcedTheme: undefined,
