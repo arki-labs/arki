@@ -7,7 +7,27 @@
  * received is positive. `type` 0 (the default) puts a payment at the end of
  * its period; any other value puts it at the start.
  */
+import type { Node } from '../../ast.js';
 import type { ExcelNames } from '../tables.js';
+
+/**
+ * VDB walks its periods one by one (the switch from declining balance to
+ * straight line is found only by walking them), so a call counts one step
+ * per period up to `end_period`, rounded up. `end_period <= life` or the call
+ * is #NUM!, so a literal `life` bounds an `end_period` that is not a literal.
+ * With neither a literal, the walk has no bound before the call runs, and the
+ * call counts more steps than any budget holds.
+ */
+function vdbPeriodCost(args: readonly Node[]): number {
+  return literalPeriods(args[4]) ?? literalPeriods(args[2]) ?? Number.MAX_SAFE_INTEGER;
+}
+
+/** A literal period count, rounded up as the walk does; `undefined` for any other node. */
+function literalPeriods(node: Node | undefined): number | undefined {
+  if (node?.kind !== 'number') return undefined;
+  const periods = Math.ceil(Number(node.raw));
+  return Number.isSafeInteger(periods) ? Math.max(periods, 0) : Number.MAX_SAFE_INTEGER;
+}
 
 export const financialNames = {
   /** `PV(rate, nper, pmt, [fv], [type])`: the present value of a loan or investment. */
@@ -49,18 +69,9 @@ export const financialNames = {
   /** `DDB(cost, salvage, life, period, [factor])`: double-declining-balance depreciation. */
   DDB: { arity: [4, 5] },
   /** `VDB(cost, salvage, life, start_period, end_period, [factor], [no_switch])`: declining balance over a span. */
-  VDB: { arity: [5, 7], cost: 20 },
+  VDB: { arity: [5, 7], cost: 20, extraCost: vdbPeriodCost },
   /** `DOLLARDE(fractional_dollar, fraction)`: a price such as 1.02 (1 and 2/16) as a decimal number. */
   DOLLARDE: { arity: 2 },
   /** `DOLLARFR(decimal_dollar, fraction)`: a decimal price as a fractional one. */
   DOLLARFR: { arity: 2 },
 } as const satisfies ExcelNames;
-
-/**
- * The most whole periods `VDB` walks in one call. Its depreciation switches
- * from declining balance to straight line at a period found only by walking
- * them, so the work grows with `end_period`; past this many periods the call
- * throws `ExprLimitError` (`steps`) instead of running for seconds. Ten years
- * counted in days is 3 650.
- */
-export const MAX_VDB_PERIODS = 100_000;

@@ -14,9 +14,7 @@ import { ConvergenceError, DivisionByZeroError } from '@arki/math/errors';
 
 import type { FloatTable } from '../tables.js';
 import type { financialNames } from './names.js';
-import { ExprLimitError } from '../../errors.js';
 import { ExcelError } from '../errors.js';
-import { MAX_VDB_PERIODS } from './names.js';
 
 /** Excel's `type`: 0 is the end of the period, any other value the start. */
 function startFlag(type: number): 0 | 1 {
@@ -282,7 +280,6 @@ function vdb(
   }
   const first = Math.floor(startPeriod);
   const last = Math.ceil(endPeriod);
-  if (last > MAX_VDB_PERIODS) throw new ExprLimitError('steps', MAX_VDB_PERIODS, last);
   if (noSwitch !== 0) {
     let total = 0;
     for (let i = first + 1; i <= last; i++) {

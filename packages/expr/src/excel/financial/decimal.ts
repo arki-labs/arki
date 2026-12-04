@@ -28,10 +28,8 @@ import type { DecimalContext } from '../../decimal.js';
 import type { Env } from '../../exact.js';
 import type { DecimalTable } from '../tables.js';
 import type { financialNames } from './names.js';
-import { ExprLimitError } from '../../errors.js';
 import { powersEqual, rationalSize } from '../../exact.js';
 import { ExcelError } from '../errors.js';
-import { MAX_VDB_PERIODS } from './names.js';
 import {
   argument,
   decimalToFractional,
@@ -268,12 +266,10 @@ function principalBetween(work: Work, rate: Rational, pv: Rational, range: Payme
 // Depreciation
 // ---------------------------------------------------------------------------
 
-/** A whole number of periods for a loop: the ceiling, checked against `MAX_VDB_PERIODS`. */
+/** A whole number of periods for a loop: the ceiling. The steps budget bounds it at compile (`names.ts`). */
 function periodCount(value: Rational): number {
   const whole = truncate(value);
-  const count = Number(whole.lt(value) ? whole.numerator + 1n : whole.numerator);
-  if (count > MAX_VDB_PERIODS) throw new ExprLimitError('steps', MAX_VDB_PERIODS, count);
-  return count;
+  return Number(whole.lt(value) ? whole.numerator + 1n : whole.numerator);
 }
 
 function floor(value: Rational): Rational {

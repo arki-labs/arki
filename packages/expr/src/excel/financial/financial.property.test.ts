@@ -282,7 +282,9 @@ describe('Decimal agrees with float', () => {
         fc.integer({ min: 1, max: 40 }),
         (cost, salvagePercent, life, period) => {
           const scope = { cost, salvage: (cost * salvagePercent) / 100, life, period: Math.min(period, life) };
-          for (const text of texts) {
+          for (const template of texts) {
+            // VDB with neither life nor end_period a literal has no step bound at compile, so life is written in.
+            const text = template.startsWith('VDB') ? template.replace('life', String(life)) : template;
             const expected = formula(text, variables)(scope);
             const exact = compileDecimal(parseText(text, { language: excelDecimal }), {
               language: excelDecimal,

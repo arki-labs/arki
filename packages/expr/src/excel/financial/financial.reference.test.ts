@@ -13,14 +13,14 @@ import { describe, expect, expectTypeOf, it } from 'vitest';
 
 import type { ExcelErrorValue, ExcelFunction } from '../index.js';
 import { compile as compileDecimal, evaluate as evaluateDecimal } from '../../decimal.js';
-import { evaluate } from '../../float.js';
+import { ExprLimitError } from '../../errors.js';
+import { compile, evaluate } from '../../float.js';
 import { parseText } from '../../parser.js';
 import { evaluate as evaluateRational } from '../../rational.js';
 import { excel as excelDecimal } from '../decimal.js';
 import { excel as excelFloat } from '../float.js';
 import { excelError } from '../index.js';
 import { excel as excelRational } from '../rational.js';
-import { MAX_VDB_PERIODS } from './names.js';
 
 type Example = readonly [formula: string, shown: string];
 
@@ -405,12 +405,31 @@ describe('budgets', () => {
   });
 
 
-  it(`VDB walks at most ${MAX_VDB_PERIODS} periods; past that it is over budget, not slow`, () => {
-    const formula = `VDB(1000, 0, ${MAX_VDB_PERIODS + 1}, 0, ${MAX_VDB_PERIODS + 1})`;
-    expect(evaluate(formula, { language: excelFloat })).toMatchObject({ code: 'expr.over_budget' });
-    expect(evaluateDecimal(formula, { language: excelDecimal, rounding: 'halfEven' })).toMatchObject({
+  it('VDB counts one step per period against the steps budget, so a long walk is refused by a small budget', () => {
+    const limits = { steps: 1000 };
+    // A short walk fits: 20 steps for the call, 10 for its periods.
+    expect(evaluate('VDB(2400, 300, 10, 0, 10)', { language: excelFloat, limits })).toBeCloseTo(2100, 9);
+    expect(evaluate('VDB(2400, 300, 3650, 0, 3650)', { language: excelFloat, limits })).toMatchObject({
       code: 'expr.over_budget',
     });
+    expect(
+      evaluateDecimal('VDB(2400, 300, 3650, 0, 3650)', { language: excelDecimal, rounding: 'halfEven', limits }),
+    ).toMatchObject({ code: 'expr.over_budget' });
+    // No fixed period cap: a walk the default budget holds runs to the end.
+    expect(evaluate('VDB(1000, 0, 200000, 0, 200000)', { language: excelFloat })).toBeCloseTo(1000, 6);
+  });
+
+  it('a VDB whose periods are not literals counts its worst case: life when literal, else no budget holds it', () => {
+    const limits = { steps: 1000 };
+    const boundedByLife = parseText('VDB(2400, 300, 10, a, b)', { language: excelFloat });
+    expect(compile(boundedByLife, { language: excelFloat, variables: ['a', 'b'], limits })({ a: 0, b: 10 })).toBeCloseTo(
+      2100,
+      9,
+    );
+    const longLife = parseText('VDB(2400, 300, 3650, a, b)', { language: excelFloat });
+    expect(() => compile(longLife, { language: excelFloat, variables: ['a', 'b'], limits })).toThrow(ExprLimitError);
+    const unbounded = parseText('VDB(2400, 300, n, 0, n)', { language: excelFloat });
+    expect(() => compile(unbounded, { language: excelFloat, variables: ['n'] })).toThrow(ExprLimitError);
   });
 
   it('RATE and VDB cost 20 steps each against the steps budget', () => {
