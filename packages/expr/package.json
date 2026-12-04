@@ -121,10 +121,13 @@
     "@arki/failure": "workspace:*",
     "@arki/library-tooling": "workspace:*",
     "@arki/tsconfig": "workspace:*",
+    "@formulajs/formulajs": "4.6.1",
     "@size-limit/esbuild": "^14.2.0",
     "@size-limit/file": "^14.2.0",
     "expr-eval": "^2.0.2",
     "fast-check": "^4.10.2",
+    "fast-formula-parser": "1.0.19",
+    "hot-formula-parser": "4.0.0",
     "mathjs": "catalog:",
     "size-limit": "^14.2.0",
     "vitest": "catalog:"

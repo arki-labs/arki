@@ -1,14 +1,25 @@
 // Speed and size of @arki/expr against mathjs (pruned with create() to the
-// functions these formulas use, numbers only) and expr-eval.
+// functions these formulas use, numbers only) and expr-eval; the Excel
+// language against fast-formula-parser and hot-formula-parser (formula text)
+// and formula.js (the same functions called from JavaScript).
 // Run: `bun run bench` (explore) or `bun run bench --profile publish --write-readme` on an idle machine.
 //
 // Every `compare` group is checked before timing: each ranked library must
 // return the same value as @arki/expr on every input, within 4 ulps (RFC §14).
 // No parse cache keyed by text and no input-shaped fast paths: every run of
 // `parse` and `evaluate` does the whole work again.
+//
+// Never game a benchmark. No fast path keyed to the benchmark's input shape, no
+// memoizing by input to win repeated calls, no deferring measured work out of
+// the timed call, no weakened validation, no edited contract or inputs to dodge
+// a loss. Report a loss with its real cause and honest options.
+
+import * as formulajs from '@formulajs/formulajs';
 
 import type { Expression } from 'expr-eval';
 import { Parser } from 'expr-eval';
+import FastFormulaParser from 'fast-formula-parser';
+import { Parser as HotFormulaParser } from 'hot-formula-parser';
 import {
   absDependencies,
   addDependencies,
@@ -32,6 +43,7 @@ import {
 import { compare, defineSuite, size } from '@arki/bench';
 import { parse } from '@arki/expr';
 import { compile as compileDecimal, evaluate as evaluateDecimal } from '@arki/expr/decimal';
+import { excel as excelFloat } from '@arki/expr/excel/float';
 import { compile, evaluate } from '@arki/expr/float';
 import { orThrow } from '@arki/failure';
 
@@ -160,14 +172,77 @@ function cents(text: string): string {
 }
 const keypadNormal = within4Ulps(KEYPAD_INPUTS.map(text => evaluate(text)));
 
+const fastFormula = new FastFormulaParser();
+const hotFormula = new HotFormulaParser();
+
+/**
+ * The Excel contract as a normalization: a number within 1e-12 of the
+ * reference, relatively (Excel shows 15 digits; libraries differ in the last
+ * few bits), becomes that reference. Anything else stays as it is and fails
+ * the harness's equality check; a value that is not a number becomes NaN.
+ */
+const within12Digits =
+  (references: readonly number[]) =>
+  (value: unknown): number => {
+    if (typeof value !== 'number') return Number.NaN;
+    return references.find(reference => Math.abs(reference - value) <= 1e-12 * Math.abs(reference)) ?? value;
+  };
+
+/** hot-formula-parser returns `{ error, result }`; an error is not a value. */
+function hotValue(parsed: { error: unknown; result: unknown }): unknown {
+  return parsed.error === null ? parsed.result : parsed.error;
+}
+
+const excelAt = (text: string): number => orThrow(evaluate(text, { language: excelFloat }));
+
+/** Formulas with literal arguments that every ranked library implements, across Excel's categories. */
+const EXCEL_INPUTS = [
+  'NORM.S.DIST(1.96, TRUE)',
+  'NORM.INV(0.908789, 40, 1.5)',
+  'BINOM.DIST(6, 10, 0.5, FALSE)',
+  'T.DIST(60, 1, TRUE)',
+  'GAMMALN(4.5)',
+  'ERF(0.745)',
+  'COMBIN(8, 2)',
+  'ROUND(SQRT(2)*PI(), 4)',
+  'SUM(1, 2, 3, 4, 5)/3',
+] as const;
+
+/** Microsoft's documented examples for PMT, FV, NPV and RATE. fast-formula-parser implements none of them. */
+const FINANCIAL_INPUTS = [
+  'PMT(0.05/12, 360, 200000)',
+  'FV(0.06/12, 10, -200, -500, 1)',
+  'NPV(0.1, -10000, 3000, 4200, 6800)',
+  'RATE(48, -200, 8000)',
+] as const;
+/** The same calls in JavaScript, for formula.js, which has no formula parser. */
+const FINANCIAL_CALLS: Readonly<Record<(typeof FINANCIAL_INPUTS)[number], () => unknown>> = {
+  'PMT(0.05/12, 360, 200000)': () => formulajs.PMT(0.05 / 12, 360, 200_000),
+  'FV(0.06/12, 10, -200, -500, 1)': () => formulajs.FV(0.06 / 12, 10, -200, -500, 1),
+  'NPV(0.1, -10000, 3000, 4200, 6800)': () => formulajs.NPV(0.1, -10_000, 3000, 4200, 6800),
+  'RATE(48, -200, 8000)': () => formulajs.RATE(48, -200, 8000),
+};
+
+/** A loan payment at 10 000 annual rates from 1% to 20%. */
+const LOAN = 'PMT(rate/12, 360, 200000)';
+const RATES = Float64Array.from({ length: POINTS }, (_, index) => 0.01 + (0.19 * index) / POINTS);
+
+const excelNormal = within12Digits(EXCEL_INPUTS.map(text => excelAt(text)));
+const financialNormal = within12Digits(FINANCIAL_INPUTS.map(text => excelAt(text)));
+const loan = compile(parse(LOAN, { language: excelFloat }), { language: excelFloat, variables: ['rate'] });
+const loanReference = Array.from(RATES, rate => loan({ rate }));
+const loanNormal = (values: ArrayLike<number>): number[] =>
+  Array.from(values, (value, index) => within12Digits([loanReference[index] ?? Number.NaN])(value));
+
 export default defineSuite({
   id: '@arki/expr',
   intro:
-    'Speed and size of `@arki/expr` against mathjs (pruned with `create()` to the functions these formulas use, with `{ number: "number" }`) and expr-eval. Each table only ranks libraries that returned the same value as `@arki/expr` on every input, within 4 ulps. Published numbers come only from an idle-machine run and keep every case, including the ones where `@arki/expr` is slower.',
+    'Speed and size of `@arki/expr` against mathjs (pruned with `create()` to the functions these formulas use, with `{ number: "number" }`) and expr-eval, and of its Excel language against fast-formula-parser, hot-formula-parser and formula.js. Each table only ranks libraries that returned the same value as `@arki/expr` on every input, within 4 ulps. Published numbers come only from an idle-machine run and keep every case, including the ones where `@arki/expr` is slower.',
   notes: [
     '`@arki/expr` resolves names, checks the language and the budgets at parse and compile time; `f()` and `f.at()` check every operation and throw typed errors instead of returning NaN or Infinity. `f.sample()` is the unchecked IEEE path, where NaN marks a gap.',
     'mathjs `compile().evaluate()` takes a scope object per point. expr-eval is timed through `Expression.evaluate`; its `toJSFunction` builds code with `new Function`, which `@arki/expr` never does, so it is timed as compile only.',
     'Parse results are compared by evaluating each parsed tree at x = 0.5 (untimed).',
+    'Excel groups: `@arki/expr` with the `excel` language from `@arki/expr/excel/float` against fast-formula-parser and hot-formula-parser, which read formula text, and formula.js, which has the functions but no parser (shown as a different contract). fast-formula-parser implements none of PMT, FV, NPV and RATE, so it has no row in the financial groups. hot-formula-parser has no compile step: it reads the text again for every rate. HyperFormula is not compared: version 4 is proprietary.',
   ],
   groups: [
     compare<string>({
@@ -353,6 +428,143 @@ export default defineSuite({
           normalize: value => cents(bigString(value)),
         }),
       }),
+    }),
+    compare<string>({
+      id: 'excel-one-shot',
+      title: 'Excel one-shot: parse and evaluate a formula with literal arguments (nine formulas)',
+      contract: {
+        id: 'expr-excel-one-shot/v1',
+        description: 'the value Excel shows, within 1e-12 relatively',
+      },
+      inputs: EXCEL_INPUTS,
+      baseline: 'arki',
+      cases: c => ({
+        arki: c({
+          label: '@arki/expr evaluate, language excel (float)',
+          package: '@arki/expr',
+          run: text => orThrow(evaluate(text, { language: excelFloat })),
+          normalize: excelNormal,
+        }),
+        fastFormula: c({
+          label: 'fast-formula-parser parse',
+          package: 'fast-formula-parser',
+          run: (text): unknown => fastFormula.parse(text),
+          normalize: excelNormal,
+        }),
+        hotFormula: c({
+          label: 'hot-formula-parser parse',
+          package: 'hot-formula-parser',
+          run: text => hotFormula.parse(text),
+          normalize: parsed => excelNormal(hotValue(parsed)),
+        }),
+      }),
+    }),
+    compare<string>({
+      id: 'excel-financial',
+      title: 'Excel financial one-shot: PMT, FV, NPV and RATE (parse and evaluate)',
+      contract: {
+        id: 'expr-excel-financial/v1',
+        description: 'the value Excel shows, within 1e-12 relatively',
+      },
+      inputs: FINANCIAL_INPUTS,
+      baseline: 'arki',
+      cases: c => ({
+        arki: c({
+          label: '@arki/expr evaluate, language excel (float)',
+          package: '@arki/expr',
+          run: text => orThrow(evaluate(text, { language: excelFloat })),
+          normalize: financialNormal,
+        }),
+        hotFormula: c({
+          label: 'hot-formula-parser parse',
+          package: 'hot-formula-parser',
+          run: text => hotFormula.parse(text),
+          normalize: parsed => financialNormal(hotValue(parsed)),
+        }),
+        formulajs: c({
+          label: 'formula.js function call',
+          package: '@formulajs/formulajs',
+          differs: 'calls the JavaScript function with numbers: no formula text is read',
+          setup: text => FINANCIAL_CALLS[text],
+          run: call => call(),
+          normalize: financialNormal,
+        }),
+      }),
+    }),
+    compare<string>({
+      id: 'excel-loan-10k',
+      title: `Excel ${LOAN} at 10 000 rates`,
+      contract: {
+        id: 'expr-excel-loan-10k/v1',
+        description: 'the 10 000 payments, each within 1e-12 relatively',
+      },
+      inputs: [LOAN],
+      baseline: 'arki',
+      cases: c => ({
+        arki: c({
+          label: '@arki/expr compiled f(scope), language excel (float)',
+          package: '@arki/expr',
+          setup: text => ({
+            f: compile(parse(text, { language: excelFloat }), { language: excelFloat, variables: ['rate'] }),
+            out: new Float64Array(POINTS),
+          }),
+          run: ({ f, out }) => {
+            for (let index = 0; index < POINTS; index++) out[index] = f({ rate: RATES[index] ?? 0 });
+            return out;
+          },
+          normalize: loanNormal,
+        }),
+        hotFormula: c({
+          label: 'hot-formula-parser setVariable + parse loop',
+          package: 'hot-formula-parser',
+          setup: text => ({ text, out: new Float64Array(POINTS) }),
+          run: ({ text, out }) => {
+            for (let index = 0; index < POINTS; index++) {
+              hotFormula.setVariable('rate', RATES[index] ?? 0);
+              const { error, result } = hotFormula.parse(text);
+              out[index] = error === null && typeof result === 'number' ? result : Number.NaN;
+            }
+            return out;
+          },
+          normalize: loanNormal,
+        }),
+        formulajs: c({
+          label: 'formula.js PMT loop',
+          package: '@formulajs/formulajs',
+          differs: 'calls PMT from JavaScript: no formula is read or compiled',
+          setup: () => new Float64Array(POINTS),
+          run: out => {
+            for (let index = 0; index < POINTS; index++) {
+              const payment: unknown = formulajs.PMT((RATES[index] ?? 0) / 12, 360, 200_000);
+              out[index] = typeof payment === 'number' ? payment : Number.NaN;
+            }
+            return out;
+          },
+          normalize: loanNormal,
+        }),
+      }),
+    }),
+    size({
+      id: 'excel-bundle',
+      title: 'Bundle: evaluate Excel formula text in float',
+      baseline: 'arki',
+      cases: {
+        arki: {
+          label: '@arki/expr/float evaluate + @arki/expr/excel/float',
+          package: '@arki/expr',
+          source: "export { evaluate } from '@arki/expr/float'; export { excel } from '@arki/expr/excel/float';",
+        },
+        fastFormula: {
+          label: 'fast-formula-parser',
+          package: 'fast-formula-parser',
+          source: "export { default } from 'fast-formula-parser';",
+        },
+        hotFormula: {
+          label: 'hot-formula-parser (Parser)',
+          package: 'hot-formula-parser',
+          source: "export { Parser } from 'hot-formula-parser';",
+        },
+      },
     }),
     size({
       id: 'bundle',
