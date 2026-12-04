@@ -22,9 +22,9 @@ function RadioGroupItem({ className, ...props }: RadioPrimitive.Root.Props) {
     >
       <RadioPrimitive.Indicator
         data-slot="radio-group-indicator"
-        className="relative flex items-center justify-center"
+        className="flex size-full items-center justify-center"
       >
-        <span className="absolute left-1/2 top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full fill-primary bg-primary" />
+        <span className="size-2 rounded-full bg-primary" />
       </RadioPrimitive.Indicator>
     </RadioPrimitive.Root>
   );
