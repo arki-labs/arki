@@ -1,0 +1,239 @@
+/**
+ * The compatibility names are the modern statistical functions under their
+ * Excel 2007 names. These tests hold each old name to its twin on varied
+ * arguments, in every domain, and state the few rules where the old name
+ * differs: TDIST picks a tail and rejects a negative x, and the names without
+ * a `cumulative` flag fix it.
+ */
+import { isFailure } from '@arki/failure';
+import fc from 'fast-check';
+import { describe, expect, expectTypeOf, it } from 'vitest';
+
+import { compile as compileDecimal, evaluate as evaluateDecimal } from '../../decimal.js';
+import { evaluate } from '../../float.js';
+import { parseText } from '../../parser.js';
+import { compile as compileRational, evaluate as evaluateRational } from '../../rational.js';
+import { excel as excelDecimal } from '../decimal.js';
+import { excel as excelFloat } from '../float.js';
+import type { ExcelErrorValue, ExcelFunction } from '../index.js';
+import { excelDomains, excelError } from '../index.js';
+import { excel as excelRational } from '../rational.js';
+import type { compatibilityDecimal } from './decimal.js';
+import { compatibilityFloat } from './float.js';
+import { compatibilityNames } from './names.js';
+import type { compatibilityRational } from './rational.js';
+
+/** The number, the Excel error value of a failed float evaluation, or `undefined` for any other failure. */
+function cell(formula: string): number | ExcelErrorValue | undefined {
+  const result = evaluate(formula, { language: excelFloat });
+  return typeof result === 'number' ? result : excelError(result);
+}
+
+function decimalCell(formula: string): string | undefined {
+  const result = evaluateDecimal(formula, { language: excelDecimal, scale: 20, rounding: 'halfEven' });
+  return isFailure(result) ? (excelError(result) ?? result.code) : result.toString();
+}
+
+function rationalCell(formula: string): string | undefined {
+  const result = evaluateRational(formula, { language: excelRational });
+  return isFailure(result) ? (excelError(result) ?? result.code) : result.toString();
+}
+
+/** Each old name, its arity, and the twin's formula for the same arguments. */
+const TWINS: readonly (readonly [old: string, arity: readonly [number, number], twin: (args: string) => string])[] = [
+  ['STDEV', [1, 6], args => `STDEV.S(${args})`],
+  ['STDEVP', [1, 6], args => `STDEV.P(${args})`],
+  ['VAR', [1, 6], args => `VAR.S(${args})`],
+  ['VARP', [1, 6], args => `VAR.P(${args})`],
+  ['MODE', [1, 6], args => `MODE.SNGL(${args})`],
+  ['NORMDIST', [4, 4], args => `NORM.DIST(${args})`],
+  ['NORMINV', [3, 3], args => `NORM.INV(${args})`],
+  ['NORMSDIST', [1, 1], args => `NORM.S.DIST(${args}, TRUE)`],
+  ['NORMSINV', [1, 1], args => `NORM.S.INV(${args})`],
+  ['TINV', [2, 2], args => `T.INV.2T(${args})`],
+  ['CHIDIST', [2, 2], args => `CHISQ.DIST.RT(${args})`],
+  ['CHIINV', [2, 2], args => `CHISQ.INV.RT(${args})`],
+  ['FDIST', [3, 3], args => `F.DIST.RT(${args})`],
+  ['FINV', [3, 3], args => `F.INV.RT(${args})`],
+  ['BETAINV', [3, 5], args => `BETA.INV(${args})`],
+  ['BINOMDIST', [4, 4], args => `BINOM.DIST(${args})`],
+  ['CRITBINOM', [3, 3], args => `BINOM.INV(${args})`],
+  ['EXPONDIST', [3, 3], args => `EXPON.DIST(${args})`],
+  ['GAMMADIST', [4, 4], args => `GAMMA.DIST(${args})`],
+  ['GAMMAINV', [3, 3], args => `GAMMA.INV(${args})`],
+  ['LOGINV', [3, 3], args => `LOGNORM.INV(${args})`],
+  ['LOGNORMDIST', [3, 3], args => `LOGNORM.DIST(${args}, TRUE)`],
+  ['NEGBINOMDIST', [3, 3], args => `NEGBINOM.DIST(${args}, FALSE)`],
+  ['HYPGEOMDIST', [4, 4], args => `HYPGEOM.DIST(${args}, FALSE)`],
+  ['POISSON', [3, 3], args => `POISSON.DIST(${args})`],
+  ['WEIBULL', [4, 4], args => `WEIBULL.DIST(${args})`],
+  ['CONFIDENCE', [3, 3], args => `CONFIDENCE.NORM(${args})`],
+];
+
+/** BETADIST puts the twin's `cumulative` flag between beta and the bounds; TDIST is tested by tail below. */
+function betaTwin(args: readonly number[]): string {
+  const [x, alpha, beta, ...bounds] = args;
+  return `BETA.DIST(${[x, alpha, beta, 'TRUE', ...bounds].join(', ')})`;
+}
+
+/** Arguments that land inside and outside the functions' domains: counts, probabilities, any real. */
+const argument = fc.oneof(
+  fc.integer({ min: -2, max: 30 }),
+  fc.double({ min: 0, max: 1, noNaN: true }),
+  fc.double({ min: -3, max: 40, noNaN: true }),
+);
+
+function argumentsOf([min, max]: readonly [number, number]) {
+  return fc.array(argument, { minLength: min, maxLength: max });
+}
+
+describe('the compatibility names', () => {
+  it('lists the 29 phase-1 names, each with a float implementation', () => {
+    expect(Object.keys(compatibilityNames)).toHaveLength(29);
+    expect(Object.keys(compatibilityFloat).toSorted()).toEqual(Object.keys(compatibilityNames).toSorted());
+    expect(TWINS.map(([old]) => old).toSorted()).toEqual(
+      Object.keys(compatibilityNames)
+        .filter(name => name !== 'TDIST' && name !== 'BETADIST')
+        .toSorted(),
+    );
+  });
+
+  it('are Excel function names of the language', () => {
+    expectTypeOf<'NORMSDIST'>().toExtend<ExcelFunction>();
+    expectTypeOf<Extract<keyof typeof compatibilityNames, string>>().toExtend<ExcelFunction>();
+    expectTypeOf<keyof typeof compatibilityRational>().toEqualTypeOf<keyof typeof compatibilityNames>();
+    expectTypeOf<keyof typeof compatibilityDecimal>().toEqualTypeOf<keyof typeof compatibilityNames>();
+  });
+
+  it('reads any case', () => {
+    expect(cell('normsdist(0)')).toBe(0.5);
+    expect(cell('Varp(2, 4, 4, 4, 5, 5, 7, 9)')).toBe(4);
+  });
+});
+
+describe('each old name equals its modern twin', () => {
+  it.each(TWINS)('%s, on varied arguments, value or error value alike (float)', (old, arity, twin) => {
+    fc.assert(
+      fc.property(argumentsOf(arity), args => {
+        const text = args.join(', ');
+        expect(cell(`${old}(${text})`)).toBe(cell(twin(text)));
+      }),
+      { numRuns: 60 },
+    );
+  });
+
+  it('BETADIST is the cumulative BETA.DIST, with or without the bounds', () => {
+    fc.assert(
+      fc.property(argumentsOf([3, 5]), args => {
+        expect(cell(`BETADIST(${args.join(', ')})`)).toBe(cell(betaTwin(args)));
+      }),
+      { numRuns: 60 },
+    );
+  });
+
+  it('TDIST is T.DIST.RT for one tail and T.DIST.2T for two, for x >= 0', () => {
+    fc.assert(
+      fc.property(fc.double({ min: 0, max: 40, noNaN: true }), fc.integer({ min: -1, max: 200 }), (x, df) => {
+        expect(cell(`TDIST(${x}, ${df}, 1)`)).toBe(cell(`T.DIST.RT(${x}, ${df})`));
+        expect(cell(`TDIST(${x}, ${df}, 2)`)).toBe(cell(`T.DIST.2T(${x}, ${df})`));
+      }),
+      { numRuns: 60 },
+    );
+  });
+
+  it('lives in the same domains as its twin', () => {
+    for (const [old, , twin] of TWINS) {
+      expect(excelDomains(old), old).toEqual(excelDomains(twin('').replace(/\(.*$/, '')));
+    }
+    expect(excelDomains('stdev')).toEqual(['float', 'decimal']);
+    expect(excelDomains('VAR')).toEqual(['float', 'decimal', 'rational']);
+    expect(excelDomains('TDIST')).toEqual(['float']);
+    expect(excelDomains('BETADIST')).toEqual(['float']);
+  });
+
+  it('gives the same Decimal and Rational value as its twin, error values included', () => {
+    const value = fc.oneof(fc.integer({ min: -50, max: 50 }), fc.constantFrom(0.5, 1.25, -2.75, 3.1));
+    fc.assert(
+      fc.property(fc.array(value, { minLength: 1, maxLength: 6 }), values => {
+        const text = values.join(', ');
+        for (const [old, twin] of [
+          ['STDEV', 'STDEV.S'],
+          ['STDEVP', 'STDEV.P'],
+          ['VAR', 'VAR.S'],
+          ['VARP', 'VAR.P'],
+          ['MODE', 'MODE.SNGL'],
+        ] as const) {
+          expect(decimalCell(`${old}(${text})`)).toBe(decimalCell(`${twin}(${text})`));
+        }
+        for (const [old, twin] of [
+          ['VAR', 'VAR.S'],
+          ['VARP', 'VAR.P'],
+          ['MODE', 'MODE.SNGL'],
+        ] as const) {
+          expect(rationalCell(`${old}(${text})`)).toBe(rationalCell(`${twin}(${text})`));
+        }
+      }),
+      { numRuns: 60 },
+    );
+  });
+});
+
+describe('where the old name differs from its twin', () => {
+  it('TDIST rejects a negative x (#NUM!), which T.DIST.RT accepts', () => {
+    expect(cell('TDIST(-1, 5, 1)')).toBe('#NUM!');
+    expect(cell('TDIST(-1, 5, 2)')).toBe('#NUM!');
+    expect(cell('T.DIST.RT(-1, 5)')).toBeCloseTo(0.818_391_266_1, 9);
+  });
+
+  it('TDIST truncates tails; any count but 1 or 2 is #NUM!', () => {
+    expect(cell('TDIST(1, 5, 1.9)')).toBe(cell('T.DIST.RT(1, 5)'));
+    expect(cell('TDIST(1, 5, 2.5)')).toBe(cell('T.DIST.2T(1, 5)'));
+    expect(cell('TDIST(1, 5, 0)')).toBe('#NUM!');
+    expect(cell('TDIST(1, 5, 3)')).toBe('#NUM!');
+    expect(cell('TDIST(1, 5, -1)')).toBe('#NUM!');
+  });
+
+  it('TDIST keeps the degrees-of-freedom rule of its twins: below 1 is #NUM!', () => {
+    expect(cell('TDIST(1, 0.5, 1)')).toBe('#NUM!');
+  });
+
+  it('CHIDIST and FDIST are the right tail, not the cumulative distribution', () => {
+    expect(cell('CHIDIST(2, 3)')).toBeCloseTo(1 - Number(cell('CHISQ.DIST(2, 3, TRUE)')), 14);
+    expect(cell('FDIST(2, 3, 4)')).toBeCloseTo(1 - Number(cell('F.DIST(2, 3, 4, TRUE)')), 14);
+  });
+
+  it('the names without a cumulative flag take no flag', () => {
+    for (const formula of [
+      'NORMSDIST(1, TRUE)',
+      'LOGNORMDIST(4, 3.5, 1.2, TRUE)',
+      'NEGBINOMDIST(10, 5, 0.25, FALSE)',
+      'HYPGEOMDIST(1, 4, 8, 20, FALSE)',
+      'BETADIST(2, 8, 10, TRUE, 1, 3)',
+      'TDIST(1, 5)',
+    ]) {
+      expect(typeof evaluate(formula, { language: excelFloat }), formula).not.toBe('number');
+    }
+  });
+
+  it('a distribution is not-in-domain in Decimal and Rational, and STDEV in Rational: no float fallback', () => {
+    for (const formula of ['NORMSDIST(0)', 'TDIST(1, 5, 2)', 'BETADIST(0.5, 2, 3)', 'CONFIDENCE(0.05, 1, 10)']) {
+      expect(() =>
+        compileDecimal(parseText(formula, { language: excelDecimal }), { language: excelDecimal }),
+      ).toThrow(expect.objectContaining({ code: 'not-in-domain' }));
+      expect(() =>
+        compileRational(parseText(formula, { language: excelRational }), { language: excelRational }),
+      ).toThrow(expect.objectContaining({ code: 'not-in-domain' }));
+    }
+    expect(() =>
+      compileRational(parseText('STDEV(1, 2, 3)', { language: excelRational }), { language: excelRational }),
+    ).toThrow(expect.objectContaining({ code: 'not-in-domain' }));
+    expect(decimalCell('STDEV(1, 2, 3)')).toBe('1.00000000000000000000');
+  });
+
+  it('a sample of one value has no spread: #DIV/0!, in every domain', () => {
+    expect(cell('STDEV(5)')).toBe('#DIV/0!');
+    expect(cell('VAR(5)')).toBe('#DIV/0!');
+    expect(decimalCell('STDEV(5)')).toBe('#DIV/0!');
+    expect(rationalCell('VAR(5)')).toBe('#DIV/0!');
+  });
+});
