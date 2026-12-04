@@ -53,7 +53,7 @@ const proofNames = withArrayConstants(
 
 /** A scalar is a 1×1 array, as Excel reads `SUMPRODUCT(5)`. */
 function asArray<T>(arg: T | ArrayArgument<T>, isValue: (value: unknown) => value is T): ArrayArgument<T> {
-  return isValue(arg) ? { rows: 1, columns: 1, values: [arg] } : arg;
+  return isValue(arg) ? { rows: 1, columns: 1, values: [arg], logical: [false] } : arg;
 }
 
 /**
@@ -74,7 +74,7 @@ function sumProduct<T>(
   }
   let sum = zero;
   const at = (array: ArrayArgument<T>, index: number): T =>
-    array.logical?.[index] === true ? zero : (array.values[index] ?? zero);
+    array.logical[index] === true ? zero : (array.values[index] ?? zero);
   for (const index of first.values.keys()) {
     sum = plus(
       sum,
@@ -87,7 +87,7 @@ function sumProduct<T>(
 const isNumber = (value: unknown): value is number => typeof value === 'number';
 
 /** How many values of `array` were written TRUE or FALSE. */
-const logicals = <T>(array: ArrayArgument<T>): number => (array.logical ?? []).filter(Boolean).length;
+const logicals = <T>(array: ArrayArgument<T>): number => array.logical.filter(Boolean).length;
 
 const floatSumProduct: ArrayFunction<number> = {
   arrays: (...args) =>
@@ -441,7 +441,7 @@ describe('array constants: definitions and types', () => {
       readonly number[] | { readonly from: number } | undefined
     >();
     expectTypeOf<ArrayArgument<Decimal>['values']>().toEqualTypeOf<readonly Decimal[]>();
-    expectTypeOf<ArrayArgument<Rational>['logical']>().toEqualTypeOf<readonly boolean[] | undefined>();
+    expectTypeOf<ArrayArgument<Rational>['logical']>().toEqualTypeOf<readonly boolean[]>();
     expectTypeOf<ArrayNode['rows'][number][number]['kind']>().toEqualTypeOf<'number' | 'name' | 'unary'>();
     type TableNames = {
       readonly TOTAL: { readonly arity: 1; readonly arrayArguments: readonly [0] };

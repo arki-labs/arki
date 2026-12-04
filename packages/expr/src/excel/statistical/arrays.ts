@@ -17,7 +17,7 @@ export type Data<T> = Pick<ArrayArgument<T>, 'rows' | 'columns' | 'values'>;
 /** The values of an array argument, row by row. A scalar is a 1×1 array, as Excel reads `LARGE(5, 1)`. */
 export function arrayOf<T>(arg: T | ArrayArgument<T> | undefined, isValue: IsValue<T>): ArrayArgument<T> {
   invariant(arg !== undefined, 'the language checks the arity before the call');
-  return isValue(arg) ? { rows: 1, columns: 1, values: [arg] } : arg;
+  return isValue(arg) ? { rows: 1, columns: 1, values: [arg], logical: [false] } : arg;
 }
 
 /** An Excel error value a function can throw. */
@@ -25,7 +25,7 @@ type ErrorValue = ConstructorParameters<typeof ExcelError>[0];
 
 /** Whether value `index` of the array was written TRUE or FALSE. */
 function isLogical<T>(array: ArrayArgument<T>, index: number): boolean {
-  return array.logical?.[index] === true;
+  return array.logical[index] === true;
 }
 
 /**

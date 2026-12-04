@@ -113,8 +113,8 @@ const CONTEXT_ROUNDED = {
 
 /** MDETERM: exact, since a determinant of decimals is a sum of their products. */
 function exactDecimalDeterminant(args: readonly (Decimal | ArrayArgument<Decimal>)[]): Decimal {
-  const { rows, columns, values } = squareArray(args[0], isDecimal);
-  return exactDeterminant({ rows, columns, values: values.map(value => value.toRational()) }).toDecimal();
+  const { rows, columns, values, logical } = squareArray(args[0], isDecimal);
+  return exactDeterminant({ rows, columns, values: values.map(value => value.toRational()), logical }).toDecimal();
 }
 
 export const mathTrigDecimal: DecimalTable<typeof mathTrigNames> = {

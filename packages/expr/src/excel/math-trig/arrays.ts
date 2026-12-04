@@ -42,7 +42,7 @@ export function arrayOf<T>(
   isValue: (arg: T | ArrayArgument<T>) => arg is T,
 ): ArrayArgument<T> {
   invariant(arg !== undefined, 'an array argument is missing although the arity was checked');
-  return isValue(arg) ? { rows: 1, columns: 1, values: [arg] } : arg;
+  return isValue(arg) ? { rows: 1, columns: 1, values: [arg], logical: [false] } : arg;
 }
 
 /** An argument where no array is taken: the compiler only ever passes a value there. */
@@ -56,7 +56,7 @@ export function valueOf<T>(
 
 /** Whether value `index` of `array` was written TRUE or FALSE. */
 export function isLogical<T>(array: ArrayArgument<T>, index: number): boolean {
-  return array.logical?.[index] === true;
+  return array.logical[index] === true;
 }
 
 /** Whether value `index` of any of `arrays` was written TRUE or FALSE. */
@@ -72,7 +72,7 @@ export function numbersOf<T>(array: ArrayArgument<T>): readonly T[] {
 
 /** An array that must hold numbers only (MDETERM, SERIESSUM, FVSCHEDULE): TRUE or FALSE in it is #VALUE!. */
 export function onlyNumbers<T>(name: string, array: ArrayArgument<T>): ArrayArgument<T> {
-  if (array.logical?.includes(true) === true) throw new ExcelError('#VALUE!', `${name} takes numbers only, not TRUE or FALSE`);
+  if (array.logical.includes(true)) throw new ExcelError('#VALUE!', `${name} takes numbers only, not TRUE or FALSE`);
   return array;
 }
 

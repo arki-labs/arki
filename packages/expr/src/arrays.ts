@@ -42,10 +42,10 @@ export type ArrayArgument<T> = {
    * `logical[i]` is `true` when `values[i]` was written `TRUE` or `FALSE`, so a
    * function can follow Excel and skip logicals inside arrays
    * (`SUMPRODUCT({TRUE},{5})` is 0), reject them, or count them as 1 and 0.
-   * Read it as `array.logical?.[i] === true`: every array constant has it, and
-   * an array a function builds itself (a scalar as 1×1) may leave it out.
+   * It has one entry per value. A function that turns a scalar into a 1×1
+   * array sets `[false]`: a TRUE typed outside braces counts as 1 in Excel.
    */
-  readonly logical?: readonly boolean[];
+  readonly logical: readonly boolean[];
 };
 
 /**
