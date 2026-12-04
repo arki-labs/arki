@@ -102,7 +102,7 @@ evaluate('CELLS({1,2;3,4}) + SUMPRODUCT({1,2}, {3,4})', { language, functions: {
 - `VDB` counts one step per period. With neither `life` nor `end_period` a literal, `compile` throws `ExprLimitError`.
 - `excelDomains` loads every domain's Excel table. Import it only where formulas are routed.
 - Array constants are inputs only: no spill, no ranges (`A1:B2` does not parse). `{1,2}+1` is `misplaced-array`.
-- TRUE and FALSE inside an array follow each function's Excel rule: SUMPRODUCT counts 0, statistics skip them, MDETERM is `#VALUE!`. A host function reads `logical[i]` to choose.
+- TRUE and FALSE inside an array follow each function's Excel rule: SUMPRODUCT counts 0, SUM and the statistics skip them, the A variants (AVERAGEA, MAXA, …) count TRUE as 1, GCD and MDETERM are `#VALUE!`. A host function reads `logical[i]` to choose.
 - A stored tree with an array is AST version 3; `fromJSON` reads it only for a language with `arrayConstants` (such as `excel`).
 - A language you define with `arrayConstants: true` needs the excel language imported; else `parse` throws "Array constants need the excel language". Extend `excel` instead.
 
