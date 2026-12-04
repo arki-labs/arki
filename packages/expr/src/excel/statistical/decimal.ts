@@ -7,9 +7,13 @@ import { ratio } from '@arki/math/rational';
 import { median, stddev } from '@arki/math/stats';
 
 import type { ArrayArgument } from '../../arrays.js';
+import type { DecimalContext } from '../../decimal.js';
 import { ExprLimitError } from '../../errors.js';
+import type { Variadic } from '../../exact.js';
 import { log10Abs, powersEqual } from '../../exact.js';
 import { ExcelError } from '../errors.js';
+import type { ListName } from '../lists.js';
+import { exactList } from '../lists.js';
 import type { DecimalTable } from '../tables.js';
 import {
   covariance,
@@ -55,11 +59,11 @@ function exactly(statistic: (values: readonly Rational[]) => Rational) {
   return { variadic: (args: readonly Decimal[], env: DecimalEnv) => decimalOf(statistic(fractions(args)), env) };
 }
 
-/** The value with the largest (`direction` 1) or smallest (`direction` -1) fraction. */
+/** The value with the largest (`direction` 1) or smallest (`direction` -1) fraction; Excel's 0 for no value. */
 function extremeOf(direction: 1 | -1) {
   return {
     variadic: (args: readonly Decimal[]) =>
-      args.reduce((best, value) => (value.compareTo(best) === direction ? value : best)),
+      args.reduce((best, value) => (value.compareTo(best) === direction ? value : best), args[0] ?? decimal(0)),
   };
 }
 
@@ -92,6 +96,11 @@ function geometricMean(args: readonly Decimal[], env: DecimalEnv): Decimal {
 type Arg = Decimal | ArrayArgument<Decimal>;
 
 const isValue: IsValue<Decimal> = (value): value is Decimal => isDecimal(value);
+
+/** A list function: typed values and array constants as one list of decimals (`../lists.ts`). */
+function list(name: ListName, builtin: { readonly variadic: Variadic<Decimal, Required<DecimalContext>> }) {
+  return exactList(name, isValue, builtin);
+}
 
 /** A data array's numbers as exact fractions: TRUE and FALSE ignored, none left `#NUM!`. */
 function numbers(arg: Arg | undefined, name: string): Rational[] {
@@ -179,34 +188,35 @@ const populationDeviation = deviation(0);
 
 /**
  * Exact statistics, and those with a context-rounded meaning (a mean, a
- * variance, a root). The A variants equal the plain ones for typed numbers.
+ * variance, a root). The A variants equal the plain ones for typed numbers;
+ * inside an array they count TRUE as 1 and FALSE as 0.
  * Shape statistics, every distribution and the tests on them (T.TEST, F.TEST,
  * CHISQ.TEST, Z.TEST) are `not-in-domain`.
  */
 export const statisticalDecimal: DecimalTable<typeof statisticalNames> = {
-  AVERAGE: mean,
-  AVERAGEA: mean,
+  AVERAGE: list('AVERAGE', mean),
+  AVERAGEA: list('AVERAGEA', mean),
   // The midpoint of two decimals always terminates, so the median is exact.
-  MEDIAN: { variadic: args => median(args) },
-  MAX: largest,
-  MAXA: largest,
-  MIN: smallest,
-  MINA: smallest,
-  'MODE.SNGL': { variadic: args => firstMode(args, value => value.toRational().toString()) },
-  COUNT: count,
-  COUNTA: count,
-  'VAR.S': sampleVariance,
-  'VAR.P': populationVariance,
-  VARA: sampleVariance,
-  VARPA: populationVariance,
-  'STDEV.S': sampleDeviation,
-  'STDEV.P': populationDeviation,
-  STDEVA: sampleDeviation,
-  STDEVPA: populationDeviation,
-  AVEDEV: exactly(averageDeviation),
-  DEVSQ: exactly(squaredDeviations),
-  GEOMEAN: { variadic: geometricMean },
-  HARMEAN: exactly(harmonicMean),
+  MEDIAN: list('MEDIAN', { variadic: args => median(args) }),
+  MAX: list('MAX', largest),
+  MAXA: list('MAXA', largest),
+  MIN: list('MIN', smallest),
+  MINA: list('MINA', smallest),
+  'MODE.SNGL': list('MODE.SNGL', { variadic: args => firstMode(args, value => value.toRational().toString()) }),
+  COUNT: list('COUNT', count),
+  COUNTA: list('COUNTA', count),
+  'VAR.S': list('VAR.S', sampleVariance),
+  'VAR.P': list('VAR.P', populationVariance),
+  VARA: list('VARA', sampleVariance),
+  VARPA: list('VARPA', populationVariance),
+  'STDEV.S': list('STDEV.S', sampleDeviation),
+  'STDEV.P': list('STDEV.P', populationDeviation),
+  STDEVA: list('STDEVA', sampleDeviation),
+  STDEVPA: list('STDEVPA', populationDeviation),
+  AVEDEV: list('AVEDEV', exactly(averageDeviation)),
+  DEVSQ: list('DEVSQ', exactly(squaredDeviations)),
+  GEOMEAN: list('GEOMEAN', { variadic: geometricMean }),
+  HARMEAN: list('HARMEAN', exactly(harmonicMean)),
   STANDARDIZE: exactly(standardize),
   PERMUT: { binary: (n, k, env) => decimal(permut(truncated(n), truncated(k), env.digits)) },
   PERMUTATIONA: { binary: (n, k, env) => decimal(permutationsWithRepetition(truncated(n), truncated(k), env.digits)) },

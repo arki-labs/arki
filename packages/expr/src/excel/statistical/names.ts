@@ -14,8 +14,12 @@
  */
 import type { ExcelNames } from '../tables.js';
 
-/** Excel takes 1 to 255 values in a list function such as `AVERAGE`. */
-const LIST = { arity: [1, 255] } as const;
+/**
+ * Excel takes 1 to 255 values in a list function such as `AVERAGE`, each a
+ * value or an array constant (`AVERAGE({1,2}, 3)`). `../lists.ts` holds how
+ * each one reads TRUE and FALSE inside an array.
+ */
+const LIST = { arity: [1, 255], arrayArguments: { from: 0 } } as const;
 const SERIES = 10;
 const SEARCH = 50;
 /** An array of data, then scalars: `LARGE(array, k)`. */

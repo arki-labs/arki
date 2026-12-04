@@ -5,8 +5,9 @@
  * cannot drift. Only the argument shape differs: a name without the
  * `cumulative` flag fixes it (NORMSDIST, LOGNORMDIST and BETADIST are the
  * cumulative distribution; HYPGEOMDIST and NEGBINOMDIST the probability mass),
- * and TDIST picks the tail. The array names (PERCENTILE, QUARTILE, COVAR,
- * TTEST, …) take the twin's array arguments unchanged. An error names the old function the formula
+ * and TDIST picks the tail. The list names (STDEV, VAR, MODE, …) and the
+ * array names (PERCENTILE, QUARTILE, COVAR, TTEST, …) take the twin's array
+ * arguments unchanged. An error names the old function the formula
  * called, never the twin (`renamed.ts`).
  */
 import type { ArrayFunction } from '../../arrays.js';
@@ -60,11 +61,11 @@ function tDist(x: number, df: number, tails: number): number {
 }
 
 export const compatibilityFloat: FloatTable<typeof compatibilityNames> = {
-  STDEV: alias('STDEV', 'STDEV.S'),
-  STDEVP: alias('STDEVP', 'STDEV.P'),
-  VAR: alias('VAR', 'VAR.S'),
-  VARP: alias('VARP', 'VAR.P'),
-  MODE: alias('MODE', 'MODE.SNGL'),
+  STDEV: arrayAlias('STDEV', 'STDEV.S'),
+  STDEVP: arrayAlias('STDEVP', 'STDEV.P'),
+  VAR: arrayAlias('VAR', 'VAR.S'),
+  VARP: arrayAlias('VARP', 'VAR.P'),
+  MODE: arrayAlias('MODE', 'MODE.SNGL'),
   NORMDIST: alias('NORMDIST', 'NORM.DIST'),
   NORMINV: alias('NORMINV', 'NORM.INV'),
   NORMSDIST: adapted('NORMSDIST', 'NORM.S.DIST', z => statisticalFloat['NORM.S.DIST'](z, CUMULATIVE)),

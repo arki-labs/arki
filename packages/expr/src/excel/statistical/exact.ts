@@ -107,9 +107,9 @@ export function middle(values: readonly Rational[]): Rational {
   return lower.plus(upper).dividedBy(2);
 }
 
-/** The largest (`direction` 1) or smallest (`direction` -1) value; the language passes at least one. */
+/** The largest (`direction` 1) or smallest (`direction` -1) value; Excel's 0 when an array left no number. */
 export function extreme(values: readonly Rational[], direction: 1 | -1): Rational {
-  return values.reduce((best, value) => (value.compareTo(best) === direction ? value : best));
+  return values.reduce((best, value) => (value.compareTo(best) === direction ? value : best), values[0] ?? ratio(0));
 }
 
 /** n! / (n − k)!: Excel `PERMUT` on truncated integers; `#NUM!` for n ≤ 0, k < 0 or n < k. */

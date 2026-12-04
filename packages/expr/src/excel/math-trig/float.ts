@@ -13,6 +13,7 @@ import { sum } from '@arki/math/stats';
 import type { ArrayArgument } from '../../arrays.js';
 import type { FloatFunction } from '../../float.js';
 import { ExcelError } from '../errors.js';
+import { floatList } from '../lists.js';
 import type { FloatTable } from '../tables.js';
 import type { mathTrigNames } from './names.js';
 import type { DigitCheck } from './rules.js';
@@ -241,13 +242,17 @@ export const mathTrigFloat: FloatTable<typeof mathTrigNames> = {
   FACTDOUBLE: (n: number) => toDouble('FACTDOUBLE', factDouble(whole(n), withinDouble)),
   COMBIN: (n: number, k: number) => toDouble('COMBIN', combin(whole(n), whole(k), withinDouble)),
   COMBINA: (n: number, k: number) => toDouble('COMBINA', combina(whole(n), whole(k), withinDouble)),
-  MULTINOMIAL: (...values: number[]) =>
+  MULTINOMIAL: floatList('MULTINOMIAL', values =>
     toDouble('MULTINOMIAL', multinomial(values.map(value => whole(value)), withinDouble)),
-  GCD: (...values: number[]) => toDouble('GCD', gcdOf(values.map(value => whole(value)))),
-  LCM: (...values: number[]) => toDouble('LCM', lcmOf(values.map(value => whole(value)), withinDouble)),
-  SUM: (...values: number[]) => sum(values),
-  PRODUCT: (...values: number[]) => values.reduce((product, value) => product * value, 1),
-  SUMSQ: (...values: number[]) => sum(values.map(value => value * value)),
+  ),
+  GCD: floatList('GCD', values => toDouble('GCD', gcdOf(values.map(value => whole(value))))),
+  LCM: floatList('LCM', values => toDouble('LCM', lcmOf(values.map(value => whole(value)), withinDouble))),
+  SUM: floatList('SUM', values => sum(values)),
+  // Excel: PRODUCT of no numbers (only TRUE or FALSE inside arrays) is 0, not the empty product 1.
+  PRODUCT: floatList('PRODUCT', values =>
+    values.length === 0 ? 0 : values.reduce((product, value) => product * value, 1),
+  ),
+  SUMSQ: floatList('SUMSQ', values => sum(values.map(value => value * value))),
   SUMPRODUCT: { arrays: (...args) => FLOAT_ARRAYS.SUMPRODUCT(args) },
   SUMX2MY2: { arrays: (...args) => FLOAT_ARRAYS.SUMX2MY2(args) },
   SUMX2PY2: { arrays: (...args) => FLOAT_ARRAYS.SUMX2PY2(args) },

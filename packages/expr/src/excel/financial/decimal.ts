@@ -33,6 +33,7 @@ import type { DecimalTable } from '../tables.js';
 import type { financialNames } from './names.js';
 import { powersEqual, rationalSize } from '../../exact.js';
 import { ExcelError } from '../errors.js';
+import { exactList } from '../lists.js';
 import { arrayOf, numbersOf, onlyNumbers, valueOf } from '../math-trig/arrays.js';
 import {
   argument,
@@ -584,17 +585,22 @@ export const financialDecimal: DecimalTable<typeof financialNames> = {
     const pv = at(args, 3);
     return evenPrincipalInterest(rate, per, nper, pv);
   }),
-  NPV: exact('NPV', (work, args) => {
-    const rate = at(args, 0);
-    const discount = ONE.plus(rate);
-    if (discount.isZero()) throw new DivisionByZeroError('NPV divides by 1 + rate, which is 0');
-    // Horner from the last value: each step discounts everything after it by one more period.
-    let total = ZERO;
-    for (let index = args.length - 1; index >= 1; index--) {
-      total = work.keep(total.plus(argument(args, index).toRational()).dividedBy(discount));
-    }
-    return total;
-  }),
+  // The rate is a typed value, so it leads the list; the values follow, arrays row by row (`../lists.ts`).
+  NPV: exactList(
+    'NPV',
+    isDecimal,
+    exact('NPV', (work, args) => {
+      const rate = at(args, 0);
+      const discount = ONE.plus(rate);
+      if (discount.isZero()) throw new DivisionByZeroError('NPV divides by 1 + rate, which is 0');
+      // Horner from the last value: each step discounts everything after it by one more period.
+      let total = ZERO;
+      for (let index = args.length - 1; index >= 1; index--) {
+        total = work.keep(total.plus(argument(args, index).toRational()).dividedBy(discount));
+      }
+      return total;
+    }),
+  ),
   EFFECT: exact('EFFECT', (work, args) => {
     const nominal = at(args, 0);
     const npery = at(args, 1);

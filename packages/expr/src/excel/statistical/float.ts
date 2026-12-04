@@ -40,6 +40,7 @@ import {
 
 import type { FloatTable } from '../tables.js';
 import { ExcelError } from '../errors.js';
+import { floatList } from '../lists.js';
 import { arrayFloat } from './array-float.js';
 import { firstMode } from './mode.js';
 import type { statisticalNames } from './names.js';
@@ -102,28 +103,31 @@ function spread(values: readonly number[], name: string): readonly number[] {
   return values;
 }
 
-function averageDeviation(...values: number[]): number {
+function averageDeviation(values: readonly number[]): number {
   const center = mean(values);
   let sum = 0;
   for (const value of values) sum += Math.abs(value - center);
   return sum / values.length;
 }
 
-function squaredDeviations(...values: number[]): number {
+function squaredDeviations(values: readonly number[]): number {
   const center = mean(values);
   let sum = 0;
   for (const value of values) sum += (value - center) ** 2;
   return sum;
 }
 
-const average = (...values: number[]): number => mean(values);
-const largest = (...values: number[]): number => Math.max(...values);
-const smallest = (...values: number[]): number => Math.min(...values);
-const count = (...values: number[]): number => values.length;
-const sampleVariance = (...values: number[]): number => variance(values, { ddof: 1 });
-const populationVariance = (...values: number[]): number => variance(values, { ddof: 0 });
-const sampleDeviation = (...values: number[]): number => stddev(values, { ddof: 1 });
-const populationDeviation = (...values: number[]): number => stddev(values, { ddof: 0 });
+const average = (values: readonly number[]): number => mean(values);
+/** Excel: MAX and MIN of no numbers (only TRUE or FALSE inside arrays) are 0. */
+const largest = (values: readonly number[]): number =>
+  values.reduce((best, value) => Math.max(best, value), values[0] ?? 0);
+const smallest = (values: readonly number[]): number =>
+  values.reduce((best, value) => Math.min(best, value), values[0] ?? 0);
+const count = (values: readonly number[]): number => values.length;
+const sampleVariance = (values: readonly number[]): number => variance(values, { ddof: 1 });
+const populationVariance = (values: readonly number[]): number => variance(values, { ddof: 0 });
+const sampleDeviation = (values: readonly number[]): number => stddev(values, { ddof: 1 });
+const populationDeviation = (values: readonly number[]): number => stddev(values, { ddof: 0 });
 
 function normalDist(x: number, center: number, deviation: number, cumulative: number): number {
   return distAt(normal(center, positive(deviation, 'standard_dev', 'NORM.DIST')), x, cumulative, 'NORM.DIST');
@@ -381,32 +385,33 @@ function permutationA(number: number, chosen: number): number {
 }
 
 export const statisticalFloat: FloatTable<typeof statisticalNames> = {
-  AVERAGE: average,
-  // The A variants differ from the plain ones only on cell references (text, TRUE); a typed number counts the same.
-  AVERAGEA: average,
-  MEDIAN: (...values) => median(values),
-  MAX: largest,
-  MAXA: largest,
-  MIN: smallest,
-  MINA: smallest,
-  'MODE.SNGL': (...values) => firstMode(values, value => value),
-  COUNT: count,
-  COUNTA: count,
-  'VAR.S': sampleVariance,
-  'VAR.P': populationVariance,
-  VARA: sampleVariance,
-  VARPA: populationVariance,
-  'STDEV.S': sampleDeviation,
-  'STDEV.P': populationDeviation,
-  STDEVA: sampleDeviation,
-  STDEVPA: populationDeviation,
-  AVEDEV: averageDeviation,
-  DEVSQ: squaredDeviations,
-  GEOMEAN: (...values) => geometricMean(values),
-  HARMEAN: (...values) => harmonicMean(values),
-  SKEW: (...values) => skewness(spread(values, 'SKEW'), { ddof: 1 }),
-  'SKEW.P': (...values) => skewness(spread(values, 'SKEW.P'), { ddof: 0 }),
-  KURT: (...values) => kurtosis(spread(values, 'KURT'), { ddof: 1 }),
+  AVERAGE: floatList('AVERAGE', average),
+  // The A variants equal the plain ones on typed values; inside an array they count TRUE as 1
+  // and FALSE as 0 (`../lists.ts`).
+  AVERAGEA: floatList('AVERAGEA', average),
+  MEDIAN: floatList('MEDIAN', values => median(values)),
+  MAX: floatList('MAX', largest),
+  MAXA: floatList('MAXA', largest),
+  MIN: floatList('MIN', smallest),
+  MINA: floatList('MINA', smallest),
+  'MODE.SNGL': floatList('MODE.SNGL', values => firstMode(values, value => value)),
+  COUNT: floatList('COUNT', count),
+  COUNTA: floatList('COUNTA', count),
+  'VAR.S': floatList('VAR.S', sampleVariance),
+  'VAR.P': floatList('VAR.P', populationVariance),
+  VARA: floatList('VARA', sampleVariance),
+  VARPA: floatList('VARPA', populationVariance),
+  'STDEV.S': floatList('STDEV.S', sampleDeviation),
+  'STDEV.P': floatList('STDEV.P', populationDeviation),
+  STDEVA: floatList('STDEVA', sampleDeviation),
+  STDEVPA: floatList('STDEVPA', populationDeviation),
+  AVEDEV: floatList('AVEDEV', averageDeviation),
+  DEVSQ: floatList('DEVSQ', squaredDeviations),
+  GEOMEAN: floatList('GEOMEAN', values => geometricMean(values)),
+  HARMEAN: floatList('HARMEAN', values => harmonicMean(values)),
+  SKEW: floatList('SKEW', values => skewness(spread(values, 'SKEW'), { ddof: 1 })),
+  'SKEW.P': floatList('SKEW.P', values => skewness(spread(values, 'SKEW.P'), { ddof: 0 })),
+  KURT: floatList('KURT', values => kurtosis(spread(values, 'KURT'), { ddof: 1 })),
   'NORM.DIST': normalDist,
   'NORM.INV': normalInv,
   'NORM.S.DIST': (z, cumulative) => distAt(standardNormal, z, cumulative, 'NORM.S.DIST'),

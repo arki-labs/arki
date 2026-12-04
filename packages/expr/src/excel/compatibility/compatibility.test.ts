@@ -235,6 +235,45 @@ describe('each old name equals its modern twin', () => {
   });
 });
 
+/** The list names and their twins: each value position takes an array constant, as the twin's does. */
+const LIST_TWINS = [
+  ['STDEV', 'STDEV.S'],
+  ['STDEVP', 'STDEV.P'],
+  ['VAR', 'VAR.S'],
+  ['VARP', 'VAR.P'],
+  ['MODE', 'MODE.SNGL'],
+] as const;
+
+/** One to three list arguments, each an array constant (TRUE and FALSE now and then) or a typed number. */
+const listArguments = fc
+  .array(fc.oneof(arrayText, fc.integer({ min: -3, max: 3 }).map(String)), { minLength: 1, maxLength: 3 })
+  .map(args => args.join(', '));
+
+describe('each list name equals its modern twin on array constants', () => {
+  it.each(LIST_TWINS)('%s is %s on arrays and typed values, errors alike, in every domain', (old, twin) => {
+    fc.assert(
+      fc.property(listArguments, text => {
+        expect(cell(`${old}(${text})`)).toBe(cell(`${twin}(${text})`));
+        expect(decimalCell(`${old}(${text})`)).toBe(decimalCell(`${twin}(${text})`));
+        expect(rationalCell(`${old}(${text})`)).toBe(rationalCell(`${twin}(${text})`));
+      }),
+      { numRuns: 60 },
+    );
+  });
+
+  it.each(LIST_TWINS)('%s: every error it shows on arrays names it, never %s', (old, twin) => {
+    fc.assert(
+      fc.property(listArguments, text => {
+        const result = evaluate(`${old}(${text})`, { language: excelFloat });
+        if (typeof result === 'number' || excelError(result) === undefined) return;
+        expect(messageOf(result)).toMatch(new RegExp(`^#[A-Z0-9/!?]+ ${old}[ :]`));
+        expect(messageOf(result)).not.toContain(twin);
+      }),
+      { numRuns: 40 },
+    );
+  });
+});
+
 describe('each array name equals its modern twin', () => {
   it.each(ARRAY_TWINS)('%s is %s on varied arrays, value or error value alike, in every domain', (old, twin) => {
     fc.assert(

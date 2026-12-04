@@ -17,6 +17,7 @@ import type { ArrayArgument } from '../../arrays.js';
 import type { FloatTable } from '../tables.js';
 import type { financialNames } from './names.js';
 import { ExcelError } from '../errors.js';
+import { listOf } from '../lists.js';
 import { arrayOf, isNumber, numbersOf, onlyNumbers, valueOf } from '../math-trig/arrays.js';
 
 /** Excel's `type`: 0 is the end of the period, any other value the start. */
@@ -435,12 +436,17 @@ export const financialFloat: FloatTable<typeof financialNames> = {
     if (nper === 0) throw new DivisionByZeroError('ISPMT divides by nper, which is 0');
     return plain(pv * rate * (per / nper - 1));
   },
-  NPV: (rate, ...values) => {
-    if (rate === -1) throw new DivisionByZeroError('NPV divides by 1 + rate, which is 0');
-    // Horner from the last value: each step discounts everything after it by one more period.
-    let total = 0;
-    for (let index = values.length - 1; index >= 0; index--) total = (total + (values[index] ?? 0)) / (1 + rate);
-    return total;
+  NPV: {
+    arrays: (rateArg, ...args) => {
+      const rate = valueOf(rateArg, isNumber);
+      // The values: typed ones as written, arrays row by row with TRUE and FALSE ignored (`../lists.ts`).
+      const values = listOf(args, isNumber, 'NPV');
+      if (rate === -1) throw new DivisionByZeroError('NPV divides by 1 + rate, which is 0');
+      // Horner from the last value: each step discounts everything after it by one more period.
+      let total = 0;
+      for (let index = values.length - 1; index >= 0; index--) total = (total + (values[index] ?? 0)) / (1 + rate);
+      return total;
+    },
   },
   EFFECT: (nominalRate, npery) => {
     const n = Math.trunc(npery);

@@ -60,8 +60,11 @@ export const financialNames = {
   RATE: { arity: [3, 6], cost: SEARCH_STEPS },
   /** `ISPMT(rate, per, nper, pv)`: the interest of period `per` (counted from 0) of an even-principal loan. */
   ISPMT: { arity: 4 },
-  /** `NPV(rate, value1, …)`: the net present value; the first value is discounted one full period. */
-  NPV: { arity: [2, 255] },
+  /**
+   * `NPV(rate, value1, …)`: the net present value; the first value is discounted one full period.
+   * Each value may be an array constant, read row by row.
+   */
+  NPV: { arity: [2, 255], arrayArguments: { from: 1 } },
   /** `EFFECT(nominal_rate, npery)`: the effective annual rate. */
   EFFECT: { arity: 2 },
   /** `NOMINAL(effect_rate, npery)`: the nominal annual rate. */

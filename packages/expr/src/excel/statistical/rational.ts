@@ -3,6 +3,9 @@ import type { Rational } from '@arki/math/rational';
 import { isRational, ratio } from '@arki/math/rational';
 
 import type { ArrayArgument } from '../../arrays.js';
+import type { Variadic } from '../../exact.js';
+import type { ListName } from '../lists.js';
+import { exactList } from '../lists.js';
 import type { RationalTable } from '../tables.js';
 import {
   covariance,
@@ -42,6 +45,11 @@ type Arg = Rational | ArrayArgument<Rational>;
 
 const isValue: IsValue<Rational> = (value): value is Rational => isRational(value);
 
+/** A list function: typed values and array constants as one list of fractions (`../lists.ts`). */
+function list(name: ListName, builtin: { readonly variadic: Variadic<Rational, undefined> }) {
+  return exactList(name, isValue, builtin);
+}
+
 /** A data array's numbers: TRUE and FALSE ignored, none left `#NUM!`. */
 function values(arg: Arg | undefined, name: string): readonly Rational[] {
   return numbersOf(arg, isValue, name);
@@ -80,28 +88,29 @@ const populationVariance = { variadic: (args: readonly Rational[]) => variance(a
 
 /**
  * Every statistic with an exact fraction for a value. The A variants equal the
- * plain ones for typed numbers. Roots (STDEV, GEOMEAN, CORREL, PEARSON,
+ * plain ones for typed numbers; inside an array they count TRUE as 1 and FALSE
+ * as 0. Roots (STDEV, GEOMEAN, CORREL, PEARSON,
  * STEYX), shape statistics, every distribution and the tests on them
  * (T.TEST, F.TEST, CHISQ.TEST, Z.TEST) are `not-in-domain`.
  */
 export const statisticalRational: RationalTable<typeof statisticalNames> = {
-  AVERAGE: mean,
-  AVERAGEA: mean,
-  MEDIAN: { variadic: middle },
-  MAX: largest,
-  MAXA: largest,
-  MIN: smallest,
-  MINA: smallest,
-  'MODE.SNGL': { variadic: args => firstMode(args, value => value.toString()) },
-  COUNT: count,
-  COUNTA: count,
-  'VAR.S': sampleVariance,
-  'VAR.P': populationVariance,
-  VARA: sampleVariance,
-  VARPA: populationVariance,
-  AVEDEV: { variadic: averageDeviation },
-  DEVSQ: { variadic: squaredDeviations },
-  HARMEAN: { variadic: harmonicMean },
+  AVERAGE: list('AVERAGE', mean),
+  AVERAGEA: list('AVERAGEA', mean),
+  MEDIAN: list('MEDIAN', { variadic: middle }),
+  MAX: list('MAX', largest),
+  MAXA: list('MAXA', largest),
+  MIN: list('MIN', smallest),
+  MINA: list('MINA', smallest),
+  'MODE.SNGL': list('MODE.SNGL', { variadic: args => firstMode(args, value => value.toString()) }),
+  COUNT: list('COUNT', count),
+  COUNTA: list('COUNTA', count),
+  'VAR.S': list('VAR.S', sampleVariance),
+  'VAR.P': list('VAR.P', populationVariance),
+  VARA: list('VARA', sampleVariance),
+  VARPA: list('VARPA', populationVariance),
+  AVEDEV: list('AVEDEV', { variadic: averageDeviation }),
+  DEVSQ: list('DEVSQ', { variadic: squaredDeviations }),
+  HARMEAN: list('HARMEAN', { variadic: harmonicMean }),
   STANDARDIZE: { variadic: standardize },
   PERMUT: { binary: (n, k, env) => ratio(permut(truncated(n), truncated(k), env.digits)) },
   PERMUTATIONA: { binary: (n, k, env) => ratio(permutationsWithRepetition(truncated(n), truncated(k), env.digits)) },

@@ -350,7 +350,7 @@ describe('the array functions follow Excel’s shape rules', () => {
 
   it('an array where no array is taken is #VALUE!', () => {
     expect(cell('SERIESSUM({1,2}, 1, 1, {1})')).toBe('#VALUE!');
-    expect(cell('SUM({1,2})')).toBe('#VALUE!');
+    expect(cell('ROUND({1,2}, 0)')).toBe('#VALUE!');
   });
 });
 

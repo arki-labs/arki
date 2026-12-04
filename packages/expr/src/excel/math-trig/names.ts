@@ -10,6 +10,13 @@ import type { ExcelNames } from '../tables.js';
 /** Excel's limit on the arguments of one call. */
 const MAX_ARGUMENTS = 255;
 
+/**
+ * A list function: `number1, [number2], …`, each a value or an array
+ * constant (`SUM({1,2,3})`). `../lists.ts` holds how each one reads TRUE and
+ * FALSE inside an array.
+ */
+const LIST = { arity: [1, MAX_ARGUMENTS], arrayArguments: { from: 0 } } as const;
+
 /** MDETERM takes at most 73 rows by 73 columns (Excel's documented limit); a larger array is #VALUE!. */
 export const MAX_DETERMINANT_SIZE = 73;
 
@@ -81,12 +88,12 @@ export const mathTrigNames = {
   FACTDOUBLE: { arity: 1 },
   COMBIN: { arity: 2 },
   COMBINA: { arity: 2 },
-  MULTINOMIAL: { arity: [1, MAX_ARGUMENTS] },
-  GCD: { arity: [1, MAX_ARGUMENTS] },
-  LCM: { arity: [1, MAX_ARGUMENTS] },
-  SUM: { arity: [1, MAX_ARGUMENTS] },
-  PRODUCT: { arity: [1, MAX_ARGUMENTS] },
-  SUMSQ: { arity: [1, MAX_ARGUMENTS] },
+  MULTINOMIAL: LIST,
+  GCD: LIST,
+  LCM: LIST,
+  SUM: LIST,
+  PRODUCT: LIST,
+  SUMSQ: LIST,
   /** `SUMPRODUCT(array1, [array2], …)`: the sum of the products of matching values; the arrays share one shape. */
   SUMPRODUCT: { arity: [1, MAX_ARGUMENTS], arrayArguments: { from: 0 } },
   /** `SUMX2MY2(array_x, array_y)`: the sum of x² − y² over matching values. */

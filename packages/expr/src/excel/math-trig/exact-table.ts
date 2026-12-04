@@ -10,6 +10,7 @@ import type { RoundingMode } from '@arki/math/rounding';
 import { ExprLimitError } from '../../errors.js';
 import type { Builtin, Env } from '../../exact.js';
 import { ExcelError } from '../errors.js';
+import { exactList } from '../lists.js';
 import type { ArrayOps } from './arrays.js';
 import type { MathTrigName } from './names.js';
 import { arrayMathTrig } from './arrays.js';
@@ -142,12 +143,23 @@ export function exactMathTrig<T>(ops: ExactOps<T>) {
     FACTDOUBLE: { unary: (n, env) => ops.integer(factDouble(whole(n), budget(env))) },
     COMBIN: { binary: (n, k, env) => ops.integer(combin(whole(n), whole(k), budget(env))) },
     COMBINA: { binary: (n, k, env) => ops.integer(combina(whole(n), whole(k), budget(env))) },
-    MULTINOMIAL: { variadic: (args, env) => ops.integer(multinomial(args.map(value => whole(value)), budget(env))) },
-    GCD: { variadic: args => ops.integer(gcdOf(args.map(value => whole(value)))) },
-    LCM: { variadic: (args, env) => ops.integer(lcmOf(args.map(value => whole(value)), budget(env))) },
-    SUM: { variadic: args => args.reduce((total, value) => ops.plus(total, value), zero) },
-    PRODUCT: { variadic: args => args.reduce((product, value) => ops.times(product, value), one) },
-    SUMSQ: { variadic: args => args.reduce((total, value) => ops.plus(total, ops.times(value, value)), zero) },
+    MULTINOMIAL: exactList('MULTINOMIAL', ops.isValue, {
+      variadic: (args, env) => ops.integer(multinomial(args.map(value => whole(value)), budget(env))),
+    }),
+    GCD: exactList('GCD', ops.isValue, { variadic: args => ops.integer(gcdOf(args.map(value => whole(value)))) }),
+    LCM: exactList('LCM', ops.isValue, {
+      variadic: (args, env) => ops.integer(lcmOf(args.map(value => whole(value)), budget(env))),
+    }),
+    SUM: exactList('SUM', ops.isValue, {
+      variadic: args => args.reduce((total, value) => ops.plus(total, value), zero),
+    }),
+    // Excel: PRODUCT of no numbers (only TRUE or FALSE inside arrays) is 0, not the empty product 1.
+    PRODUCT: exactList('PRODUCT', ops.isValue, {
+      variadic: args => (args.length === 0 ? zero : args.reduce((product, value) => ops.times(product, value), one)),
+    }),
+    SUMSQ: exactList('SUMSQ', ops.isValue, {
+      variadic: args => args.reduce((total, value) => ops.plus(total, ops.times(value, value)), zero),
+    }),
     SUMPRODUCT: { arrays: args => arrays.SUMPRODUCT(args) },
     SUMX2MY2: { arrays: args => arrays.SUMX2MY2(args) },
     SUMX2PY2: { arrays: args => arrays.SUMX2PY2(args) },

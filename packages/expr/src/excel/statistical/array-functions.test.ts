@@ -68,7 +68,7 @@ describe('arrays reach only the arguments that take them', () => {
   });
 
   it('an array where a scalar goes is #VALUE!, in every domain', () => {
-    for (const formula of ['LARGE({1,2}, {1})', 'FORECAST({1,2}, {1,2}, {3,4})', 'SUM({1,2})']) {
+    for (const formula of ['LARGE({1,2}, {1})', 'FORECAST({1,2}, {1,2}, {3,4})', 'ROUND({1,2}, 0)']) {
       expect(cell(formula), formula).toBe('#VALUE!');
       expect(decimalCell(formula), formula).toBe('#VALUE!');
       expect(rationalCell(formula), formula).toBe('#VALUE!');
