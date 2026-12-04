@@ -3,13 +3,16 @@
  * AST JSON (a cache, a worker message). Every object must be plain with
  * exactly the expected keys; every field is checked; calls must name a
  * registered function with a valid arity; the length, depth and node budgets
- * run as in `parse`. The result is a fresh copy, never the input.
+ * run as in `parse`. The result is a fresh copy, never the input, and always
+ * the current version: a version-1 tree (before `percent`) reads as version 2.
+ * In a case-insensitive language, names are stored in their registered
+ * spelling, whatever case the JSON used.
  */
 import { attempt } from '@arki/failure';
 import { InvalidArgumentError } from '@arki/math/errors';
 import { is, plainObjectSchema } from '@arki/schema';
 
-import type { CallNotation, Equation, Expr, Node, Warning, WarningCode } from './ast.js';
+import type { AstVersion, CallNotation, Equation, Expr, Node, Warning, WarningCode } from './ast.js';
 import type { Span } from './errors.js';
 import type { Language } from './language.js';
 import type { Limits, ResolvedLimits } from './limits.js';
@@ -87,6 +90,8 @@ class Reader {
   private readonly limits: ResolvedLimits;
   private sourceLength = 0;
   private nodeCount = 0;
+  /** The version the stored tree says it is; version 1 predates the `percent` node. */
+  private version: 1 | AstVersion = 2;
 
   constructor(options: FromJSONOptions) {
     const language = options.language ?? scientific;
@@ -107,6 +112,11 @@ class Reader {
   string(value: unknown, path: string): string {
     if (typeof value !== 'string') throw invalid(path, ['a string'], value);
     return value;
+  }
+
+  readVersion(value: unknown): void {
+    if (value !== 1 && value !== 2) throw invalid('version', ['1', '2'], value);
+    this.version = value;
   }
 
   source(value: unknown): string {
@@ -170,19 +180,24 @@ class Reader {
       }
       case 'name': {
         const name = this.string(node.name, `${path}.name`);
-        if (!isName(name)) throw invalid(`${path}.name`, ['a name'], name, span);
-        if (this.language.functionSpec(name) !== undefined) {
+        const { rules } = this.language;
+        if (!isName(name, rules.dottedNames)) throw invalid(`${path}.name`, ['a name'], name, span);
+        if (!rules.variablesShadowFunctions && this.language.functionSpec(name) !== undefined) {
           throw invalid(`${path}.name`, ['a variable or constant'], `function ${name}`, span);
         }
-        return { kind, name, span };
+        const stored = rules.case === 'insensitive' ? (this.language.constantSpec(name)?.name ?? name) : name;
+        return { kind, name: stored, span };
       }
       case 'unary': {
         const { op } = node;
         if (op !== '-' && op !== '+') throw invalid(`${path}.op`, ['-', '+'], op, span);
         return { kind, op, arg: this.node(node.arg, `${path}.arg`, next), span };
       }
-      case 'factorial':
       case 'percent': {
+        if (this.version === 1) throw invalid(`${path}.kind`, ['a version-1 node kind'], kind, span);
+        return { kind, arg: this.node(node.arg, `${path}.arg`, next), span };
+      }
+      case 'factorial': {
         return { kind, arg: this.node(node.arg, `${path}.arg`, next), span };
       }
       case 'group': {
@@ -220,8 +235,9 @@ class Reader {
       });
     }
     const [min, max] = spec.arity;
-    const required = notation === 'bars' ? 'abs' : notation === 'radical' ? 'sqrt' : undefined;
-    if (required !== undefined && (fn !== required || items.length !== 1)) {
+    const notationOf = notation === 'bars' ? 'abs' : notation === 'radical' ? 'sqrt' : undefined;
+    const required = notationOf === undefined ? undefined : (this.language.functionSpec(notationOf)?.name ?? notationOf);
+    if (required !== undefined && (spec.name !== required || items.length !== 1)) {
       throw invalid(
         `${path}`,
         [`${notation} notation with ${required} and one argument`],
@@ -239,17 +255,18 @@ class Reader {
     }
     // Arity is bounded by the language, so this loop is bounded before any recursion.
     const parsed = items.map((arg, index) => this.node(arg, `${path}.args[${index}]`, next));
-    return { kind: 'call', fn, args: parsed, notation, span };
+    return { kind: 'call', fn: spec.name, args: parsed, notation, span };
   }
 }
 
 /**
  * Rebuilds an expression or equation from AST JSON (the value, not the
  * text: pass `JSON.parse(text)`). Returns `InvalidExpression` (the
- * `ParseError` is the `cause`) for anything that is not a valid version-1 tree
- * in `options.language`, and `ExpressionOverBudget` when it is over budget.
- * Pre-1.0 there is no migration: only version 1 is accepted. A language not
- * built by `defineLanguage` is a bug and still throws.
+ * `ParseError` is the `cause`) for anything that is not a valid version-1 or
+ * version-2 tree in `options.language`, and `ExpressionOverBudget` when it is
+ * over budget. Version 1 is version 2 without the `percent` node, so it reads
+ * unchanged and comes back as version 2. A language not built by
+ * `defineLanguage` is a bug and still throws.
  */
 export function fromJSON(value: unknown, options: FromJSONOptions = {}) {
   return attempt(() => readTree(value, options), parseFailure);
@@ -264,13 +281,13 @@ function readTree(value: unknown, options: FromJSONOptions): Expr | Equation {
     isEquation ? ['version', 'source', 'left', 'right', 'warnings'] : ['version', 'source', 'root', 'warnings'],
     '(root)',
   );
-  if (record.version !== 1) throw invalid('version', ['1'], record.version);
+  reader.readVersion(record.version);
   const source = reader.source(record.source);
   const warnings = reader.warnings(record.warnings);
   if (isEquation) {
     const left = reader.node(record.left, 'left', 1);
     const right = reader.node(record.right, 'right', 1);
-    return { version: 1, source, left, right, warnings };
+    return { version: 2, source, left, right, warnings };
   }
-  return { version: 1, source, root: reader.node(record.root, 'root', 1), warnings };
+  return { version: 2, source, root: reader.node(record.root, 'root', 1), warnings };
 }

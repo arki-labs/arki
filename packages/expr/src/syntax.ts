@@ -7,6 +7,7 @@
  */
 import { isFailure } from '@arki/failure';
 import { InvalidArgumentError } from '@arki/math/errors';
+import type { StandardSchemaV1 } from '@arki/schema';
 
 import { InvalidLocale, InvalidSyntax } from './errors.js';
 
@@ -31,34 +32,51 @@ export const canonical: Syntax = Object.freeze({ decimal: '.', separator: ',' })
 /** `,` decimals, `;` between arguments (the spreadsheet convention of de, fr, ro, …). */
 export const decimalComma: Syntax = Object.freeze({ decimal: ',', separator: ';' });
 
+const SYNTAX_ISSUE = [{ message: 'Not a syntax: see defineSyntax' }] as const;
+
+/** Reads one field of an object, or `undefined`. */
+function field(value: object, key: string): unknown {
+  return Object.hasOwn(value, key) ? Reflect.get(value, key) : undefined;
+}
+
 /**
- * Reads a syntax from a stored or untyped value (a user setting, JSON). Returns
- * the frozen syntax, or `InvalidSyntax` for an unknown mark or a decimal comma
- * with a `,` separator. `times` and `divide` are optional; an absent one stays
+ * The Standard Schema of a {@link Syntax}: it accepts a decimal mark, a
+ * separator that pairs with it and the optional operator marks, and outputs
+ * the frozen syntax with only those fields. {@link parseSyntax} runs it.
+ */
+export const syntaxSchema: StandardSchemaV1<unknown, Syntax> = {
+  '~standard': {
+    version: 1,
+    vendor: 'arki',
+    validate: value => {
+      if (typeof value !== 'object' || value === null) return { issues: SYNTAX_ISSUE };
+      const decimal = field(value, 'decimal');
+      const separator = field(value, 'separator');
+      const times = field(value, 'times');
+      const divide = field(value, 'divide');
+      const marksValid = (times === undefined || times === 'x') && (divide === undefined || divide === ':');
+      if (!marksValid || (separator !== ',' && separator !== ';')) return { issues: SYNTAX_ISSUE };
+      const marks: OperatorMarks = {
+        ...(times === 'x' ? { times } : {}),
+        ...(divide === ':' ? { divide } : {}),
+      };
+      if (decimal === '.') return { value: Object.freeze({ ...marks, decimal, separator }) };
+      if (decimal === ',' && separator === ';') return { value: Object.freeze({ ...marks, decimal, separator }) };
+      return { issues: SYNTAX_ISSUE };
+    },
+  },
+};
+
+/**
+ * Reads a syntax from a stored or untyped value (a user setting, JSON) with
+ * {@link syntaxSchema}. Returns the frozen syntax, or `InvalidSyntax` for an
+ * unknown mark or a decimal comma with a `,` separator. `times` and `divide` are optional; an absent one stays
  * absent in the result.
  */
 export function parseSyntax(value: unknown) {
-  if (typeof value !== 'object' || value === null) return InvalidSyntax();
-  const decimal: unknown = 'decimal' in value ? value.decimal : undefined;
-  const separator: unknown = 'separator' in value ? value.separator : undefined;
-  const times: unknown = 'times' in value ? value.times : undefined;
-  const divide: unknown = 'divide' in value ? value.divide : undefined;
-  if (separator !== ',' && separator !== ';') return InvalidSyntax();
-  if (times !== undefined && times !== 'x') return InvalidSyntax();
-  if (divide !== undefined && divide !== ':') return InvalidSyntax();
-  const marks: OperatorMarks = {
-    ...(times === 'x' ? { times } : {}),
-    ...(divide === ':' ? { divide } : {}),
-  };
-  if (decimal === '.') {
-    const syntax: Syntax = Object.freeze({ ...marks, decimal, separator });
-    return syntax;
-  }
-  if (decimal === ',' && separator === ';') {
-    const syntax: Syntax = Object.freeze({ ...marks, decimal, separator });
-    return syntax;
-  }
-  return InvalidSyntax();
+  // The schema is synchronous; it is run directly so `parse` costs no schema runner in the root bundle.
+  const result = syntaxSchema['~standard'].validate(value);
+  return result instanceof Promise || result.issues !== undefined ? InvalidSyntax() : result.value;
 }
 
 /**

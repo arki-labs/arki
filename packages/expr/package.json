@@ -56,6 +56,26 @@
       "import": "./dist/complex.js",
       "default": "./dist/complex.js"
     },
+    "./excel": {
+      "types": "./dist/excel/index.d.ts",
+      "import": "./dist/excel/index.js",
+      "default": "./dist/excel/index.js"
+    },
+    "./excel/float": {
+      "types": "./dist/excel/float.d.ts",
+      "import": "./dist/excel/float.js",
+      "default": "./dist/excel/float.js"
+    },
+    "./excel/decimal": {
+      "types": "./dist/excel/decimal.d.ts",
+      "import": "./dist/excel/decimal.js",
+      "default": "./dist/excel/decimal.js"
+    },
+    "./excel/rational": {
+      "types": "./dist/excel/rational.d.ts",
+      "import": "./dist/excel/rational.js",
+      "default": "./dist/excel/rational.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [

@@ -17,6 +17,7 @@ import { nthRoot } from '@arki/math/decimal-math';
 import { DivisionByZeroError, InvalidArgumentError, RoundingNecessaryError } from '@arki/math/errors';
 import { isRational, ratio, Rational } from '@arki/math/rational';
 
+import { rationalBindings } from './bindings.js';
 import { evaluationFailure } from './errors.js';
 import type { Equation, Expr } from './ast.js';
 import type {
@@ -67,14 +68,14 @@ export type CompileOptions<L extends Language = Scientific, V extends string = s
   /** The variables, in slot order. Any other name must be a constant or split into declared letters. */
   readonly variables?: readonly V[];
   readonly limits?: ExactLimits;
-} & HostTables<L, RationalFunction, RationalInput>;
+} & HostTables<L, RationalFunction, RationalInput, 'rational'>;
 
 export type EvaluateOptions<L extends Language = Scientific> = CallOptions & {
   readonly language?: L;
   readonly syntax?: Syntax;
   /** Parse budgets plus the compile budgets. */
   readonly limits?: Limits & ExactLimits;
-} & HostTables<L, RationalFunction, RationalInput>;
+} & HostTables<L, RationalFunction, RationalInput, 'rational'>;
 
 /** ⌊n / d⌋ for d > 0. */
 function floorOf(n: bigint, d: bigint): bigint {
@@ -205,6 +206,7 @@ const DOMAIN: Domain<Rational, undefined> = {
   },
   functions: FUNCTIONS,
   constants: new Map(),
+  bindings: rationalBindings,
 };
 
 /**

@@ -5,6 +5,7 @@
  * the radical token. The syntax's optional operator marks are read here too:
  * `times: 'x'` turns an `x` or `X` that starts a word into `*`, and
  * `divide: ':'` turns `:` into `/`. Their tokens keep the source text and span.
+ * A language with `dottedNames` lets `.` continue a word (`NORM.DIST`).
  */
 import type { Syntax } from './syntax.js';
 import { ExprLimitError, ParseError } from './errors.js';
@@ -53,12 +54,24 @@ export function isDigit(code: number): boolean {
   return code >= 48 && code <= 57;
 }
 
-/** True when `text` matches `name = letter { letter | digit | "_" }`. */
-export function isName(text: string): boolean {
+/** True when a word continues at `index`: a letter or digit, or with `dotted`, a `.` with a letter or digit after it. */
+function continuesWord(text: string, index: number, dotted: boolean): boolean {
+  const code = codeAt(text, index);
+  if (isLetter(code) || isDigit(code)) return true;
+  if (!dotted || code !== DOT) return false;
+  const after = codeAt(text, index + 1);
+  return isLetter(after) || isDigit(after);
+}
+
+/**
+ * True when `text` matches `name = letter { letter | digit | "_" }`. With
+ * `dotted`, a `.` may also sit between two letters or digits (`T.INV.2T`), but
+ * never first, last or twice in a row.
+ */
+export function isName(text: string, dotted = false): boolean {
   if (text.length === 0 || !isLetter(codeAt(text, 0))) return false;
   for (let index = 1; index < text.length; index++) {
-    const code = codeAt(text, index);
-    if (!isLetter(code) && !isDigit(code)) return false;
+    if (!continuesWord(text, index, dotted)) return false;
   }
   return true;
 }
@@ -132,7 +145,8 @@ function charAt(text: string, index: number): string {
   return String.fromCodePoint(code);
 }
 
-export function tokenize(source: string, syntax: Syntax, maxTokens: number): Token[] {
+/** Splits `source` into tokens. `dottedNames` comes from the language: `.` then continues a word. */
+export function tokenize(source: string, syntax: Syntax, maxTokens: number, dottedNames = false): Token[] {
   const tokens: Token[] = [];
   const dot = codeAt(syntax.decimal, 0);
   const separator = codeAt(syntax.separator, 0);
@@ -182,7 +196,7 @@ export function tokenize(source: string, syntax: Syntax, maxTokens: number): Tok
     }
     if (isLetter(code)) {
       let end = index + 1;
-      while (end < source.length && (isLetter(codeAt(source, end)) || isDigit(codeAt(source, end)))) end++;
+      while (end < source.length && continuesWord(source, end, dottedNames)) end++;
       const name = source.slice(index, end);
       push('name', index, end, name);
       index = end;

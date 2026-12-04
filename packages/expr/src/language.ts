@@ -1,8 +1,9 @@
 /**
  * Languages (RFC §9): the whitelist of callable functions and named constants.
  * Nothing is callable unless the language passed to `parse` registers it. A
- * language holds only names, arities and LaTeX command names, never numeric
- * code; each domain's `compile` supplies the implementations.
+ * language holds names, arities, LaTeX command names and its reading rules,
+ * never numeric code; each domain's `compile` supplies the implementations,
+ * unless a domain entry bound them to the language (`@arki/expr/excel/float`).
  *
  * Tables live in private `Map`s behind frozen lookup functions, so a name like
  * `constructor`, `__proto__` or `toString` is just a name that is not there.
@@ -12,6 +13,8 @@ import { InvalidArgumentError } from '@arki/math/errors';
 import { isName } from './lexer.js';
 
 export type FunctionSpec = {
+  /** The registered spelling. With `case: 'insensitive'` the parser writes it into the tree: `sum(1)` is stored as `SUM(1)`. */
+  readonly name: string;
   /** Inclusive bounds on the argument count. */
   readonly arity: readonly [min: number, max: number];
   /** LaTeX command for the function name (e.g. `\\sin`); `undefined` means `\\operatorname{name}`. */
@@ -20,7 +23,11 @@ export type FunctionSpec = {
   readonly cost: number;
 };
 
-export type ConstantSpec = { readonly latex: string | undefined };
+export type ConstantSpec = {
+  /** The registered spelling, written into the tree like a function's. */
+  readonly name: string;
+  readonly latex: string | undefined;
+};
 
 export type FunctionDefinition = {
   /** An exact count, or inclusive `[min, max]`. */
@@ -32,6 +39,46 @@ export type FunctionDefinition = {
 
 export type ConstantDefinition = { readonly latex?: string };
 
+/**
+ * The values each language rule takes, the default first. The one list:
+ * {@link LanguageRules} is derived from it, and `defineLanguage` checks
+ * against it.
+ */
+const RULE_VALUES = {
+  /**
+   * `'insensitive'`: `sum`, `Sum` and `SUM` are one function, folded over
+   * ASCII letters only, whatever the locale. The tree and `print` keep the
+   * registered spelling. Variables stay case-sensitive: the host declares them.
+   * Default `'sensitive'`.
+   */
+  case: ['sensitive', 'insensitive'],
+  /** A `.` between two letters or digits continues a name: `NORM.DIST`, `T.INV.2T`. Default `false`. */
+  dottedNames: [false, true],
+  /** `'left'`: `2^3^2` is `(2^3)^2` = 64, as in a spreadsheet. Default `'right'`: `2^(3^2)` = 512. */
+  power: ['right', 'left'],
+  /** `'before-power'`: `-2^2` is `(-2)^2` = 4, as in a spreadsheet. Default `'after-power'`: `-(2^2)` = -4. */
+  negation: ['after-power', 'before-power'],
+  /**
+   * A function name not followed by `(` reads as a name, so a declared
+   * variable may share it: `PV(rate, 12, -100) * rate`. Default `false`: a
+   * function name always needs `(`.
+   */
+  variablesShadowFunctions: [false, true],
+} as const;
+
+/** How a language reads names and operators. `scientific` uses every default. */
+export type LanguageRules = {
+  readonly [Rule in keyof typeof RULE_VALUES]: (typeof RULE_VALUES)[Rule][number];
+};
+
+const DEFAULT_RULES: LanguageRules = Object.freeze({
+  case: 'sensitive',
+  dottedNames: false,
+  power: 'right',
+  negation: 'after-power',
+  variablesShadowFunctions: false,
+});
+
 type FunctionTable = Readonly<Record<string, FunctionDefinition>>;
 type ConstantTable = Readonly<Record<string, ConstantDefinition>>;
 
@@ -41,10 +88,12 @@ export type LanguageDefinition<
   BaseFunction extends string = string,
   BaseConstant extends string = string,
 > = {
-  /** Start from this language. Redefining one of its names is a conflict. */
+  /** Start from this language: its names and its rules. Redefining one of its names is a conflict. */
   readonly extends?: Language<BaseFunction, BaseConstant>;
   readonly functions?: Functions;
   readonly constants?: Constants;
+  /** Rules that differ from the base language (or from the defaults). */
+  readonly rules?: Partial<LanguageRules>;
 };
 
 /**
@@ -52,13 +101,24 @@ export type LanguageDefinition<
  * a domain's `compile` can require an implementation for each host name.
  */
 export type Language<FunctionName extends string = string, ConstantName extends string = string> = {
+  /** The spec for `name`, folded first when the language is case-insensitive. */
   readonly functionSpec: (name: string) => FunctionSpec | undefined;
   readonly constantSpec: (name: string) => ConstantSpec | undefined;
   /** Registered function names, sorted. */
   readonly functionNames: () => FunctionName[];
   /** Registered constant names, sorted. */
   readonly constantNames: () => ConstantName[];
+  readonly rules: LanguageRules;
+  /** The domain whose implementations this language carries, such as `'float'`; absent for a names-only language. */
+  readonly bound?: string;
 };
+
+/** A language that carries one domain's implementations, so that domain's `compile` and `evaluate` need no `functions` option. */
+export type BoundLanguage<
+  FunctionName extends string = string,
+  ConstantName extends string = string,
+  Domain extends string = string,
+> = Language<FunctionName, ConstantName> & { readonly bound: Domain };
 
 /** The function names a language registers. */
 export type FunctionNameOf<L> = L extends Language<infer Name, string> ? Name : never;
@@ -112,13 +172,35 @@ function functionSpecOf(name: string, entry: unknown): FunctionSpec {
   if (typeof cost !== 'number' || !Number.isSafeInteger(cost) || cost < 1) {
     throw new InvalidArgumentError(`Function "${name}": cost must be a positive integer`);
   }
-  return Object.freeze({ arity, latex, cost });
+  return Object.freeze({ name, arity, latex, cost });
+}
+
+/** Upper-cases ASCII `a`–`z` only, so the fold never depends on the locale and Greek names stay as typed. */
+export function foldAscii(name: string): string {
+  let folded = '';
+  for (const char of name) folded += char >= 'a' && char <= 'z' ? char.toUpperCase() : char;
+  return folded;
+}
+
+/** The rules of a new language: the base's (or the defaults), then the definition's own. Misuse from untyped code throws. */
+function rulesOf(own: Partial<LanguageRules> | undefined, base: LanguageRules): LanguageRules {
+  const rules: LanguageRules = { ...base, ...own };
+  for (const rule of Object.keys(RULE_VALUES)) {
+    if (!isOwnKey(RULE_VALUES, rule)) continue;
+    const allowed: readonly unknown[] = RULE_VALUES[rule];
+    if (!allowed.includes(rules[rule])) {
+      throw new InvalidArgumentError(`Unknown value for the language rule ${rule}`);
+    }
+  }
+  return Object.freeze(rules);
 }
 
 /**
  * Builds a language. Names must match the expression `name` grammar (a
- * letter, then letters, digits or `_`); a name defined twice — as a function
- * and a constant, or again on top of `extends` — throws `InvalidArgumentError`.
+ * letter, then letters, digits or `_`; with `dottedNames`, also `.` between
+ * them). A name defined twice — as a function and a constant, again on top
+ * of `extends`, or twice up to case in a case-insensitive language — throws
+ * `InvalidArgumentError`.
  */
 export function defineLanguage<
   const Functions extends FunctionTable = Readonly<Record<never, FunctionDefinition>>,
@@ -128,40 +210,48 @@ export function defineLanguage<
 >(
   definition: LanguageDefinition<Functions, Constants, BaseFunction, BaseConstant>,
 ): Language<Extract<keyof Functions, string> | BaseFunction, Extract<keyof Constants, string> | BaseConstant> {
+  const base = definition.extends;
+  if (base !== undefined && !isLanguage(base)) {
+    throw new InvalidArgumentError('extends must be a language built by defineLanguage');
+  }
+  const rules = rulesOf(definition.rules, base?.rules ?? DEFAULT_RULES);
+  const insensitive = rules.case === 'insensitive';
+  const key = (name: string): string => (insensitive ? foldAscii(name) : name);
+  // Keyed by the folded name when case-insensitive; each spec keeps the registered spelling.
   const functions = new Map<string, FunctionSpec>();
   const constants = new Map<string, ConstantSpec>();
   const functionNames: (Extract<keyof Functions, string> | BaseFunction)[] = [];
   const constantNames: (Extract<keyof Constants, string> | BaseConstant)[] = [];
-  const base = definition.extends;
+
+  const claim = (name: string): string => {
+    if (!isName(name, rules.dottedNames)) {
+      throw new InvalidArgumentError(`"${name}" is not a valid name: use a letter, then letters, digits or _`);
+    }
+    const folded = key(name);
+    if (functions.has(folded) || constants.has(folded)) {
+      throw new InvalidArgumentError(`Name conflict: "${name}" is already defined in this language`);
+    }
+    return folded;
+  };
+
   if (base !== undefined) {
-    if (!isLanguage(base)) throw new InvalidArgumentError('extends must be a language built by defineLanguage');
     for (const name of base.functionNames()) {
       const spec = base.functionSpec(name);
-      if (spec !== undefined) functions.set(name, spec);
+      if (spec !== undefined) functions.set(claim(name), spec);
       functionNames.push(name);
     }
     for (const name of base.constantNames()) {
       const spec = base.constantSpec(name);
-      if (spec !== undefined) constants.set(name, spec);
+      if (spec !== undefined) constants.set(claim(name), spec);
       constantNames.push(name);
     }
   }
-
-  const claim = (name: string): void => {
-    if (!isName(name)) {
-      throw new InvalidArgumentError(`"${name}" is not a valid name: use a letter, then letters, digits or _`);
-    }
-    if (functions.has(name) || constants.has(name)) {
-      throw new InvalidArgumentError(`Name conflict: "${name}" is already defined in this language`);
-    }
-  };
 
   const functionTable = definition.functions;
   if (functionTable !== undefined) {
     for (const name of Object.keys(functionTable)) {
       if (!isOwnKey(functionTable, name)) continue;
-      claim(name);
-      functions.set(name, functionSpecOf(name, functionTable[name]));
+      functions.set(claim(name), functionSpecOf(name, functionTable[name]));
       functionNames.push(name);
     }
   }
@@ -169,8 +259,7 @@ export function defineLanguage<
   if (constantTable !== undefined) {
     for (const name of Object.keys(constantTable)) {
       if (!isOwnKey(constantTable, name)) continue;
-      claim(name);
-      constants.set(name, Object.freeze({ latex: latexOf(name, constantTable[name]) }));
+      constants.set(claim(name), Object.freeze({ name, latex: latexOf(name, constantTable[name]) }));
       constantNames.push(name);
     }
   }
@@ -178,13 +267,56 @@ export function defineLanguage<
   constantNames.sort();
 
   const language = Object.freeze({
-    functionSpec: (name: string) => functions.get(name),
-    constantSpec: (name: string) => constants.get(name),
+    // Two lookups, picked once: a case-sensitive language pays nothing for the fold.
+    functionSpec: insensitive
+      ? (name: string) => functions.get(foldAscii(name))
+      : (name: string) => functions.get(name),
+    constantSpec: insensitive
+      ? (name: string) => constants.get(foldAscii(name))
+      : (name: string) => constants.get(name),
     functionNames: () => [...functionNames],
     constantNames: () => [...constantNames],
+    rules,
   });
   languages.add(language);
   return language;
+}
+
+/** True when the language registers exactly this spelling, so a domain built-in of that name may serve it. */
+export function registersExactly(spec: { readonly name: string } | undefined, name: string): boolean {
+  return spec !== undefined && spec.name === name;
+}
+
+/**
+ * A copy of `language` that says it carries `domain`'s implementations. Each
+ * domain entry keeps its table in its own private map keyed by this copy
+ * (`bindFloat`, `bindDecimal` and `bindRational` in `bindings.ts`).
+ */
+export function boundCopy<F extends string, C extends string, const D extends string>(
+  language: Language<F, C>,
+  domain: D,
+): BoundLanguage<F, C, D> {
+  if (!isLanguage(language) || language.bound !== undefined) {
+    throw new InvalidArgumentError('Only a names-only language from defineLanguage can be bound');
+  }
+  const bound = Object.freeze({ ...language, bound: domain });
+  languages.add(bound);
+  return bound;
+}
+
+/**
+ * The implementation table a domain bound to `language`, or `undefined` for a
+ * names-only language. A language bound to another domain is misuse and throws.
+ */
+export function boundTable<T>(tables: WeakMap<object, T>, language: Language, domain: string): T | undefined {
+  if (language.bound === undefined) return undefined;
+  const table = tables.get(language);
+  if (table === undefined) {
+    throw new InvalidArgumentError(
+      `The language is bound to ${language.bound}, not ${domain}: import it from the ${domain} entry`,
+    );
+  }
+  return table;
 }
 
 const unary = (latex?: string): FunctionDefinition => (latex === undefined ? { arity: 1 } : { arity: 1, latex });

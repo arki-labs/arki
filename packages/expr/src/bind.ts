@@ -42,6 +42,8 @@ export type BinderOptions = {
    * but a host may declare it as a variable: the name is free here.
    */
   readonly isOutsideDomain: (name: string) => boolean;
+  /** The language rule `variablesShadowFunctions`: a variable may share a function's name. */
+  readonly variablesShadowFunctions: boolean;
   /** The trees being compiled, to point a `name-conflict` at a use of the name. */
   readonly roots: readonly Node[];
   readonly source: string;
@@ -80,7 +82,7 @@ export class Binder {
       }
       if (this.slots.has(name)) throw new InvalidArgumentError(`Variable "${name}" is declared twice`);
       const isConstant = this.isConstant(name) && !options.isOutsideDomain(name);
-      if (isConstant || this.isFunction(name)) {
+      if (isConstant || (!options.variablesShadowFunctions && this.isFunction(name))) {
         const kind = isConstant ? 'constant' : 'function';
         throw new ParseError(`"${name}" is a ${kind}; it cannot also be a variable`, {
           code: 'name-conflict',

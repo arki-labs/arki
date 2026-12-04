@@ -17,7 +17,7 @@ describe('defineLanguage', () => {
   });
 
   it('extends a language with host functions and constants', () => {
-    expect(physics.functionSpec('hypot')).toEqual({ arity: [2, 16], latex: '\\operatorname{hypot}', cost: 1 });
+    expect(physics.functionSpec('hypot')).toEqual({ name: 'hypot', arity: [2, 16], latex: '\\operatorname{hypot}', cost: 1 });
     expect(physics.functionSpec('sin')).toEqual(scientific.functionSpec('sin'));
     const expr = parseText('hypot(x, g) + sin(x)', { language: physics });
     // names() classifies against the language it is given, like parse.

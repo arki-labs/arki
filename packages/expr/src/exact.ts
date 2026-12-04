@@ -16,13 +16,20 @@ import { factorial } from '@arki/math/integer';
 
 import type { Equation, Expr, Node, Warning } from './ast.js';
 import type { Part, Reading } from './bind.js';
+import type { Binding } from './bindings.js';
 import type { AbortSignalLike } from './float.js';
-import type { ConstantNameOf, FunctionNameOf, Language, ScientificConstant, ScientificFunction } from './language.js';
+import type {
+  ConstantNameOf,
+  FunctionNameOf,
+  Language,
+  ScientificConstant,
+  ScientificFunction,
+} from './language.js';
 import type { ExactLimits, Limits } from './limits.js';
 import type { Syntax } from './syntax.js';
 import { Binder } from './bind.js';
 import { ExprLimitError, ParseError } from './errors.js';
-import { isLanguage, scientific } from './language.js';
+import { boundTable, isLanguage, registersExactly, scientific } from './language.js';
 import { resolveCompileLimits, resolveDigits } from './limits.js';
 import { parseText } from './parser.js';
 
@@ -38,7 +45,14 @@ export type Env<S> = {
 
 export type Unary<T, S> = (a: T, env: Env<S>) => T;
 export type Binary<T, S> = (a: T, b: T, env: Env<S>) => T;
-export type Builtin<T, S> = { readonly unary?: Unary<T, S>; readonly binary?: Binary<T, S> };
+/** Any number of arguments: a library function such as a decimal `SUM` or `PMT`, which sees the rounding context. */
+export type Variadic<T, S> = (args: readonly T[], env: Env<S>) => T;
+/** One function's implementations, picked by argument count: `unary` for 1, `binary` for 2, else `variadic`. */
+export type Builtin<T, S> = {
+  readonly unary?: Unary<T, S>;
+  readonly binary?: Binary<T, S>;
+  readonly variadic?: Variadic<T, S>;
+};
 export type BinaryOp = '+' | '-' | '*' | '/' | '^';
 
 /** What a value type brings to the evaluator. */
@@ -58,7 +72,11 @@ export type Domain<T, S> = {
   readonly constants: ReadonlyMap<string, (env: Env<S>) => T>;
   /** Float-valued (Complex): `detailed` always reports `exact: false`. */
   readonly approximate?: boolean;
+  /** The implementation tables bound to languages for this domain (`bindings.ts`), keyed by the bound language. None: nothing binds to it. */
+  readonly bindings?: WeakMap<object, ExactBinding<T, S>>;
 };
+
+type ExactBinding<T, S> = Binding<Builtin<T, S>, T>;
 
 /** Options of a single call. */
 export type CallOptions = {
@@ -94,8 +112,23 @@ export type Scientific = Language<ScientificFunction, ScientificConstant>;
 type HostFunctionName<L> = Exclude<FunctionNameOf<L>, ScientificFunction>;
 type HostConstantName<L> = Exclude<ConstantNameOf<L>, ScientificConstant>;
 
-/** Implementations for the host names of `L`, required by the types when the language declares names `scientific` lacks. */
-export type HostTables<L, F, C> = ([HostFunctionName<L>] extends [never]
+/**
+ * Implementations for the host names of `L`, required by the types when the
+ * language declares names `scientific` lacks. A language bound to `Domain`
+ * carries its own; a language bound to another domain is rejected (`never`).
+ */
+export type HostTables<L, F, C, Domain extends string> = L extends {
+  readonly bound: infer Bound extends string;
+}
+  ? Domain extends Bound
+    ? {
+        readonly functions?: Readonly<Record<string, F>>;
+        readonly constants?: Readonly<Record<string, C>>;
+      }
+    : never
+  : UnboundTables<L, F, C>;
+
+type UnboundTables<L, F, C> = ([HostFunctionName<L>] extends [never]
   ? { readonly functions?: Readonly<Record<string, F>> }
   : { readonly functions: Readonly<Record<HostFunctionName<L>, F>> }) &
   ([HostConstantName<L>] extends [never]
@@ -121,11 +154,17 @@ type Ir<T, S> =
   | { readonly k: 'const'; readonly f: (env: Env<S>) => T }
   | { readonly k: 'unary'; readonly f: Unary<T, S>; readonly arg: Ir<T, S> }
   | { readonly k: 'binary'; readonly f: Binary<T, S>; readonly left: Ir<T, S>; readonly right: Ir<T, S> }
+  | {
+      readonly k: 'variadic';
+      readonly f: Variadic<T, S>;
+      readonly args: readonly Ir<T, S>[];
+    }
   | { readonly k: 'host'; readonly name: string; readonly fn: HostFunction<T>; readonly args: readonly Ir<T, S>[] };
 
 type Closure<T, S> = (values: readonly T[], env: Env<S>) => T;
 
 const NO_VALUES: readonly never[] = [];
+const NO_BINDINGS = new WeakMap<object, never>();
 
 /** 10^100: an operand at or above it (or with more than 100 fraction digits) is "above 100 digits". */
 export const LARGE = 10n ** 100n;
@@ -257,6 +296,15 @@ function closure<T, S>(ir: Ir<T, S>, domain: Domain<T, S>): Closure<T, S> {
         return f(a, b, env);
       };
     }
+    case 'variadic': {
+      const args = ir.args.map(arg => closure(arg, domain));
+      const { f } = ir;
+      return (values, env) => {
+        const inputs = args.map(arg => arg(values, env));
+        for (const input of inputs) checkSignal(domain, env, input);
+        return f(inputs, env);
+      };
+    }
     case 'host': {
       const args = ir.args.map(arg => closure(arg, domain));
       const { name, fn } = ir;
@@ -295,6 +343,7 @@ function builder<T, S>(
   binder: Binder,
   options: ExactOptions<T>,
   constants: ReadonlyMap<string, T>,
+  binding: ExactBinding<T, S> | undefined,
   budgets: {
     readonly depth: number;
     readonly digits: number;
@@ -305,13 +354,24 @@ function builder<T, S>(
   const language = options.language ?? scientific;
   const { functions } = options;
   const { digits, settings, signal } = budgets;
+  const check = binding?.checkPower;
+  const domainPower = domain.ops['^'];
+  // `^` with the language's own rule checked first (Excel: `0^0` is #NUM!).
+  const power: Binary<T, S> =
+    check === undefined
+      ? domainPower
+      : (a, b, env) => {
+          check(a, b);
+          return domainPower(a, b, env);
+        };
   let cost = 0;
 
   function fold(ir: Ir<T, S>): Ir<T, S> {
     const constant =
       ir.k === 'const' ||
       (ir.k === 'unary' && isNum(ir.arg)) ||
-      (ir.k === 'binary' && isNum(ir.left) && isNum(ir.right));
+      (ir.k === 'binary' && isNum(ir.left) && isNum(ir.right)) ||
+      (ir.k === 'variadic' && ir.args.every(arg => isNum(arg)));
     if (!constant) return ir;
     const env: Env<S> = { exact: true, signal, digits, settings };
     try {
@@ -327,11 +387,13 @@ function builder<T, S>(
   }
 
   function constant(name: string, node: Node): Ir<T, S> {
-    const builtin = domain.constants.get(name);
+    const bound = binding?.constants.get(name);
+    if (bound !== undefined) return { k: 'num', value: bound, exact: true };
+    const builtin = registersExactly(language.constantSpec(name), name) ? domain.constants.get(name) : undefined;
     if (builtin !== undefined) return fold({ k: 'const', f: builtin });
     const host = constants.get(name);
     if (host !== undefined) return { k: 'num', value: host, exact: true };
-    if (scientific.constantSpec(name) !== undefined) {
+    if (scientific.constantSpec(name) !== undefined || binding !== undefined) {
       throw new ParseError(`The ${domain.name} domain has no "${name}"`, {
         code: 'not-in-domain',
         span: node.span,
@@ -345,16 +407,27 @@ function builder<T, S>(
     return resolved.kind === 'variable' ? { k: 'var', slot: resolved.slot } : constant(resolved.name, node);
   }
 
-  function call(name: string, args: readonly Node[], node: Node, depth: number): Ir<T, S> {
+  /** `operator`: the call stands for an operator (`n!`), so it needs no registered name. */
+  function call(name: string, args: readonly Node[], node: Node, depth: number, operator = false): Ir<T, S> {
     const span = { start: node.span.start, end: Math.min(node.span.end, node.span.start + name.length) };
-    const builtin = domain.functions.get(name);
+    const spec = language.functionSpec(name);
+    const bound = spec === undefined ? undefined : binding?.functions.get(name);
+    // A domain built-in serves only a name the language registers (or an operator).
+    const builtin = bound ?? (operator || registersExactly(spec, name) ? domain.functions.get(name) : undefined);
     const [first, second] = args;
     if (builtin !== undefined) {
+      if (spec !== undefined && (args.length < spec.arity[0] || args.length > spec.arity[1])) {
+        throw new ParseError(`${name} does not take ${args.length} arguments`, { code: 'arity', span, found: name });
+      }
+      if (bound !== undefined && spec !== undefined) cost += spec.cost - 1;
       if (args.length === 1 && first !== undefined && builtin.unary !== undefined) {
         return fold({ k: 'unary', f: builtin.unary, arg: build(first, depth) });
       }
       if (args.length === 2 && first !== undefined && second !== undefined && builtin.binary !== undefined) {
         return binary(builtin.binary, build(first, depth), build(second, depth));
+      }
+      if (builtin.variadic !== undefined) {
+        return fold({ k: 'variadic', f: builtin.variadic, args: args.map(arg => build(arg, depth)) });
       }
       throw new ParseError(`${name} does not take ${args.length} argument${args.length === 1 ? '' : 's'}`, {
         code: 'arity',
@@ -363,9 +436,8 @@ function builder<T, S>(
       });
     }
     const fn = own(functions, name);
-    const spec = language.functionSpec(name);
     if (fn === undefined) {
-      if (scientific.functionSpec(name) !== undefined) {
+      if (scientific.functionSpec(name) !== undefined || (spec !== undefined && binding !== undefined)) {
         throw new ParseError(`The ${domain.name} domain has no ${name}`, {
           code: 'not-in-domain',
           span,
@@ -417,7 +489,7 @@ function builder<T, S>(
         return node.op === '+' ? arg : fold({ k: 'unary', f: domain.negate, arg });
       }
       case 'factorial': {
-        return call('factorial', [node.arg], node, next);
+        return call('factorial', [node.arg], node, next, true);
       }
       case 'percent': {
         // n% is n / 100 with the domain's own division, so a Decimal keeps its exactness and rounding rules.
@@ -425,11 +497,12 @@ function builder<T, S>(
       }
       case 'binary': {
         if (node.op === '/') binder.checkDivision(node);
-        return binary(domain.ops[node.op], build(node.left, next), build(node.right, next));
+        const op = node.op === '^' ? power : domain.ops[node.op];
+        return binary(op, build(node.left, next), build(node.right, next));
       }
       case 'call': {
-        // pow(a, b) is a ^ b.
-        if (node.fn === 'pow' && node.args.length === 2) {
+        // pow(a, b) is a ^ b, where the language registers pow.
+        if (node.fn === 'pow' && node.args.length === 2 && registersExactly(language.functionSpec('pow'), 'pow')) {
           const [base, exponent] = node.args;
           if (base !== undefined && exponent !== undefined) {
             return binary(domain.ops['^'], build(base, next), build(exponent, next));
@@ -491,21 +564,26 @@ function core<T, S>(
   const language = options.language ?? scientific;
   if (!isLanguage(language)) throw new InvalidArgumentError('options.language must be a language from defineLanguage');
   checkFunctions(options.functions);
+  const binding = boundTable(domain.bindings ?? NO_BINDINGS, language, domain.name);
   const constants = hostConstants(domain, options.constants);
   const limits = resolveCompileLimits(options.limits);
   const digits = resolveDigits(options.limits);
   const { functions } = options;
   const binder = new Binder({
     variables,
-    isConstant: name => domain.constants.has(name) || language.constantSpec(name) !== undefined || constants.has(name),
-    isFunction: name =>
-      domain.functions.has(name) || language.functionSpec(name) !== undefined || own(functions, name) !== undefined,
+    // Domain built-ins count only where the language registers them, so both lookups go through it.
+    isConstant: name => language.constantSpec(name) !== undefined || constants.has(name),
+    isFunction: name => language.functionSpec(name) !== undefined || own(functions, name) !== undefined,
     isOutsideDomain: name =>
-      !domain.constants.has(name) && !constants.has(name) && scientific.constantSpec(name) !== undefined,
+      !domain.constants.has(name) &&
+      binding?.constants.has(name) !== true &&
+      !constants.has(name) &&
+      scientific.constantSpec(name) !== undefined,
+    variablesShadowFunctions: language.rules.variablesShadowFunctions,
     roots,
     source,
   });
-  const tree = builder(domain, binder, options, constants, { depth: limits.depth, digits, settings, signal });
+  const tree = builder(domain, binder, options, constants, binding, { depth: limits.depth, digits, settings, signal });
   const built = roots.map(root => {
     const before = tree.cost();
     const ir = tree.build(root);

@@ -26,12 +26,14 @@ export { ExprLimitError, ParseError } from './errors.js';
 export type { FromJSONOptions } from './json.js';
 export { fromJSON } from './json.js';
 export type {
+  BoundLanguage,
   ConstantDefinition,
   ConstantSpec,
   FunctionDefinition,
   FunctionSpec,
   Language,
   LanguageDefinition,
+  LanguageRules,
 } from './language.js';
 export { defineLanguage, scientific } from './language.js';
 export type { Limits } from './limits.js';
@@ -42,4 +44,4 @@ export { parse, parseEquation } from './parser.js';
 export type { PrintOptions, PrintStyle } from './print.js';
 export { print } from './print.js';
 export type { Syntax, SyntaxDefinition } from './syntax.js';
-export { canonical, decimalComma, defineSyntax, syntaxFor } from './syntax.js';
+export { canonical, decimalComma, defineSyntax, parseSyntax, syntaxFor } from './syntax.js';

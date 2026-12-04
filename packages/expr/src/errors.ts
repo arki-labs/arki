@@ -121,6 +121,17 @@ export const InvalidSyntax = /* @__PURE__ */ defineFailure('expr.invalid_syntax'
     'Store a decimal mark of "." or "," and a separator of "," or ";", never "," for both; times may be "x" and divide ":".',
 });
 
+/** Stable codes of the errors `@arki/expr` defines and throws itself. `ParseError` carries its own `code` list. */
+export const EXPR_ERROR_CODES = {
+  /**
+   * An Excel function's own rule has no value for its arguments, so it throws `ExcelError` with Excel's error value (`#DIV/0!`, `#NUM!`, `#N/A`, `#VALUE!`). `evaluate` returns it as the `cause` of `NoValue`.
+   *
+   * @fix Show the error value where Excel would (`excelError(failure)` from `@arki/expr/excel` reads it), and change the arguments to the function's documented range.
+   * @verify cd packages/expr && bun run vitest run src/excel/excel.test.ts
+   */
+  excel: 'ARKI_EXPR_E001',
+} as const;
+
 /** What `parse`, `parseEquation` and `fromJSON` return instead of a tree. The one list; {@link ParseFailure} is derived from it. */
 export const PARSE_FAILURES = [InvalidExpression, ExpressionOverBudget] as const;
 

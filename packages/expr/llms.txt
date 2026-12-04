@@ -7,12 +7,16 @@ Never store the user's raw text. Store `print(tree)` of a parsed tree, and treat
 ## Import paths
 
 <!-- llms:start -->
-- `@arki/expr`: a safe expression language on `@arki/math`. `ExprLimitError`, `ParseError`, `canonical`, `children`, `decimalComma`, `defineLanguage`, `defineSyntax`, `fromJSON`, `names`, `parse`, `parseEquation`, `print`; and 36 more.
+- `@arki/expr`: a safe expression language on `@arki/math`. `ExprLimitError`, `ParseError`, `canonical`, `children`, `decimalComma`, `defineLanguage`, `defineSyntax`, `fromJSON`, `names`, `parse`, `parseEquation`, `parseSyntax`; and 39 more.
 - `@arki/expr/float`: the float domain (RFC §8, §10). `compile`, `compileEquation`, `evaluate`; types `AbortSignalLike`, `Angle`, `CompileOptions`, `CompiledEquation`, `CompiledFunction`, `EvaluateOptions`, `FloatFunction`, `HostImplementations`, `Reading`; and 2 more.
 - `@arki/expr/latex`: LaTeX for display (RFC §12, C-26). `toLatex`; types `LatexOptions`.
 - `@arki/expr/decimal`: the Decimal domain (RFC §8). `Decimal`, `compile`, `compileEquation`, `evaluate`; types `AbortSignalLike`, `CallOptions`, `CompileOptions`, `CompiledEquation`, `CompiledFunction`, `DecimalContext`, `DecimalFunction`, `DecimalInput`; and 6 more.
 - `@arki/expr/rational`: the Rational domain (RFC §8). `Rational`, `compile`, `compileEquation`, `evaluate`; types `AbortSignalLike`, `CallOptions`, `CompileOptions`, `CompiledEquation`, `CompiledFunction`, `Detailed`, `EvaluateOptions`, `ExactLimits`; and 4 more.
 - `@arki/expr/complex`: the Complex domain (RFC §8). `Complex`, `compile`, `compileEquation`, `evaluate`; types `AbortSignalLike`, `Angle`, `CallOptions`, `CompileOptions`, `CompiledEquation`, `CompiledFunction`, `ComplexFunction`, `ComplexLike`; and 5 more.
+- `@arki/expr/excel`: the Excel formula language, names only. `EXCEL_ERROR_VALUES`, `ExcelError`, `excel`, `excelError`; types `ExcelConstant`, `ExcelErrorValue`, `ExcelFunction`.
+- `@arki/expr/excel/float`: the Excel language bound to the float domain, so `evaluate(text, { language: excel })` from @arki/expr/float needs no `functions` option. `excel`.
+- `@arki/expr/excel/decimal`: the Excel language bound to the Decimal domain, so `evaluate(text, { language: excel })` from @arki/expr/decimal needs no `functions` option. `excel`.
+- `@arki/expr/excel/rational`: the Excel language bound to the Rational domain, so `evaluate(text, { language: excel })` from @arki/expr/rational needs no `functions` option. `excel`.
 <!-- llms:end -->
 
 ## Start here

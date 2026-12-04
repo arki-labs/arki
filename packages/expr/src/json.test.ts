@@ -30,14 +30,52 @@ describe('fromJSON', () => {
     expect(fromJSON(input)).not.toBe(input);
   });
 
-  it('accepts only version 1: a stored AST is a cache, never migrated', () => {
+  it('reads versions 1 and 2 and writes 2: trees stored before the percent node still load', () => {
     const json = { ...parseText('x') };
-    rejection({ ...json, version: 2 });
-    rejection({ ...json, version: '1' });
+    rejection({ ...json, version: 3 });
+    rejection({ ...json, version: '2' });
+    // A version-1 tree, as fromJSON stored it before percent existed: it reads back as version 2.
+    const stored = {
+      version: 1,
+      source: '2x^2 + sin(x)',
+      warnings: [],
+      root: {
+        kind: 'binary',
+        op: '+',
+        implicit: false,
+        span: { start: 0, end: 13 },
+        left: {
+          kind: 'binary',
+          op: '*',
+          implicit: true,
+          span: { start: 0, end: 4 },
+          left: { kind: 'number', raw: '2', span: { start: 0, end: 1 } },
+          right: {
+            kind: 'binary',
+            op: '^',
+            implicit: false,
+            span: { start: 1, end: 4 },
+            left: { kind: 'name', name: 'x', span: { start: 1, end: 2 } },
+            right: { kind: 'number', raw: '2', span: { start: 3, end: 4 } },
+          },
+        },
+        right: {
+          kind: 'call',
+          fn: 'sin',
+          args: [{ kind: 'name', name: 'x', span: { start: 11, end: 12 } }],
+          notation: 'call',
+          span: { start: 7, end: 13 },
+        },
+      },
+    };
+    expect(fromJSON(stored)).toEqual(parseText('2x^2 + sin(x)'));
+    // Version 1 has no percent node, so a version-1 tree that holds one is not a tree any release wrote.
+    expect(fromJSON(viaJSON(parseText('5%')))).toEqual(parseText('5%'));
+    rejection(viaJSON({ ...parseText('5%'), version: 1 }));
   });
 
   it('rejects unknown kinds, extra or missing keys and non-plain objects', () => {
-    const base = { version: 1, source: 'x', warnings: [] };
+    const base = { version: 2, source: 'x', warnings: [] };
     const span = { start: 0, end: 1 };
     rejection({ ...base, root: { kind: 'member', object: 'x', span } });
     rejection({ ...base, root: { kind: 'name', name: 'x', span, extra: true } });
@@ -55,7 +93,7 @@ describe('fromJSON', () => {
   });
 
   it('checks every field: operators, flags, literals, names, spans', () => {
-    const base = { version: 1, source: 'abcdef', warnings: [] };
+    const base = { version: 2, source: 'abcdef', warnings: [] };
     const span = { start: 0, end: 1 };
     const x = { kind: 'name', name: 'x', span };
     rejection({ ...base, root: { kind: 'binary', op: '%', left: x, right: x, implicit: false, span } });
@@ -72,7 +110,7 @@ describe('fromJSON', () => {
   });
 
   it('calls must name a registered function, with a valid arity and notation', () => {
-    const base = { version: 1, source: 'x', warnings: [] };
+    const base = { version: 2, source: 'x', warnings: [] };
     const span = { start: 0, end: 1 };
     const x = { kind: 'name', name: 'x', span };
     rejection(
@@ -92,7 +130,7 @@ describe('fromJSON', () => {
   it('runs the depth, node and length budgets without recursing past them', () => {
     let deep: unknown = { kind: 'name', name: 'x', span: { start: 0, end: 1 } };
     for (let index = 0; index < 100_000; index++) deep = { kind: 'group', inner: deep, span: { start: 0, end: 1 } };
-    expect(fromJSON({ version: 1, source: 'x', warnings: [], root: deep })).toMatchObject({
+    expect(fromJSON({ version: 2, source: 'x', warnings: [], root: deep })).toMatchObject({
       code: 'expr.over_budget',
       cause: expect.objectContaining({ name: 'ExprLimitError', budget: 'depth' }),
     });

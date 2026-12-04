@@ -81,7 +81,7 @@ export type CompileOptions<L extends Language = Scientific, V extends string = s
   /** The unit of trigonometric arguments and inverse-trigonometric results. Default `'rad'`. */
   readonly angle?: Angle;
   readonly limits?: ExactLimits;
-} & HostTables<L, ComplexFunction, ComplexLike>;
+} & HostTables<L, ComplexFunction, ComplexLike, 'complex'>;
 
 export type EvaluateOptions<L extends Language = Scientific> = CallOptions & {
   readonly language?: L;
@@ -89,7 +89,7 @@ export type EvaluateOptions<L extends Language = Scientific> = CallOptions & {
   readonly angle?: Angle;
   /** Parse budgets plus the compile budgets. */
   readonly limits?: Limits & ExactLimits;
-} & HostTables<L, ComplexFunction, ComplexLike>;
+} & HostTables<L, ComplexFunction, ComplexLike, 'complex'>;
 
 type Fn = (z: Complex) => Complex;
 type RealFn = (x: number) => number;

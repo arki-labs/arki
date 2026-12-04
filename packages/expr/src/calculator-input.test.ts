@@ -21,7 +21,8 @@ import { names } from './names.js';
 import { parse, parseText } from './parser.js';
 import { print } from './print.js';
 import { evaluate as rationalEvaluate } from './rational.js';
-import { canonical, decimalComma, defineSyntax, parseSyntax } from './syntax.js';
+import type { StandardSchemaV1 } from '@arki/schema';
+import { canonical, decimalComma, defineSyntax, parseSyntax, syntaxSchema } from './syntax.js';
 
 const calculator = defineSyntax({ decimal: '.', separator: ',', times: 'x', divide: ':' });
 
@@ -128,6 +129,18 @@ describe('parseSyntax and defineSyntax accept the marks', () => {
       { decimal: '.', separator: ',', divide: '/' },
       { decimal: '.', separator: ',', divide: '÷' },
     ]) {
+      expect(InvalidSyntax.is(parseSyntax(stored)), JSON.stringify(stored)).toBe(true);
+    }
+  });
+
+  it('checks through one Standard Schema, whose output is exactly Syntax (A-39)', () => {
+    expectTypeOf<StandardSchemaV1.InferOutput<typeof syntaxSchema>>().toEqualTypeOf<Syntax>();
+    expectTypeOf<Syntax>().toEqualTypeOf<StandardSchemaV1.InferOutput<typeof syntaxSchema>>();
+    expect(syntaxSchema['~standard'].validate({ decimal: ',', separator: ',' })).toMatchObject({ issues: [{}] });
+    expect(syntaxSchema['~standard'].validate({ decimal: ',', separator: ';', times: 'x' })).toEqual({
+      value: { decimal: ',', separator: ';', times: 'x' },
+    });
+    for (const stored of [null, 'canonical', [], { decimal: '.', separator: ':' }, { separator: ',' }]) {
       expect(InvalidSyntax.is(parseSyntax(stored)), JSON.stringify(stored)).toBe(true);
     }
   });

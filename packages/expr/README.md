@@ -96,6 +96,10 @@ Pure TypeScript with no `eval`, no `new Function`, and no Node built-ins. It run
 | `@arki/expr/rational` | The same verbs on `Rational`, never rounding                                           |
 | `@arki/expr/complex`  | The same verbs on `Complex`                                                            |
 | `@arki/expr/latex`    | `toLatex`                                                                              |
+| `@arki/expr/excel` | `excel`, the Excel language with names only (parse and print with it), `excelError`, `ExcelError` |
+| `@arki/expr/excel/float` | `excel` bound to the float domain: `evaluate(text, { language: excel })` from `@arki/expr/float` |
+| `@arki/expr/excel/decimal` | `excel` bound to the Decimal domain; a function with no exact meaning is `not-in-domain` |
+| `@arki/expr/excel/rational` | `excel` bound to the Rational domain; a function with no exact meaning is `not-in-domain` |
 
 ## Failure behaviour
 

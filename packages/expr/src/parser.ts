@@ -6,6 +6,11 @@
  * `^` (whose exponent is a unary), unary `-`/`+`, `*` `/` and implicit
  * multiplication (left to right), binary `+`/`-`, and `=` in equations only.
  *
+ * Two language rules change this for spreadsheet input: `power: 'left'`
+ * makes `^` left-associative (`2^3^2` is 64), and `negation: 'before-power'`
+ * lets a sign bind tighter than `^` (`-2^2` is 4). In a case-insensitive
+ * language the tree stores each function's and constant's registered spelling.
+ *
  * Every recursion passes through `enter`, so nesting is bounded by the depth
  * budget before the stack is: a 100 000-paren input throws `ExprLimitError`,
  * never `RangeError`.
@@ -13,8 +18,8 @@
 import { attempt } from '@arki/failure';
 import { InvalidArgumentError } from '@arki/math/errors';
 
-import type { BinaryNode, CallNode, Equation, Expr, Node, Warning } from './ast.js';
-import type { Language } from './language.js';
+import type { BinaryNode, CallNode, Equation, Expr, Node, UnaryNode, Warning } from './ast.js';
+import type { FunctionSpec, Language } from './language.js';
 import type { Token } from './lexer.js';
 import type { Limits, ResolvedLimits } from './limits.js';
 import type { Syntax } from './syntax.js';
@@ -53,6 +58,10 @@ class Parser {
   private readonly source: string;
   private readonly tokens: readonly Token[];
   private readonly language: Language;
+  /** `power: 'left'`: `^` is left-associative. */
+  private readonly leftPower: boolean;
+  /** `negation: 'before-power'`: a sign binds tighter than `^`. */
+  private readonly signFirst: boolean;
   private readonly variables: ReadonlySet<string> | undefined;
   private readonly limits: ResolvedLimits;
   private readonly contexts: Context[] = [];
@@ -73,6 +82,8 @@ class Parser {
     this.source = source;
     this.tokens = tokens;
     this.language = language;
+    this.leftPower = language.rules.power === 'left';
+    this.signFirst = language.rules.negation === 'before-power';
     this.variables = variables;
     this.limits = limits;
     this.last = { kind: 'end', start: source.length, end: source.length, text: '' };
@@ -192,27 +203,53 @@ class Parser {
   }
 
   private parseUnary(): Node {
+    // With signs before powers, parsePower reads the signs itself, as part of each operand.
+    if (this.signFirst) return this.parsePower();
     const token = this.current;
     if (token.kind !== '-' && token.kind !== '+') return this.parsePower();
+    return this.signed(token, token.kind, () => this.parseUnary());
+  }
+
+  /** A run of signs, then a postfix operand: one operand of `^` when signs bind before powers. */
+  private parseSigned(): Node {
+    const token = this.current;
+    if (token.kind !== '-' && token.kind !== '+') return this.parsePostfix();
+    return this.signed(token, token.kind, () => this.parseSigned());
+  }
+
+  private signed(token: Token, op: UnaryNode['op'], operand: () => Node): Node {
     this.advance();
     this.enter();
-    const arg = this.parseUnary();
+    const arg = operand();
     this.leave();
     return this.finish(
-      { kind: 'unary', op: token.kind, arg, span: { start: token.start, end: arg.span.end } },
+      { kind: 'unary', op, arg, span: { start: token.start, end: arg.span.end } },
       this.depth + 1,
     );
   }
 
   private parsePower(): Node {
-    const base = this.parsePostfix();
+    const base = this.signFirst ? this.parseSigned() : this.parsePostfix();
     if (this.current.kind !== '^') return base;
+    if (this.leftPower) return this.parseLeftPowers(base);
     const baseDepth = this.depth;
     this.advance();
     this.enter();
     const exponent = this.parseUnary();
     this.leave();
     return this.binary('^', base, exponent, false, baseDepth);
+  }
+
+  /** `a^b^c` as `(a^b)^c`. A sign right after `^` belongs to the exponent: `2^-1` is 0.5. */
+  private parseLeftPowers(base: Node): Node {
+    let left = base;
+    while (this.current.kind === '^') {
+      const leftDepth = this.depth;
+      this.advance();
+      const exponent = this.parseSigned();
+      left = this.binary('^', left, exponent, false, leftDepth);
+    }
+    return left;
   }
 
   private parsePostfix(): Node {
@@ -249,14 +286,14 @@ class Parser {
       }
       case 'radical': {
         this.advance();
-        this.requireFunction('sqrt', token, 1);
+        const fn = this.requireFunction('sqrt', token, 1);
         this.enter();
         const arg = this.parsePrimary();
         this.leave();
         return this.finish(
           {
             kind: 'call',
-            fn: 'sqrt',
+            fn,
             args: [arg],
             notation: 'radical',
             span: { start: token.start, end: arg.span.end },
@@ -268,10 +305,13 @@ class Parser {
         throw this.error('unexpected-end', token, 'The expression ends where an operand was expected', OPERAND);
       }
       default: {
+        // An empty argument (`f(1,,2)`) is an error, never a default: the value must be written.
         throw this.error(
           'unexpected-token',
           token,
-          `Expected a number, name, "(" or "|" but found "${describe(token, this.source)}"`,
+          token.kind === 'sep'
+            ? 'Missing argument: write a value, such as 0'
+            : `Expected a number, name, "(" or "|" but found "${describe(token, this.source)}"`,
           OPERAND,
         );
       }
@@ -283,8 +323,8 @@ class Parser {
     const name = token.text;
     const spec = this.language.functionSpec(name);
     const next = this.current;
-    if (spec !== undefined) {
-      if (next.kind === '(') return this.parseCall(token, spec.arity);
+    if (spec !== undefined && (next.kind === '(' || !this.language.rules.variablesShadowFunctions)) {
+      if (next.kind === '(') return this.parseCall(token, spec);
       if (next.kind === '^') {
         throw this.error(
           'unexpected-token',
@@ -308,7 +348,9 @@ class Parser {
         this.language.functionNames(),
       );
     }
-    return this.finish({ kind: 'name', name, span: { start: token.start, end: token.end } }, 1);
+    // A constant keeps its registered spelling (`true` is stored as `TRUE`); a variable keeps the typed one.
+    const stored = this.language.rules.case === 'insensitive' ? (this.language.constantSpec(name)?.name ?? name) : name;
+    return this.finish({ kind: 'name', name: stored, span: { start: token.start, end: token.end } }, 1);
   }
 
   /** A constant, a declared variable, or a split of declared single letters (RFC §4.3). */
@@ -318,7 +360,7 @@ class Parser {
     return known(name) || splitLetters(name, known) !== undefined;
   }
 
-  private parseCall(nameToken: Token, arity: readonly [number, number]): Node {
+  private parseCall(nameToken: Token, spec: FunctionSpec): Node {
     const open = this.advance();
     this.enter();
     this.contexts.push('paren');
@@ -336,7 +378,7 @@ class Parser {
     this.contexts.pop();
     this.leave();
     const span = { start: nameToken.start, end: close.end };
-    const [min, max] = arity;
+    const [min, max] = spec.arity;
     if (args.length < min || args.length > max) {
       const wanted = min === max ? `${min}` : `${min} to ${max}`;
       throw new ParseError(`"${nameToken.text}" takes ${wanted} argument(s), got ${args.length}`, {
@@ -346,7 +388,7 @@ class Parser {
         found: String(args.length),
       });
     }
-    const call: CallNode = { kind: 'call', fn: nameToken.text, args, notation: 'call', span };
+    const call: CallNode = { kind: 'call', fn: spec.name, args, notation: 'call', span };
     return this.finish(call, deepest + 1);
   }
 
@@ -364,7 +406,7 @@ class Parser {
 
   private parseBars(): Node {
     const open = this.advance();
-    this.requireFunction('abs', open, 1);
+    const fn = this.requireFunction('abs', open, 1);
     const next = this.current.kind;
     // A bar followed by nothing that can start an operand was meant to close a pair: `|x|y|`.
     if (next === 'end' || next === ')' || next === 'sep' || next === '=') {
@@ -381,7 +423,7 @@ class Parser {
     this.contexts.pop();
     this.leave();
     return this.finish(
-      { kind: 'call', fn: 'abs', args: [inner], notation: 'bars', span: { start: open.start, end: close.end } },
+      { kind: 'call', fn, args: [inner], notation: 'bars', span: { start: open.start, end: close.end } },
       innerDepth + 1,
     );
   }
@@ -395,7 +437,8 @@ class Parser {
     throw this.error('unexpected-token', token, `Expected ")" but found "${describe(token, this.source)}"`, expected);
   }
 
-  private requireFunction(fn: string, token: Token, arity: number): void {
+  /** The registered spelling of `fn`, which a notation (`|x|`, `√x`) needs in the language. */
+  private requireFunction(fn: string, token: Token, arity: number): string {
     const spec = this.language.functionSpec(fn);
     if (spec === undefined || spec.arity[0] > arity || spec.arity[1] < arity) {
       throw this.error(
@@ -405,6 +448,7 @@ class Parser {
         [fn],
       );
     }
+    return spec.name;
   }
 
   private binary(op: BinaryNode['op'], left: Node, right: Node, implicit: boolean, leftDepth: number): Node {
@@ -460,7 +504,8 @@ function start(text: string, options: ParseOptions): Parser {
   if (!isLanguage(language)) throw new InvalidArgumentError('options.language must be built by defineLanguage');
   const syntax = validSyntax(options.syntax);
   const variables = options.variables === undefined ? undefined : new Set(options.variables);
-  return new Parser(text, tokenize(text, syntax, limits.tokens), language, variables, limits);
+  const tokens = tokenize(text, syntax, limits.tokens, language.rules.dottedNames);
+  return new Parser(text, tokens, language, variables, limits);
 }
 
 /**
@@ -479,7 +524,7 @@ export function parseText(text: string, options: ParseOptions = {}): Expr {
   const parser = start(text, options);
   const root = parser.parseSum();
   parser.expectEnd(false);
-  return { version: 1, source: text, root, warnings: parser.warnings };
+  return { version: 2, source: text, root, warnings: parser.warnings };
 }
 
 /** Parses `lhs = rhs`, with exactly one `=`. Returns the same failures as {@link parse}. */
@@ -506,5 +551,5 @@ export function parseEquationText(text: string, options: ParseOptions = {}): Equ
   parser.advance();
   const right = parser.parseSum();
   parser.expectEnd(true);
-  return { version: 1, source: text, left, right, warnings: parser.warnings };
+  return { version: 2, source: text, left, right, warnings: parser.warnings };
 }

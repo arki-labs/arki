@@ -3,7 +3,7 @@
     "name": "@arki/expr (parse, print, scientific)",
     "path": "dist/index.js",
     "import": "{ parse, print, scientific }",
-    "limit": "7600 B",
+    "limit": "8000 B",
     "gzip": true
   },
   {
@@ -23,7 +23,7 @@
     "name": "@arki/expr/latex (toLatex)",
     "path": "dist/latex.js",
     "import": "{ toLatex }",
-    "limit": "3 kB",
+    "limit": "3300 B",
     "gzip": true
   },
   {
@@ -39,7 +39,7 @@
     "ignore": [
       "@arki/math"
     ],
-    "limit": "11450 B",
+    "limit": "12100 B",
     "gzip": true
   },
   {
@@ -55,7 +55,7 @@
     "ignore": [
       "@arki/math"
     ],
-    "limit": "11050 B",
+    "limit": "11700 B",
     "gzip": true
   },
   {
@@ -71,7 +71,7 @@
     "ignore": [
       "@arki/math"
     ],
-    "limit": "11250 B",
+    "limit": "11950 B",
     "gzip": true
   },
   {
@@ -84,7 +84,7 @@
       "dist/index.js": "{ parse }",
       "dist/decimal.js": "{ compile }"
     },
-    "limit": "19650 B",
+    "limit": "20300 B",
     "gzip": true
   },
   {
@@ -97,7 +97,7 @@
       "dist/index.js": "{ parse }",
       "dist/rational.js": "{ compile }"
     },
-    "limit": "16800 B",
+    "limit": "17500 B",
     "gzip": true
   },
   {
@@ -110,7 +110,95 @@
       "dist/index.js": "{ parse }",
       "dist/complex.js": "{ compile }"
     },
-    "limit": "15050 B",
+    "limit": "15500 B",
+    "gzip": true
+  },
+  {
+    "name": "@arki/expr/excel (excel): the names-only language",
+    "path": "dist/excel/index.js",
+    "import": "{ excel }",
+    "limit": "2100 B",
+    "gzip": true
+  },
+  {
+    "name": "@arki/expr + @arki/expr/float + @arki/expr/excel/float (parse, evaluate, excel)",
+    "path": [
+      "dist/index.js",
+      "dist/float.js",
+      "dist/excel/float.js"
+    ],
+    "import": {
+      "dist/index.js": "{ parse }",
+      "dist/float.js": "{ evaluate }",
+      "dist/excel/float.js": "{ excel }"
+    },
+    "limit": "15350 B",
+    "gzip": true
+  },
+  {
+    "name": "@arki/expr + @arki/expr/decimal + @arki/expr/excel/decimal glue (parse, evaluate, excel; @arki/math ignored)",
+    "path": [
+      "dist/index.js",
+      "dist/decimal.js",
+      "dist/excel/decimal.js"
+    ],
+    "import": {
+      "dist/index.js": "{ parse }",
+      "dist/decimal.js": "{ evaluate }",
+      "dist/excel/decimal.js": "{ excel }"
+    },
+    "ignore": [
+      "@arki/math"
+    ],
+    "limit": "13050 B",
+    "gzip": true
+  },
+  {
+    "name": "@arki/expr + @arki/expr/decimal + @arki/expr/excel/decimal (parse, evaluate, excel), with the @arki/math subpaths",
+    "path": [
+      "dist/index.js",
+      "dist/decimal.js",
+      "dist/excel/decimal.js"
+    ],
+    "import": {
+      "dist/index.js": "{ parse }",
+      "dist/decimal.js": "{ evaluate }",
+      "dist/excel/decimal.js": "{ excel }"
+    },
+    "limit": "21600 B",
+    "gzip": true
+  },
+  {
+    "name": "@arki/expr + @arki/expr/rational + @arki/expr/excel/rational glue (parse, evaluate, excel; @arki/math ignored)",
+    "path": [
+      "dist/index.js",
+      "dist/rational.js",
+      "dist/excel/rational.js"
+    ],
+    "import": {
+      "dist/index.js": "{ parse }",
+      "dist/rational.js": "{ evaluate }",
+      "dist/excel/rational.js": "{ excel }"
+    },
+    "ignore": [
+      "@arki/math"
+    ],
+    "limit": "12600 B",
+    "gzip": true
+  },
+  {
+    "name": "@arki/expr + @arki/expr/rational + @arki/expr/excel/rational (parse, evaluate, excel), with the @arki/math subpaths",
+    "path": [
+      "dist/index.js",
+      "dist/rational.js",
+      "dist/excel/rational.js"
+    ],
+    "import": {
+      "dist/index.js": "{ parse }",
+      "dist/rational.js": "{ evaluate }",
+      "dist/excel/rational.js": "{ excel }"
+    },
+    "limit": "18700 B",
     "gzip": true
   }
 ]

@@ -15,14 +15,22 @@ import { DivisionByZeroError, InvalidArgumentError, NumericRangeError } from '@a
 
 import type { Equation, Expr, Node, Warning } from './ast.js';
 import type { Part, Reading } from './bind.js';
+import type { Binding, PowerCheck } from './bindings.js';
 import type { Angle, Binary, Builtin, Impl, Unary } from './float-builtins.js';
-import type { ConstantNameOf, FunctionNameOf, Language, ScientificConstant, ScientificFunction } from './language.js';
+import type {
+  ConstantNameOf,
+  FunctionNameOf,
+  Language,
+  ScientificConstant,
+  ScientificFunction,
+} from './language.js';
 import type { CompileLimits, Limits } from './limits.js';
 import type { Syntax } from './syntax.js';
 import { Binder } from './bind.js';
+import { floatBindings } from './bindings.js';
 import { evaluationFailure, ExprLimitError, ParseError } from './errors.js';
 import { builtins, FLOAT_CONSTANTS, powChecked } from './float-builtins.js';
-import { isLanguage, scientific } from './language.js';
+import { boundTable, isLanguage, registersExactly, scientific } from './language.js';
 import { resolveCompileLimits } from './limits.js';
 import { parseText } from './parser.js';
 
@@ -77,8 +85,21 @@ type HostConstantName<L> = Exclude<ConstantNameOf<L>, ScientificConstant>;
 /**
  * Implementations for the host names of `L`: required by the types when the
  * language declares a function or constant that `scientific` does not have.
+ * A language bound to this domain (`@arki/expr/excel/float`) carries its own;
+ * a language bound to another domain is rejected (`never`).
  */
-export type HostImplementations<L> = ([HostFunctionName<L>] extends [never]
+export type HostImplementations<L> = L extends {
+  readonly bound: infer Domain extends string;
+}
+  ? 'float' extends Domain
+    ? {
+        readonly functions?: Readonly<Record<string, FloatFunction>>;
+        readonly constants?: Readonly<Record<string, number>>;
+      }
+    : never
+  : UnboundImplementations<L>;
+
+type UnboundImplementations<L> = ([HostFunctionName<L>] extends [never]
   ? { readonly functions?: Readonly<Record<string, FloatFunction>> }
   : { readonly functions: Readonly<Record<HostFunctionName<L>, FloatFunction>> }) &
   ([HostConstantName<L>] extends [never]
@@ -113,6 +134,27 @@ type InternalOptions = {
 };
 
 type Closure = (values: Float64Array) => number;
+
+type FloatBinding = Binding<FloatFunction, number>;
+
+/** `^` with a language's own rule checked first (Excel: `0^0` is #NUM!). */
+function checkedPower(check: PowerCheck<number>): Impl<Binary> {
+  return {
+    checked: (a, b) => {
+      check(a, b);
+      return powChecked(a, b);
+    },
+    // The sampling path marks a rejected power as a gap, like any other point with no value.
+    raw: (a, b) => {
+      try {
+        check(a, b);
+      } catch {
+        return Number.NaN;
+      }
+      return a ** b;
+    },
+  };
+}
 
 type BinaryOp = '+' | '-' | '*' | '/' | '^';
 
@@ -318,6 +360,9 @@ class IrBuilder {
   private readonly binder: Binder;
   private readonly table: ReadonlyMap<string, Builtin>;
   private readonly language: Language;
+  private readonly binding: FloatBinding | undefined;
+  /** `^` with the language's own check first; undefined: the plain domain power. */
+  private readonly power: Impl<Binary> | undefined;
   private readonly functions: Readonly<Record<string, FloatFunction>> | undefined;
   private readonly constants: Readonly<Record<string, number>> | undefined;
   private readonly maxDepth: number;
@@ -326,12 +371,15 @@ class IrBuilder {
     binder: Binder,
     table: ReadonlyMap<string, Builtin>,
     language: Language,
+    binding: FloatBinding | undefined,
     options: InternalOptions,
     maxDepth: number,
   ) {
     this.binder = binder;
     this.table = table;
     this.language = language;
+    this.binding = binding;
+    this.power = binding?.checkPower === undefined ? undefined : checkedPower(binding.checkPower);
     this.functions = options.functions;
     this.constants = options.constants;
     this.maxDepth = maxDepth;
@@ -380,6 +428,8 @@ class IrBuilder {
         if (node.op === '/') this.binder.checkDivision(node);
         const left = this.build(node.left, next);
         const right = this.build(node.right, next);
+        const power = node.op === '^' ? this.power : undefined;
+        if (power !== undefined) return fold({ k: 'binary', impl: power, left, right });
         return fold({ k: 'bin', op: node.op, left, right });
       }
       case 'call': {
@@ -393,11 +443,14 @@ class IrBuilder {
   }
 
   private constant(name: string, node: Node): Ir {
-    const builtin = FLOAT_CONSTANTS.get(name);
+    const bound = this.binding?.constants.get(name);
+    if (bound !== undefined) return { k: 'num', value: bound };
+    // A built-in constant serves only a language that registers it: `e` is a plain name elsewhere.
+    const builtin = registersExactly(this.language.constantSpec(name), name) ? FLOAT_CONSTANTS.get(name) : undefined;
     if (builtin !== undefined) return { k: 'num', value: builtin };
     const host = own(this.constants, name);
     if (host !== undefined) return { k: 'num', value: host };
-    if (scientific.constantSpec(name) !== undefined) {
+    if (scientific.constantSpec(name) !== undefined || this.binding !== undefined) {
       throw new ParseError(`"${name}" is not a real number: the float domain has no "${name}"`, {
         code: 'not-in-domain',
         span: node.span,
@@ -409,7 +462,17 @@ class IrBuilder {
 
   private call(name: string, args: readonly Node[], node: Node, depth: number): Ir {
     const span = { start: node.span.start, end: Math.min(node.span.end, node.span.start + name.length) };
-    const builtin = this.table.get(name);
+    const spec = this.language.functionSpec(name);
+    const bound = this.binding?.functions.get(name);
+    if (bound !== undefined && spec !== undefined) {
+      if (args.length < spec.arity[0] || args.length > spec.arity[1]) {
+        throw new ParseError(`${name} does not take ${args.length} arguments`, { code: 'arity', span, found: name });
+      }
+      this.cost += spec.cost - 1;
+      return { k: 'host', name, fn: bound, args: args.map(arg => this.build(arg, depth)) };
+    }
+    // A built-in serves only a name the language registers.
+    const builtin = registersExactly(spec, name) ? this.table.get(name) : undefined;
     const [first, second] = args;
     if (builtin !== undefined) {
       if (args.length === 1 && first !== undefined && builtin.unary !== undefined) {
@@ -432,8 +495,10 @@ class IrBuilder {
       });
     }
     const fn = own(this.functions, name);
-    const spec = this.language.functionSpec(name);
     if (fn === undefined) {
+      if (spec !== undefined && this.binding !== undefined) {
+        throw new ParseError(`The float domain has no ${name}`, { code: 'not-in-domain', span, found: name });
+      }
       if (spec !== undefined) {
         throw new InvalidArgumentError(`Function "${name}" has no implementation: pass it in options.functions`);
       }
@@ -469,21 +534,25 @@ function core(
   if (angle !== 'rad' && angle !== 'deg') throw new InvalidArgumentError(`options.angle must be 'rad' or 'deg'`);
   checkTable(options.functions, 'functions');
   checkTable(options.constants, 'constants');
+  const binding = boundTable(floatBindings, language, 'float');
   const limits = resolveCompileLimits(options.limits);
   const table = builtins(angle);
   const { functions, constants } = options;
+  // Built-in functions and constants count only where the language registers them, so both lookups go through it.
   const binder = new Binder({
     variables,
-    isConstant: name =>
-      FLOAT_CONSTANTS.has(name) || language.constantSpec(name) !== undefined || own(constants, name) !== undefined,
-    isFunction: name =>
-      table.has(name) || language.functionSpec(name) !== undefined || own(functions, name) !== undefined,
+    isConstant: name => language.constantSpec(name) !== undefined || own(constants, name) !== undefined,
+    isFunction: name => language.functionSpec(name) !== undefined || own(functions, name) !== undefined,
     isOutsideDomain: name =>
-      !FLOAT_CONSTANTS.has(name) && own(constants, name) === undefined && scientific.constantSpec(name) !== undefined,
+      !FLOAT_CONSTANTS.has(name) &&
+      binding?.constants.has(name) !== true &&
+      own(constants, name) === undefined &&
+      scientific.constantSpec(name) !== undefined,
+    variablesShadowFunctions: language.rules.variablesShadowFunctions,
     roots,
     source,
   });
-  const builder = new IrBuilder(binder, table, language, options, limits.depth);
+  const builder = new IrBuilder(binder, table, language, binding, options, limits.depth);
   const built = roots.map(root => {
     const before = builder.cost;
     const ir = builder.build(root, 1);

@@ -7,6 +7,10 @@ import { isFailure } from '@arki/failure';
 
 import { evaluate as evaluateComplex } from '../dist/complex.js';
 import { evaluate as evaluateDecimal } from '../dist/decimal.js';
+import { excel as excelDecimal } from '../dist/excel/decimal.js';
+import { excel as excelFloat } from '../dist/excel/float.js';
+import { excel, excelError } from '../dist/excel/index.js';
+import { excel as excelRational } from '../dist/excel/rational.js';
 import { compile, evaluate } from '../dist/float.js';
 import {
   decimalComma,
@@ -56,6 +60,11 @@ const checks = [
   ['decimal evaluate', evaluateDecimal('0.1 + 0.2 + 10/3', { scale: 2, rounding: 'halfEven' }).toString(), '3.63'],
   ['rational evaluate', evaluateRational('8^(2/3) + 1/3').toString(), '13/3'],
   ['rational digits budget', code(() => evaluateRational('9^9^9')), 'expr.over_budget:digits'],
+  ['excel names', print(parse('-2^2 + true', { language: excel })), '(-2)^2 + TRUE'],
+  ['excel float', evaluate('-2^2 + 2^3^2 + TRUE', { language: excelFloat }), 69],
+  ['excel float error', excelError(evaluate('0^0', { language: excelFloat })), '#NUM!'],
+  ['excel decimal', evaluateDecimal('0.1 + 0.2 + 2^3^2', { language: excelDecimal }).toString(), '64.3'],
+  ['excel rational', evaluateRational('1/3 + FALSE', { language: excelRational }).toString(), '1/3'],
   ['complex principal branch', `${evaluateComplex('sqrt(-4)')} ${evaluateComplex('ln(-1)')}`, '2i 3.141592653589793i'],
   [
     '100 000 parentheses',

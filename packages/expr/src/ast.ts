@@ -68,15 +68,21 @@ export type Warning = {
   readonly hint: string;
 };
 
+/**
+ * The AST version `parse` writes. 2 added the `percent` node; `fromJSON` still
+ * reads version 1, which cannot hold one.
+ */
+export type AstVersion = 2;
+
 export type Expr = {
-  readonly version: 1;
+  readonly version: AstVersion;
   readonly source: string;
   readonly root: Node;
   readonly warnings: readonly Warning[];
 };
 
 export type Equation = {
-  readonly version: 1;
+  readonly version: AstVersion;
   readonly source: string;
   readonly left: Node;
   readonly right: Node;
