@@ -4,7 +4,7 @@
 // Entries: ./dot and ./server (the app serves a request, a boot failure answers 503),
 // ./orpc/server (RPC call, CORS headers), ./orpc/client, ./orpc/query, ./router,
 // ./scripts, ./server-error-overlay, and the entries that need a bundler or browser
-// (./vite, ./config, ./devtools, ./sentry/*, ./pwa, ./pwa/sw, ./pwa/client) are loaded.
+// (./vite, ./config, ./devtools, ./error-reporting/*, ./pwa, ./pwa/sw, ./pwa/client) are loaded.
 // ./error is bundler-only (it imports @arki/ui and @arki/icons, which ship TypeScript source),
 // so scripts/smoke/error.mjs proves it as a bundle on every engine.
 

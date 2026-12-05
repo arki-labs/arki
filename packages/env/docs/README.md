@@ -609,7 +609,7 @@ export const env = defineEnv({
   client: {
     API_URL: presets.url('https://api.example.com'),
     APP_NAME: presets.string(),
-    SENTRY_DSN: presets.url().optional(),
+    ERROR_REPORTING_DSN: presets.url().optional(),
   },
   experimental__runtimeEnv: {
     ...serverEnv([
@@ -623,7 +623,7 @@ export const env = defineEnv({
       'ENABLE_ANALYTICS',
       'ALLOWED_ORIGINS',
     ]),
-    ...clientEnv(['API_URL', 'APP_NAME', 'SENTRY_DSN']),
+    ...clientEnv(['API_URL', 'APP_NAME', 'ERROR_REPORTING_DSN']),
   },
 });
 ```

@@ -3,11 +3,11 @@
  * The overlay sits between `startServer` and Start's handler. It must hand
  * Start the request context untouched: dropping `{ context }` would leave
  * every server route and server function without `services`, `rpc` and
- * `session`. A thrown error must still become a 500 that Sentry sees.
+ * `session`. A thrown error must still become a 500 that error reporting sees.
  */
 import { describe, expect, it } from 'vitest';
 
-import { registerSentryCapture } from './sentry-bridge';
+import { registerErrorCapture } from './error-reporting-bridge';
 import { withServerErrorOverlay } from './server-error-overlay';
 
 const request = () => new Request('https://shop.example/digest');
@@ -30,7 +30,7 @@ describe('withServerErrorOverlay()', () => {
 
   it('answers a thrown error with a 500 and reports it', async () => {
     const reported: unknown[] = [];
-    registerSentryCapture(error => {
+    registerErrorCapture(error => {
       reported.push(error);
     });
     const boom = new Error('boom');

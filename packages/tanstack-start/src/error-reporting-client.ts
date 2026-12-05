@@ -1,30 +1,31 @@
 /**
- * Browser-side Sentry initialization for TanStack Start apps.
+ * Browser-side error reporting for TanStack Start apps, through the Sentry browser SDK. Any server
+ * that accepts Sentry's event format receives the reports (GlitchTip, Sentry).
  *
  * Call once at the top of `src/entry-client.tsx`, BEFORE importing the
  * router.
  *
- * The SDK loads late, on purpose. `initSentryClient` returns at once and
+ * The SDK loads late, on purpose. `initErrorReportingClient` returns at once and
  * imports `@sentry/react` only after the page's `load` event and an idle
  * moment, so the SDK (about 100 KB) never competes with the page's own first
  * requests, and a page without a DSN never downloads it. Until it loads,
- * errors sent through `captureException` (`./sentry/bridge`) and uncaught
- * errors and rejections are kept, up to 50, and sent once Sentry is ready.
+ * errors sent through `captureException` (`./error-reporting/bridge`) and uncaught
+ * errors and rejections are kept, up to 50, and sent once the SDK is ready.
  *
- * Sentry is **opt-in via DSN**. When `dsn` is missing, empty, whitespace-only,
- * or causes `Sentry.init` to throw (e.g. malformed URL), `initSentryClient`
- * silently disables Sentry for the app. That lets every app call this
- * unconditionally — `initSentryClient({ dsn: import.meta.env.VITE_SENTRY_DSN })` —
- * with Sentry activating only when a valid DSN is actually set.
+ * Error reporting is **opt-in via DSN**. When `dsn` is missing, empty, whitespace-only,
+ * or causes `Sentry.init` to throw (e.g. malformed URL), `initErrorReportingClient`
+ * silently disables error reporting for the app. That lets every app call this
+ * unconditionally — `initErrorReportingClient({ dsn: import.meta.env.VITE_ERROR_REPORTING_DSN })` —
+ * with reporting activating only when a valid DSN is actually set.
  */
 import type { Integration } from '@sentry/core';
 import { z } from 'zod';
 
 import { is } from '@arki/schema';
 
-import type { CaptureHint } from './sentry-bridge.js';
-import { registerSentryCapture } from './sentry-bridge.js';
-import { sentryDataCollection } from './sentry-data-collection.js';
+import type { CaptureHint } from './error-reporting-bridge.js';
+import { registerErrorCapture } from './error-reporting-bridge.js';
+import { errorReportingDataCollection } from './error-reporting-data-collection.js';
 
 /** How many errors are kept while the SDK loads. Past this, the oldest are dropped. */
 const EARLY_ERROR_LIMIT = 50;
@@ -40,15 +41,15 @@ const skippedViewTransitionSchema = z
   .instanceof(DOMException)
   .refine((error) => error.name === 'AbortError' && /transition/i.test(error.message));
 
-export type InitSentryClientOptions = {
+export type InitErrorReportingClientOptions = {
   /**
-   * Sentry DSN. When missing, empty, whitespace-only, or malformed,
-   * `initSentryClient` is a silent no-op. Typically set via
-   * `import.meta.env.VITE_SENTRY_DSN`.
+   * DSN of the error-reporting project. When missing, empty, whitespace-only, or malformed,
+   * `initErrorReportingClient` is a silent no-op. Typically set via
+   * `import.meta.env.VITE_ERROR_REPORTING_DSN`.
    */
   dsn?: string | null;
   /**
-   * Sentry environment tag (e.g. 'production', 'staging'). Defaults to
+   * Environment tag (e.g. 'production', 'staging'). Defaults to
    * `import.meta.env.MODE`.
    */
   environment?: string;
@@ -80,7 +81,7 @@ export type InitSentryClientOptions = {
   integrations?: Integration[];
 };
 
-export function initSentryClient(options: InitSentryClientOptions): void {
+export function initErrorReportingClient(options: InitErrorReportingClientOptions): void {
   const {
     dsn,
     environment = import.meta.env.MODE,
@@ -111,7 +112,7 @@ export function initSentryClient(options: InitSentryClientOptions): void {
   const keepRejection = (event: PromiseRejectionEvent): void => {
     keep(event.reason);
   };
-  registerSentryCapture(keep);
+  registerErrorCapture(keep);
   globalThis.addEventListener('error', keepUncaught);
   globalThis.addEventListener('unhandledrejection', keepRejection);
   // Sentry installs its own global handlers in `init()`; ours stop just before it.
@@ -122,11 +123,11 @@ export function initSentryClient(options: InitSentryClientOptions): void {
   const stayOff = (reason: string, error: unknown): void => {
     stopKeeping();
     early.length = 0;
-    registerSentryCapture(() => {
+    registerErrorCapture(() => {
       // From now on a capture goes nowhere, as with no DSN, so there is no event id.
     });
     // eslint-disable-next-line no-console
-    console.warn(`[arki/tanstack-start] Sentry disabled — ${reason}:`, error);
+    console.warn(`[arki/tanstack-start] error reporting disabled — ${reason}:`, error);
   };
 
   afterLoadAndIdle(() => {
@@ -142,7 +143,7 @@ export function initSentryClient(options: InitSentryClientOptions): void {
             tracesSampleRate,
             replaysSessionSampleRate,
             replaysOnErrorSampleRate,
-            dataCollection: sentryDataCollection,
+            dataCollection: errorReportingDataCollection,
             // Sentry's own handlers catch unhandled rejections once it is on; drop skipped transitions there too.
             beforeSend: (event, hint) => (is(hint.originalException, skippedViewTransitionSchema) ? null : event),
           });
@@ -156,7 +157,7 @@ export function initSentryClient(options: InitSentryClientOptions): void {
           is(error, skippedViewTransitionSchema)
             ? undefined
             : Sentry.captureException(error, { event_id: eventId, captureContext: hint });
-        registerSentryCapture(send);
+        registerErrorCapture(send);
         for (const kept of early.splice(0)) send(kept.error, kept.hint, kept.eventId);
       },
       (error: unknown) => stayOff('the SDK failed to load', error),

@@ -3,7 +3,7 @@
  * Environment panel for the unified devtools shell.
  *
  * Shows the runtime stats developers actually need at a glance — locale,
- * mode, Sentry status — plus quick actions to verify the error and
+ * mode, error-reporting status — plus quick actions to verify the error and
  * storage setup without opening DevTools.
  *
  * Lives in `@arki/tanstack-start` so every Start app gets the same panel.
@@ -91,7 +91,7 @@ function readEnvironmentRows(now: Date): Row[] {
     { label: 'Vite DEV', value: env.DEV ? 'true' : 'false' },
     { label: 'Vite SSR', value: env.SSR ? 'true' : 'false' },
     { label: 'Document language', value: docLang },
-    { label: 'Sentry DSN', value: env.VITE_SENTRY_DSN ? 'configured ✓' : 'not set' },
+    { label: 'Error reporting DSN', value: env.VITE_ERROR_REPORTING_DSN ? 'configured ✓' : 'not set' },
     { label: 'Viewport', value: viewport },
     { label: 'Device pixel ratio', value: dpr },
     { label: 'User agent', value: ua },
@@ -142,7 +142,7 @@ export function EnvironmentPanel() {
             onClick={() => {
               throw new Error('Devtools test error — verifying error capture');
             }}
-            title="Throws synchronously inside a click handler. Confirms error boundaries + Sentry capture."
+            title="Throws synchronously inside a click handler. Confirms error boundaries + error capture."
           >
             Throw test error
           </button>

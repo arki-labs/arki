@@ -4,7 +4,7 @@ The long form of [llms.txt](../llms.txt). When they disagree, the entry files un
 
 ## The model
 
-1. The package wires an Arki app on TanStack Start: router defaults, server entry, Sentry, PWA, devtools, and typed oRPC client utils and hooks.
+1. The package wires an Arki app on TanStack Start: router defaults, server entry, error reporting, PWA, devtools, and typed oRPC client utils and hooks.
 2. Each `exports` key is one entry. Browser entries and Node entries are separate. The `exports` map says which is which.
 3. `createOrpcUtils(contract, client)` builds TanStack Query utils from the contract value. Keys come from oRPC itself, so the cache is shared with `createTanstackQueryUtils`.
 4. `useKeysetQuery` pages a list over the `pageInput` / `page` contract of `@arki/contracts`. `useOptimisticMutation` records typed cache edits and runs them with rollback.
@@ -50,11 +50,11 @@ console.log(withForwardedProto(proxied).url);
 2. Pass `codeSplittingOptions: oneChunkPerRoute` to `tanstackStart`.
 3. Add `fleetVite()` when the app uses any `@arki/*` package: it bundles them into the SSR build, because some publish TypeScript source that Node will not load from `node_modules`. It also covers the `/api/fleet` snapshot route.
 
-### Start Sentry
+### Start error reporting
 
-1. Call `initSentryClient({ dsn })` at the top of the client entry, before the router import. It returns at once: the SDK loads after the page's `load` event and an idle moment, and errors from before that (through `captureException` or uncaught) are kept, up to 50, and sent when it loads.
-2. Call `initSentryServer({ dsn })` at the top of the server entry, before other imports.
-3. Report a caught error with `captureException(error, hint)` from `./sentry/bridge`. It returns the Sentry event id, or `undefined` when Sentry is off. An error kept while the SDK loads gets its id at once and is sent under it later, so an error page can show the id as its reference.
+1. Call `initErrorReportingClient({ dsn })` at the top of the client entry, before the router import. It returns at once: the SDK loads after the page's `load` event and an idle moment, and errors from before that (through `captureException` or uncaught) are kept, up to 50, and sent when it loads.
+2. Call `initErrorReportingServer({ dsn })` at the top of the server entry, before other imports.
+3. Report a caught error with `captureException(error, hint)` from `./error-reporting/bridge`. It returns the event id, or `undefined` when error reporting is off. An error kept while the SDK loads gets its id at once and is sent under it later, so an error page can show the id as its reference.
 4. A view transition the browser skipped is never sent. When a second transition starts (a second click, a page change during an animation), the browser rejects the first one's `ready` promise with an `AbortError` that names the transition, and TanStack Router does not catch it. The page still updated, so it is not a bug. Other `AbortError`s and other transition errors are still sent.
 
 ### See why a request failed in development
@@ -74,7 +74,7 @@ console.log(withForwardedProto(proxied).url);
 - `loadMore` does nothing unless `status` is `canLoadMore`. It never rejects.
 - Do not use `useOptimisticMutation` and `useOfflineMutation` for one action. The action is sent twice.
 - `apply` must be synchronous.
-- Call Sentry init before the router and business imports. Order matters.
+- Call the error-reporting init before the router and business imports. Order matters.
 - `withForwardedProto` trusts `X-Forwarded-Proto` as sent.
 - The PWA setup precaches from `.output/public`. Read `precache N entries` in the build log. Zero means the glob found nothing.
 

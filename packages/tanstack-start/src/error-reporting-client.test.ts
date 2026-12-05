@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * initSentryClient loads the real `@sentry/react` SDK late (after load and an idle moment) and must
+ * initErrorReportingClient loads the real `@sentry/react` SDK late (after load and an idle moment) and must
  * not lose what fails before that. The SDK sends to a local server through a real DSN, so these
  * tests read the envelopes Sentry itself sends.
  */
@@ -9,8 +9,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { invariant } from '@arki/failure';
 
-import { captureException } from './sentry-bridge.js';
-import { initSentryClient } from './sentry-client.js';
+import { captureException } from './error-reporting-bridge.js';
+import { initErrorReportingClient } from './error-reporting-client.js';
 
 const envelopes: string[] = [];
 const server = createServer((request, response) => {
@@ -41,10 +41,10 @@ async function until(condition: () => boolean, timeoutMs = 4000): Promise<void> 
 
 const sent = (text: string): boolean => envelopes.some((body) => body.includes(text));
 
-describe('initSentryClient', () => {
+describe('initErrorReportingClient', () => {
   // Runs first: once the SDK is on, it stays on for the rest of this file.
   it('without a DSN, sends nothing and never loads the SDK', async () => {
-    initSentryClient({ dsn: '  ' });
+    initErrorReportingClient({ dsn: '  ' });
     // No DSN means no event, so there is no id to show.
     expect(captureException(new Error('no-dsn-error'))).toBeUndefined();
     await new Promise((resolve) => setTimeout(resolve, 300));
@@ -52,7 +52,7 @@ describe('initSentryClient', () => {
   });
 
   it('sends the errors that happened before the SDK loaded, once it has', async () => {
-    initSentryClient({ dsn, environment: 'test', tracesSampleRate: 0 });
+    initErrorReportingClient({ dsn, environment: 'test', tracesSampleRate: 0 });
 
     // Both happen in the same task as init, before the SDK can have loaded.
     // The id comes back before the SDK has loaded; the event Sentry sends later carries it.

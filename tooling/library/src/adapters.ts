@@ -20,7 +20,8 @@ export const ADAPTERS = new Set([
   'cli',
   'zod',
   'tanstack',
-  'sentry',
+  // `@arki/tanstack-start/error-reporting/*` needs its optional Sentry SDK peers (`@sentry/*`).
+  'error-reporting',
   'mastra',
   'http',
   'containers',

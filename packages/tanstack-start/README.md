@@ -1,6 +1,6 @@
 # @arki/tanstack-start
 
-Shared TanStack Start wiring for Arki apps (router, server entry, Sentry, PWA, devtools) and the typed oRPC client layer.
+Shared TanStack Start wiring for Arki apps (router, server entry, error reporting, PWA, devtools) and the typed oRPC client layer.
 
 ## Install
 
@@ -15,10 +15,10 @@ Install the peers the entries you use need: `react`, `react-dom`, `@arki/dot`, `
 `withForwardedProto` is the smallest entry to try. A proxy that ends TLS talks plain HTTP to the app. This function rebuilds a GET or HEAD request with an `https:` URL when the proxy sent `X-Forwarded-Proto: https`.
 
 ```ts run
-import { withForwardedProto } from '@arki/tanstack-start/server';
+import { withForwardedProto } from "@arki/tanstack-start/server";
 
-const incoming = new Request('http://pizzeria.example/menu', {
-  headers: { 'x-forwarded-proto': 'https' },
+const incoming = new Request("http://pizzeria.example/menu", {
+  headers: { "x-forwarded-proto": "https" },
 });
 
 console.log(withForwardedProto(incoming).url);
@@ -35,53 +35,55 @@ The other entries are below: the oRPC client, the query hooks, the Vite plugins,
 
 The entries are split by where they run, as the `exports` map says.
 
-| Runs in           | Entries                                                                                                                               |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| browser           | `.`, `./router`, `./orpc/client`, `./orpc/query`, `./scripts`, `./error`, `./devtools`, `./sentry/client`, `./sentry/browser`, `./pwa/sw`, `./pwa/client` |
-| Node server       | `./config`, `./server`, `./dot`, `./orpc/server`, `./sentry/server`, `./server-error-overlay`                                         |
-| build time (Vite) | `./vite`, `./pwa`                                                                                                                     |
-| anywhere          | `./sentry/bridge`                                                                                                                     |
+| Runs in           | Entries                                                                                                                                                                     |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| browser           | `.`, `./router`, `./orpc/client`, `./orpc/query`, `./scripts`, `./error`, `./devtools`, `./error-reporting/client`, `./error-reporting/browser`, `./pwa/sw`, `./pwa/client` |
+| Node server       | `./config`, `./server`, `./dot`, `./orpc/server`, `./error-reporting/server`, `./server-error-overlay`                                                                      |
+| build time (Vite) | `./vite`, `./pwa`                                                                                                                                                           |
+| anywhere          | `./error-reporting/bridge`                                                                                                                                                  |
 
 `./error`, `./devtools` and `./pwa/sw` load only inside a bundler or a service worker. `package.json` lists them in `arki.bundlerOnly`, so the release smoke checks them with a Vite build, not a plain Node import. The root entry does not re-export `RootErrorComponent` or `DevTools`, so `@arki/tanstack-start` imports in plain Node. Import them from `./error` and `./devtools`.
 
 The devtools render nothing in production. `useKeysetQuery` and `useOptimisticMutation` need React and TanStack Query.
 
 <!-- runtimes:start -->
+
 | Runtime | Result | Version tested | Date (UTC) |
-| --- | --- | --- | --- |
-| node | pass | v22.13.1 | 2026-11-05 |
-| bun | pass | 1.4.2 | 2026-11-05 |
-| deno | pass | 2.9.8 | 2026-11-05 |
-| browser | n/a | - | 2026-11-05 |
-| hermes | n/a | - | 2026-11-05 |
+| ------- | ------ | -------------- | ---------- |
+| node    | pass   | v22.13.1       | 2026-11-05 |
+| bun     | pass   | 1.4.2          | 2026-11-05 |
+| deno    | pass   | 2.9.8          | 2026-11-05 |
+| browser | n/a    | -              | 2026-11-05 |
+| hermes  | n/a    | -              | 2026-11-05 |
 
 - `./error` runs on node, bun, deno, bundled (bundler-only entry) (`scripts/smoke/error.mjs`).
+
 <!-- runtimes:end -->
 
 ## Public imports
 
-| Entry point                                 | What it has                                                                        |
-| ------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `@arki/tanstack-start`                      | `createAppConfig`, `createRouter`, `AnalyticsScript`.                              |
-| `@arki/tanstack-start/config`               | `createAppConfig`: a Vite config wired with the TanStack Start and React plugins.  |
-| `@arki/tanstack-start/router`               | `createRouter`.                                                                    |
-| `@arki/tanstack-start/server`               | `startServer`, `withForwardedProto`, `devTrace`.                                   |
-| `@arki/tanstack-start/dot`                  | `tanstackStart()`: the entrypoint plugin for a Dot app, with its mounts.           |
-| `@arki/tanstack-start/orpc/client`          | `createOrpcUtils`, `createORPCReact`, `getORPCUrl`, `createORPCClient`, `RPCLink`, `isomorphicRpcLink`. |
-| `@arki/tanstack-start/orpc/query`           | `useKeysetQuery`, `keysetOptions`, `keysetKey`, `useOptimisticMutation`.           |
-| `@arki/tanstack-start/orpc/server`          | The oRPC server setup for TanStack Start.                                          |
-| `@arki/tanstack-start/vite`                 | `zodCompiled`, `oneChunkPerRoute`, `fleetVite`.                                    |
-| `@arki/tanstack-start/scripts`              | `AnalyticsScript`.                                                                 |
-| `@arki/tanstack-start/error`                | `RootErrorComponent`, `DevDiagnostics`.                                            |
-| `@arki/tanstack-start/devtools`             | `DevTools`.                                                                        |
-| `@arki/tanstack-start/sentry/client`        | `initSentryClient`: opt-in by DSN; loads the SDK once the page is idle.            |
-| `@arki/tanstack-start/sentry/browser`       | `Sentry`: the full browser SDK, loaded with the page.                              |
-| `@arki/tanstack-start/sentry/server`        | `initSentryServer`: opt-in by DSN.                                                 |
-| `@arki/tanstack-start/sentry/bridge`        | `captureException` without importing `@sentry/*`.                                  |
-| `@arki/tanstack-start/server-error-overlay` | `withServerErrorOverlay`.                                                          |
-| `@arki/tanstack-start/pwa`                  | `createPwaPlugin`: the `vite-plugin-pwa` setup.                                    |
-| `@arki/tanstack-start/pwa/sw`               | The shared service worker base and `setupOfflineNavigation`.                       |
-| `@arki/tanstack-start/pwa/client`           | `registerPwa`.                                                                     |
+| Entry point                                    | What it has                                                                                             |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `@arki/tanstack-start`                         | `createAppConfig`, `createRouter`, `AnalyticsScript`.                                                   |
+| `@arki/tanstack-start/config`                  | `createAppConfig`: a Vite config wired with the TanStack Start and React plugins.                       |
+| `@arki/tanstack-start/router`                  | `createRouter`.                                                                                         |
+| `@arki/tanstack-start/server`                  | `startServer`, `withForwardedProto`, `devTrace`.                                                        |
+| `@arki/tanstack-start/dot`                     | `tanstackStart()`: the entrypoint plugin for a Dot app, with its mounts.                                |
+| `@arki/tanstack-start/orpc/client`             | `createOrpcUtils`, `createORPCReact`, `getORPCUrl`, `createORPCClient`, `RPCLink`, `isomorphicRpcLink`. |
+| `@arki/tanstack-start/orpc/query`              | `useKeysetQuery`, `keysetOptions`, `keysetKey`, `useOptimisticMutation`.                                |
+| `@arki/tanstack-start/orpc/server`             | The oRPC server setup for TanStack Start.                                                               |
+| `@arki/tanstack-start/vite`                    | `zodCompiled`, `oneChunkPerRoute`, `fleetVite`.                                                         |
+| `@arki/tanstack-start/scripts`                 | `AnalyticsScript`.                                                                                      |
+| `@arki/tanstack-start/error`                   | `RootErrorComponent`, `DevDiagnostics`.                                                                 |
+| `@arki/tanstack-start/devtools`                | `DevTools`.                                                                                             |
+| `@arki/tanstack-start/error-reporting/client`  | `initErrorReportingClient`: opt-in by DSN; loads the SDK once the page is idle.                         |
+| `@arki/tanstack-start/error-reporting/browser` | `Sentry`: the full browser SDK, loaded with the page.                                                   |
+| `@arki/tanstack-start/error-reporting/server`  | `initErrorReportingServer`: opt-in by DSN.                                                              |
+| `@arki/tanstack-start/error-reporting/bridge`  | `captureException` without importing `@sentry/*`.                                                       |
+| `@arki/tanstack-start/server-error-overlay`    | `withServerErrorOverlay`.                                                                               |
+| `@arki/tanstack-start/pwa`                     | `createPwaPlugin`: the `vite-plugin-pwa` setup.                                                         |
+| `@arki/tanstack-start/pwa/sw`                  | The shared service worker base and `setupOfflineNavigation`.                                            |
+| `@arki/tanstack-start/pwa/client`              | `registerPwa`.                                                                                          |
 
 ## oRPC client: `@arki/tanstack-start/orpc/client`
 
@@ -91,16 +93,23 @@ Build the query utils from the contract **value**. Each leaf is oRPC's own `Proc
 
 ```ts skip="fragment: needs the app own contract and backend"
 // lib/orpc/client.tsx — keep your own link and serializers
-import type { ContractRouterClient } from '@orpc/contract';
-import { rpcContract } from '@my-app/backend/rpc';
+import type { ContractRouterClient } from "@orpc/contract";
+import { rpcContract } from "@my-app/backend/rpc";
 
-import { createORPCClient, createOrpcUtils, RPCLink } from '@arki/tanstack-start/orpc/client';
+import {
+  createORPCClient,
+  createOrpcUtils,
+  RPCLink,
+} from "@arki/tanstack-start/orpc/client";
 
-const link = new RPCLink({ url: '/api/orpc', customJsonSerializers: temporalJsonSerializers });
+const link = new RPCLink({
+  url: "/api/orpc",
+  customJsonSerializers: temporalJsonSerializers,
+});
 const client: ContractRouterClient<typeof rpcContract> = createORPCClient(link);
 export const orpc = createOrpcUtils(rpcContract, client);
 
-orpc.posts.create['~op'].name; // 'posts.create'
+orpc.posts.create["~op"].name; // 'posts.create'
 ```
 
 Contract children remain own enumerable properties, including `__proto__` and `constructor`. Group prototypes and query key methods retain their normal behavior.
@@ -113,8 +122,12 @@ Or, with no custom link, in one call: `const { client, orpc } = createORPCReact(
 const requestRpc = createIsomorphicFn()
   .server(() => getGlobalStartContext()?.rpc ?? null)
   .client(() => null);
-const link = isomorphicRpcLink({ requestRpc, browser: new RPCLink({ url: '/api/orpc' }) });
-export const rpcClient: ContractRouterClient<typeof rpcContract> = createORPCClient(link);
+const link = isomorphicRpcLink({
+  requestRpc,
+  browser: new RPCLink({ url: "/api/orpc" }),
+});
+export const rpcClient: ContractRouterClient<typeof rpcContract> =
+  createORPCClient(link);
 ```
 
 - **Same keys as oRPC.** Every key comes from oRPC's own `queryKey` / `infiniteKey` / `mutationKey` /
@@ -135,10 +148,14 @@ written at the call site.
 A keyset-paged list over the `pageInput` / `page` contract of `@arki/contracts`.
 
 ```tsx skip="fragment: needs the app own contract, components and React"
-const { items, status, loadMore } = useKeysetQuery(orpc.posts.list, { status: 'published' });
+const { items, status, loadMore } = useKeysetQuery(orpc.posts.list, {
+  status: "published",
+});
 
 {
-  status === 'canLoadMore' && <button onClick={() => void loadMore(50)}>More</button>;
+  status === "canLoadMore" && (
+    <button onClick={() => void loadMore(50)}>More</button>
+  );
 }
 ```
 
@@ -178,8 +195,11 @@ loader: ({ context }) =>
 ```tsx skip="fragment: needs the app own contract, components and React"
 const create = useOptimisticMutation(orpc.posts.create, {
   apply: (cache, input) =>
-    cache.updateKeyset(orpc.posts.list, { status: 'published' }, (items, pageIndex) =>
-      pageIndex === 0 ? [{ ...input, id: tempId() }, ...items] : [...items],
+    cache.updateKeyset(
+      orpc.posts.list,
+      { status: "published" },
+      (items, pageIndex) =>
+        pageIndex === 0 ? [{ ...input, id: tempId() }, ...items] : [...items],
     ),
 });
 ```
@@ -213,10 +233,14 @@ for one action: calling both sends it twice.
 Build-time helpers for an app's `vite.config.ts`. Each one moves work from request time to `vite build`.
 
 ```ts skip="fragment: a vite.config.ts of an app, defineConfig is not imported"
-import { tanstackStart } from '@tanstack/react-start/plugin/vite';
-import viteReact from '@vitejs/plugin-react';
+import { tanstackStart } from "@tanstack/react-start/plugin/vite";
+import viteReact from "@vitejs/plugin-react";
 
-import { fleetVite, oneChunkPerRoute, zodCompiled } from '@arki/tanstack-start/vite';
+import {
+  fleetVite,
+  oneChunkPerRoute,
+  zodCompiled,
+} from "@arki/tanstack-start/vite";
 
 export default defineConfig({
   plugins: [
@@ -230,10 +254,10 @@ export default defineConfig({
 
 React Compiler is not a helper here: it is `@vitejs/plugin-react`'s own option, `viteReact({ compiler: true })`, which runs the Rust port (`oxc-transform-react`, a dev dependency of the app). It replaces the plugin's JSX and Fast Refresh step, so it cannot be a separate plugin.
 
-| Export             | What it does                                                                                                                                                                                                                                                       |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `zodCompiled()`    | Server bundle only: prepends `import 'zod/compile'` to the server entry, so every schema the server constructs (oRPC inputs, server function validators, env) parses through a compiled validator. Schemas the compiler cannot model fall back to the interpreter. |
-| `oneChunkPerRoute` | `codeSplittingOptions` that keeps a route's loader in the route's own chunk. The default leaves every loader in the entry chunk, so the first page downloads every route's validators and server-function stubs.                                                   |
+| Export             | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `zodCompiled()`    | Server bundle only: prepends `import 'zod/compile'` to the server entry, so every schema the server constructs (oRPC inputs, server function validators, env) parses through a compiled validator. Schemas the compiler cannot model fall back to the interpreter.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `oneChunkPerRoute` | `codeSplittingOptions` that keeps a route's loader in the route's own chunk. The default leaves every loader in the entry chunk, so the first page downloads every route's validators and server-function stubs.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `fleetVite()`      | Bundles every `@arki/*` package into the SSR build: some publish TypeScript source, which Node will not load from `node_modules`. Also excludes `@arki/admin` from the client dev dep-scan for apps that mount the `/api/fleet` snapshot route. Adds `src/start.ts` to the browser dependency scan: TanStack Start scans only `entry-client` and `router` there, so what `start.ts` imports was found mid-page, and the dev server rebuilt its deps and reloaded while pages were loading. In `vite dev`, each `server.port` prebuilds its deps into its own folder (`node_modules/.vite/port-<port>`), so a second dev server of the app (an e2e stack) never rewrites the chunks the first one serves. It also copies every line the dev server prints, without colours and with local times, to `.local/dev-<port>.log` next to the app's `vite.config.ts`, so the line that explains a browser error ("optimized dependencies changed. reloading") can be read after the terminal scrolls it away. |
 
 ## An app built at boot: `startServer(() => app)`
@@ -241,10 +265,13 @@ React Compiler is not a helper here: it is `@vitejs/plugin-react`'s own option, 
 `startServer` also takes a function that returns the app. It runs once, at boot: on the first request, or at once with `eager`. It never runs when the module loads. Use it when building the app reads the env, for example when a role picks the entrypoints. `vite build` loads the server entry without the app's env, so an env read at module load fails the build.
 
 ```ts skip="fragment: needs the app parts and env"
-export const server = startServer(() => (env.ROLE === 'all' ? withWorker : webOnly), {
-  hot: import.meta.hot,
-  owner: import.meta.url,
-});
+export const server = startServer(
+  () => (env.ROLE === "all" ? withWorker : webOnly),
+  {
+    hot: import.meta.hot,
+    owner: import.meta.url,
+  },
+);
 ```
 
 A throw from the function is a boot failure: it is logged, and the server answers 503.
@@ -256,7 +283,7 @@ A proxy that ends TLS (nginx, Traefik, a CDN) talks plain HTTP to the app and ad
 `withForwardedProto(request)` rebuilds a GET or HEAD request with an `https:` URL when that header says `https`. Every other request comes back as the same object. Requests with a body are never copied, because copying would read the stream. Call it once, before the locale middleware:
 
 ```ts skip="fragment: needs the app and paraglideMiddleware"
-import { startServer, withForwardedProto } from '@arki/tanstack-start/server';
+import { startServer, withForwardedProto } from "@arki/tanstack-start/server";
 
 export const server = startServer(app, {
   hot: import.meta.hot,
@@ -275,25 +302,31 @@ The header is trusted as sent. Behind a proxy that overwrites it, that is correc
 In development, a failing request should explain itself in the browser. `devTrace()` is a log channel that keeps recent log records grouped by request. The app adds it to `configure()` and passes the same object to `startServer` and `withServerErrorOverlay`:
 
 ```ts skip="fragment: needs the app and its env"
-import { configure } from '@arki/log';
-import { asyncContext, stdout } from '@arki/log/node';
-import { devTrace, startServer } from '@arki/tanstack-start/server';
-import { withServerErrorOverlay } from '@arki/tanstack-start/server-error-overlay';
+import { configure } from "@arki/log";
+import { asyncContext, stdout } from "@arki/log/node";
+import { devTrace, startServer } from "@arki/tanstack-start/server";
+import { withServerErrorOverlay } from "@arki/tanstack-start/server-error-overlay";
 
-const trace = env.NODE_ENV === 'production' ? undefined : devTrace();
+const trace = env.NODE_ENV === "production" ? undefined : devTrace();
 if (trace === undefined) {
-  configure({ context: asyncContext(), channels: { stdout: stdout() }, default: { level: 'info', channels: ['stdout'] } });
+  configure({
+    context: asyncContext(),
+    channels: { stdout: stdout() },
+    default: { level: "info", channels: ["stdout"] },
+  });
 } else {
   configure({
     context: asyncContext(),
     channels: { stdout: stdout(), trace },
-    default: { level: 'info', channels: ['stdout', 'trace'] },
+    default: { level: "info", channels: ["stdout", "trace"] },
   });
 }
 
 export const server = startServer(app, {
   trace,
-  handler: withServerErrorOverlay(createStartHandler(defaultStreamHandler), { trace }),
+  handler: withServerErrorOverlay(createStartHandler(defaultStreamHandler), {
+    trace,
+  }),
 });
 ```
 
@@ -314,7 +347,7 @@ With `trace`:
 - `useKeysetQuery` and `useOptimisticMutation` do not throw on a failed request. A failed page shows as `status: 'error'`. A failed optimistic mutation restores its snapshots.
 - `useOptimisticMutation` throws a `TypeError` when `apply` is async.
 - The Dot plugin `tanstackStart()` stops the boot with a coded error: `ARKI_TANSTACK_START_PLUGIN_E001` when the cron secret is empty, `ARKI_TANSTACK_START_PLUGIN_E002` when a CORS origin is not a bare `scheme://host[:port]`. The [agent guide](docs/agent-guide.md#errors) has the fixes.
-- `initSentryClient` and `initSentryServer` disable Sentry without an error when the DSN is missing, empty or malformed.
+- `initErrorReportingClient` and `initErrorReportingServer` disable error reporting without an error when the DSN is missing, empty or malformed.
 
 ## Limits
 
@@ -327,7 +360,7 @@ With `trace`:
 
 ## Observability
 
-No spans or metrics of its own. The request span belongs to the app server (Nitro, or `@arki/http` when it is mounted), procedures are spanned by oRPC, and the `@arki/tanstack-start/dot` mounts hand each request to the package behind it (oRPC, `@arki/auth`, `@arki/schedule`), which spans its own work (`auth.handler` for the auth mount). Errors go to `@arki/log` and, when configured, Sentry.
+No spans or metrics of its own. The request span belongs to the app server (Nitro, or `@arki/http` when it is mounted), procedures are spanned by oRPC, and the `@arki/tanstack-start/dot` mounts hand each request to the package behind it (oRPC, `@arki/auth`, `@arki/schedule`), which spans its own work (`auth.handler` for the auth mount). Errors go to `@arki/log` and, when configured, to the error-reporting server (any server that accepts Sentry's event format, such as GlitchTip).
 
 ## Documentation
 

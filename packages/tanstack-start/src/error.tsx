@@ -20,7 +20,7 @@ import { cn } from '@arki/ui/utils';
 import type { DevTraceRequest } from './dev-report.js';
 import { formatAgentReport, thrownFields } from './dev-report.js';
 import { failedSince, fetchServerTraces } from './dev-trace-client.js';
-import { captureException } from './sentry-bridge.js';
+import { captureException } from './error-reporting-bridge.js';
 
 type RootErrorComponentProps = ErrorComponentProps<unknown> & {
   /**
@@ -36,8 +36,8 @@ export function RootErrorComponent({ error, info, reset, className }: RootErrorC
   // eslint-disable-next-line turbo/no-undeclared-env-vars -- Vite's build-mode flag, not an environment variable
   const isDev = import.meta.env.DEV;
 
-  // Forward to Sentry via the local bridge. No-op when the host app
-  // hasn't called `initSentryClient` — which avoids pulling `@sentry/*`
+  // Forward to error reporting via the local bridge. No-op when the host app
+  // hasn't called `initErrorReportingClient` — which avoids pulling `@sentry/*`
   // into bundles for apps that never opt in.
   useEffect(() => {
     captureException(error, {

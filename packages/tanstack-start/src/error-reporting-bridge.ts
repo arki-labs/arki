@@ -2,13 +2,13 @@
  * Zero-dependency bridge that lets shared package code call
  * `captureException` without statically importing `@sentry/*`.
  *
- * The Sentry init helpers (`sentry-client.ts`, `sentry-server.ts`) push
+ * The init helpers (`error-reporting-client.ts`, `error-reporting-server.ts`) push
  * `Sentry.captureException` into the bridge after `Sentry.init` runs. Any
  * call to `captureException` before registration is a silent no-op, which
  * matches Sentry's own behavior when the SDK hasn't been initialized.
  *
  * This module MUST NOT import from `@sentry/*` so that apps which never
- * opt into Sentry don't pull the SDK into their bundle.
+ * opt into error reporting don't pull the SDK into their bundle.
  */
 
 export type CaptureHint = {
@@ -19,8 +19,8 @@ export type CaptureHint = {
 };
 
 /**
- * Sends one error. Returns the id of the Sentry event it becomes, or
- * `undefined` when nothing will be sent (Sentry is off).
+ * Sends one error. Returns the id of the event it becomes, or
+ * `undefined` when nothing will be sent (error reporting is off).
  */
 export type CaptureHandler = (error: unknown, hint?: CaptureHint) => string | undefined;
 
@@ -39,17 +39,17 @@ function getRegistry(): Registry {
 }
 
 /**
- * Register a Sentry-compatible capture handler. Called by the opt-in
- * `initSentryClient` / `initSentryServer` helpers after `Sentry.init`.
+ * Register a capture handler (Sentry SDK compatible). Called by the opt-in
+ * `initErrorReportingClient` / `initErrorReportingServer` helpers after `Sentry.init`.
  */
-export function registerSentryCapture(handler: CaptureHandler): void {
+export function registerErrorCapture(handler: CaptureHandler): void {
   getRegistry().handler = handler;
 }
 
 /**
- * Forward an exception to the registered handler and return the Sentry
- * event id, so a page can show it as a reference. Returns `undefined` when
- * Sentry has not been initialized, is off, or the handler throws.
+ * Forward an exception to the registered handler and return the event id,
+ * so a page can show it as a reference. Returns `undefined` when error
+ * reporting has not been initialized, is off, or the handler throws.
  *
  * @example
  * const eventId = captureException(error);

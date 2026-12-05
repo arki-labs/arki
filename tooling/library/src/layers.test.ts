@@ -248,10 +248,10 @@ describe('isAdapterSubpath', () => {
   });
 
   it('treats entries named for the dependency they adapt to as adapters, and plain names as portable', () => {
-    for (const name of ['zod', 'tanstack', 'orpc', 'sentry', 'mastra', 'pg', 'http', 'react']) {
+    for (const name of ['zod', 'tanstack', 'orpc', 'error-reporting', 'mastra', 'pg', 'http', 'react']) {
       expect(isAdapterSubpath(`./${name}`)).toBe(true);
     }
-    expect(isAdapterSubpath('./sentry/client')).toBe(true);
+    expect(isAdapterSubpath('./error-reporting/client')).toBe(true);
     expect(isAdapterSubpath('./serialize')).toBe(false);
     expect(isAdapterSubpath('./client')).toBe(false);
   });

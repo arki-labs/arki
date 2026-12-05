@@ -5,7 +5,7 @@
  * `import.meta.env.DEV`.
  *
  * Default panels (always present):
- *   1. Environment — locale, mode, Sentry status, build info, quick actions.
+ *   1. Environment — locale, mode, error-reporting status, build info, quick actions.
  *   2. TanStack Router — route tree + match state.
  *   3. TanStack Query — cache + mutation state.
  *   4. Server trace — the dev server's recent requests and their log lines

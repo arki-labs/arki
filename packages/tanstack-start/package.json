@@ -88,25 +88,25 @@
       "import": "./dist/src/devtools.js",
       "browser": "./dist/src/devtools.js"
     },
-    "./sentry/client": {
-      "types": "./dist/src/sentry-client.d.ts",
-      "import": "./dist/src/sentry-client.js",
-      "browser": "./dist/src/sentry-client.js"
+    "./error-reporting/client": {
+      "types": "./dist/src/error-reporting-client.d.ts",
+      "import": "./dist/src/error-reporting-client.js",
+      "browser": "./dist/src/error-reporting-client.js"
     },
-    "./sentry/browser": {
-      "types": "./dist/src/sentry-browser.d.ts",
-      "import": "./dist/src/sentry-browser.js",
-      "browser": "./dist/src/sentry-browser.js"
+    "./error-reporting/browser": {
+      "types": "./dist/src/error-reporting-browser.d.ts",
+      "import": "./dist/src/error-reporting-browser.js",
+      "browser": "./dist/src/error-reporting-browser.js"
     },
-    "./sentry/server": {
-      "types": "./dist/src/sentry-server.d.ts",
-      "import": "./dist/src/sentry-server.js",
-      "node": "./dist/src/sentry-server.js"
+    "./error-reporting/server": {
+      "types": "./dist/src/error-reporting-server.d.ts",
+      "import": "./dist/src/error-reporting-server.js",
+      "node": "./dist/src/error-reporting-server.js"
     },
-    "./sentry/bridge": {
-      "types": "./dist/src/sentry-bridge.d.ts",
-      "import": "./dist/src/sentry-bridge.js",
-      "default": "./dist/src/sentry-bridge.js"
+    "./error-reporting/bridge": {
+      "types": "./dist/src/error-reporting-bridge.d.ts",
+      "import": "./dist/src/error-reporting-bridge.js",
+      "default": "./dist/src/error-reporting-bridge.js"
     },
     "./server-error-overlay": {
       "types": "./dist/src/server-error-overlay.d.ts",

@@ -34,7 +34,7 @@ import { serializeError } from '@arki/log';
 import { renderDevErrorPage } from './dev-page.js';
 import type { DevTrace } from './dev-trace.js';
 import { currentRequestId } from './dev-trace.js';
-import { captureException } from './sentry-bridge.js';
+import { captureException } from './error-reporting-bridge.js';
 
 /** A fetch handler; whatever follows the request (Start's `{ context }`) passes through untouched. */
 type FetchHandler<Rest extends readonly unknown[]> = (request: Request, ...rest: Rest) => Promise<Response> | Response;

@@ -1,5 +1,5 @@
 /**
- * What Sentry may collect, shared by the browser and server init.
+ * What the Sentry SDK may collect, shared by the browser and server init.
  *
  * Sentry 11 replaced `sendDefaultPii` with `dataCollection`, and every field
  * of it defaults to ON: user info (including the IP), cookies, headers,
@@ -10,7 +10,7 @@
  */
 import type { DataCollection } from '@sentry/core';
 
-export const sentryDataCollection: DataCollection = {
+export const errorReportingDataCollection: DataCollection = {
   userInfo: false,
   cookies: false,
   httpHeaders: false,

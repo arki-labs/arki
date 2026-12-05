@@ -1,13 +1,13 @@
 /**
  * A page shows the id `captureException` returns as its error reference, so the type must say
- * "an id, or nothing when Sentry is off". A handler that returns nothing must not type-check.
+ * "an id, or nothing when error reporting is off". A handler that returns nothing must not type-check.
  */
 import { expectTypeOf, test } from 'vitest';
 
-import type { CaptureHandler } from './sentry-bridge';
-import { captureException } from './sentry-bridge';
+import type { CaptureHandler } from './error-reporting-bridge';
+import { captureException } from './error-reporting-bridge';
 
-test('captureException returns the event id, or undefined when Sentry is off', () => {
+test('captureException returns the event id, or undefined when error reporting is off', () => {
   expectTypeOf(captureException).returns.toEqualTypeOf<string | undefined>();
 });
 
