@@ -55,6 +55,7 @@ console.log(withForwardedProto(proxied).url);
 1. Call `initSentryClient({ dsn })` at the top of the client entry, before the router import. It returns at once: the SDK loads after the page's `load` event and an idle moment, and errors from before that (through `captureException` or uncaught) are kept, up to 50, and sent when it loads.
 2. Call `initSentryServer({ dsn })` at the top of the server entry, before other imports.
 3. Report a caught error with `captureException(error, hint)` from `./sentry/bridge`. It returns the Sentry event id, or `undefined` when Sentry is off. An error kept while the SDK loads gets its id at once and is sent under it later, so an error page can show the id as its reference.
+4. A view transition the browser skipped is never sent. When a second transition starts (a second click, a page change during an animation), the browser rejects the first one's `ready` promise with an `AbortError` that names the transition, and TanStack Router does not catch it. The page still updated, so it is not a bug. Other `AbortError`s and other transition errors are still sent.
 
 ### See why a request failed in development
 

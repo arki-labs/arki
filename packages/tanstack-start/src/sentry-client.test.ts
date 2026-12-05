@@ -71,4 +71,24 @@ describe('initSentryClient', () => {
     await until(() => sent('late-bridge-error'));
     expect(sent(`"event_id":"${String(lateId)}"`)).toBe(true);
   });
+
+  // A second click or a page change during an animation makes the browser skip the first view
+  // transition and reject its `ready` promise. TanStack Router never catches it, so it reaches the
+  // page as an unhandled rejection. Nothing broke (GlitchTip fleet #36), so it must not be sent.
+  it('never sends a view transition the browser skipped, but still sends other AbortErrors', async () => {
+    const reject = (reason: unknown): void => {
+      globalThis.dispatchEvent(new PromiseRejectionEvent('unhandledrejection', { promise: Promise.resolve(), reason }));
+    };
+    reject(new DOMException('Transition was skipped. New ViewTransition started', 'AbortError'));
+    expect(captureException(new DOMException('Skipped ViewTransition due to another transition starting', 'AbortError'))).toBeUndefined();
+    // An abort that is not a view transition can be a real bug, so it is still reported.
+    reject(new DOMException('fetch-abort-marker: the request was aborted', 'AbortError'));
+    // A transition that fails for another reason is not a skip, so it is still reported too.
+    reject(new DOMException('transition-state-marker: Transition was aborted because of invalid state', 'InvalidStateError'));
+
+    await until(() => sent('fetch-abort-marker') && sent('transition-state-marker'));
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(sent('Transition was skipped')).toBe(false);
+    expect(sent('Skipped ViewTransition')).toBe(false);
+  });
 });

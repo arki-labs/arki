@@ -18,6 +18,9 @@
  * with Sentry activating only when a valid DSN is actually set.
  */
 import type { Integration } from '@sentry/core';
+import { z } from 'zod';
+
+import { is } from '@arki/schema';
 
 import type { CaptureHint } from './sentry-bridge.js';
 import { registerSentryCapture } from './sentry-bridge.js';
@@ -25,6 +28,17 @@ import { sentryDataCollection } from './sentry-data-collection.js';
 
 /** How many errors are kept while the SDK loads. Past this, the oldest are dropped. */
 const EARLY_ERROR_LIMIT = 50;
+
+/**
+ * A view transition the browser skipped because a newer one started: a second click, or a page
+ * change during an animation. The browser rejects the skipped transition's `ready` promise with an
+ * AbortError, and TanStack Router never catches it. The update still ran; only the animation was
+ * lost, so it is never a bug and is not sent. Every browser's message names the transition
+ * ("Transition was skipped", "ViewTransition"), which keeps other AbortErrors reported.
+ */
+const skippedViewTransitionSchema = z
+  .instanceof(DOMException)
+  .refine((error) => error.name === 'AbortError' && /transition/i.test(error.message));
 
 export type InitSentryClientOptions = {
   /**
@@ -84,7 +98,8 @@ export function initSentryClient(options: InitSentryClientOptions): void {
   // Until the SDK is ready, keep what fails: errors sent through the bridge, and uncaught ones.
   // Each kept error gets its event id now, so the caller can show it before the SDK has loaded.
   const early: { error: unknown; hint?: CaptureHint; eventId: string }[] = [];
-  const keep = (error: unknown, hint?: CaptureHint): string => {
+  const keep = (error: unknown, hint?: CaptureHint): string | undefined => {
+    if (is(error, skippedViewTransitionSchema)) return undefined;
     if (early.length === EARLY_ERROR_LIMIT) early.shift();
     const eventId = newEventId();
     early.push({ error, hint, eventId });
@@ -128,6 +143,8 @@ export function initSentryClient(options: InitSentryClientOptions): void {
             replaysSessionSampleRate,
             replaysOnErrorSampleRate,
             dataCollection: sentryDataCollection,
+            // Sentry's own handlers catch unhandled rejections once it is on; drop skipped transitions there too.
+            beforeSend: (event, hint) => (is(hint.originalException, skippedViewTransitionSchema) ? null : event),
           });
         } catch (error) {
           // Malformed DSN or other init failure — stay off rather than crash the app.
@@ -135,8 +152,10 @@ export function initSentryClient(options: InitSentryClientOptions): void {
           return;
         }
         // Sentry returns the event id; a kept error is sent under the id it was given when kept.
-        const send = (error: unknown, hint?: CaptureHint, eventId?: string): string =>
-          Sentry.captureException(error, { event_id: eventId, captureContext: hint });
+        const send = (error: unknown, hint?: CaptureHint, eventId?: string): string | undefined =>
+          is(error, skippedViewTransitionSchema)
+            ? undefined
+            : Sentry.captureException(error, { event_id: eventId, captureContext: hint });
         registerSentryCapture(send);
         for (const kept of early.splice(0)) send(kept.error, kept.hint, kept.eventId);
       },
