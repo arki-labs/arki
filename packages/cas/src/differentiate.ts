@@ -249,6 +249,13 @@ export class Differentiator {
       case 'factorial': {
         return [`!(${this.id(node.arg)})`, this.varies(node.arg)];
       }
+      case 'percent': {
+        return [`%(${this.id(node.arg)})`, this.varies(node.arg)];
+      }
+      case 'array': {
+        const key = `{${node.rows.map(row => row.map(element => this.id(element)).join(',')).join(';')}}`;
+        return [key, node.rows.some(row => row.some(element => this.varies(element)))];
+      }
       case 'binary': {
         const key = `${node.op}(${this.id(node.left)},${this.id(node.right)})`;
         return [key, this.varies(node.left) || this.varies(node.right)];
@@ -328,8 +335,15 @@ export class Differentiator {
       case 'call': {
         return this.call(node);
       }
+      case 'percent': {
+        // n% is n / 100, a constant multiple.
+        return this.scaled(binary('/', ONE, numberNode('100')), node.arg);
+      }
       case 'factorial': {
         throw this.unsupported('factorial', node);
+      }
+      case 'array': {
+        throw new CasError('cas has no array constants', 'unsupported-function', this.spans ? node.span : undefined);
       }
       case 'number':
       case 'name':
@@ -624,7 +638,8 @@ export function treeSize(node: Node, memo: Map<Node, number>): number {
       break;
     }
     case 'unary':
-    case 'factorial': {
+    case 'factorial':
+    case 'percent': {
       size += treeSize(node.arg, memo);
       break;
     }
@@ -634,6 +649,10 @@ export function treeSize(node: Node, memo: Map<Node, number>): number {
     }
     case 'call': {
       for (const arg of node.args) size += treeSize(arg, memo);
+      break;
+    }
+    case 'array': {
+      for (const row of node.rows) for (const element of row) size += treeSize(element, memo);
       break;
     }
     case 'number':

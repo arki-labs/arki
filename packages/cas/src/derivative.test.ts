@@ -126,6 +126,11 @@ describe('derivative: errors and budgets', () => {
     expect(d('gamma(y) + x')).toBe('1');
   });
 
+  it('n% is the constant multiple n / 100', () => {
+    expect(d('x%')).toBe('1 / 100');
+    expect(d('20% * x^2')).toBe('2 * x / 5');
+  });
+
   it('an error found in a later order has no span: it points into cas output, not the input', () => {
     // d/dx abs(x) = sign(x), and sign has no derivative at 0.
     expect(() => derivative('abs(x)', 'x', { order: 2 })).toThrow(

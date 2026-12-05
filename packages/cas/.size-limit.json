@@ -1,42 +1,42 @@
 [
   {
-    "name": "@arki/cas/polynomial without exactRoots and factor (polynomialIn, expand, collect, rationalize, gcd; @arki/expr and @arki/math ignored): RFC target 10 kB, measured 10.07 kB (step 2 added lost-restriction conditions and the sign oracle; 70 B over target since the pre-publish fixes (conditions, error spans, the gcd sign rule))",
+    "name": "@arki/cas/polynomial without exactRoots and factor (polynomialIn, expand, collect, rationalize, gcd; @arki/expr and @arki/math ignored): RFC target 10 kB, measured 10.07 kB (step 2 added lost-restriction conditions and the sign oracle; 70 B over target since the pre-publish fixes (conditions, error spans, the gcd sign rule); +30 B on 12-05 when read learned the `percent` node, `array` refusal and AST versions 2-3)",
     "path": "dist/polynomial.js",
     "import": "{ polynomialIn, expand, collect, rationalize, gcd }",
     "ignore": ["@arki/expr", "@arki/math"],
-    "limit": "11460 B",
+    "limit": "11500 B",
     "gzip": true
   },
   {
-    "name": "@arki/cas/polynomial with exactRoots (@arki/expr and @arki/math ignored): measured 13.67 kB, since step 4 exactRoots splits by factoring over Q",
+    "name": "@arki/cas/polynomial with exactRoots (@arki/expr and @arki/math ignored): measured 13.67 kB, since step 4 exactRoots splits by factoring over Q; +20 B on 12-05 for the `percent` node, `array` refusal and AST versions 2-3",
     "path": "dist/polynomial.js",
     "import": "{ polynomialIn, exactRoots }",
     "ignore": ["@arki/expr", "@arki/math"],
-    "limit": "15020 B",
+    "limit": "15060 B",
     "gzip": true
   },
   {
-    "name": "@arki/cas/polynomial factor (@arki/expr and @arki/math ignored): measured 12.77 kB",
+    "name": "@arki/cas/polynomial factor (@arki/expr and @arki/math ignored): measured 12.77 kB; 12-05: limit 14160 B after cas reads the percent node and refuses arrays (measured 14131 B)",
     "path": "dist/polynomial.js",
     "import": "{ factor }",
     "ignore": ["@arki/expr", "@arki/math"],
-    "limit": "14120 B",
+    "limit": "14160 B",
     "gzip": true
   },
   {
-    "name": "@arki/cas/polynomial with exactRoots and factor (@arki/expr and @arki/math ignored): RFC target +8 kB over polynomial without them, measured +4.18 kB (14.22 kB)",
+    "name": "@arki/cas/polynomial with exactRoots and factor (@arki/expr and @arki/math ignored): RFC target +8 kB over polynomial without them, measured +4.18 kB (14.22 kB); 12-05: limit 15630 B after cas reads the percent node and refuses arrays (measured 15609 B)",
     "path": "dist/polynomial.js",
     "import": "{ polynomialIn, exactRoots, factor }",
     "ignore": ["@arki/expr", "@arki/math"],
-    "limit": "15590 B",
+    "limit": "15630 B",
     "gzip": true
   },
   {
-    "name": "@arki/cas/simplify (@arki/expr and @arki/math ignored): RFC target 12 kB, measured 12.64 kB (step 3 added a switch per rule, so a derivation can show each rule as a step)",
+    "name": "@arki/cas/simplify (@arki/expr and @arki/math ignored): RFC target 12 kB, measured 12.64 kB (step 3 added a switch per rule, so a derivation can show each rule as a step); 12-05: limit 14010 B after cas reads the percent node and refuses arrays (measured 13981 B)",
     "path": "dist/simplify.js",
     "import": "{ simplify }",
     "ignore": ["@arki/expr", "@arki/math"],
-    "limit": "13970 B",
+    "limit": "14010 B",
     "gzip": true
   },
   {
@@ -48,54 +48,54 @@
     "gzip": true
   },
   {
-    "name": "@arki/cas/derivative (includes simplify; no step code; @arki/expr and @arki/math ignored): RFC target 15 kB, measured 15.84 kB",
+    "name": "@arki/cas/derivative (includes simplify; no step code; @arki/expr and @arki/math ignored): RFC target 15 kB, measured 15.84 kB; 12-05: limit 17300 B after cas reads the percent node and refuses arrays (measured 17273 B)",
     "path": "dist/derivative.js",
     "import": "{ derivative }",
     "ignore": ["@arki/expr", "@arki/math"],
-    "limit": "17190 B",
+    "limit": "17300 B",
     "gzip": true
   },
   {
-    "name": "@arki/cas/derivation (@arki/expr and @arki/math ignored): RFC target derivative + 5 kB, measured 17.91 kB (+2.07 kB)",
+    "name": "@arki/cas/derivation (@arki/expr and @arki/math ignored): RFC target derivative + 5 kB, measured 17.91 kB (+2.07 kB); 12-05: limit 19340 B after cas reads the percent node and refuses arrays (measured 19320 B)",
     "path": "dist/derivation.js",
     "import": "{ derivation, ruleFormula, TEMPLATE_KEYS }",
     "ignore": ["@arki/expr", "@arki/math"],
-    "limit": "19250 B",
+    "limit": "19340 B",
     "gzip": true
   },
   {
-    "name": "@arki/cas/polynomial (polynomialIn, exactRoots) with @arki/expr parse/print and the @arki/math subpaths: measured 25.73 kB (step 4 added factoring)",
+    "name": "@arki/cas/polynomial (polynomialIn, exactRoots) with @arki/expr parse/print and the @arki/math subpaths: measured 25.73 kB (step 4 added factoring); 12-05: limit 28820 B after expr grew with the percent, Excel and array nodes; cas reads them (measured 28795 B)",
     "path": "dist/polynomial.js",
     "import": "{ polynomialIn, exactRoots }",
-    "limit": "28500 B",
+    "limit": "28820 B",
     "gzip": true
   },
   {
-    "name": "@arki/cas/simplify with @arki/expr parse/print and the @arki/math subpaths: measured 22.89 kB",
+    "name": "@arki/cas/simplify with @arki/expr parse/print and the @arki/math subpaths: measured 22.89 kB; 12-05: limit 25930 B after expr grew with the percent, Excel and array nodes; cas reads them (measured 25905 B)",
     "path": "dist/simplify.js",
     "import": "{ simplify }",
-    "limit": "25550 B",
+    "limit": "25930 B",
     "gzip": true
   },
   {
-    "name": "@arki/cas/derivative with @arki/expr parse/print and the @arki/math subpaths: measured 26.19 kB",
+    "name": "@arki/cas/derivative with @arki/expr parse/print and the @arki/math subpaths: measured 26.19 kB; 12-05: limit 29260 B after expr grew with the percent, Excel and array nodes; cas reads them (measured 29235 B)",
     "path": "dist/derivative.js",
     "import": "{ derivative }",
-    "limit": "29000 B",
+    "limit": "29260 B",
     "gzip": true
   },
   {
-    "name": "@arki/cas/derivation with @arki/expr parse/print and the @arki/math subpaths: measured 28.02 kB",
+    "name": "@arki/cas/derivation with @arki/expr parse/print and the @arki/math subpaths: measured 28.02 kB; 12-05: limit 31120 B after expr grew with the percent, Excel and array nodes; cas reads them (measured 31100 B)",
     "path": "dist/derivation.js",
     "import": "{ derivation }",
-    "limit": "30900 B",
+    "limit": "31120 B",
     "gzip": true
   },
   {
-    "name": "@arki/cas/polynomial factor with @arki/expr parse/print and the @arki/math subpaths: measured 24.91 kB",
+    "name": "@arki/cas/polynomial factor with @arki/expr parse/print and the @arki/math subpaths: measured 24.91 kB; 12-05: limit 28000 B after expr grew with the percent, Excel and array nodes; cas reads them (measured 27973 B)",
     "path": "dist/polynomial.js",
     "import": "{ factor }",
-    "limit": "27650 B",
+    "limit": "28000 B",
     "gzip": true
   }
 ]

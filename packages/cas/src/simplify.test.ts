@@ -9,6 +9,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { parse } from '@arki/expr';
+import { excel } from '@arki/expr/excel';
 import { orThrow } from '@arki/failure';
 import { InvalidArgumentError } from '@arki/math/errors';
 
@@ -163,6 +164,27 @@ describe('the rule table (RFC §7)', () => {
     expect(simplify('x').applied).toEqual([]);
     expect(simplify('sin(x)').applied).toEqual([]);
     expect(simplify('exp(ln(x)) + x/x').applied).toEqual(['cancel', 'exp-ln']);
+  });
+});
+
+describe('newer expr nodes and AST versions', () => {
+  it('n% is n / 100, as in every expr domain', () => {
+    expect(simplify('200*20%').result.source).toBe('40');
+    expect(simplify('x% + x').result.source).toBe('101 * x / 100');
+  });
+
+  it('an array constant is refused by name, not by a crash', () => {
+    const input = orThrow(parse('SUM({1,2}) + x', { language: excel }));
+    expect(() => simplify(input)).toThrow(expect.objectContaining({ code: 'unsupported-function' }));
+  });
+
+  it('reads stored trees of every expr version up to the newest; refuses unknown ones', () => {
+    const input = orThrow(parse('x + x'));
+    // A stored tree arrives as JSON text, so the version is whatever the text says.
+    const stored = (version: number): typeof input =>
+      JSON.parse(JSON.stringify(input).replace('"version":3', `"version":${String(version)}`)) as typeof input;
+    for (const version of [1, 2, 3]) expect(simplify(stored(version)).result.source).toBe('2 * x');
+    for (const version of [0, 4, 1.5]) expect(() => simplify(stored(version))).toThrow(InvalidArgumentError);
   });
 });
 

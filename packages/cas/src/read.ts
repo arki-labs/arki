@@ -20,6 +20,13 @@ import { Emitter, textOf } from './emit.js';
 import { ParseRefused } from './failures.js';
 import { constant, constantValue, generator } from './poly.js';
 
+/**
+ * The newest expr AST version cas reads. Older versions are subsets of it (2
+ * added the `percent` node, 3 the `array` node). Typed from `Expr`, so a new
+ * expr version stops this file compiling until cas handles its nodes.
+ */
+const NEWEST_AST: Expr['version'] = 3;
+
 /** Parses a string, or checks a given AST against the `nodes` and `depth` budgets (without recursion). */
 export function inputExpr(input: CasInput, ctx: Context): Expr {
   const { nodes, depth } = ctx.budget.limits;
@@ -30,7 +37,9 @@ export function inputExpr(input: CasInput, ctx: Context): Expr {
   }
   // Stored ASTs come from JSON: check the version at run time, whatever the type says.
   const version: number = input.version;
-  if (version !== 1) throw new InvalidArgumentError(`cas reads expr AST version 1, got ${String(version)}`);
+  if (!Number.isInteger(version) || version < 1 || version > NEWEST_AST) {
+    throw new InvalidArgumentError(`cas reads expr AST versions 1 to ${String(NEWEST_AST)}, got ${String(version)}`);
+  }
   let count = 0;
   const stack: [Node, number][] = [[input.root, 1]];
   for (let item = stack.pop(); item !== undefined; item = stack.pop()) {
@@ -150,6 +159,13 @@ function readNode(node: Node, ctx: Context): RatFun {
     }
     case 'factorial': {
       return kernel('!', [read(node.arg, ctx)], node, ctx);
+    }
+    case 'percent': {
+      // n% is n / 100, as in every @arki/expr domain.
+      return ctx.divide(read(node.arg, ctx), ctx.fromPoly(constant(ratio('100'))));
+    }
+    case 'array': {
+      throw new CasError('cas has no array constants', 'unsupported-function', node.span);
     }
     case 'binary': {
       return readBinary(node, ctx);
