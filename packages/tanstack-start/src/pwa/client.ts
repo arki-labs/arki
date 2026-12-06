@@ -86,7 +86,7 @@ export function registerStaleChunkReload(): void {
   if (staleChunkReloadRegistered) return;
   staleChunkReloadRegistered = true;
 
-  window.addEventListener('vite:preloadError', () => {
+  window.addEventListener('vite:preloadError', event => {
     // Offline, a chunk fails because there is no network, not because a deploy replaced it. A reload
     // would swap the working page for the browser's offline error page; keep the page instead.
     if (!navigator.onLine) return;
@@ -105,6 +105,9 @@ export function registerStaleChunkReload(): void {
     } catch {
       // Ignore storage failures and still recover with a reload.
     }
+    // The reload recovers from this error, so mark it handled. Otherwise Vite throws it into the app and
+    // error reporting files an issue for every stale tab after a deploy.
+    event.preventDefault();
     window.location.reload();
   });
 }

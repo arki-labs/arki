@@ -23,6 +23,17 @@ describe('registerStaleChunkReload', () => {
     expect(loads).toBe(2);
   });
 
+  // The reload is the recovery, so the error it recovers from is handled: left unhandled, Vite throws it
+  // into the app and error reporting files an issue for every stale tab after a deploy (ekuation,
+  // GlitchTip issue 38). The second error is not recovered (no reload), so it must still surface.
+  it('marks the error handled only when it reloads', async () => {
+    const online = await commands.staleChunkLoads({ online: true, dispatches: 2 });
+    const offline = await commands.staleChunkLoads({ online: false, dispatches: 1 });
+
+    expect(online.handled).toEqual([true, false]);
+    expect(offline.handled).toEqual([false]);
+  });
+
   // Offline, a chunk fails for lack of network. A reload would replace the working page with the
   // browser's offline error page, which is what readers saw when they lost their connection.
   it('keeps the page when a chunk fails offline', async () => {

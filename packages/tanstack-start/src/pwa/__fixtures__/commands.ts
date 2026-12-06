@@ -22,7 +22,9 @@ async function openFixturePage({ context, project }: BrowserCommandContext, fixt
 
 /**
  * Dispatches `vite:preloadError` on a real page that called `registerStaleChunkReload()` and returns how
- * many times the page loaded. A first load counts as 1; each real reload adds 1.
+ * many times the page loaded (a first load counts as 1; each real reload adds 1), and for each event
+ * whether the page marked it handled. Vite dispatches the event as cancelable and throws the load error
+ * into the app (where error reporting records it) unless a listener calls `preventDefault()`.
  */
 export const staleChunkLoads = defineBrowserCommand<[options: { online: boolean; dispatches: number }]>(
   async (commandContext, options) => {
@@ -34,12 +36,17 @@ export const staleChunkLoads = defineBrowserCommand<[options: { online: boolean;
       });
       await scenarioPage.goto(url);
       await scenarioContext.setOffline(!options.online);
+      const handled: boolean[] = [];
       for (let dispatch = 0; dispatch < options.dispatches; dispatch += 1) {
-        await scenarioPage.evaluate(() => window.dispatchEvent(new Event('vite:preloadError')));
+        // `dispatchEvent` returns false when a listener called `preventDefault()`.
+        const notCancelled = await scenarioPage.evaluate(() =>
+          window.dispatchEvent(new Event('vite:preloadError', { cancelable: true })),
+        );
+        handled.push(!notCancelled);
         await scenarioPage.waitForTimeout(SETTLE_MS);
         await scenarioPage.waitForLoadState('load');
       }
-      return { loads };
+      return { loads, handled };
     } finally {
       await scenarioContext.close();
     }
