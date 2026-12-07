@@ -11,6 +11,8 @@ import { describeEnv } from '@arki/env/core';
 import { findRoot } from '@arki/env/node';
 import { is } from '@arki/schema';
 
+import { registerExtensionlessImports } from './node-resolve.js';
+
 /** The flags every `dot env` command shares. */
 export const envTargetInput = {
   env: z.string().regex(/^[a-z][\w-]*$/).optional().describe('Environment: picks .env.<env> (default: NODE_ENV, else development)'),
@@ -106,6 +108,7 @@ export async function loadDescription(cwd: string, schema?: string): Promise<Sch
   process.env.SKIP_ENV_VALIDATION = '1';
   const keys = new Map<string, EnvDescription['keys'][number]>();
   const problems: string[] = [];
+  registerExtensionlessImports();
   try {
     for (const module of modules) {
       let loaded: unknown;

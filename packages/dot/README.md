@@ -109,7 +109,7 @@ The adapter entries need more:
 
 | Entry                                | Needs                            | Why                               |
 | ------------------------------------ | -------------------------------- | --------------------------------- |
-| `@arki/dot/cli` and the `dot` binary | Node or Bun                      | Reads files, spawns processes.    |
+| `@arki/dot/cli` and the `dot` binary | Node 22.18+ or Bun               | Reads files, spawns processes. Under Node it loads TypeScript apps whose relative imports have no extension ([details](docs/cli.md#typescript-apps-under-node)). |
 | `@arki/dot/orpc`                     | the optional `@orpc/server` peer | Wraps oRPC procedures as actions. |
 
 `bun run test:runtimes` boots a small app through the portable API on every leg, from the built `dist/`.

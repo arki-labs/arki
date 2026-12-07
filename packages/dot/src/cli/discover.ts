@@ -25,6 +25,7 @@ import { getLogger } from '@arki/log';
 import type { DotApp, DotAppBuilder, DotAppConfigured } from '../define-app.js';
 import type { PluginPhases } from '../plugin-contract.js';
 import { AppImportFailed, AppInvalidExport, AppNotFound } from './failures.js';
+import { nodeTypeScriptFix, registerExtensionlessImports } from './node-resolve.js';
 
 const debugDiscover = getLogger('arki:dot:cli:discover');
 
@@ -35,8 +36,8 @@ const debugDiscover = getLogger('arki:dot:cli:discover');
 const DEFAULT_APP_PATHS: readonly string[] = ['dot.config', 'src/app', 'app'];
 
 /**
- * Supported file extensions. `.ts` is preferred because the CLI runs under
- * Bun, which executes TypeScript natively. `.js` and `.mjs` are accepted for
+ * Supported file extensions. `.ts` is preferred: Bun runs TypeScript, and
+ * Node strips its types (relative imports resolve through `node-resolve.ts`). `.js` and `.mjs` are accepted for
  * apps that prefer JS sources or pre-compiled output.
  */
 const SUPPORTED_EXTENSIONS: readonly string[] = ['.ts', '.mts', '.mjs', '.js'];
@@ -210,7 +211,7 @@ export function importFailed(filePath: string, exportName: string | null, error:
       exportName,
       causeMessage: describeCause(error),
       causeCode: coded?.code ?? null,
-      causeRemediation: coded?.remediation ?? null,
+      causeRemediation: coded?.remediation ?? nodeTypeScriptFix(error),
     },
     { cause: error },
   );
@@ -232,6 +233,8 @@ async function loadAppExport(
   prefer: 'default' | 'dev',
 ): Promise<{ readonly app: DiscoveredApp; readonly exportName: string } | Failure> {
   let mod: unknown;
+  // Under Node, resolve the app's extensionless relative imports the way its bundler does.
+  registerExtensionlessImports();
   try {
     // Use `pathToFileURL` so dynamic import accepts absolute paths on Windows.
     mod = await import(pathToFileURL(filePath).href);

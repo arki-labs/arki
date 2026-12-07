@@ -45,6 +45,27 @@ carry the capability `key`, so `explain` shows them; the rest are **observed** â
 the kernel records which unit's published service satisfied which need
 during boot.
 
+## TypeScript apps under Node
+
+The `dot` binary runs on Node or Bun. Bun runs TypeScript itself. Node 22.18+
+strips the types from `.ts` files, and the CLI resolves the app's relative
+imports the way a bundler does (TypeScript `moduleResolution: "bundler"`):
+`./core/auth/config` finds `config.ts`, `./units` finds `units/index.ts`, and
+`./clock.js` finds `clock.ts`. The CLI turns this on (a `module.registerHooks`
+resolve hook, Node 22.15+) the first time it loads an app or env file. It only
+acts after Node's own resolution fails, so an import that already works never
+changes.
+
+What Node still cannot load, and what to do:
+
+| The app importsâ€¦                                | Result                                                                                       |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| a `.tsx` file (JSX) or an asset such as `.css`  | `dot.app_import_failed`, `causeCode` `ERR_UNKNOWN_FILE_EXTENSION`, `causeRemediation` says run under Bun. |
+| an `enum`, `namespace` or parameter property    | `dot.app_import_failed`, `causeCode` `ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX`, same fix.          |
+| a tsconfig `paths` alias (`~/lib/db`)           | `dot.app_import_failed`, `causeCode` `ERR_MODULE_NOT_FOUND`. Not resolved; run under Bun.    |
+
+Run under Bun with `bun --bun dot doctor` (or `bun --bun run <script>`).
+
 ## `dot dev`
 
 One command for local development: database, env, migrations, the app, file
@@ -170,8 +191,9 @@ No subcommand prints a value unless you ask for it in a terminal.
 `src/env.ts`, else `env.ts`. An app with neither, whose env files sit at its
 root, has its schema split across its layers: they read every
 `<layer>/src/env.ts` one folder down (`backend/`, `start/`) and merge the keys.
-Node cannot import TypeScript, so
-under Node they report `dot.env.schema_unavailable`. Run them under Bun
+Under Node they load the schema the way
+[the app file loads](#typescript-apps-under-node). A schema Node cannot load
+is reported as `dot.env.schema_unavailable`; run them under Bun
 (`bun --bun dot env check`). `check` fails closed when that happens and a
 tracked file has a plain value.
 
