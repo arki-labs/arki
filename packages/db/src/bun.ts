@@ -1,6 +1,5 @@
 /** The Bun SQL driver entry, used through the `bun` export condition. */
 import type { AnyRelations } from 'drizzle-orm';
-import type { BunSQLDatabase } from 'drizzle-orm/bun-sql/postgres';
 import type { DrizzlePgConfig } from 'drizzle-orm/pg-core/utils';
 import { SQL } from 'bun';
 import { drizzle } from 'drizzle-orm/bun-sql/postgres';
@@ -17,7 +16,7 @@ import { UTC_STARTUP_PARAMETERS } from './session-time-zone.js';
 export const initDb = <TRelations extends AnyRelations>(
   connectionString: string,
   config: Omit<DrizzlePgConfig<TRelations>, 'relations'> & { relations: TRelations },
-): BunSQLDatabase<TRelations> => {
+) => {
   debugInit.debug('[bun] Initializing database with connection string (logger: {logger})', { logger: !!config.logger });
 
   // Every connection opens in UTC, so `now()` defaults agree with `instant` columns.
@@ -37,7 +36,7 @@ export const initDb = <TRelations extends AnyRelations>(
  */
 export function createDb<TRelations extends AnyRelations>(
   config: Omit<DrizzlePgConfig<TRelations>, 'relations'> & { relations: TRelations },
-): BunSQLDatabase<TRelations> {
+) {
   debugInit.debug('[bun] Creating database from environment configuration');
 
   // `env.DB_URL` is validated (a URL) on first read, so a missing one throws the env validation error naming `DB_URL`.
@@ -53,6 +52,7 @@ export function createDb<TRelations extends AnyRelations>(
   return db;
 }
 
+export { closeDb } from './close.js';
 export { getDbConnectionOptions, getDbConnectionParams } from './connection-options.js';
 
 export type { BunSQLDatabase } from 'drizzle-orm/bun-sql/postgres';

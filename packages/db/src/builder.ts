@@ -70,7 +70,8 @@ export type ProjectionDefinition<TName extends string = string> = {
  * Database builder with projection support
  */
 export type DbBuilder<TRelations extends AnyRelations, TRepos extends Record<string, unknown>> = {
-  readonly db: NodePgDatabase<TRelations>;
+  /** The Drizzle database, with its `pg.Pool` on `$client`; close it with `closeDb(db)` from `@arki/db`. */
+  readonly db: ReturnType<typeof initDbWithOptions<TRelations>>;
   readonly isDev: boolean;
 
   registerRepository<K extends string, R>(
@@ -245,13 +246,13 @@ class DbBuilderImpl<TRelations extends AnyRelations, TRepos extends Record<strin
   TRelations,
   TRepos
 > {
-  readonly db: NodePgDatabase<TRelations>;
+  readonly db: DbBuilder<TRelations, TRepos>['db'];
   readonly isDev: boolean;
   private _repos?: TRepos;
   private readonly _repoFactories: Map<string, (db: NodePgDatabase<TRelations>) => unknown>;
 
   constructor(
-    db: NodePgDatabase<TRelations>,
+    db: DbBuilder<TRelations, TRepos>['db'],
     isDev: boolean,
     repoFactories?: Map<string, (db: NodePgDatabase<TRelations>) => unknown>,
   ) {

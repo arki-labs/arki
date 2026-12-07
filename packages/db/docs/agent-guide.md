@@ -30,6 +30,12 @@ The README has the setup. This page has the rules an agent needs to get them rig
 2. Return failures unchanged, or handle `TransactionConflict.is(result)`; attempts and SQLSTATE live in `result.data`.
 3. Use `runTransactionOnce` when preserving driver isolation/savepoints with no retries. Dot transactions and `createUnitOfWork` use this boundary.
 
+### Close a database's pool
+
+1. Call `await closeDb(db)` from `@arki/db` at shutdown, before the Postgres server stops. It takes what `createDb`, `initDb`, `initDbWithOptions` and the builder's `.create(...).db` return.
+2. A second call is a no-op. Do not call `db.$client.end()` yourself as well: `pg.Pool` rejects a second `end()`.
+3. PGlite closes through the `close` from `initDbRuntimeLocal`. A Dot `db()` unit closes its pool on dispose.
+
 ### Handle a 409 from a transactional procedure
 
 See [Decide what to do with a failure](#decide-what-to-do-with-a-failure).
@@ -125,6 +131,7 @@ swallowed), `57014` (statement timeout), connection errors.
 - Do not catch a database error and carry on inside the handler. The transaction is poisoned (`25P02`).
 - In a Dot feature, name the pool-bound repo source `repositories`. The bound set is `repos`.
 - A PGlite data directory has one owner. Two handles corrupt it.
+- Close a pool with `closeDb(db)` before its Postgres stops, or the stop reports an unhandled `57P01`.
 
 ## Typed local runtime
 

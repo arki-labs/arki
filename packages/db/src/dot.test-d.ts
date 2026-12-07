@@ -1,6 +1,7 @@
 /** Entrypoint overloads retain their service factories and lifecycle outcomes at app mounting. */
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { PgliteDatabase } from 'drizzle-orm/pglite';
+import type { Pool } from 'pg';
 import { defineRelations } from 'drizzle-orm';
 import { pgTable, text } from 'drizzle-orm/pg-core';
 import { expectTypeOf } from 'vitest';
@@ -19,12 +20,14 @@ const relations = defineRelations({ records });
 const database = db({ relations });
 const explicitPg = db({ driver: 'pg', relations });
 const embedded = db({ driver: 'pglite', memory: true, relations });
+/** What Drizzle's node-postgres `drizzle()` returns: the database with its `pg.Pool` on `$client`. */
+type PooledPgDatabase = NodePgDatabase<typeof relations> & { $client: Pool };
 
 expectTypeOf(database).toEqualTypeOf<typeof explicitPg>();
-expectTypeOf<Provided<typeof database.provides.db>>().toEqualTypeOf<NodePgDatabase<typeof relations>>();
+expectTypeOf<Provided<typeof database.provides.db>>().toEqualTypeOf<PooledPgDatabase>();
 expectTypeOf<Provided<typeof embedded.provides.db>>().toEqualTypeOf<PgliteDatabase<typeof relations>>();
 expectTypeOf<typeof database.factories>().toEqualTypeOf<{
-  readonly db: (ctx: never) => NodePgDatabase<typeof relations>;
+  readonly db: (ctx: never) => PooledPgDatabase;
   readonly sessionPool: (ctx: never) => SessionPool;
 }>();
 expectTypeOf<Provided<typeof database.provides.sessionPool>>().toEqualTypeOf<SessionPool>();

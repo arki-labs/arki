@@ -58,7 +58,6 @@
  */
 
 import type { AnyRelations, Logger } from 'drizzle-orm';
-import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { PgliteDatabase } from 'drizzle-orm/pglite';
 import pg from 'pg';
 
@@ -72,6 +71,7 @@ import type { MigratableDb, MigrateDbOptions } from './migrate.js';
 import type { ListenPool } from './pg-listen.js';
 import type { PgliteInitOptions } from './runtime-local.js';
 import type { TransactionFailure } from './transaction.js';
+import { closeDb } from './close.js';
 import { DB_PLUGIN_ERROR_CODES, readUrl } from './dot-errors.js';
 import { env } from './env.js';
 import { createDb } from './factory.js';
@@ -130,13 +130,13 @@ export type SessionPool = ListenPool & { end(): Promise<void> };
 
 /**
  * Services published by the db adapter. Keyed by the driver — for the
- * default `'pg'` driver, `services.db` is a `NodePgDatabase<TRelations>`
+ * default `'pg'` driver, `services.db` is a `NodePgDatabase<TRelations>` with its `pg.Pool` on `$client`
  * and `services.sessionPool` a {@link SessionPool}; for `'pglite'`, `db` is a
  * `PgliteDatabase<TRelations>` (PGlite listens through `client.listen`).
  */
 export type DbServices<TRelations extends AnyRelations, TDriver extends 'pg' | 'pglite' = 'pg'> = TDriver extends 'pglite'
   ? { readonly db: PgliteDatabase<TRelations> }
-  : { readonly db: NodePgDatabase<TRelations>; readonly sessionPool: SessionPool };
+  : { readonly db: ReturnType<typeof createDb<TRelations>>; readonly sessionPool: SessionPool };
 
 /** Listeners and lock waiters hold their connection for as long as they run; four covers both with room to spare. */
 const SESSION_POOL_MAX = 4;
@@ -199,8 +199,7 @@ function createPglitePlugin<TRelations extends AnyRelations>(options: PgliteDbDo
 
 function createPgPlugin<TRelations extends AnyRelations>(options: PgDbDotOptions<TRelations>) {
   // Node-postgres path: createDb already reads env vars and constructs the
-  // pool. Drizzle owns the pool — closing it goes via the `$client.end()`
-  // path that node-postgres exposes through Drizzle's handle.
+  // pool. Dispose closes it with `closeDb`, the same close apps call.
   return infra({
     name: 'db',
     configure(ctx) {
@@ -222,19 +221,12 @@ function createPgPlugin<TRelations extends AnyRelations>(options: PgDbDotOptions
       },
     },
     async dispose({ db: handle, sessionPool }) {
-      // Drizzle exposes the underlying pg.Pool as `$client`. We call its
-      // `end()` to drain in-flight queries and close all sockets.
-      const pgHandle = handle as NodePgDatabase<TRelations> & {
-        $client?: { end: () => Promise<void> };
-      };
-      // End both pools even when the first `end()` rejects, then report every failure.
+      // End both pools even when the first close rejects, then report every failure.
       const failures: unknown[] = [];
-      if (pgHandle.$client !== undefined) {
-        try {
-          await pgHandle.$client.end();
-        } catch (error) {
-          failures.push(error);
-        }
+      try {
+        await closeDb(handle);
+      } catch (error) {
+        failures.push(error);
       }
       try {
         await sessionPool.end();

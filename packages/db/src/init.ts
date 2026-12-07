@@ -47,6 +47,7 @@ export const initDbWithOptions = <TRelations extends AnyRelations>(
   return db;
 };
 
+export { closeDb } from './close.js';
 export { createDb } from './factory.js';
 export { getDbConnectionOptions, getDbConnectionParams } from './connection-options.js';
 export { DB_COMPOSITION_ERROR_CODES, DbCompositionError, composeSchema, createUnitOfWork } from './composition.js';

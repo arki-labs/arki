@@ -192,6 +192,24 @@ export const db = createDb({
 
 `createDb` reads `DB_URL` and the pool tuning vars (`DB_POOL_MIN`, `DB_POOL_MAX`, `DB_POOL_IDLE_TIMEOUT`, `DB_POOL_CONNECTION_TIMEOUT`, `DB_STATEMENT_TIMEOUT`, …) from `process.env` and throws on missing `DB_URL`. Pass `url` to skip `DB_URL`, and `pool` (for example `{ max: 3 }`) to override pool settings for that one database.
 
+### Close the pool: `closeDb`
+
+A database from `createDb`, `initDb`, `initDbWithOptions` or the `initDb` builder (`.create(...).db`) holds a connection pool. Close it with `closeDb` at shutdown, before the Postgres server stops. A pool still open when the server stops reports `57P01` (terminating connection) as an unhandled error, which fails a test run.
+
+```ts
+import { closeDb, createDb } from '@arki/db';
+import { defineRelations } from '@arki/db/orm';
+
+import { schema } from './fixture.ts';
+
+const db = createDb({ relations: defineRelations(schema), url: 'postgres://localhost:5432/app' });
+
+// At shutdown (a test's afterAll, a script's last line):
+await closeDb(db);
+```
+
+`closeDb` waits for in-flight queries, then closes every connection; later queries fail. A second call is a no-op that returns the first call's promise. It works on node-postgres and Bun SQL pools. A PGlite database closes through the `close` that `initDbRuntimeLocal` returns, and a Dot `db()` unit closes its pool on dispose.
+
 ### Embedded local development (PGlite)
 
 ```ts
@@ -876,7 +894,7 @@ These are less common. Each has one job.
 
 ## Public imports
 
-- `@arki/db` / `@arki/db/init` — `createDb`, `initDb`, `initDbWithOptions`. Under Bun, `./init` resolves to a Bun-native SQL driver.
+- `@arki/db` / `@arki/db/init` — `createDb`, `initDb`, `initDbWithOptions`, `closeDb` (close the pool of a database these build, or the builder's `.db`). Under Bun, `./init` resolves to a Bun-native SQL driver.
 - `@arki/db/factory` — `createDb` + connection-option helpers.
 - `@arki/db/builder` — typed projection builder.
 - `@arki/db/runtime-local` — PGlite-backed embedded runtime.

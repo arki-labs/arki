@@ -26,6 +26,7 @@ Only SQLSTATE `40001` and `40P01` are retried. Effects inside a transaction run 
 - [Read a lint report](docs/agent-guide.md#lint-reports)
 - [Declare an id and its columns](docs/agent-guide.md#declare-an-id-and-its-columns)
 - [Paginate with a keyset](docs/agent-guide.md#paginate-with-a-keyset)
+- [Close a database's pool](docs/agent-guide.md#close-a-databases-pool)
 - [Back up and restore a database](docs/recipes/backup-restore.md)
 
 ## Rules that bite
@@ -36,3 +37,4 @@ Only SQLSTATE `40001` and `40P01` are retried. Effects inside a transaction run 
 - A lost connection around `COMMIT` is never retried. Recover with an idempotency key and a journal receipt.
 - PGlite never conflicts (one connection). Prove retry behaviour on real PostgreSQL.
 - In a Dot feature, rename the pool-bound repos source to `repositories`. The bound set is `repos`.
+- Close a pool with `closeDb(db)` before its Postgres stops, or the stop reports an unhandled `57P01`.
