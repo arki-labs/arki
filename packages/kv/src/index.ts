@@ -94,7 +94,9 @@ export class KV {
 
     // ioredis setup for rate limiter
     debugLimiter.debug('[kv] Setting up ioredis client for rate limiting');
+    // `lazyConnect` keeps the constructor from opening a socket: the first command that needs this client connects it.
     this.#redisClient = new Redis(redisUrl, {
+      lazyConnect: true,
       enableOfflineQueue: false,
       maxRetriesPerRequest: 1,
       retryStrategy(times: number) {
@@ -124,10 +126,27 @@ export class KV {
     debugKV.debug('[kv] KV instance initialization complete');
   }
 
+  /**
+   * Start the dedicated client's first connection if it has not started (`lazyConnect` leaves it in `wait`).
+   * A failed first attempt is not an error here: the client keeps retrying and the callers wait for `ready`.
+   * A client that was closed is not reconnected.
+   */
+  #startConnecting(): void {
+    const client = this.#redisClient;
+    if (client.status !== 'wait' || this.#limiterClosed) return;
+    debugLimiter.debug('[kv] First use: connecting the rate limiter Redis client');
+    client.connect().catch((error: unknown) => {
+      debugLimiter.debug('[kv] Rate limiter Redis first connection failed: {reason}', {
+        reason: error instanceof Error ? error.message : String(error),
+      });
+    });
+  }
+
   /** Resolves once the dedicated Redis client can take commands (it has no offline queue); rejects if it ends first. */
   async #whenRedisReady(): Promise<void> {
     const client = this.#redisClient;
     if (client.status === 'ready') return;
+    this.#startConnecting();
     await new Promise<void>((resolve, reject) => {
       const done = (error?: Error) => {
         client.off('ready', onReady);
@@ -383,6 +402,7 @@ export class KV {
     // only primitives, so they are first compared field by field, which gives the same answer
     // without serialising the options on every call. JSON is the fallback for anything else.
     // This is the per-request path, so it logs nothing; creating a limiter does.
+    this.#startConnecting();
     const redisReady = this.#isRateLimiterReady && this.#redisClient.status === 'ready';
     const entries = this.#limiterInstances.get(id);
     if (entries) {

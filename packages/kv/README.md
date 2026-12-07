@@ -103,6 +103,8 @@ try {
 }
 ```
 
+Creating a `KV` opens no connection. Both Redis clients connect on first use. The first `getRateLimiter` call starts the rate-limiter client's connection, so that first limiter counts in memory until the connection is ready (see below); `get`, `set` and the other Keyv commands connect on their own.
+
 When the rate-limiter Redis client is not ready, the limiter falls back to an in-memory implementation, so your code keeps working. The fallback is not silent: a warning is logged and the id is listed in `kv.degradedRateLimiters`. Once Redis is ready, the next `getRateLimiter` call for that id returns a Redis-backed limiter.
 
 ## Idempotency response cache (Redis)

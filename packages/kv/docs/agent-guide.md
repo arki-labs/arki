@@ -6,10 +6,11 @@ Read `llms.txt` first for the map. This guide is the detail. When this guide and
 
 1. `KV` wraps Keyv on Redis for get, set and delete with a TTL. It also builds rate limiters on `rate-limiter-flexible`.
 2. `createKV(namespace)` reads `KV_URL` and throws without it. `createKVInstance(namespace)` returns `null` in development and fails in production.
-3. If the rate-limiter Redis client is not ready, the limiter falls back to memory, per process. A warning is logged and the id appears in `kv.degradedRateLimiters`. The next `getRateLimiter` call after Redis is ready returns a Redis limiter.
-4. `@arki/kv/redis/idempotency` is the Redis store for the `idempotent()` middleware of `@arki/http`.
-5. `@arki/kv/dot` is the Dot unit. It publishes `kv` and closes the client on dispose.
-6. It is not a database. Keys expire and Redis can lose data.
+3. Creating a `KV` opens no connection; both Redis clients connect on first use. The first `getRateLimiter` call starts the connection and returns a memory limiter until it is ready.
+4. If the rate-limiter Redis client is not ready, the limiter falls back to memory, per process. A warning is logged and the id appears in `kv.degradedRateLimiters`. The next `getRateLimiter` call after Redis is ready returns a Redis limiter.
+5. `@arki/kv/redis/idempotency` is the Redis store for the `idempotent()` middleware of `@arki/http`.
+6. `@arki/kv/dot` is the Dot unit. It publishes `kv` and closes the client on dispose.
+7. It is not a database. Keys expire and Redis can lose data.
 
 ## Task map
 

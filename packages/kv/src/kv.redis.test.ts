@@ -191,6 +191,7 @@ describe('TLS certificate checking', () => {
     secureConnections = 0;
     rejectedHandshakes = 0;
     const kv = new KV(`rediss://127.0.0.1:${port}`, 'tls');
+    kv.getRateLimiter('tls', {}); // the first use starts the connection: a new KV opens none
     await sleep(1500);
     await closeCleanly(kv);
     // Before the fix every rediss:// URL skipped the check, so the handshake always completed.
@@ -201,6 +202,7 @@ describe('TLS certificate checking', () => {
   it('completes the handshake only when allowUnverifiedTls is set by name', async () => {
     secureConnections = 0;
     const kv = new KV(`rediss://127.0.0.1:${port}`, 'tls', 'rl', { allowUnverifiedTls: true });
+    kv.getRateLimiter('tls', {}); // the first use starts the connection: a new KV opens none
     await sleep(1500);
     await closeCleanly(kv);
     expect(secureConnections).toBeGreaterThan(0);
