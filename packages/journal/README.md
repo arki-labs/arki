@@ -269,6 +269,25 @@ A row insert that hits a unique constraint is `CONFLICT` too, for every entity: 
 
 `write` returns `{ row, events }`, or the failure `events` returned: the stored row after the write (`null` after a delete) and the recorded events, each with `seq`, `id`, `entityId`, `version`, `meta`, `recordedAt` the trace `commandId`, `causeSeq`, `correlationId` (see Tracing), and `erasedAt` (see Erasure). An entity can be created again after a delete; its version continues from the last event.
 
+### Many entities in one call
+
+`journal.writeMany(tx, entity, { meta, items })` is `write` for many entities of one kind, for bulk work such as a rebuild or an import. Each item is `write`'s `id`, `events` and `expectedVersion`; `meta` is parsed once for all. The statements are per call, not per entity: one append lock, one locking read of every row (in key order, so two calls that share rows cannot deadlock), one log-top read, one seq stamp, one event append, one insert of the new rows, one jobs insert and one wake. A row that exists is updated or deleted with one statement of its own.
+
+```ts skip="fragment: part of an app (schema, features, journal root), not a standalone module"
+const written = await db.transaction(tx =>
+  journal.writeMany(tx, book, {
+    meta,
+    items: rows.map(row => ({ id: row.id, events: () => [BookAdded({ title: row.title })] })),
+  }),
+);
+if (isFailure(written)) return written;
+// written[i] is items[i]'s { row, events }
+```
+
+The result is each item's `{ row, events }` in input order. It is all or nothing: a refusal of any item (a failure `events` returns, a `SchemaFailure`, `CONFLICT`, `ROW_EXISTS`, `NO_ROW`) rolls the whole call back and comes back as `write` gives it, and a `JournalError` names that item's id. A unique violation on the insert of the new rows is `CONFLICT` naming the batch, because one statement cannot say which row hit it. No items is an empty result and no SQL. More than `BATCH_LIMIT` (1000) items, or one id twice, returns `InvalidInput` before any SQL.
+
+Two things differ from a loop of `write`. Every item's `events` runs before any item is stored, so it does not see the other items' rows. Inline projections and `with-event` workflow starts run after every row of the call is saved, item by item in input order and each item's events in version order. The call is one correlation chain. A command's context has no `writeMany`, and `adopt` stays one entity per call. On an in-memory PGlite, 1,000 creates take about 8× less time through `writeMany` than through a loop of `write` (`bench/write-many.bench.ts`).
+
 ### Transient events
 
 By default every entity keeps its events: `initJournal({ tables })` means `initJournal({ tables, events: 'stored' })`. An entity whose history is worth nothing (a draft, a cursor, a row that is rebuilt anyway) can skip the log. The setting is a journal default with a per-entity override, either way:

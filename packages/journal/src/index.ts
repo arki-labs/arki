@@ -168,6 +168,7 @@ export { jobId } from './id.js';
 export { combineRunners } from './runners.js';
 export type { JournalTables } from './pg.js';
 export type {
+  AppendBatch,
   EventLogPosition,
   EventLog,
   EventLogReads,

@@ -23,7 +23,7 @@ Paths that start with `src/` are files of this package. App files are named from
 | --------------------- | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
 | `j`, the definitions  | `initJournal` (see Setup)                        | Declares things: `j.event`, `j.entity`, `j.command`, `j.projection`, `j.effect`, `j.workflow`. It never touches a database. | `journal.ts`                                         |
 | The entity builder    | `j.entity(kind, table)`                          | A chain of `.create(Event, reducer)` and `.on(Event, reducer)`. The result is the entity you pass to `write`.               | `features/<name>/<entity>.ts`                        |
-| `journal`, the runner | `j.compose({ projections, effects, workflows })` | Does the work: `run`, `bind`, `write`, `replay`, `verify`, `repair`, `rerun`, `drain`, `worker`, `wake`.                    | `journal.root.ts`, or the Dot adapter `journal(...)` |
+| `journal`, the runner | `j.compose({ projections, effects, workflows })` | Does the work: `run`, `bind`, `write`, `writeMany`, `replay`, `verify`, `repair`, `rerun`, `drain`, `worker`, `wake`.                    | `journal.root.ts`, or the Dot adapter `journal(...)` |
 
 How to tell them apart: only `journal` takes a database. Events, entities, commands, projections and effects need only `j`. They must never import the composed `journal`.
 
@@ -256,6 +256,14 @@ Rules:
 - Foreman: `journalJobsModule({ journal, db })` from `@arki/journal/foreman`. Refusals are `ARKI_JOURNAL_E001` to `E005`. `journalWorkflowsModule({ journal, db, meta })` has one permission per verb: `workflow:read` (reads, limits too), `journal:retry`, `workflow:signal`, `workflow:resolve`, `workflow:cancel`, `workflow:metadata` (`setMetadata`, `addTags`), `workflow:reschedule`, `workflow:replay` and `workflow:limits` (`workflow.limits.pause`, `resume`, `override`, `reset`). A limit approval is taken on `LimitView.version`; a metadata or tag change voids no run approval.
 - Outbound webhook signing returns exact HTTP failures before sending. The worker keeps ownership and applies the configured retry predicate; use `.while(WebhookCryptoUnavailable)` only when retrying that refusal is intended. Attempts store the safe failure code.
 - Inbox: key a command with the webhook event id (`journal.run(db, cmd, input, meta, { idempotencyKey })`). Relay: an effect that calls `queue.add(name, data, { jobId })`. `kv.publish` is best-effort only.
+
+### Write many entities in one transaction
+
+1. Use `journal.writeMany(tx, entity, { meta, items })`, with up to `BATCH_LIMIT` (1000) items of one entity kind, each id once. Each item is `{ id, events, expectedVersion? }`, exactly as `write` takes them.
+2. Build the items with one callback (`rows.map(row => ({ id: row.id, events: … }))`): the failure type is inferred from the callbacks, so items with different callbacks infer from the first one.
+3. Handle the result as `write`'s: `isFailure(result)` is a refusal of one item and nothing was written; otherwise `result[i]` is `items[i]`'s `{ row, events }`.
+4. Do not rely on one item's `events` seeing another item's row: every `events` runs before any row is stored. Inline projections run after every row of the call is saved.
+5. Not on a command's context. Call it from a migration step, a rebuild or an import that owns its transaction.
 
 ### Add a durable workflow
 
@@ -553,6 +561,7 @@ export function billingJournal<
 
 These look odd. Each one is needed.
 
+- `writeItems` in `src/write.ts` serves `write`, `adopt` and a command's `write` with one item, and `writeMany` with many. Do not split a single-entity path back out: the per-item checks must stay in one place, and one item costs the same statements as before.
 - `ownHandler` with `Object.hasOwn` in `src/handlers.ts`: an event type named `toString` must not find a handler on the prototype.
 - `bindEffect` in `src/handlers.ts` runs for every effect, also for one without needs, and a worker runs it again on every drain for a journal composed with `services: 'worker'`: it is the one place where a need gets its service and where a missing service is caught.
 - `need<T>()` is the journal's own marker, not Dot's `service<T>()` or a unit handle such as `mailerInfra.provides.mailer`: the core must load and type-check without `@arki/dot`, and Dot keeps the key of its marker private.

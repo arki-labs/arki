@@ -89,6 +89,15 @@ const rejectsWith = async (run: () => Promise<unknown>, code: 'CONFLICT'): Promi
   throw new ContractFailure(`expected JournalError ${code}, but the call succeeded`);
 };
 
+/** The optional batch members, both or neither: a log without them is checked through `append` alone. */
+const batchMembersOf = (on: EventLogReads & EventLogWrites) => {
+  const appendMany = on.appendMany?.bind(on);
+  const highestVersions = on.highestVersions?.bind(on);
+  if (appendMany === undefined || highestVersions === undefined)
+    throw new ContractSkip('the log has no appendMany and highestVersions');
+  return { appendMany, highestVersions };
+};
+
 const orderOf = (on: EventLogReads) => {
   if (on.all === undefined) throw new ContractSkip('the log has no global order');
   return on.all;
@@ -337,6 +346,100 @@ export function eventLogContract(makeLog: MakeLog): readonly ContractCase[] {
           });
         check((await log.bind(db).highestVersion('order', 'o1')) === 0, 'a rolled back append stayed in the log');
       },
+    },
+    {
+      name: 'appendMany appends every batch, and highestVersions reads every top, 0 for an entity with none',
+      run: () =>
+        withLog(async (on, nextSeq) => {
+          const { appendMany, highestVersions } = batchMembersOf(on);
+          await on.append({
+            kind: 'order',
+            entityId: 'o1',
+            expectedVersion: 0,
+            events: eventsFor(nextSeq, 'order', 'o1', 1, ['Placed']),
+          });
+          const o1 = eventsFor(nextSeq, 'order', 'o1', 2, ['Paid']);
+          const o2 = eventsFor(nextSeq, 'order', 'o2', 1, ['Placed', 'Paid']);
+          await appendMany([
+            { kind: 'order', entityId: 'o1', expectedVersion: 1, events: o1 },
+            { kind: 'order', entityId: 'o2', expectedVersion: 0, events: o2 },
+          ]);
+          const stored = await on.stream('order', 'o2');
+          check(
+            sameValue(
+              stored.map(event => asAppended(event)),
+              o2,
+            ),
+            'appendMany did not store a batch unchanged',
+          );
+          const tops = await highestVersions('order', ['o1', 'o2', 'o3']);
+          check(
+            sameValue([tops.get('o1'), tops.get('o2'), tops.get('o3')], [2, 2, 0]),
+            'highestVersions did not give every top',
+          );
+        }),
+    },
+    {
+      name: 'appendMany is all or nothing: a taken version in one batch is CONFLICT naming that entity',
+      run: () =>
+        withLog(async (on, nextSeq) => {
+          const { appendMany } = batchMembersOf(on);
+          await on.append({
+            kind: 'order',
+            entityId: 'o2',
+            expectedVersion: 0,
+            events: eventsFor(nextSeq, 'order', 'o2', 1, ['Placed']),
+          });
+          let refused: unknown;
+          try {
+            await appendMany([
+              {
+                kind: 'order',
+                entityId: 'o1',
+                expectedVersion: 0,
+                events: eventsFor(nextSeq, 'order', 'o1', 1, ['Placed']),
+              },
+              {
+                kind: 'order',
+                entityId: 'o2',
+                expectedVersion: 0,
+                events: eventsFor(nextSeq, 'order', 'o2', 1, ['Placed']),
+              },
+            ]);
+          } catch (error) {
+            refused = error;
+          }
+          check(
+            isJournalError(refused, 'CONFLICT') && refused.entityId === 'o2',
+            `expected JournalError CONFLICT naming o2, got ${String(refused)}`,
+          );
+          check((await on.highestVersion('order', 'o1')) === 0, 'a batch of a refused appendMany was appended');
+        }),
+    },
+    {
+      name: 'appendMany of the same batches again is a success that appends nothing',
+      run: () =>
+        withLog(async (on, nextSeq) => {
+          const { appendMany } = batchMembersOf(on);
+          const batches = [
+            {
+              kind: 'order',
+              entityId: 'o1',
+              expectedVersion: 0,
+              events: eventsFor(nextSeq, 'order', 'o1', 1, ['Placed']),
+            },
+            {
+              kind: 'order',
+              entityId: 'o2',
+              expectedVersion: 0,
+              events: eventsFor(nextSeq, 'order', 'o2', 1, ['Placed']),
+            },
+          ];
+          await appendMany(batches);
+          await appendMany(batches);
+          const stored = await on.stream('order', 'o2');
+          check(stored.length === 1, 'a repeated appendMany appended again');
+        }),
     },
   ];
 }

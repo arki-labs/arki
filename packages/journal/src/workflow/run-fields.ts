@@ -9,7 +9,7 @@ import type { RetentionAge } from '../retention.js';
 
 /** The limits on the run fields: `scope` length, number of `tags`, length of one tag, and `metadata` as JSON bytes. */
 export const RUN_FIELD_LIMITS = { scope: 256, tags: 10, tag: 128, metadataBytes: 262_144 } as const;
-/** The most items one `def.startBatch` takes, and the most run ids `journal.workflows.batch` lists. */
+/** The most items one `def.startBatch` or `journal.writeMany` takes, and the most run ids `journal.workflows.batch` lists. */
 export const BATCH_LIMIT = 1000;
 
 /** The run fields `def.start` takes. A child run takes none: it inherits its parent's `scope`, and no tags or metadata. */

@@ -382,7 +382,7 @@ function createJournal<
   const history = createHistory<Meta>({ metaSchema, tables, store, log: eventLog });
   const inlineProjections = projections.filter(projection => projection.lane === 'inline');
   const asyncProjections = projections.filter(projection => projection.lane === 'async');
-  const { write, adopt, writeWithValidatedMeta } = createWriter<Meta, Tx>({
+  const { write, writeMany, adopt, writeWithValidatedMeta } = createWriter<Meta, Tx>({
     metaSchema,
     store,
     log: eventLog,
@@ -540,6 +540,7 @@ function createJournal<
 
   const journal: Journal<Meta, Tx, AppDb> = {
     write: (tx, entity, id, input) => write(tx, entity, id, input),
+    writeMany: (tx, entity, input) => writeMany(tx, entity, input),
     adopt: (tx, entity, id, input) => adopt(tx, entity, id, input),
     run: (source, command, input, meta, opts) => run(source, command, input, meta, opts),
     bind: (source, meta, opts) => (command, input, call) => {

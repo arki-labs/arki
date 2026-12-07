@@ -106,6 +106,29 @@ export type WriteInput<
   readonly meta: SchemaInput<Meta>;
   readonly events: NextEvents<Tbl, E, Tx, Returned>;
 };
+/** One entity of a `writeMany` call: its id, and `events` and the options exactly as `write` takes them. */
+export type WriteManyItem<
+  Tbl extends EntityTable,
+  E extends AnyEventDef,
+  Tx = DbHandle,
+  Returned extends readonly (PendingOf<E> | SchemaFailure)[] | Failure = readonly (PendingOf<E> | SchemaFailure)[],
+  Key extends string = 'id',
+> = WriteOptions & {
+  readonly id: EntityId<Tbl, Key>;
+  readonly events: NextEvents<Tbl, E, Tx, Returned>;
+};
+/** `writeMany`'s input: one `meta` for every item, parsed once, and the items, each id once. */
+export type WriteManyInput<
+  Tbl extends EntityTable,
+  E extends AnyEventDef,
+  Meta extends StandardSchemaV1<unknown, Record<string, unknown>>,
+  Tx = DbHandle,
+  Returned extends readonly (PendingOf<E> | SchemaFailure)[] | Failure = readonly (PendingOf<E> | SchemaFailure)[],
+  Key extends string = 'id',
+> = {
+  readonly meta: SchemaInput<Meta>;
+  readonly items: readonly WriteManyItem<Tbl, E, Tx, Returned, Key>[];
+};
 
 /**
  * A command: a name, an input schema, the events it writes and a handler. `j.command`
@@ -349,6 +372,41 @@ export type Journal<
     input: WriteInput<Tbl, E, Meta, Tx, Returned>,
   ): Promise<
     WriteResult<Tbl, E, SchemaOutput<Meta>, Key> | Extract<Returned, Failure> | SchemaFailure | IdGenerationFailure
+  >;
+  /**
+   * `write` for many entities of one kind, in one savepoint and with statements per call, not per
+   * entity: one row lock read (in key order), one stamp, one event append, one insert of the new
+   * rows, one jobs insert and one wake. Rows that exist are updated or deleted one statement each.
+   * For bulk work: a rebuild or an import that writes many entities in one transaction.
+   *
+   * Each item is `write`'s `id`, `events` and `expectedVersion`; `meta` is parsed once for all.
+   * The result is each item's `WriteResult`, in input order. All or nothing: a refusal of any item
+   * (a failure `events` returns, a `SchemaFailure`, a thrown `JournalError` such as `CONFLICT`,
+   * `ROW_EXISTS` or `NO_ROW`) rolls the whole call back and is returned or thrown as `write` would
+   * for that item; a `JournalError` names that item's id. A unique violation on the insert of new
+   * rows is `CONFLICT` naming the batch, since one statement cannot say which row hit it.
+   *
+   * No items is an empty result and no SQL. More than `BATCH_LIMIT` (1000) items, or one id twice,
+   * returns `InvalidInput` before any SQL.
+   *
+   * Differences from a loop of `write`: every item's `events` runs before any item is stored, so
+   * `events` does not see the other items' rows or projections; inline projections and
+   * `with-event` starts run after every row of the call is saved, item by item in input order,
+   * each item's events in version order. The call is one correlation chain. Not on a command's
+   * context; `adopt` stays one entity per call.
+   */
+  writeMany<
+    K extends string,
+    Tbl extends EntityTable,
+    E extends AnyEventDef,
+    Key extends string,
+    Returned extends readonly (PendingOf<E> | SchemaFailure)[] | Failure,
+  >(
+    tx: Tx,
+    entity: EntityDef<K, Tbl, E, SchemaOutput<Meta>, Key>,
+    input: WriteManyInput<Tbl, E, Meta, Tx, Returned, Key>,
+  ): Promise<
+    WriteResult<Tbl, E, SchemaOutput<Meta>, Key>[] | Extract<Returned, Failure> | SchemaFailure | IdGenerationFailure
   >;
   /**
    * Parse `input` and `meta`, then call the command's handler inside one

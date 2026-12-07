@@ -13,7 +13,7 @@ import { getTableConfig, PgAsyncTransaction } from 'drizzle-orm/pg-core';
 import { isUniqueViolation } from '@arki/db/errors';
 import { ensure } from '@arki/schema';
 
-import type { EventLog, EventLogPosition, EventLogReads, EventLogWrites } from './event-log.js';
+import type { AppendBatch, EventLog, EventLogPosition, EventLogReads, EventLogWrites } from './event-log.js';
 import type { JournalTables } from './pg.js';
 import type { AnyEntity, AnyEventDef, DbHandle, EntityDef, EntityId, EntityTable, ReducerRow, Row } from './types.js';
 import { JournalError } from './errors.js';
@@ -65,33 +65,57 @@ export function createPgStore(deps: { readonly tables: JournalTables; readonly w
         return found[0] ?? null;
       },
 
-      /** A unique violation is `CONFLICT`: two creates of one id raced, or a column value is already taken. */
-      insert: async <Tbl extends EntityTable, Key extends string>(
+      /**
+       * Every row whose key is one of `ids`, locked, in key order: two writers that lock some of the
+       * same rows take them in the same order, so neither waits on the other in a cycle.
+       */
+      loadMany: (entity: EntityRowSource, ids: readonly string[]): Promise<object[]> =>
+        db
+          .select()
+          .from(entity.table)
+          .where(inArray(entity.keyColumn, [...ids]))
+          .orderBy(asc(entity.keyColumn))
+          .for('update'),
+
+      /**
+       * Insert every row in one statement. Returns the stored rows in the order of `rows`. A unique
+       * violation is `CONFLICT`: two creates of one id raced, or a column value is already taken.
+       * With more than one row the statement cannot say which row hit it, so the error names the batch.
+       */
+      insertMany: async <Tbl extends EntityTable, Key extends string>(
         entity: EntityDef<string, Tbl, AnyEventDef, unknown, Key>,
-        id: EntityId<Tbl, Key>,
-        values: ReducerRow<Tbl, Key>,
-      ): Promise<Row<Tbl>> => {
+        rows: readonly { readonly id: EntityId<Tbl, Key>; readonly values: ReducerRow<Tbl, Key> }[],
+      ): Promise<Row<Tbl>[]> => {
+        const first = rows[0];
+        if (first === undefined) return [];
         const erased: EntityTable = entity.table;
         const saved = await db
           .insert(erased)
-          .values(values)
+          .values(rows.map(row => row.values))
           .returning()
           .catch((error: unknown) => {
             if (isUniqueViolation(error))
               throw new JournalError(
                 'CONFLICT',
                 entity.kind,
-                id,
-                'the row insert hit a unique constraint: another writer created this row first, or a column value is already taken',
+                rows.length === 1 ? first.id : `${first.id} and ${rows.length - 1} more`,
+                rows.length === 1
+                  ? 'the row insert hit a unique constraint: another writer created this row first, or a column value is already taken'
+                  : `the insert of ${rows.length} rows in one writeMany hit a unique constraint: another writer created one of these rows first, or a column value is already taken`,
                 { cause: error },
               );
             throw error;
           });
-        const row = saved[0];
-        if (row === undefined || !isRowOf(entity.table, row)) {
-          throw new Error(`journal: saving ${id} returned no complete row`);
-        }
-        return row;
+        // `RETURNING` does not promise the insert order, so each row is found by its key. A key the
+        // database rewrote matches no id: that row keeps its place, and the caller's id check refuses it.
+        const byKey = new Map<unknown, object>(saved.map(row => [Reflect.get(row, entity.key), row]));
+        return rows.map(({ id }, index) => {
+          const row = byKey.get(id) ?? saved[index];
+          if (row === undefined || !isRowOf(entity.table, row)) {
+            throw new Error(`journal: saving ${id} returned no complete row`);
+          }
+          return row;
+        });
       },
 
       /**
@@ -226,7 +250,11 @@ export function createPgStore(deps: { readonly tables: JournalTables; readonly w
         if (current !== null) await rows.remove(entity, id);
         return null;
       }
-      if (current === null) return rows.insert(entity, id, next);
+      if (current === null) {
+        const [inserted] = await rows.insertMany(entity, [{ id, values: next }]);
+        if (inserted === undefined) throw new Error(`journal: saving ${id} returned no complete row`);
+        return inserted;
+      }
       const updated = await rows.update(entity, id, next);
       if (updated === undefined) throw new Error(`journal: saving ${id} returned no complete row`);
       return updated;
@@ -259,16 +287,17 @@ export function createBuiltInEventLog(deps: { readonly tables: Pick<JournalTable
   };
 
   /**
-   * One statement inserts what is new. A short insert means some event was there already: the same
-   * events (a repeat, a success) or a version another event holds (`CONFLICT`). Whatever this call
-   * inserted is removed before it throws, so the append is all or nothing on its own.
+   * One statement inserts what is new, for every batch. A short insert means some event was there
+   * already: the same events (a repeat, a success) or a version another event holds (`CONFLICT`,
+   * naming the first batch that is not a repeat). Whatever this call inserted is removed before it
+   * throws, so the append is all or nothing on its own.
    */
-  const appendOn = async (db: DbHandle, batch: Parameters<EventLogWrites['append']>[0]): Promise<void> => {
-    const { events } = batch;
+  const appendOn = async (db: DbHandle, batches: readonly AppendBatch[]): Promise<void> => {
+    const events = batches.flatMap(batch => batch.events);
     if (events.length === 0) return;
     const inserted = await db
       .insert(eventsTable)
-      .values([...events])
+      .values(events)
       .onConflictDoNothing()
       .returning({ id: eventsTable.id, entityId: eventsTable.entityId });
     const undo = async () => {
@@ -281,14 +310,16 @@ export function createBuiltInEventLog(deps: { readonly tables: Pick<JournalTable
         );
     };
     // The log must hold the id as given: a cut or changed `entity_id` would split the history.
-    const changed = inserted.find(row => row.entityId !== batch.entityId);
-    if (changed !== undefined) {
+    const batchOf = new Map(batches.flatMap(batch => batch.events.map(event => [event.id, batch] as const)));
+    for (const row of inserted) {
+      const batch = batchOf.get(row.id);
+      if (batch === undefined || row.entityId === batch.entityId) continue;
       await undo();
       throw new JournalError(
         'ID_MISMATCH',
         batch.kind,
         batch.entityId,
-        `the log stored the entity id ${JSON.stringify(changed.entityId)} but the id given is ${JSON.stringify(batch.entityId)}`,
+        `the log stored the entity id ${JSON.stringify(row.entityId)} but the id given is ${JSON.stringify(batch.entityId)}`,
       );
     }
     if (inserted.length === events.length) return;
@@ -306,26 +337,30 @@ export function createBuiltInEventLog(deps: { readonly tables: Pick<JournalTable
           events.map(event => event.id),
         ),
       );
-    const repeat = events.every(event =>
+    const isRepeat = (event: AppendBatch['events'][number]) =>
       found.some(
         row =>
           row.id === event.id &&
           row.kind === event.kind &&
           row.entityId === event.entityId &&
           row.version === event.version,
-      ),
-    );
-    if (repeat) return;
+      );
+    const taken = batches.find(batch => !batch.events.every(event => isRepeat(event)));
+    if (taken === undefined) return;
     await undo();
     throw new JournalError(
       'CONFLICT',
-      batch.kind,
-      batch.entityId,
-      `version ${batch.expectedVersion + 1} is already in the log: another writer appended it first, or the row is behind its history`,
+      taken.kind,
+      taken.entityId,
+      `version ${taken.expectedVersion + 1} is already in the log: another writer appended it first, or the row is behind its history`,
     );
   };
 
   const bind = (db: DbHandle) => {
+    // Inside a transaction the one insert is atomic and a throw rolls the caller back. On the root
+    // database the conflict path runs two statements, so it gets its own transaction.
+    const appendAllOn = (batches: readonly AppendBatch[]): Promise<void> =>
+      is(db, PgAsyncTransaction) ? appendOn(db, batches) : db.transaction(tx => appendOn(tx, batches));
     const log = {
       stream: (
         kind: string,
@@ -353,6 +388,16 @@ export function createBuiltInEventLog(deps: { readonly tables: Pick<JournalTable
           .from(eventsTable)
           .where(and(eq(eventsTable.kind, kind), eq(eventsTable.entityId, entityId)));
         return top?.version ?? 0;
+      },
+
+      highestVersions: async (kind: string, entityIds: readonly string[]): Promise<ReadonlyMap<string, number>> => {
+        const found = await db
+          .select({ entityId: eventsTable.entityId, version: max(eventsTable.version) })
+          .from(eventsTable)
+          .where(and(eq(eventsTable.kind, kind), inArray(eventsTable.entityId, [...entityIds])))
+          .groupBy(eventsTable.entityId);
+        const tops = new Map(found.map(row => [row.entityId, row.version ?? 0]));
+        return new Map(entityIds.map(entityId => [entityId, tops.get(entityId) ?? 0]));
       },
 
       all: {
@@ -393,10 +438,9 @@ export function createBuiltInEventLog(deps: { readonly tables: Pick<JournalTable
           Math.max(0, seqAt(to) - seqAt(from)),
       },
 
-      append: (batch: Parameters<EventLogWrites['append']>[0]): Promise<void> =>
-        // Inside a transaction the one insert is atomic and a throw rolls the caller back. On the root
-        // database the conflict path runs two statements, so it gets its own transaction.
-        is(db, PgAsyncTransaction) ? appendOn(db, batch) : db.transaction(tx => appendOn(tx, batch)),
+      append: (batch: AppendBatch): Promise<void> => appendAllOn([batch]),
+
+      appendMany: (batches: readonly AppendBatch[]): Promise<void> => appendAllOn(batches),
 
       erase: async (
         at: { readonly kind: string; readonly entityId: string; readonly version: number },

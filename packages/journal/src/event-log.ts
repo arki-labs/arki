@@ -30,6 +30,11 @@ export type EventLogReads = {
   ): Promise<readonly StoredEvent[]>;
   /** The entity's last version, 0 when it has no events. */
   highestVersion(kind: string, entityId: string): Promise<number>;
+  /**
+   * Optional: `highestVersion` for many entities of one kind in one read. The map holds every id
+   * given, 0 for one with no events. Without it, `writeMany` calls `highestVersion` once per entity.
+   */
+  highestVersions?(kind: string, entityIds: readonly string[]): Promise<ReadonlyMap<string, number>>;
   /** Only when the log has a global order. Without it, async projections and `rerun` cannot run on it. */
   readonly all?: {
     /**
@@ -51,18 +56,27 @@ export type EventLogReads = {
   };
 };
 
+/** One entity's events to append, at versions `expectedVersion + 1` onwards. */
+export type AppendBatch = {
+  readonly kind: string;
+  readonly entityId: string;
+  readonly expectedVersion: number;
+  readonly events: readonly EventToAppend[];
+};
+
 export type EventLogWrites = {
   /**
    * Append one entity's events, all or nothing, at versions `expectedVersion + 1` onwards. The
    * same event ids again is a success that changes nothing. A version already taken by another
    * event is `JournalError('CONFLICT')`.
    */
-  append(batch: {
-    readonly kind: string;
-    readonly entityId: string;
-    readonly expectedVersion: number;
-    readonly events: readonly EventToAppend[];
-  }): Promise<void>;
+  append(batch: AppendBatch): Promise<void>;
+  /**
+   * Optional: `append` for many entities at once, all or nothing across every batch. Each batch
+   * follows `append`'s rules; a taken version is `JournalError('CONFLICT')` naming that batch's
+   * entity. Without it, `writeMany` calls `append` once per entity.
+   */
+  appendMany?(batches: readonly AppendBatch[]): Promise<void>;
   /**
    * Only when events can be rewritten in place: replace one event's data and stamp it erased.
    * Returns the stamp, which a second erase keeps. Without it, `forget` cannot run on the log.
@@ -131,3 +145,23 @@ export function routeOf(storage: EventStorage, builtIn: JoinedLog): EventRoute {
 
 /** A forwarded entity's job stream: its forward jobs run one after another, in version order. */
 export const streamOf = (kind: string, entityId: string): string => `${kind}/${entityId}`;
+
+/** Every entity's last version: one `highestVersions` read when the log has it, else one `highestVersion` each. */
+export async function highestVersionsOf(
+  on: EventLogReads,
+  kind: string,
+  entityIds: readonly string[],
+): Promise<ReadonlyMap<string, number>> {
+  if (entityIds.length === 0) return new Map();
+  if (on.highestVersions !== undefined) return on.highestVersions(kind, entityIds);
+  const tops = new Map<string, number>();
+  for (const entityId of entityIds) tops.set(entityId, await on.highestVersion(kind, entityId));
+  return tops;
+}
+
+/** Append every batch: one `appendMany` when the log has it, else one `append` each, in order. */
+export async function appendAll(on: EventLogWrites, batches: readonly AppendBatch[]): Promise<void> {
+  if (batches.length === 0) return;
+  if (on.appendMany !== undefined) return on.appendMany(batches);
+  for (const batch of batches) await on.append(batch);
+}
