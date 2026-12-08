@@ -138,6 +138,14 @@ export type AuthRuntime<D> = {
   readonly production: boolean;
   readonly trustedOrigins?: readonly string[];
   /**
+   * More origins a passkey ceremony may come from, besides the origin of `url`. A native Android
+   * app signs its answers with `android:apk-key-hash:<hash>`: the base64url SHA-256 of the app's
+   * signing certificate, without padding. An iOS app answers with the website's own origin, so it
+   * needs nothing here. Each entry is an `http(s)` origin or an `android:apk-key-hash:` origin;
+   * boot checks them (`ARKI_AUTH_E001`). The relying party id stays the host of `url`.
+   */
+  readonly passkeyOrigins?: readonly string[];
+  /**
    * Where the client address comes from. Others, like a spoofed `x-forwarded-for`, are ignored.
    * Production needs it (`ARKI_AUTH_E009`).
    */

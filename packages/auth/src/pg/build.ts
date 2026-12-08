@@ -187,6 +187,26 @@ function socialProvidersFor(methods: readonly AuthMethod[], providers: unknown):
   return result;
 }
 
+/**
+ * An origin a passkey answer may name: a web origin (`https://notes.example`, no path), or a native
+ * Android app (`android:apk-key-hash:` and the 43-character base64url SHA-256 of its signing
+ * certificate).
+ */
+const passkeyOriginSchema = z.union([
+  z.url({ protocol: /^https?$/ }).refine(url => URL.canParse(url) && new URL(url).origin === url, 'an origin has no path'),
+  z.string().regex(/^android:apk-key-hash:[\w-]{43}$/),
+]);
+
+function assertPasskeyOrigins(origins: readonly string[], passkey: boolean): void {
+  if (origins.length > 0 && !passkey) invalid('`runtime().passkeyOrigins` is set but the `passkey` method is not enabled.');
+  const malformed = origins.find((origin): boolean => !is(origin, passkeyOriginSchema));
+  if (malformed !== undefined) {
+    invalid(
+      `\`runtime().passkeyOrigins\` entry "${malformed}" is neither an http(s) origin nor "android:apk-key-hash:<43 base64url characters>".`,
+    );
+  }
+}
+
 function assertUrl(url: string, label: string): void {
   try {
     new URL(url);
@@ -370,6 +390,8 @@ export function buildAuth<D extends AuthDefinition, T extends AuthTables>(
   const tables: AuthTables = bindings.tables;
   if (resolved.workspaces !== undefined) assertWorkspaceTables(tables, resolved.workspaces.teams);
   if (resolved.passkey !== undefined) assertPasskeyTable(tables);
+  const passkeyOrigins = runtime.passkeyOrigins ?? [];
+  assertPasskeyOrigins(passkeyOrigins, resolved.passkey !== undefined);
   assertIdDefaults(tables, resolved);
   const sendsMail =
     resolved.methods.includes('password') || resolved.methods.includes('magicLink') || resolved.account.changeEmail;
@@ -481,6 +503,7 @@ export function buildAuth<D extends AuthDefinition, T extends AuthTables>(
         secret: runtime.secret,
         production: runtime.production,
         trustedOrigins: runtime.trustedOrigins ?? [],
+        passkeyOrigins,
         clientIpHeader,
         sealPublicKey: sealTokens?.publicKey,
       },

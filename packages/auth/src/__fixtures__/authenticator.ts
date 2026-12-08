@@ -52,12 +52,16 @@ function derSignature(raw: Uint8Array): Uint8Array {
   return concat(new Uint8Array([0x30, body.length]), body);
 }
 
-/** A platform authenticator with one discoverable credential, answering for `origin`. */
-export async function createSoftwareAuthenticator(origin: string) {
+/**
+ * A platform authenticator with one discoverable credential, answering for `origin`. `rpId` is the
+ * relying party the credential belongs to: the host of `origin` for a web page; a native Android
+ * app names its own `android:apk-key-hash:` origin and the website's host as `rpId`.
+ */
+export async function createSoftwareAuthenticator(origin: string, rpId = new URL(origin).hostname) {
   const keys = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign', 'verify']);
   const credentialId = crypto.getRandomValues(new Uint8Array(16));
   const id = base64url(credentialId);
-  const rpIdHash = await sha256(encoder.encode(new URL(origin).hostname));
+  const rpIdHash = await sha256(encoder.encode(rpId));
   let counter = 0;
 
   const authenticatorData = (flags: number, attested: Uint8Array) =>

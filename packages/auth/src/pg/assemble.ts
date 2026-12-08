@@ -32,6 +32,8 @@ export type EngineRuntime = {
   readonly secret: string | undefined;
   readonly production: boolean;
   readonly trustedOrigins: readonly string[];
+  /** `runtime().passkeyOrigins`, checked at boot: origins a passkey answer may name besides `url`'s. */
+  readonly passkeyOrigins: readonly string[];
   /** The one header the engine reads the client address from. Never a caller-set default. */
   readonly clientIpHeader: string;
   /** `sealTokens.publicKey`, checked at boot. Set: provider tokens are sealed before they are stored. */
@@ -174,8 +176,12 @@ export function engineOptions(input: EngineInput): BetterAuthOptions {
     ...(definition.passkey === undefined
       ? []
       : [
-          // The relying party id is the host of `runtime.url`; only that origin may answer a ceremony.
-          passkey({ rpName: definition.passkey.rpName, origin: originOf(runtime.url) }),
+          // The relying party id is the host of `runtime.url`. Only that origin, and the native app
+          // origins the runtime names (`android:apk-key-hash:…`), may answer a ceremony.
+          passkey({
+            rpName: definition.passkey.rpName,
+            origin: [originOf(runtime.url), ...runtime.passkeyOrigins],
+          }),
         ]),
     ...(workspaces === undefined
       ? []

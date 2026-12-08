@@ -12,7 +12,7 @@ The old API (`defineAuthBackend`, `./schema`, `./create-auth` and the rest) is s
 - sqlite/* (2 paths): the same runtime as @arki/auth/pg, on SQLite (libSQL). `@arki/auth/sqlite`, `@arki/auth/sqlite/workspaces`.
 - react/* (2 paths): Auth UI: the auth client, the sign-in form (with its handler factory), and headless hooks for custom sign-in, sign-up, forgot-password and reset-password forms (with their handler factories). `@arki/auth/react`, `@arki/auth/react/templates`.
 - testing/* (5 paths): a real auth on an in-memory PGlite (or libSQL), with every mail kept in a sink. `@arki/auth/testing`, `@arki/auth/testing/tanstack-start`, `@arki/auth/testing/playwright`, `@arki/auth/testing/production-boot`, `@arki/auth/testing/integration-tester`.
-- one path each: `@arki/auth/ids`, `@arki/auth/zod`, `@arki/auth/password`, `@arki/auth/seal`, `@arki/auth/workspaces`, `@arki/auth/dot`, `@arki/auth/orpc`, `@arki/auth/http`, `@arki/auth/tanstack-start`, `@arki/auth/env`, `@arki/auth/tweaks-column`.
+- one path each: `@arki/auth/ids`, `@arki/auth/zod`, `@arki/auth/password`, `@arki/auth/seal`, `@arki/auth/workspaces`, `@arki/auth/dot`, `@arki/auth/orpc`, `@arki/auth/http`, `@arki/auth/native`, `@arki/auth/tanstack-start`, `@arki/auth/env`, `@arki/auth/tweaks-column`.
 <!-- llms:end -->
 
 ## Start here
