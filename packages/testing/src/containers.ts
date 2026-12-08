@@ -6,14 +6,16 @@ import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import type { StartedTestContainer } from 'testcontainers';
 import { PostgreSqlContainer } from '@testcontainers/postgresql';
 import { GenericContainer } from 'testcontainers';
-import { z } from 'zod';
-
-import { is } from '@arki/schema';
-
 import { debugContainers } from './debug.js';
 
-export const POSTGRES_GLOBAL_KEY = '__POSTGRES_CONNECTION_STRING__';
-export const REDIS_GLOBAL_KEY = '__REDIS_CONNECTION_STRING__';
+/**
+ * The shared containers' addresses live in `process.env`, not on `globalThis`: Vitest runs test
+ * files in worker processes, which inherit the env of the process that ran `globalSetup` but
+ * never its globals. Dedicated keys, so an app's own `DB_URL` (often a dev database) is never
+ * mistaken for the shared test container.
+ */
+export const POSTGRES_URL_ENV_KEY = 'ARKI_TEST_POSTGRES_URL';
+export const REDIS_URL_ENV_KEY = 'ARKI_TEST_REDIS_URL';
 
 export type SharedContainerOptions = {
   postgresImage?: string;
@@ -45,13 +47,13 @@ export async function startRedisContainer(image = 'redis:7-alpine'): Promise<Sta
   return container;
 }
 
-function readGlobalString(key: string): string | undefined {
-  const value: unknown = Reflect.get(globalThis, key);
-  return is(value, z.string()) ? value : undefined;
+function readSharedUrl(key: string): string | undefined {
+  const value = process.env[key];
+  return value === undefined || value === '' ? undefined : value;
 }
 
 export function getGlobalPostgresConnectionString(): string | undefined {
-  const connectionString = readGlobalString(POSTGRES_GLOBAL_KEY);
+  const connectionString = readSharedUrl(POSTGRES_URL_ENV_KEY);
   debugContainers.debug('[containers] Getting global Postgres connection (exists: {exists})', {
     exists: !!connectionString,
   });
@@ -59,7 +61,7 @@ export function getGlobalPostgresConnectionString(): string | undefined {
 }
 
 export function getGlobalRedisConnectionString(): string | undefined {
-  const connectionString = readGlobalString(REDIS_GLOBAL_KEY);
+  const connectionString = readSharedUrl(REDIS_URL_ENV_KEY);
   debugContainers.debug('[containers] Getting global Redis connection (exists: {exists})', {
     exists: !!connectionString,
   });
@@ -84,7 +86,7 @@ export async function setupGlobalTestContainers(options?: SharedContainerOptions
     const pgStart = Date.now();
     sharedPostgresContainer = await startPostgresContainer(options?.postgresImage);
     const postgresUri = sharedPostgresContainer.getConnectionUri();
-    Reflect.set(globalThis, POSTGRES_GLOBAL_KEY, postgresUri);
+    process.env[POSTGRES_URL_ENV_KEY] = postgresUri;
 
     // Set database environment variables
     debugContainers.debug('[containers] Setting database environment variables');
@@ -101,7 +103,7 @@ export async function setupGlobalTestContainers(options?: SharedContainerOptions
     const redisHost = sharedRedisContainer.getHost();
     const redisPort = sharedRedisContainer.getMappedPort(6379);
     const redisUrl = `redis://${redisHost}:${redisPort}`;
-    Reflect.set(globalThis, REDIS_GLOBAL_KEY, redisUrl);
+    process.env[REDIS_URL_ENV_KEY] = redisUrl;
 
     // Set Redis environment variables
     debugContainers.debug('[containers] Setting Redis environment variables');
@@ -117,8 +119,8 @@ export async function setupGlobalTestContainers(options?: SharedContainerOptions
     // A later step failed: stop what already started, and forget its connection strings.
     debugContainers.debug('[containers] Setup failed, stopping the containers already started');
     await Promise.allSettled([stopSharedContainers()]);
-    Reflect.deleteProperty(globalThis, POSTGRES_GLOBAL_KEY);
-    Reflect.deleteProperty(globalThis, REDIS_GLOBAL_KEY);
+    delete process.env[POSTGRES_URL_ENV_KEY];
+    delete process.env[REDIS_URL_ENV_KEY];
     delete process.env.DB_URL;
     delete process.env.REDIS_URL;
     delete process.env.KV_URL;
@@ -162,8 +164,8 @@ export async function teardownGlobalTestContainers(): Promise<void> {
     await stopSharedContainers();
   } finally {
     debugContainers.debug('[containers] Clearing global connection strings');
-    Reflect.deleteProperty(globalThis, POSTGRES_GLOBAL_KEY);
-    Reflect.deleteProperty(globalThis, REDIS_GLOBAL_KEY);
+    delete process.env[POSTGRES_URL_ENV_KEY];
+    delete process.env[REDIS_URL_ENV_KEY];
   }
   debugContainers.debug('[containers] Teardown complete');
 }

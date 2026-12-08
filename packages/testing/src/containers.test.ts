@@ -69,4 +69,16 @@ describe('shared containers', { timeout: 240_000 }, () => {
     expect(stdout.trim()).toBe('');
     await realStop();
   });
+
+  it('hands both addresses to worker processes through the env', async () => {
+    // Vitest runs test files in child processes. They inherit env but not globals, so a tester in a
+    // worker finds the shared containers only if the addresses are in `process.env`.
+    await setupGlobalTestContainers();
+    const script = 'process.stdout.write(JSON.stringify([process.env.ARKI_TEST_POSTGRES_URL, process.env.ARKI_TEST_REDIS_URL]))';
+    const { stdout } = await run(process.execPath, ['-e', script]);
+    expect(JSON.parse(stdout)).toEqual([getGlobalPostgresConnectionString(), getGlobalRedisConnectionString()]);
+    expect(getGlobalPostgresConnectionString()).toMatch(/^postgres(ql)?:\/\//);
+    await teardownGlobalTestContainers();
+    expect(getGlobalPostgresConnectionString()).toBeUndefined();
+  });
 });

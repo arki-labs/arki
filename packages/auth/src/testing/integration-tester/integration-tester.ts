@@ -132,6 +132,8 @@ export class IntegrationTester<
   protected container: StartedPostgreSqlContainer | null = null;
   protected ownsContainer = false;
   protected baseConnectionString: string | null = null;
+  /** The migrated database this tester uses: `baseConnectionString`, or the unique database made in it. */
+  protected databaseConnectionString: string | null = null;
   protected uniqueDatabaseName: string | null = null;
 
   protected redisContainer: StartedTestContainer | null = null;
@@ -287,7 +289,8 @@ export class IntegrationTester<
     debugTester.debug('[tester] Setting up integration tester (useUniqueDb: {useUniqueDb})', {
       useUniqueDb: this.options.useUniqueDatabase ?? false,
     });
-    const { users = {}, connectionString: customConnectionString, useUniqueDatabase = false } = this.options;
+    const { users = {}, connectionString: customConnectionString } = this.options;
+    let useUniqueDatabase = this.options.useUniqueDatabase ?? false;
 
     let connectionString: string;
     const globalConnectionString = getGlobalPostgresConnectionString();
@@ -301,9 +304,12 @@ export class IntegrationTester<
       connectionString = customConnectionString;
       this.ownsContainer = false;
     } else if (globalConnectionString) {
+      // The run's shared container: every test file gets its own database in it, so files keep the
+      // isolation they had with a container each (`clearAllTables()` in one never empties another).
       debugTester.debug('[tester] Using global connection string');
       connectionString = globalConnectionString;
       this.ownsContainer = false;
+      useUniqueDatabase = true;
     } else {
       debugTester.debug('[tester] Starting new PostgreSQL container (owning)');
       this.container = await startPostgresContainer();
@@ -338,6 +344,8 @@ export class IntegrationTester<
       }
     }
 
+    this.databaseConnectionString = connectionString;
+
     debugTester.debug('[tester] Creating database connection and running migrations');
     const migrationDb = this.openSchemaDatabase(connectionString);
     try {
@@ -353,7 +361,8 @@ export class IntegrationTester<
     this._repo = this.config.createRepositories(database);
     debugTester.debug('[tester] Repositories created');
 
-    const { redisConnectionString: customRedisConnectionString, useUniqueRedisNamespace = false } = this.options;
+    const { redisConnectionString: customRedisConnectionString } = this.options;
+    let useUniqueRedisNamespace = this.options.useUniqueRedisNamespace ?? false;
 
     let redisUrl: string;
     const globalRedisConnection = getGlobalRedisConnectionString();
@@ -367,9 +376,11 @@ export class IntegrationTester<
       redisUrl = customRedisConnectionString;
       this.ownsRedisContainer = false;
     } else if (globalRedisConnection) {
+      // Shared Redis: a namespace per test file, for the same isolation as a container each.
       debugTester.debug('[tester] Using global Redis connection');
       redisUrl = globalRedisConnection;
       this.ownsRedisContainer = false;
+      useUniqueRedisNamespace = true;
     } else {
       debugTester.debug('[tester] Starting new Redis container (owning)');
       this.redisContainer = await startRedisContainer();
@@ -561,6 +572,7 @@ export class IntegrationTester<
     this._baseContext = null;
     this.ownsContainer = false;
     this.baseConnectionString = null;
+    this.databaseConnectionString = null;
     debugTester.debug('[tester] Teardown completed');
   }
 
@@ -771,7 +783,7 @@ export class IntegrationTester<
    * ```
    */
   createCustomCaller(user: TestUser): TCaller {
-    if (!this._db || !this.baseConnectionString) {
+    if (!this._db || !this.databaseConnectionString) {
       throw new Error('Tester not initialized. Call setup() first.');
     }
 
@@ -782,7 +794,7 @@ export class IntegrationTester<
       db: currentDb,
       repo: repositories,
       kv: this._kv,
-      connectionString: this.baseConnectionString,
+      connectionString: this.databaseConnectionString,
     });
 
     return this.config.createCaller({
@@ -1398,7 +1410,7 @@ export class IntegrationTester<
   }
 
   protected buildBaseContext(): TContext {
-    if (!this._db || !this._repo || !this.baseConnectionString) {
+    if (!this._db || !this._repo || !this.databaseConnectionString) {
       throw new Error('Tester not initialized. Call setup() first.');
     }
 
@@ -1427,7 +1439,7 @@ export class IntegrationTester<
       db: currentDb,
       repo: repositories,
       kv: this._kv,
-      connectionString: this.baseConnectionString,
+      connectionString: this.databaseConnectionString,
     });
 
     if (!this.currentTransaction) {
