@@ -17,7 +17,7 @@ import type { AdditionalFields } from './fields.js';
 import type { AuthMail, AuthMailKind } from './mail.js';
 import type { RateLimitStorage } from './security/kv-storage.js';
 import type { AuthDb, AuthEvents, AuthTable, AuthTables, WorkspaceInvitation } from './types.js';
-import { PASSWORD_MIN_LENGTH } from '../constants.js';
+import { authCookiePrefix, PASSWORD_MIN_LENGTH } from '../constants.js';
 import { AUTH_ERROR_CODES, AuthError, isAuthError } from '../errors.js';
 import { sealToken } from '../seal.js';
 import { AUTH_BASE_PATH } from './events.js';
@@ -344,7 +344,7 @@ export function engineOptions(input: EngineInput): BetterAuthOptions {
           ? { enabled: true, storage: 'memory' }
           : { enabled: true, customStorage: input.rateLimit },
     advanced: {
-      cookiePrefix: `auth-${definition.app.key}`,
+      cookiePrefix: authCookiePrefix(definition),
       useSecureCookies: runtime.production,
       // Explicit: the engine turns both checks off whenever it thinks it runs under test.
       disableOriginCheck: false,

@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 
 import { PASSWORD, post } from '../../__fixtures__/http.js';
 import { authTables } from '../../__fixtures__/tables.js';
+import { authCookiePrefix } from '../../constants.js';
 import { defineAuth } from '../../definition.js';
 import { testAuth } from '../../testing/index.js';
 
@@ -37,6 +38,28 @@ describe('session cookie', () => {
       expect(session).toMatch(/;\s*Secure/i);
       expect(session).toMatch(/;\s*HttpOnly/i);
       expect(session).toMatch(/;\s*SameSite=Lax/i);
+    } finally {
+      await dispose();
+    }
+  });
+
+  it('starts with authCookiePrefix, the prefix a phone app hands its Expo client', async () => {
+    // The Expo client keeps only cookies that start with its `cookiePrefix`. If the two drift apart, the phone app
+    // signs in and then drops the session at once.
+    const { auth, dispose } = await testAuth(definition, {
+      tables: authTables,
+      runtime: { production: false, url: 'http://localhost:4000' },
+    });
+    try {
+      const response = await post(
+        auth,
+        '/sign-up/email',
+        { email: 'grace@notes.test', password: PASSWORD, name: 'Grace' },
+        { origin: 'http://localhost:4000' },
+      );
+      expect(response.status).toBe(200);
+      const names = response.headers.getSetCookie().map(line => line.split('=')[0]);
+      expect(names).toContain(`${authCookiePrefix(definition)}.session_token`);
     } finally {
       await dispose();
     }

@@ -33,7 +33,7 @@ export type {
 } from './policies.js';
 export { AUTH_ERROR_CODES, AuthError, isAuthError } from './errors.js';
 export type { AuthErrorCode } from './errors.js';
-export { AUTH_SECRET_MIN_LENGTH, PASSWORD_MIN_LENGTH } from './constants.js';
+export { AUTH_SECRET_MIN_LENGTH, authCookiePrefix, PASSWORD_MIN_LENGTH } from './constants.js';
 export type { UserId } from '@arki/contracts';
 
 export {
