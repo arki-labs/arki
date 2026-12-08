@@ -63,7 +63,7 @@ The main entry (`@arki/ts`) and the type-only subpaths (`/prettify`, `/utils`) a
 | `@arki/ts`          | everything below except `expectImportPure`            |
 | `@arki/ts/utils`    | the casing, path and shape types (types only)         |
 | `@arki/ts/prettify` | `Prettify` (type only)                                |
-| `@arki/ts/testing`  | `expectImportPure`, `ImportPurityOptions` (Node only) |
+| `@arki/ts/testing`  | `expectImportPure`, `ImportPurityOptions`, `runtimeImportGraph`, `RuntimeImportGraph` (Node only) |
 
 ### Object shape helpers
 
@@ -116,6 +116,7 @@ The runtime helpers throw only what your code throws:
 
 - `once(compute)`: a synchronous throw is not remembered, so the next call retries. A rejected promise that `compute` returns is remembered. Add your own retry when an async boot may fail.
 - `lazyObject(build)`: `build` runs on the first property access, so a failure appears there, not at import. The next access retries.
+- `runtimeImportGraph` throws a plain `Error` when a relative import does not resolve to a `.ts`/`.tsx` file.
 - `expectImportPure` throws a plain `Error` with the subprocess output when an import reads the environment, throws or does not finish. It also throws when you pass no entry paths. The package defines no error codes.
 
 ## Observability

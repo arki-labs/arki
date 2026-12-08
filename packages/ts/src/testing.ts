@@ -1,6 +1,13 @@
-/** `expectImportPure`: assert that importing modules from a bare environment observes nothing. Node only. */
+/**
+ * Import checks for tests, Node only:
+ * - `expectImportPure`: importing modules from a bare environment observes nothing.
+ * - `runtimeImportGraph`: the local files and packages a module reaches at run time, for a
+ *   browser-safety check (an API contract must reach no server code).
+ */
 
 import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 
 /** Options for {@link expectImportPure}. */
 export type ImportPurityOptions = {
@@ -70,4 +77,70 @@ export function expectImportPure(entryPaths: readonly string[], options: ImportP
   if (!result.stdout.includes(SENTINEL) || result.status !== 0) {
     throw new Error(`expectImportPure: import did not complete cleanly (exit ${String(result.status)}).${detail}`);
   }
+}
+
+/** What {@link runtimeImportGraph} finds. */
+export type RuntimeImportGraph = {
+  /** Absolute paths of the local source files reached, the entry first. */
+  readonly files: readonly string[];
+  /** The bare specifiers imported (`zod`, `@orpc/contract`, `node:fs`), each once. */
+  readonly packages: readonly string[];
+};
+
+/**
+ * Runtime import specifiers of a source file. `import type` / `export type` statements are
+ * skipped: they vanish at build time, so they cannot pull anything in. Comments go first;
+ * then each `;`-separated statement that starts with `import` / `export` and ends in
+ * `from '…'` (or is a bare `import '…'`) is an import.
+ */
+function runtimeImports(file: string): string[] {
+  const code = readFileSync(file, 'utf8')
+    .replaceAll(/\/\*[\s\S]*?\*\//g, '')
+    .replaceAll(/^\s*\/\/.*$/gm, '');
+  return code
+    .split(';')
+    .map((statement) => statement.trim())
+    .filter((statement) => /^(?:import|export)\b/.test(statement) && !/^(?:import|export) type\b/.test(statement))
+    .flatMap((statement) => {
+      // `from '…'`, or a bare `import '…'` — not `export const voice = 'nova'`.
+      const specifier = /(?:\bfrom\s*|^import\s*)["']([^"']+)["']$/.exec(statement)?.[1];
+      return specifier === undefined ? [] : [specifier];
+    });
+}
+
+function resolveLocal(from: string, specifier: string): string {
+  const base = path.resolve(path.dirname(from), specifier);
+  const found = [base, `${base}.ts`, `${base}.tsx`, `${base}/index.ts`, `${base}/index.tsx`].find(
+    (candidate) => /\.tsx?$/.test(candidate) && existsSync(candidate),
+  );
+  if (found === undefined) throw new Error(`runtimeImportGraph: cannot resolve ${specifier} from ${from}`);
+  return found;
+}
+
+/**
+ * Walk the runtime import graph of a TypeScript module: every local file it reaches through
+ * relative imports, and every package it imports on the way. Type-only imports are not
+ * followed. A test then checks the result against an allow-list, for example that an API
+ * contract the browser imports reaches no table, no server package and no Node built-in:
+ *
+ * ```ts
+ * const { files, packages } = runtimeImportGraph(fileURLToPath(new URL('../rpc.ts', import.meta.url)));
+ * expect(packages.filter(name => !BROWSER_PACKAGES.has(name))).toEqual([]);
+ * ```
+ *
+ * It reads source text, it does not run it. An import it cannot resolve throws.
+ */
+export function runtimeImportGraph(entryPath: string): RuntimeImportGraph {
+  const files = new Set<string>();
+  const packages = new Set<string>();
+  const queue = [path.resolve(entryPath)];
+  for (let file = queue.shift(); file !== undefined; file = queue.shift()) {
+    if (files.has(file)) continue;
+    files.add(file);
+    for (const specifier of runtimeImports(file)) {
+      if (specifier.startsWith('.')) queue.push(resolveLocal(file, specifier));
+      else packages.add(specifier);
+    }
+  }
+  return { files: [...files], packages: [...packages] };
 }

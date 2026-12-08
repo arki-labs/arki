@@ -5,7 +5,7 @@ The long form of [llms.txt](../llms.txt). When they disagree, `src/index.ts` win
 ## The model
 
 1. Most of the package is types. Types cost nothing at runtime.
-2. Three small runtime helpers exist: `once`, `lazyObject`, `resolveLazy`. `expectImportPure` lives on `@arki/ts/testing` and needs Node.
+2. Three small runtime helpers exist: `once`, `lazyObject`, `resolveLazy`. `expectImportPure` and `runtimeImportGraph` live on `@arki/ts/testing` and need Node.
 3. Every type has an `expectTypeOf` assertion in `src/types.test-d.ts`. Read it to see the exact result.
 4. The helpers cover plain objects and string keys. They are small on purpose.
 
