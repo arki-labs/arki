@@ -79,6 +79,13 @@ export type OllamaServiceConfig = {
    */
   keepAlive?: string | number;
   /**
+   * Context window in tokens, forwarded as Ollama's `num_ctx`. Defaults to the daemon's choice, which
+   * for recent models is their full trained context (262 144 tokens for qwen3.6): a 23 GB model then
+   * reserves about 27 GB, and two such models evict each other on a 96 GB Mac. Batch jobs with short
+   * prompts should set it (16 384 is plenty for a one-page prompt plus reasoning).
+   */
+  contextLength?: number;
+  /**
    * Run every call at temperature 0 with this seed, overriding any per-call temperature, so the
    * same input gets the same answer. Defaults to `AI_DETERMINISTIC_SEED`; meant for tests.
    */
@@ -177,6 +184,7 @@ export class OllamaService {
   private readonly deterministicSeed: number | undefined;
   private readonly defaultMaxRetries: number;
   private readonly keepAlive: string | number | undefined;
+  private readonly contextLength: number | undefined;
   private readonly think: boolean | undefined;
 
   constructor(config: OllamaServiceConfig = {}) {
@@ -185,6 +193,7 @@ export class OllamaService {
     this.deterministicSeed = config.deterministicSeed ?? deterministicSeedFromEnv();
     this.defaultMaxRetries = config.maxRetries ?? DEFAULT_MAX_RETRIES;
     this.keepAlive = config.keepAlive;
+    this.contextLength = config.contextLength;
     this.think = config.think;
 
     const host = resolveHost(config.host);
@@ -233,6 +242,7 @@ export class OllamaService {
     return this.provider(this.model, {
       ...(this.keepAlive === undefined ? {} : { keep_alive: this.keepAlive }),
       ...(this.think === undefined ? {} : { think: this.think }),
+      ...(this.contextLength === undefined ? {} : { options: { num_ctx: this.contextLength } }),
     });
   }
 
