@@ -76,15 +76,23 @@ export type IntegrationTesterConfig<
   defaultUsers: TesterUsers;
 
   /**
-   * Optional hook called after a test user is created.
-   * Use this to perform additional setup like creating related records.
+   * Optional hook called when `createUser()` makes a test user. Use it to store the user
+   * (through the app's auth system) and any related records.
+   *
+   * The `user` passed in is a proposal. When the app decides the id (a real sign-up), return
+   * the user as stored: the tester uses the returned user everywhere. Return nothing to keep
+   * the proposal as it is.
    */
-  onUserCreate?: (params: { user: TestUser; context: TContext }) => Promise<void>;
+  onUserCreate?: (params: { user: TestUser; context: TContext }) => Promise<TestUser | void>;
 
   /**
    * Optional hook called during setup after database and context are ready,
    * but before default callers are created.
    * Use this to create default users in the database (via auth system).
+   *
+   * When the app decides the ids (a real sign-up), return the users as stored: the tester
+   * uses them for `getUser()`, `asUser()`, `asModerator()` and `asAdmin()`. Return nothing to
+   * keep `users` as passed.
    */
-  onSetup?: (params: { context: TContext; users: TesterUsers }) => Promise<void>;
+  onSetup?: (params: { context: TContext; users: TesterUsers }) => Promise<TesterUsers | void>;
 }

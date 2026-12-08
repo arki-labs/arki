@@ -404,7 +404,9 @@ export class IntegrationTester<
     // Call onSetup hook to create default users in database if provided
     if (this.config.onSetup) {
       debugTester.debug('[tester] Running onSetup hook');
-      await this.config.onSetup({ context: baseContext, users: this._users });
+      const storedUsers = await this.config.onSetup({ context: baseContext, users: this._users });
+      // The app may decide the ids (a real sign-up): its users replace the proposals.
+      if (storedUsers) this._users = storedUsers;
       debugTester.debug('[tester] onSetup hook completed');
     }
 
@@ -840,7 +842,7 @@ export class IntegrationTester<
 
     debugTester.debug('[tester] Creating dynamic user (id: {id}, email: {email})', { id: userId, email });
 
-    const user: TestUser = {
+    const proposedUser: TestUser = {
       id: userId,
       email,
       name,
@@ -850,10 +852,12 @@ export class IntegrationTester<
 
     const baseContext = this.buildBaseContext();
 
-    // Call onUserCreate hook if provided to create user in database
+    // Call onUserCreate hook if provided to create user in database. The app may decide the
+    // id (a real sign-up): the user it returns replaces the proposal.
+    let user = proposedUser;
     if (this.config.onUserCreate) {
       debugTester.debug('[tester] Running onUserCreate hook for dynamic user');
-      await this.config.onUserCreate({ user, context: baseContext });
+      user = (await this.config.onUserCreate({ user: proposedUser, context: baseContext })) ?? proposedUser;
       debugTester.debug('[tester] User created in database');
     }
 
