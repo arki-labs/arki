@@ -23,7 +23,7 @@ import { runAgentTool } from './tool.js';
  * or with `AI_TELEMETRY=off`, nothing is recorded.
  */
 export type AiSdkRuntimeOptions = {
-  /** A resolved AI-SDK language model (e.g. `ollama('qwen3.6')` under LAW-1). */
+  /** A resolved AI-SDK language model (e.g. `ollama('qwen4')` under LAW-1). */
   model: LanguageModel;
   /** Default agent-iteration cap when a run does not specify `maxSteps`. */
   defaultMaxSteps?: number;

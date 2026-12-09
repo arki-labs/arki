@@ -22,7 +22,7 @@ describe('probeLLMProvider', () => {
   it('is ready when Ollama answers and lists the model, `:latest` or not', async () => {
     // WHY: `ollama pull gemma4` installs `gemma4:latest`; asking for either name must not report
     // the model as missing.
-    const fetch = answering(tags('gemma4:latest', 'qwen3.6:latest'));
+    const fetch = answering(tags('gemma4:latest', 'qwen4:latest'));
 
     await expect(
       probeLLMProvider({ provider: 'ollama', model: 'gemma4', baseURL: 'http://ollama.test:11434/v1', fetch }),
@@ -30,9 +30,9 @@ describe('probeLLMProvider', () => {
       provider: 'ollama',
       model: 'gemma4',
     });
-    await expect(probeLLMProvider({ provider: 'ollama', model: 'qwen3.6:latest', fetch })).resolves.toEqual({
+    await expect(probeLLMProvider({ provider: 'ollama', model: 'qwen4:latest', fetch })).resolves.toEqual({
       provider: 'ollama',
-      model: 'qwen3.6:latest',
+      model: 'qwen4:latest',
     });
     // The OpenAI-style `/v1` suffix is dropped: the probe asks Ollama's native API, as the provider does.
     expect(fetch).toHaveBeenCalledWith('http://ollama.test:11434/api/tags', expect.anything());

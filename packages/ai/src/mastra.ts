@@ -28,7 +28,7 @@ import { runAgentTool } from './runtime/tool.js';
 export type MastraRuntimeOptions = {
   /**
    * The model Mastra's Agent should use — either a resolved AI-SDK language model or a Mastra
-   * model-router id (e.g. `'ollama/qwen3.6:latest'`). Typed as Mastra's own `MastraModelConfig`
+   * model-router id (e.g. `'ollama/qwen4:latest'`). Typed as Mastra's own `MastraModelConfig`
    * because Mastra bundles its own AI-SDK provider types; `ai`'s `LanguageModel` union includes
    * a wider `string` arm that Mastra's router-id type rejects.
    */

@@ -153,7 +153,7 @@ describe('OllamaService — conversation', () => {
       let completed: string | undefined;
       let started = false;
 
-      const svc = new OllamaService({ model: 'qwen3.6' });
+      const svc = new OllamaService({ model: 'qwen4' });
       const out: (string | ProviderFailure)[] = [];
       for await (const chunk of svc.streamConversation([{ role: 'user', content: 'pizza?' }], {
         systemPrompt: 'SYS',
@@ -254,9 +254,9 @@ describe('Ollama structured generation', () => {
 
   it('passes latency and residency settings to non-streaming generation', async () => {
     mockedGenerateText.mockRejectedValueOnce(apiError(500));
-    const service = new OllamaService({ model: 'qwen3.6', think: false, keepAlive: '2m', contextLength: 16_384 });
+    const service = new OllamaService({ model: 'qwen4', think: false, keepAlive: '2m', contextLength: 16_384 });
     expect(isFailure(await service.generateStructuredData('extract', z.object({ title: z.string() })))).toBe(true);
     const factory = vi.mocked(createOllama).mock.results.at(-1)?.value;
-    expect(factory).toHaveBeenCalledWith('qwen3.6', { think: false, keep_alive: '2m', options: { num_ctx: 16_384 } });
+    expect(factory).toHaveBeenCalledWith('qwen4', { think: false, keep_alive: '2m', options: { num_ctx: 16_384 } });
   });
 });

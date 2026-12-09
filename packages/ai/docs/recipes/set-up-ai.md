@@ -4,10 +4,10 @@ Goal: call a model from your app with Ollama on your machine, then switch to Ope
 
 ## 1. Run Ollama (the default)
 
-With `LLM_PROVIDER` unset, `@arki/ai` uses Ollama at `http://127.0.0.1:11434` and the model `qwen3.6:latest`. No key and no cost.
+With `LLM_PROVIDER` unset, `@arki/ai` uses Ollama at `http://127.0.0.1:11434` and the model `qwen4:latest`. No key and no cost.
 
 ```sh
-ollama pull qwen3.6
+ollama pull qwen4
 ```
 
 Set `LLM_MODEL` to use another model. Set `OLLAMA_BASE_URL` if Ollama is not on the default address.
@@ -51,7 +51,7 @@ Expected output with `LLM_PROVIDER` unset and Ollama running with the model pull
 ```text
 {
   provider: "ollama",
-  model: "qwen3.6:latest",
+  model: "qwen4:latest",
 }
 ```
 

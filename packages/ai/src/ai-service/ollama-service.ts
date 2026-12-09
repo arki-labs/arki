@@ -52,7 +52,7 @@ type ChatMessage = ModelMessage;
 export type OllamaServiceConfig = {
   /** Disable extended reasoning for latency-sensitive structured extraction. */
   think?: boolean;
-  /** Model tag, e.g. `gemma4`, `qwen3.6`, `llama3.2-vision:11b`. */
+  /** Model tag, e.g. `gemma4`, `qwen4`, `llama3.2-vision:11b`. */
   model?: string;
   /**
    * Base URL of the Ollama daemon. Defaults to `OLLAMA_HOST` env, then
@@ -80,8 +80,8 @@ export type OllamaServiceConfig = {
   keepAlive?: string | number;
   /**
    * Context window in tokens, forwarded as Ollama's `num_ctx`. Defaults to the daemon's choice, which
-   * for recent models is their full trained context (262 144 tokens for qwen3.6): a 23 GB model then
-   * reserves about 27 GB, and two such models evict each other on a 96 GB Mac. Batch jobs with short
+   * for recent models is their full trained context (1 048 576 tokens for qwen4): a large model then
+   * reserves far more memory than its weights, and two such models evict each other on a 96 GB Mac. Batch jobs with short
    * prompts should set it (16 384 is plenty for a one-page prompt plus reasoning).
    */
   contextLength?: number;

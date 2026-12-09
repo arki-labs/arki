@@ -74,7 +74,7 @@ const ovenTemperature = defineAgentTool({
 });
 
 const controller = new AbortController();
-const runtime = createAiSdkRuntime({ model: createOllama()('qwen3.6:latest') });
+const runtime = createAiSdkRuntime({ model: createOllama()('qwen4:latest') });
 for await (const event of runtime.runToolLoop({
   prompt: 'Is the oven hot enough for a margherita?',
   tools: [ovenTemperature],

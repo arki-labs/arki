@@ -43,7 +43,7 @@ import { aiTelemetry } from './telemetry.js';
 export const DEFAULT_ANTHROPIC_MODEL = 'claude-sonnet-5-5';
 
 const PROVIDER_DEFAULT_MODELS: Record<LLMProviderName, string> = {
-  ollama: 'qwen3.6:latest',
+  ollama: 'qwen4:latest',
   openai: 'gpt-4o-mini',
   anthropic: DEFAULT_ANTHROPIC_MODEL,
   groq: 'openai/gpt-oss-20b',

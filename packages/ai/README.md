@@ -10,7 +10,7 @@ bun add @arki/ai @arki/failure
 
 `@arki/failure` gives you `isFailure`. Everything heavy is an optional peer: install `@arki/dot` for `@arki/ai/dot`, `drizzle-orm` and `@arki/db` for `@arki/ai/drizzle`, `react` and `@ai-sdk/react` for `@arki/ai/react`.
 
-To run a model on your machine, install [Ollama](https://ollama.com) and pull the default model: `ollama pull qwen3.6`.
+To run a model on your machine, install [Ollama](https://ollama.com) and pull the default model: `ollama pull qwen4`.
 
 ## Quick start
 
