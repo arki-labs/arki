@@ -136,7 +136,7 @@ describe('defineApp', () => {
       },
     });
     const bare = defineApp('app');
-    type AtPosition = 'DOT: a unit in this list cannot be mounted at its position';
+    type AtPosition = 'DOT: a unit in this list cannot be mounted here: a service it needs comes later, or a key it provides is already taken';
     type NeedsArg = Parameters<typeof bare.infra<readonly [typeof consumer]>>[0][AtPosition];
     expectTypeOf<NeedsArg>().toHaveProperty(
       'DOT: this unit needs services that nothing before it provides. Mount their providers earlier (.infra → .features → .entrypoints)',
@@ -148,7 +148,7 @@ describe('defineApp', () => {
       'DOT: this unit provides a key that an earlier unit already provides. Give one of them a new key with rename()',
     );
     type ListArg = Parameters<typeof bare.infra<readonly [typeof consumer]>>[0];
-    expectTypeOf<ListArg>().toHaveProperty('DOT: a unit in this list cannot be mounted at its position');
+    expectTypeOf<ListArg>().toHaveProperty('DOT: a unit in this list cannot be mounted here: a service it needs comes later, or a key it provides is already taken');
 
     const app = orThrow(await testApp([makeDbUnit(), consumer]).boot());
     expectTypeOf(app.services.db).toEqualTypeOf<DbService>();

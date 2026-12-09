@@ -176,7 +176,7 @@ type UseAllWalk<
       : {
           readonly avail: TAvail;
           readonly error: {
-            readonly 'DOT: a unit in this list cannot be mounted at its position': UseGuard<
+            readonly 'DOT: a unit in this list cannot be mounted here: a service it needs comes later, or a key it provides is already taken': UseGuard<
               TAvail,
               UnitWiring<TUnits[I]>['needs'],
               NormalizeProvides<UnitWiring<TUnits[I]>['provides']>,

@@ -34,7 +34,7 @@ describe('quickstart example', () => {
   it('quotes the guard message that the compiler prints for the wrong order', () => {
     const source = read('../define-app.ts');
     const page = read('../../docs/quickstart.md');
-    const guard = /'(DOT: a unit in this list cannot be mounted at its position)'/.exec(source)?.[1];
+    const guard = /'(DOT: a unit in this list cannot be mounted here: a service it needs comes later, or a key it provides is already taken)'/.exec(source)?.[1];
     expect(guard).toBeDefined();
     expect(page).toContain(`''${guard ?? ''}''`);
     // The page names the alias the compiler prints for the reason, so renaming it must update the page.
