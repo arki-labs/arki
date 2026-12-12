@@ -33,7 +33,7 @@ export type RobotsTxtOptions = {
    */
   disallow?: readonly string[];
   /**
-   * AI crawler user-agents to explicitly allow with their own permissive rule.
+   * AI crawler user-agents to explicitly allow with their own group. Each group repeats `disallow`.
    * Defaults to GPTBot, ClaudeBot, PerplexityBot, Applebot, Bingbot, Google-Extended.
    * Pass `[]` to omit AI-specific rules entirely (e.g. for apps that should not be
    * indexed by AI), or pass a custom list.
@@ -64,8 +64,13 @@ export function renderRobotsTxt(options: RobotsTxtOptions): string {
     lines.push(`Disallow: ${path}`);
   }
 
+  // A crawler obeys only the most specific group that names it (RFC 9309 § 2.2.1), so a named
+  // group must repeat the disallowed paths or that bot ignores them.
   for (const bot of allowAiBots) {
     lines.push('', `User-agent: ${bot}`, 'Allow: /');
+    for (const path of disallow) {
+      lines.push(`Disallow: ${path}`);
+    }
   }
 
   if (options.extraRules?.length) {
