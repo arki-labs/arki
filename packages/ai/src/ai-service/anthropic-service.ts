@@ -4,6 +4,7 @@
  */
 
 import type { ModelMessage, SystemModelMessage } from 'ai';
+import type { AnthropicLanguageModelOptions } from '@ai-sdk/anthropic';
 import { anthropic } from '../anthropic.js';
 import { generateText, Output, streamText } from 'ai';
 
@@ -142,6 +143,8 @@ export class AnthropicService {
       systemPrompt?: string | SystemPart[];
       signal?: AbortSignal;
       telemetry?: GenerateOptions['telemetry'];
+      /** How much the model thinks before answering. The provider's own default applies when unset. */
+      effort?: AnthropicLanguageModelOptions['effort'];
     } = {},
   ): Promise<SchemaOutput<S> | ProviderFailure> {
     return this.generateStructuredDataFromMessages([{ role: 'user', content: prompt }], schema, options);
@@ -159,6 +162,8 @@ export class AnthropicService {
       systemPrompt?: string | SystemPart[];
       signal?: AbortSignal;
       telemetry?: GenerateOptions['telemetry'];
+      /** How much the model thinks before answering. The provider's own default applies when unset. */
+      effort?: AnthropicLanguageModelOptions['effort'];
     } = {},
   ): Promise<SchemaOutput<S> | ProviderFailure> {
     debugService.debug('[Anthropic] Generating structured data (messages: {messages}, temperature: {temperature})', {
@@ -180,6 +185,7 @@ export class AnthropicService {
           maxRetries: options.maxRetries ?? this.defaultMaxRetries,
           temperature: this.temperatureFor(options.temperature),
           abortSignal: options.signal,
+          providerOptions: options.effort ? { anthropic: { effort: options.effort } } : undefined,
           ...aiTelemetry('anthropic.generateStructuredData', options.telemetry),
         });
 
