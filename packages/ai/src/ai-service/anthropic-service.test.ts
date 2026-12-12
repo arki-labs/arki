@@ -16,6 +16,7 @@ import type { ProviderFailure } from '../failures';
 import { RateLimited } from '../failures';
 import { rateLimiters } from '../utils/rate-limiter';
 
+import type { CallUsage } from './anthropic-service';
 import { AnthropicService } from './anthropic-service';
 
 // ── Mocks ──────────────────────────────────────────────────────────
@@ -291,6 +292,53 @@ describe('AnthropicService — failures are returned, not thrown', () => {
 
     const functionIds = mockedGenerateText.mock.calls.map(([options]) => options.telemetry?.functionId);
     expect(functionIds).toEqual(['anthropic.generateStructuredData', 'anthropic.generateText']);
+  });
+});
+
+// WHY: an app that records spend per paid call must see every billed answer, including the
+// off-schema one it throws away, and must not book a call the provider never answered.
+describe('AnthropicService — usage of each answered call', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    rateLimiters.anthropic.resetAll();
+  });
+
+  const schema = z.object({ ok: z.boolean() });
+
+  it('reports the tokens and the serving model of a used answer', async () => {
+    useModel(answering('{"ok":true}'));
+    const calls: CallUsage[] = [];
+
+    const result = await new AnthropicService().generateStructuredData('hi', schema, { onUsage: call => calls.push(call) });
+
+    expect(result).toEqual({ ok: true });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.model).toBe('mock-model-id');
+    expect(calls[0]?.usage.inputTokens).toBe(1);
+    expect(calls[0]?.usage.inputTokenDetails.cacheReadTokens).toBe(0);
+    expect(calls[0]?.usage.outputTokens).toBe(1);
+  });
+
+  it('reports the tokens of an off-schema answer, which was billed though it is returned as a failure', async () => {
+    useModel(answering('{"ok":"yes"}'));
+    const calls: CallUsage[] = [];
+
+    const result = await new AnthropicService().generateStructuredDataFromMessages([{ role: 'user', content: 'hi' }], schema, {
+      onUsage: call => calls.push(call),
+    });
+
+    expect(isFailure(result) && result.code).toBe('ai.invalid_output');
+    expect(calls.map(call => call.usage.outputTokens)).toEqual([1]);
+  });
+
+  it('reports nothing when the provider never answered', async () => {
+    useModel(throwing(apiError(503)));
+    const calls: CallUsage[] = [];
+
+    const result = await new AnthropicService({ maxRetries: 0 }).generateStructuredData('hi', schema, { onUsage: call => calls.push(call) });
+
+    expect(isFailure(result) && result.code).toBe('ai.provider_failed');
+    expect(calls).toEqual([]);
   });
 });
 

@@ -3,10 +3,10 @@
  * Provides helper methods for structured data generation
  */
 
-import type { ModelMessage, SystemModelMessage } from 'ai';
+import type { LanguageModelUsage, ModelMessage, SystemModelMessage } from 'ai';
 import type { AnthropicLanguageModelOptions } from '@ai-sdk/anthropic';
 import { anthropic } from '../anthropic.js';
-import { generateText, Output, streamText } from 'ai';
+import { generateText, NoObjectGeneratedError, Output, RetryError, streamText } from 'ai';
 
 import { isFailure } from '@arki/failure';
 import type { SchemaOutput, StandardSchemaV1 } from '@arki/schema';
@@ -50,6 +50,40 @@ type AnthropicStreamOptions = {
 };
 
 export type AnthropicServiceConfig = Pick<AIServiceConfig, 'model' | 'temperature' | 'maxRetries'>;
+
+/**
+ * The tokens one answered call billed, under the AI SDK's own names (cache reads and writes in
+ * `inputTokenDetails`), and the model id that served it. A count is `undefined` when the
+ * provider did not report it; never read it as zero.
+ */
+export type CallUsage = {
+  readonly usage: LanguageModelUsage;
+  readonly model: string;
+};
+
+/** Options for {@link AnthropicService.generateStructuredData} and {@link AnthropicService.generateStructuredDataFromMessages}. */
+export type AnthropicStructuredOptions = {
+  temperature?: number;
+  maxRetries?: number;
+  systemPrompt?: string | SystemPart[];
+  signal?: AbortSignal;
+  telemetry?: GenerateOptions['telemetry'];
+  /** How much the model thinks before answering. The provider's own default applies when unset. */
+  effort?: AnthropicLanguageModelOptions['effort'];
+  /**
+   * Called once with the usage of every call the provider answered, whether the answer was used
+   * or not: a cut-off or off-schema answer is billed too. Not called when no answer came back
+   * (a local rate limit, a network or HTTP error): nothing was billed. Use it to record spend.
+   */
+  onUsage?: (call: CallUsage) => void;
+};
+
+/** The usage a thrown generation error still carries: an answer that did not parse was billed. */
+function usageOfError(error: unknown, model: string): CallUsage | undefined {
+  const cause = RetryError.isInstance(error) ? error.lastError : error;
+  if (!NoObjectGeneratedError.isInstance(cause) || cause.usage === undefined) return undefined;
+  return { usage: cause.usage, model: cause.response?.modelId ?? model };
+}
 
 /**
  * Converts a system prompt (string or SystemPart[]) into the format expected by
@@ -137,15 +171,7 @@ export class AnthropicService {
   async generateStructuredData<S extends StandardSchemaV1>(
     prompt: string,
     schema: S,
-    options: {
-      temperature?: number;
-      maxRetries?: number;
-      systemPrompt?: string | SystemPart[];
-      signal?: AbortSignal;
-      telemetry?: GenerateOptions['telemetry'];
-      /** How much the model thinks before answering. The provider's own default applies when unset. */
-      effort?: AnthropicLanguageModelOptions['effort'];
-    } = {},
+    options: AnthropicStructuredOptions = {},
   ): Promise<SchemaOutput<S> | ProviderFailure> {
     return this.generateStructuredDataFromMessages([{ role: 'user', content: prompt }], schema, options);
   }
@@ -156,15 +182,7 @@ export class AnthropicService {
   async generateStructuredDataFromMessages<S extends StandardSchemaV1>(
     messages: ChatMessage[],
     schema: S,
-    options: {
-      temperature?: number;
-      maxRetries?: number;
-      systemPrompt?: string | SystemPart[];
-      signal?: AbortSignal;
-      telemetry?: GenerateOptions['telemetry'];
-      /** How much the model thinks before answering. The provider's own default applies when unset. */
-      effort?: AnthropicLanguageModelOptions['effort'];
-    } = {},
+    options: AnthropicStructuredOptions = {},
   ): Promise<SchemaOutput<S> | ProviderFailure> {
     debugService.debug('[Anthropic] Generating structured data (messages: {messages}, temperature: {temperature})', {
       messages: messages.length,
@@ -172,6 +190,8 @@ export class AnthropicService {
     });
 
     const system = buildSystemParam(options.systemPrompt);
+    // Filled inside the rate-limited call, read after it: the usage of the answer, when one came back.
+    const billed: { call?: CallUsage } = {};
 
     const result = await rateLimiters.anthropic.execute('generateStructuredDataFromMessages', async () => {
       try {
@@ -188,6 +208,7 @@ export class AnthropicService {
           providerOptions: options.effort ? { anthropic: { effort: options.effort } } : undefined,
           ...aiTelemetry('anthropic.generateStructuredData', options.telemetry),
         });
+        billed.call = { usage: response.totalUsage, model: response.response.modelId };
 
         debugService.debug('[Anthropic] Structured data generated (cache: creation={creation}, read={read})', {
           creation: response.usage.inputTokenDetails.cacheWriteTokens ?? 0,
@@ -196,10 +217,12 @@ export class AnthropicService {
 
         return finishFailure(response.finishReason, this.call(options)) ?? response.output;
       } catch (error) {
+        billed.call = usageOfError(error, this.model);
         return providerFailure(error, this.call(options));
       }
     });
 
+    if (billed.call) options.onUsage?.(billed.call);
     return this.logged('generateStructuredDataFromMessages', result);
   }
 

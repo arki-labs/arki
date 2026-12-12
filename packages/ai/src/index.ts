@@ -134,6 +134,8 @@ export {
   type StreamOptions,
   AnthropicService,
   type AnthropicServiceConfig,
+  type AnthropicStructuredOptions,
+  type CallUsage,
   type SystemPart,
   // Local-first LLM service (default per @arki/ai/AGENTS.md LAW 1)
   OllamaService,
