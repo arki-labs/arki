@@ -314,6 +314,7 @@ describe('AnthropicService — usage of each answered call', () => {
     expect(result).toEqual({ ok: true });
     expect(calls).toHaveLength(1);
     expect(calls[0]?.model).toBe('mock-model-id');
+    expect(calls[0]?.responseId).toEqual(expect.any(String));
     expect(calls[0]?.usage.inputTokens).toBe(1);
     expect(calls[0]?.usage.inputTokenDetails.cacheReadTokens).toBe(0);
     expect(calls[0]?.usage.outputTokens).toBe(1);

@@ -53,12 +53,14 @@ export type AnthropicServiceConfig = Pick<AIServiceConfig, 'model' | 'temperatur
 
 /**
  * The tokens one answered call billed, under the AI SDK's own names (cache reads and writes in
- * `inputTokenDetails`), and the model id that served it. A count is `undefined` when the
- * provider did not report it; never read it as zero.
+ * `inputTokenDetails`), the model id that served it, and the provider's id for the response
+ * (`null` when unknown). A count is `undefined` when the provider did not report it; never read
+ * it as zero.
  */
 export type CallUsage = {
   readonly usage: LanguageModelUsage;
   readonly model: string;
+  readonly responseId: string | null;
 };
 
 /** Options for {@link AnthropicService.generateStructuredData} and {@link AnthropicService.generateStructuredDataFromMessages}. */
@@ -82,7 +84,7 @@ export type AnthropicStructuredOptions = {
 function usageOfError(error: unknown, model: string): CallUsage | undefined {
   const cause = RetryError.isInstance(error) ? error.lastError : error;
   if (!NoObjectGeneratedError.isInstance(cause) || cause.usage === undefined) return undefined;
-  return { usage: cause.usage, model: cause.response?.modelId ?? model };
+  return { usage: cause.usage, model: cause.response?.modelId ?? model, responseId: cause.response?.id ?? null };
 }
 
 /**
@@ -208,7 +210,7 @@ export class AnthropicService {
           providerOptions: options.effort ? { anthropic: { effort: options.effort } } : undefined,
           ...aiTelemetry('anthropic.generateStructuredData', options.telemetry),
         });
-        billed.call = { usage: response.totalUsage, model: response.response.modelId };
+        billed.call = { usage: response.totalUsage, model: response.response.modelId, responseId: response.response.id };
 
         debugService.debug('[Anthropic] Structured data generated (cache: creation={creation}, read={read})', {
           creation: response.usage.inputTokenDetails.cacheWriteTokens ?? 0,
