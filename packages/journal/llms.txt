@@ -15,6 +15,7 @@
 - [Agent guide](docs/agent-guide.md): the model, the three objects, the task map, the rules, the error table. Read it first.
 - [Verify](docs/agent-guide.md#verify): the commands to run after a change.
 - [README](README.md): the long overview and the examples.
+- [`examples/shop/`](https://github.com/arki-labs/arki/tree/main/packages/journal/examples/shop): a small shop whose orders change only through the journal, every file written to be read (in the repo, not the npm package).
 - [API reference](docs/api-reference.md): constants, error code tables, the webhook error class and the event graph helpers.
 
 ## By task

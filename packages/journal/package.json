@@ -136,7 +136,7 @@
     "test": "vitest run",
     "test:docs": "arki-doc-examples",
     "test:runtimes": "arki-runtimes",
-    "typecheck": "tsc --noEmit --emitDeclarationOnly false"
+    "typecheck": "tsc --noEmit --emitDeclarationOnly false && tsc -p tsconfig.examples.json"
   },
   "dependencies": {
     "@arki/async": "workspace:*",

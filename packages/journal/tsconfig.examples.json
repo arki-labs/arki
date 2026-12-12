@@ -1,0 +1,18 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "declaration": false,
+    "declarationMap": false,
+    "rootDir": ".",
+    /** The examples are written like app code: bundler resolution, imports without extensions. */
+    "module": "Preserve",
+    "moduleResolution": "Bundler",
+    /** The examples import `@arki/journal` like an app does; point the name at `src`, so they check against the live code, not `dist`. */
+    "paths": {
+      "@arki/journal": ["./src/index.ts"],
+      "@arki/journal/*": ["./src/*.ts"]
+    }
+  },
+  "include": ["examples"]
+}

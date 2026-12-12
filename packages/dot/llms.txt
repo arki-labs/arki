@@ -28,6 +28,7 @@ Wrong wiring is a compile error at `.infra()`, `.features()` or `.entrypoints()`
 - [Quickstart](docs/quickstart.md): build an app, break it, read the `ARKI_DOT_E020` error, fix it.
 - [Verify](docs/agent-guide.md#verify): the commands to run after a change.
 - [README](README.md): the long overview, with compiled examples.
+- [`examples/shop/`](https://github.com/arki-labs/arki/tree/main/packages/dot/examples/shop): a small shop built with Dot, every file written to be read (in the repo, not the npm package).
 
 ## By task
 - [Start a new app (`dot new --dry-run --json`, then `dot new --json`)](docs/agent-guide.md#start-a-new-app)

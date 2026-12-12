@@ -13,4 +13,15 @@ export default [
     files: ['src/**/*.test.ts'],
     rules: { 'unicorn/no-array-sort': 'off' },
   },
+  {
+    // `examples/` is app code that ships nowhere; it sits outside the `src` tsconfig, so lint it with `tsconfig.examples.json`.
+    files: ['examples/**/*.ts'],
+    languageOptions: {
+      parserOptions: {
+        projectService: false,
+        project: './tsconfig.examples.json',
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
+  },
 ];
