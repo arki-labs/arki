@@ -25,6 +25,10 @@ Give the feature schedule a `lock` (`lock: true` or a key). The runtime takes it
 
 Set `durable: true`, mount `durableScheduler()` from `@arki/queue/dot` first, and pass `durable: DurableSchedules` to `schedule()`. Many missed ticks become one run. See [In-process and durable schedules](reference/durable.md).
 
+### Stop a schedule firing, keep it runnable by hand
+
+List its name in `schedule({ paused: [...] })`. The clock never fires it; `scheduler.trigger(name)` still runs it. A name no schedule has fails boot (`ARKI_SCHEDULE_E001`). See [Schedules in a Dot app](reference/dot.md#pause-some-schedules-schedule-paused-).
+
 ### Expose a schedule as an HTTP cron route
 
 Use `cronRouterFor` from `@arki/schedule/orpc`. See [Schedules in a Dot app](reference/dot.md).

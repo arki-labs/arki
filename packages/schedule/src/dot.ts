@@ -109,6 +109,13 @@ type ScheduleBaseOptions<TContext> = {
    * or backend with `'host'` fails boot with a coded error (two clocks).
    */
   readonly clock?: ScheduleClock;
+  /**
+   * Schedules the clock never fires, app-level or feature-owned, by their
+   * registered name (`name#instance` for an instance). They stay in
+   * `scheduler.names` and `scheduler.trigger(name)` still runs them. A name
+   * no schedule has fails boot, so a typo cannot leave a job running.
+   */
+  readonly paused?: readonly string[];
 };
 
 /**
@@ -656,6 +663,7 @@ export function schedule<TNeeds extends NeedsShape & NoReservedKeys, TContext>(
           clock,
           ...(options.jitterMs === undefined ? {} : { jitterMs: options.jitterMs }),
           ...(durable === undefined ? {} : { durable }),
+          ...(options.paused === undefined ? {} : { paused: options.paused }),
         };
         const context = options.context;
         const created =

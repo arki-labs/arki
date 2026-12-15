@@ -67,6 +67,12 @@ type ScheduleRuntimeBaseOptions<TContext> = {
   readonly durable?: DurableScheduler;
   /** Default `'internal'`. `'host'` arms no timers and allows no durable schedule or backend. */
   readonly clock?: ScheduleClock;
+  /**
+   * Schedules the clock never fires: no timer, no durable registration.
+   * `trigger(name)` still runs them. A name no schedule has throws at
+   * creation, so a typo cannot leave a job running.
+   */
+  readonly paused?: readonly string[];
 };
 
 type ScheduleRuntimeContextOptions<TContext> =
@@ -167,6 +173,11 @@ function unref(timer: TimerHandle): void {
   if (hasUnref(timer)) timer.unref();
 }
 
+// A named function, not a closure in the loop: Hermes scopes a loop's `let` to the function.
+function logPaused(scheduleName: string): void {
+  observe(() => debugSchedule.debug('[{scheduleName}] paused: fires only on trigger', { scheduleName }));
+}
+
 function randomDelay(max: number): number {
   if (max <= 0) return 0;
   return Math.floor(Math.random() * (max + 1));
@@ -238,18 +249,36 @@ export function assertSingleClock<TContext>(
 }
 
 export function createScheduleRuntime<const TDefinitions extends readonly ScheduleDef<undefined>[]>(
-  options: ScheduleRuntimeOptions<undefined> & { readonly schedules: TDefinitions },
+  options: ScheduleRuntimeOptions<undefined> & {
+    readonly schedules: TDefinitions;
+    readonly paused?: readonly TDefinitions[number]['name'][];
+  },
 ): ScheduleRuntime<TDefinitions>;
 export function createScheduleRuntime<
   TContext,
   const TDefinitions extends readonly ScheduleDef<TContext>[] = readonly ScheduleDef<TContext>[],
->(options: ScheduleRuntimeOptions<TContext> & { readonly schedules: TDefinitions }): ScheduleRuntime<TDefinitions>;
+>(
+  options: ScheduleRuntimeOptions<TContext> & {
+    readonly schedules: TDefinitions;
+    readonly paused?: readonly TDefinitions[number]['name'][];
+  },
+): ScheduleRuntime<TDefinitions>;
 export function createScheduleRuntime<TContext>(options: ScheduleRuntimeOptions<TContext>): ScheduleRuntime {
   assertUniqueSchedules(options.schedules);
   const clock = options.clock ?? 'internal';
   assertSingleClock(options.schedules, options.durable, clock);
 
   const byName = new Map(options.schedules.map(schedule => [schedule.name, schedule]));
+  const paused = new Set(options.paused);
+  for (const name of paused) {
+    if (byName.has(name)) continue;
+    throw new ScheduleError({
+      code: SCHEDULE_ERROR_CODES.invalidDefinition,
+      message: `[schedule] paused names schedule "${name}", which is not registered.`,
+      remediation: 'List in paused only names of schedules this runtime runs (check the spelling, and the #instance suffix).',
+    });
+  }
+  const clocked = options.schedules.filter(schedule => !paused.has(schedule.name));
   const running = new Map<string, number>();
   const cronJobs: Cron[] = [];
   const timers: TimerHandle[] = [];
@@ -468,12 +497,13 @@ export function createScheduleRuntime<TContext>(options: ScheduleRuntimeOptions<
       // The host owns the clock: nothing is armed; runs come only from trigger.
       if (clock === 'host') return STARTED_CLEAN;
       assertDurableBackend(options.schedules, options.durable);
-      const durableSchedules = options.schedules.filter(schedule => schedule.durable);
+      for (const name of paused) logPaused(name);
+      const durableSchedules = clocked.filter(schedule => schedule.durable);
       const durableStart =
         options.durable !== undefined && durableSchedules.length > 0
           ? startDurable(options.durable, durableSchedules)
           : STARTED_CLEAN;
-      for (const schedule of options.schedules) {
+      for (const schedule of clocked) {
         if (schedule.durable) continue;
         if (schedule.cron === undefined) {
           armEvery(schedule);

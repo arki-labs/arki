@@ -157,6 +157,22 @@ when the host calls `trigger` (a platform cron, an HTTP endpoint). A durable
 schedule or a durable backend with the host clock fails boot with
 `ARKI_SCHEDULE_E007`, because two clocks would fire the same tick.
 
+### Pause some schedules: `schedule({ paused })`
+
+`paused` lists schedules the clock never fires. Use it to park a job: its
+code stays, its timer does not start, and a durable one is not registered
+with the backend. The job stays in `scheduler.names`, and
+`scheduler.trigger(name)` still runs it, for a test or a run by hand. Names
+are the registered names, so an instance's schedule is `name#instance`. A
+name that no schedule has fails boot with `ARKI_SCHEDULE_E001`, so a typo
+cannot leave a job running.
+
+```ts
+import { schedule } from '@arki/schedule/dot';
+
+const worker = schedule({ paused: ['import-podcasts', 'send-push'] });
+```
+
 ### The `scheduler` service
 
 `schedule()` provides `scheduler` to the app, typed with no annotation:

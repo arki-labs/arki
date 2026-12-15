@@ -5,7 +5,7 @@
 ## Import paths
 
 <!-- llms:start -->
-- `@arki/schedule`: `DEFAULT_LOCK_HOLD_MS`, `SCHEDULE_ERROR_CODES`, `SCHEDULE_RUNTIME_FAILURES`, `ScheduleError`, `ScheduleLockFailed`, `defineSchedule`, `initSchedule`, `lockDurationMs`, `parseEveryInterval`; types `DefineScheduleOptions`, `DurableScheduleRegistration`, `DurableScheduler`; and 17 more.
+- `@arki/schedule`: `DEFAULT_LOCK_HOLD_MS`, `SCHEDULE_ERROR_CODES`, `SCHEDULE_RUNTIME_FAILURES`, `ScheduleDurableStartFailed`, `ScheduleError`, `ScheduleLockFailed`, `defineSchedule`, `initSchedule`, `lockDurationMs`, `parseEveryInterval`; types `DefineScheduleOptions`, `DurableScheduleRegistration`; and 18 more.
 - `@arki/schedule/dot`: DOT adapter for @arki/schedule — the `schedule()` entrypoint. `DurableSchedules`, `SCHEDULE_ACTION_META_SCHEMA`, `composeSchedules`, `lockSummary`, `schedule`, `scheduleActions`, `schedules`; types `DurableSchedulesToken`, `FeatureLockOption`, `FeatureScheduleOptions`, `FeatureScheduleSlice`, `ScheduleClient`; and 13 more.
 - `@arki/schedule/projection`: `project`; types `ScheduleTableDocument`.
 - `@arki/schedule/runtime`: `assertDurableBackend`, `assertSingleClock`, `createScheduleRuntime`; types `DurableScheduleRegistration`, `DurableScheduler`, `ScheduleClock`, `ScheduleOutcome`, `ScheduleRefusal`, `ScheduleRunResult`, `ScheduleRunStatus`, `ScheduleRuntime`, `ScheduleRuntimeOptions`.
@@ -21,6 +21,7 @@
 - [Run a schedule](docs/recipes/run-schedules.md)
 - [Run a schedule on one replica only](docs/agent-guide.md#run-a-schedule-on-one-replica-only)
 - [Catch up after downtime](docs/agent-guide.md#catch-up-after-downtime)
+- [Stop a schedule firing, keep it runnable by hand](docs/agent-guide.md#stop-a-schedule-firing-keep-it-runnable-by-hand)
 - [Expose a schedule as an HTTP cron route](docs/agent-guide.md#expose-a-schedule-as-an-http-cron-route)
 
 ## Rules that bite

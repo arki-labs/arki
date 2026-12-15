@@ -15,6 +15,7 @@ import { orThrow } from '@arki/failure';
 import type { ScheduleClock, ScheduleService } from './dot.js';
 import { composeSchedules, DurableSchedules, schedule, schedules } from './dot.js';
 import { defineSchedule, SCHEDULE_ERROR_CODES, ScheduleError } from './index.js';
+import type { DurableScheduler } from './runtime.js';
 import { createScheduleRuntime } from './runtime.js';
 
 type Mailer = { readonly send: (to: string) => Promise<number> };
@@ -45,7 +46,7 @@ function deferred(): { readonly promise: Promise<void>; readonly resolve: () => 
 }
 
 /** An app whose two features each get their OWN service, recorded per call. */
-async function bootApp(clock: ScheduleClock) {
+async function bootApp(clock: ScheduleClock, paused?: readonly string[]) {
   const calls: string[] = [];
   const mailer: Mailer = {
     send: to => {
@@ -64,7 +65,7 @@ async function bootApp(clock: ScheduleClock) {
       .infra(infra({ name: 'mailer', provides: { mailer: () => mailer } }))
       .infra(infra({ name: 'ledger', provides: { ledger: () => ledger } }))
       .features([digest, billing])
-      .entrypoints(schedule({ clock }))
+      .entrypoints(schedule({ clock, ...(paused === undefined ? {} : { paused }) }))
       .boot(),
   );
   return { app, calls };
@@ -231,6 +232,72 @@ describe("schedule({ clock: 'host' })", () => {
 
     expect(() => createScheduleRuntime({ schedules: [nightly], clock: 'host' })).toThrow(
       expect.objectContaining({ code: SCHEDULE_ERROR_CODES.durableWithHostClock }),
+    );
+  });
+});
+
+function nightlyDurable<const TName extends string>(name: TName) {
+  return defineSchedule({ name, cron: '0 3 * * *', durable: true, handler: () => Promise.resolve(name) });
+}
+
+// Why: an app parks a job (keeps its code, stops its clock) with one list, and
+// can still run it by hand. Only the listed job may stop.
+describe('schedule({ paused })', () => {
+  it('never fires a paused schedule on the clock, but fires the others', async () => {
+    vi.useFakeTimers();
+    const { app, calls } = await bootApp('internal', ['send-digest']);
+    await orThrow(app.start());
+
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    expect(calls).not.toContain('mailer:subscribers');
+    expect(calls.filter(call => call === 'ledger:close').length).toBeGreaterThanOrEqual(4);
+    await orThrow(app.stop());
+    await orThrow(app.dispose());
+  });
+
+  it('still runs a paused schedule on trigger, and lists it in names', async () => {
+    const { app, calls } = await bootApp('internal', ['send-digest']);
+
+    expect(app.services.scheduler.names).toContain('send-digest');
+    await expect(app.services.scheduler.trigger('send-digest')).resolves.toMatchObject({ status: 'ran' });
+    expect(calls).toEqual(['mailer:subscribers']);
+    await orThrow(app.dispose());
+  });
+
+  it('fails boot with a coded error for a name no schedule has', async () => {
+    await expect(bootApp('internal', ['send-digets'])).rejects.toMatchObject({
+      code: 'failure.unexpected_defect',
+      cause: { code: SCHEDULE_ERROR_CODES.invalidDefinition },
+    });
+  });
+
+  it('does not register a paused durable schedule with the backend', async () => {
+    const registered: string[] = [];
+    const backend: DurableScheduler = {
+      start: registrations => {
+        registered.push(...registrations.map(registration => registration.name));
+        return Promise.resolve();
+      },
+      stop: () => Promise.resolve(),
+    };
+    const runtime = createScheduleRuntime({
+      schedules: [nightlyDurable('nightly'), nightlyDurable('weekly')],
+      durable: backend,
+      paused: ['weekly'],
+    });
+
+    expect(await runtime.start()).toBeUndefined();
+    expect(registered).toEqual(['nightly']);
+    await expect(runtime.trigger('weekly')).resolves.toEqual({ name: 'weekly', status: 'ran', value: 'weekly' });
+    await runtime.stop();
+  });
+
+  it('types a bare runtime\'s paused list from its schedule names', () => {
+    const nightly = defineSchedule({ name: 'nightly', every: '1h', handler: () => Promise.resolve() });
+    createScheduleRuntime({ schedules: [nightly], paused: ['nightly'] });
+    // @ts-expect-error `nightyl` is not a schedule of this runtime.
+    expect(() => createScheduleRuntime({ schedules: [nightly], paused: ['nightyl'] })).toThrow(
+      expect.objectContaining({ code: SCHEDULE_ERROR_CODES.invalidDefinition }),
     );
   });
 });
