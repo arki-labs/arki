@@ -19,6 +19,8 @@ Read `llms.txt` first for the map. This guide is the detail. When this guide and
 1. `createIdbPersister({ storageKey })` from `@arki/offline/query`.
 2. Wrap the app in `PersistedQueryClientProvider` with that persister.
 3. Pass a `buster` to drop the whole cache when the API changes.
+4. After the restore the provider refetches data fetched before this page load, and it writes the cache at once when a mutation settles.
+5. Call `useForgetOtherUsersQueries(userId)` under the provider so a sign-out or another account drops the last user's answers.
 
 ### Queue writes while offline
 
@@ -53,6 +55,8 @@ Read `llms.txt` first for the map. This guide is the detail. When this guide and
 - Corrupt stored bytes are kept. A storage failure never looks like an empty queue.
 - `./pwa` needs a service worker. `./query`, `./mutations`, `./status` and `./devtools` need a browser.
 - Match on `error.code`, never on the message.
+- `PersistedQueryClientProvider` takes an `IdbPersister`. Pass `dehydrateOptions` as a stable value: a new one resubscribes the writes.
+- `useForgetOtherUsersQueries` takes `undefined` for "not known yet" and `null` for signed out, like `actorId()`.
 
 ## Errors
 

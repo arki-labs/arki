@@ -109,6 +109,22 @@ registerOfflineRoutes({
 });
 ```
 
+Once the stored cache is restored, `PersistedQueryClientProvider` also:
+
+- refetches what the restore brought back. Restored data keeps the time it was fetched, so within its `staleTime` it would count as fresh and a reload right after a change would show the old data. The stored copy still shows at once, and offline, until the server answers.
+- writes the cache at once when a mutation settles, with the provider's `buster` and `dehydrateOptions`. The persister's own writes wait up to a second.
+
+Keep one user's saved answers away from the next user on the same browser with `useForgetOtherUsersQueries(userId)` under the provider. Pass the signed-in user's id, `null` once signed out, or `undefined` while nobody knows yet. The cache records its owner in localStorage under `<storageKey>-owner`. A sign-out or another account drops the last user's answers from memory and IndexedDB, once the restore is done. A cache filled while signed out holds only public answers, so it stays.
+
+```tsx skip="fragment: uses the app own session"
+import { useForgetOtherUsersQueries } from '@arki/offline/query';
+
+function QueryCacheOwner({ userId }: { userId: string | null | undefined }) {
+  useForgetOtherUsersQueries(userId);
+  return null;
+}
+```
+
 New apps generated from `turbo gen` get Tier 1 out of the box.
 
 #### Route loaders and server renders
@@ -495,7 +511,7 @@ AppState.addEventListener('change', state => focusManager.setFocused(state === '
 
 | Import                      | What it holds                                                                                          |
 | --------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `@arki/offline/query`       | Persisted query client: `createIdbPersister`, `PersistedQueryClientProvider`, `createPersistedQueryClient`. |
+| `@arki/offline/query`       | Persisted query client: `createIdbPersister`, `PersistedQueryClientProvider`, `createPersistedQueryClient`, `useForgetOtherUsersQueries`. |
 | `@arki/offline/mutations`   | The write queue, its replay loop, dead-letter store, hooks and the queue failures.                     |
 | `@arki/offline/collections` | `createLocalCollection`, `createMemoryCollection`.                                                      |
 | `@arki/offline/pwa`         | Workbox helpers for a service worker: `registerOfflineRoutes`, `createStrategy`.                       |
@@ -559,6 +575,7 @@ Not instrumented: query-cache persistence to IndexedDB (`@arki/offline/query`), 
 - [Agent guide](docs/agent-guide.md): the model, the task map, the rules and the errors.
 - [Design doc](docs/2026-05-16-arki-offline-design.md): the architecture and the decisions.
 - [Upgrade notes](docs/upgrades/idempotency-writes.md): the idempotency write change.
+- [Upgrade notes, 0.3 to 0.4](docs/upgrades/0.3-to-0.4.md): the persisted query provider.
 - [llms.txt](llms.txt): the import map for agents.
 
 ## Support

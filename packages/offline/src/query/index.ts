@@ -14,6 +14,7 @@ export type {
 
 export { PersistedQueryClientProvider } from './PersistedQueryClientProvider.js';
 export type { PersistedQueryClientProviderProps } from './PersistedQueryClientProvider.js';
+export { useForgetOtherUsersQueries } from './useForgetOtherUsersQueries.js';
 
 // `useIsRestoring` reads the `IsRestoringProvider` context that
 // `PersistedQueryClientProvider` sets while the persisted cache hydrates from

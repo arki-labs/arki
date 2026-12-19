@@ -5,12 +5,12 @@
 ## Import paths
 
 <!-- llms:start -->
-- `@arki/offline/query`: `PersistedQueryClientProvider`, `QueryCachePersistFailed`, `createIdbPersister`, `createPersistedQueryClient`, `useIsRestoring`; types `CreateIdbPersisterOptions`, `CreatePersistedQueryClientOptions`, `IdbPersister`, `PersistedQueryClient`, `PersistedQueryClientProviderProps`.
+- `@arki/offline/query`: `PersistedQueryClientProvider`, `QueryCachePersistFailed`, `createIdbPersister`, `createPersistedQueryClient`, `hydrateServerQueries`, `loadQuery`, `serializeServerQueries`, `useForgetOtherUsersQueries`, `useIsRestoring`; types `CreateIdbPersisterOptions`, `CreatePersistedQueryClientOptions`, `IdbPersister`; and 3 more.
 - `@arki/offline/mutations`: @arki/offline/mutations. `DRAIN_FAILURES`, `ENQUEUE_FAILURES`, `OFFLINE_QUEUE_FAILURES`, `OfflineQueueProvider`, `QUEUE_STORAGE_FAILURES`, `QueueAcceptanceUnconfirmed`, `QueueEffectUnconfirmed`, `QueueEncodingFailure`, `QueuePersistenceUnconfirmed`, `QueueStorageCorrupt`, `QueueStorageUnavailable`, `QueueTransportUnavailable`; and 32 more.
 - `@arki/offline/collections`: `createLocalCollection`, `createMemoryCollection`; types `LocalCollectionConfig`, `MemoryCollectionConfig`.
 - `@arki/offline/pwa`: `createStrategy`, `registerOfflineRoutes`; types `ApiRouteConfig`, `AppShellConfig`, `FetchStrategy`, `RegisterOfflineRoutesOptions`, `StaticAssetConfig`, `StrategyConfig`.
 - `@arki/offline/status`: `OfflineBanner`, `useOnlineStatus`, `useQueueDepth`; types `OfflineBannerProps`, `OfflineBannerState`, `OnlineStatus`.
-- `@arki/offline/orpc`: `IDEMPOTENCY_STORE_FAILURES`, `IdempotencyRepository`, `IdempotencyStoreUnconfirmed`, `SqliteIdempotencyRepository`, `createIdempotencyTable`, `idempotency`, `idempotencyKeyId`, `idempotencyKeys`, `offlineSafe`; types `IdempotencyDatabase`, `IdempotencyKeyId`, `IdempotencyKeysTable`; and 6 more.
+- `@arki/offline/orpc`: `IDEMPOTENCY_STORE_FAILURES`, `IdempotencyRepository`, `IdempotencyStoreUnconfirmed`, `SqliteIdempotencyRepository`, `createIdempotencyTable`, `idempotency`, `idempotencyKeyId`, `idempotencyKeys`, `offlineSafe`, `queueRpcClient`; types `IdempotencyDatabase`, `IdempotencyKeyId`; and 8 more.
 - `@arki/offline/devtools`: `OfflineDevPanel`.
 - `@arki/offline/preset`: `createOfflineRuntime`; types `CacheOnlyConfig`, `OfflineRuntime`, `OfflineRuntimeConfig`, `QueueConfig`.
 <!-- llms:end -->

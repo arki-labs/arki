@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react';
 import { playwright } from '@vitest/browser-playwright';
 
 /**
- * Suites that test what the browser itself guarantees: IndexedDB transactions and Web Locks shared by
+ * Suites that test what the browser itself guarantees: IndexedDB transactions, localStorage and Web Locks shared by
  * every tab. They run in real Chromium, on the real `idb-keyval`, never on an in-memory stand-in.
  */
 const BROWSER_SUITES = [
@@ -12,6 +12,7 @@ const BROWSER_SUITES = [
   '__tests__/mutations/replay.test.ts',
   '__tests__/mutations/dead-letter.test.ts',
   '__tests__/mutations/telemetry.test.ts',
+  '__tests__/query/PersistedQueryClientProvider.test.tsx',
 ];
 
 export default defineConfig({

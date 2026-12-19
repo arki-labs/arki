@@ -1,11 +1,10 @@
 import type { DefaultOptions, DehydrateOptions, Query } from '@tanstack/react-query';
 import { QueryClient } from '@tanstack/react-query';
 
-import { persistQueryClientSave } from '@tanstack/query-persist-client-core';
-
 import type { IdbPersister } from './idb-persister.js';
 import { createIdbPersister } from './idb-persister.js';
 import type { QueryCachePersistFailed } from './failures.js';
+import { saveQueryCacheNow } from './save-now.js';
 
  
 /// <reference path="./vite-env.d.ts" />
@@ -110,22 +109,8 @@ export function createPersistedQueryClient(
 
   const persister = createIdbPersister({ storageKey });
 
-  const persistNow = async (): Promise<void | ReturnType<typeof QueryCachePersistFailed>> => {
-    let outcome: ReturnType<typeof QueryCachePersistFailed> | undefined;
-    await persistQueryClientSave({
-      queryClient,
-      persister: {
-        ...persister,
-        persistClient: async client => {
-          const written = await persister.persistClientNow(client);
-          if (written !== undefined) outcome = written;
-        },
-      },
-      buster,
-      dehydrateOptions,
-    });
-    return outcome;
-  };
+  const persistNow = (): Promise<void | ReturnType<typeof QueryCachePersistFailed>> =>
+    saveQueryCacheNow({ queryClient, persister, buster, dehydrateOptions });
 
   return { queryClient, persister, persistNow, buster, maxAge, dehydrateOptions };
 }

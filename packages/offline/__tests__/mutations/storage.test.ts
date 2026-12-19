@@ -144,7 +144,7 @@ describe('QueueStorage', () => {
 
     expect(outcomes.every(outcome => outcome === undefined)).toBe(true);
     const stored = orThrow(await tabA.read());
-    expect(stored.map(entry => entry.id).sort()).toEqual([...ids].sort());
+    expect(stored.map(entry => entry.id).toSorted()).toEqual(ids.toSorted());
   });
 
   it('update() leaves bytes it cannot read exactly as they are', async () => {

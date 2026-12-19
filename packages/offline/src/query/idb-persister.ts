@@ -23,6 +23,8 @@ export type CreateIdbPersisterOptions = {
 
 /** A persister that can also write the cache at once, for callers that must know the write is done. */
 export type IdbPersister = Persister & {
+  /** The IndexedDB key the cache is stored under. `PersistedQueryClientProvider` records the cache's owner next to it. */
+  readonly storageKey: string;
   /**
    * Writes `client` now and resolves when it is stored. `persistClient` is throttled to one write a
    * second and does not say when it finishes; a page that reloads right after a delete would restore
@@ -85,6 +87,7 @@ export function createIdbPersister(options: CreateIdbPersisterOptions = {}): Idb
 
   return {
     ...throttled,
+    storageKey: key,
     // A stored cache that does not match its shape (an old build, a bad write) is dropped and refetched.
     restoreClient: async () => {
       try {
