@@ -173,16 +173,18 @@ it('honors pre-cancellation and the aggregate reference budget', () => {
   writeFileSync(path.join(root, '.env.development'), 'TOKEN=vault://synthetic\n');
   const signal = AbortSignal.abort('private synthetic reason');
   let calls = 0;
+  // The budget covers the whole load, reading the file too. Why 200 ms: a 10 ms budget once ran out
+  // on a busy CI runner before the provider was called. The provider then takes longer than the budget.
   const references = {
     vault: () => {
       calls++;
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 30);
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 250);
       return 'synthetic';
     },
   };
   expect(EnvCancelled.is(loadEnvFiles({ cwd: root, root, env: {}, signal, references }))).toBe(true);
   expect(calls).toBe(0);
-  expect(EnvDeadline.is(loadEnvFiles({ cwd: root, root, env: {}, timeoutMs: 10, references }))).toBe(true);
+  expect(EnvDeadline.is(loadEnvFiles({ cwd: root, root, env: {}, timeoutMs: 200, references }))).toBe(true);
   expect(calls).toBe(1);
 });
 
