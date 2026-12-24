@@ -1,9 +1,10 @@
 /**
  * Property test: the in-house UAX #29 scanner must produce the same boundaries as the engine's
  * `Intl.Segmenter` on random mixes of the hard cases (emoji sequences, marks, Hangul jamo, Indic
- * conjuncts, tags, CR LF). The one known divergence is the Unicode 18 conjunct rule (GB9c), which
- * joins a linker to the next consonant even without a preceding consonant; ICU through Unicode 17
- * splits there. Strings that hit that case are excluded from the comparison.
+ * conjuncts, tags, CR LF). The scanner follows Unicode 18. An engine on Unicode 18 is compared on
+ * every string. An older engine (ICU through Unicode 17) differs on one rule: Unicode 18 GB9c joins
+ * a linker to the next consonant even without a consonant before the linker. On such an engine the
+ * strings that hit that case are left out.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -46,6 +47,10 @@ const POOL: readonly string[] = [
   '\u093E',
   '\u0995',
   '\u09CD', // Devanagari/Bengali consonants, virama, vowel sign
+  '\u0905',
+  '\u0902',
+  '\u0A95',
+  '\u0ACD', // Devanagari independent vowel (not a consonant), anusvara, Gujarati consonant and virama
   '\u0600',
   '\u06DD', // prepend
   '\r',
@@ -68,9 +73,12 @@ function random(seed: number): () => number {
 
 // Sets of code points, not character classes: combining marks inside `[...]` trip
 // `no-misleading-character-class`, and we test one code point at a time anyway.
-const LINKER = new Set([0x09_4d, 0x09_cd]);
-const CONSONANT = new Set([0x09_15, 0x09_24, 0x09_95]);
-const INCB_EXTEND = new Set([0x03_01, 0x03_08, 0x20_0d, 0x09_3e]);
+// The Indic_Conjunct_Break values of the POOL characters, from DerivedCoreProperties.txt.
+const LINKER = new Set([0x09_4d, 0x09_cd, 0x0a_cd]);
+const CONSONANT = new Set([0x09_15, 0x09_24, 0x09_95, 0x0a_95]);
+const INCB_EXTEND = new Set([
+  0x03_01, 0x03_08, 0x20_0d, 0xfe_0f, 0x20_e3, 0x1_f3_fd, 0xe_00_67, 0xe_00_62, 0xe_00_7f, 0x09_02,
+]);
 
 /** True when a linker is followed by a consonant without a consonant earlier in the same run. */
 function hitsUnicode18ConjunctRule(text: string): boolean {
@@ -96,6 +104,9 @@ describe('fallback scanner vs Intl.Segmenter (fuzz)', () => {
   const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
   const native = (text: string): number[] => [...[...segmenter.segment(text)].map(s => s.index), text.length];
 
+  // GraphemeBreakTest-18.0.0 line 179: `÷ 094D × 0915 ÷`. Engines through Unicode 17 split it.
+  const engineOnUnicode18 = native('\u094D\u0915').length === 2;
+
   it('agrees on 3000 random strings (seed 20261009)', () => {
     const next = random(20_261_009);
     const mismatches: string[] = [];
@@ -104,7 +115,7 @@ describe('fallback scanner vs Intl.Segmenter (fuzz)', () => {
       const size = 1 + Math.floor(next() * 8);
       let text = '';
       for (let i = 0; i < size; i += 1) text += POOL[Math.floor(next() * POOL.length)] ?? '';
-      if (hitsUnicode18ConjunctRule(text)) continue;
+      if (!engineOnUnicode18 && hitsUnicode18ConjunctRule(text)) continue;
       compared += 1;
       const expected = native(text);
       const actual = fallbackBoundaries(text);

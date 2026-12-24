@@ -146,6 +146,23 @@ describe('fallback scanner agrees with Intl.Segmenter on emoji sequences', () =>
     // GraphemeBreakTest-18.0.0 line 179: ÷ 094D × 0915 ÷
     expect(fallbackBoundaries('्क')).toEqual([0, 2]);
   });
+
+  // Expected values come from DerivedCoreProperties.txt 18.0.0 (InCB) and UAX #29 rev. 49 GB9c.
+  it.each([
+    ['a keycap is InCB=Extend', 'क्\u20E3त', [0, 4]],
+    ['a tag character is InCB=Extend', 'क्\u{E0067}त', [0, 5]],
+    ['VS16 is InCB=Extend', 'क्\uFE0Fत', [0, 4]],
+    ['an anusvara (ccc 0) is InCB=Extend', 'क्\u0902त', [0, 4]],
+    ['an emoji modifier is InCB=Extend', 'ক্\u{1F3FD}ক', [0, 5]],
+    ['ZWNJ ends the conjunct', 'क्\u200Cत', [0, 3, 4]],
+    ['a vowel sign ends the conjunct', 'क्\u093Eत', [0, 3, 4]],
+    ['an independent vowel is not InCB=Consonant', 'क्अ', [0, 2, 3]],
+    ['Gurmukhi has no InCB=Linker', 'ਕ੍ਤ', [0, 2, 3]],
+    ['the Javanese pangkon is a linker', '\uA98F\uA9C0\uA98F', [0, 3]],
+    ['the Vedic jihvamuliya is a linker (new in 18)', '\u1CF5क', [0, 2]],
+  ])('GB9c: %s', (_name, text, expected) => {
+    expect(fallbackBoundaries(text)).toEqual(expected);
+  });
 });
 
 describe('streaming positional access', () => {

@@ -2,10 +2,11 @@
  * Grapheme-cluster segmentation.
  *
  * Uses the engine's `Intl.Segmenter` when present. Otherwise falls back to an
- * in-house implementation of UAX #29 extended grapheme clusters driven by Unicode
- * property escapes, so the engine's own Unicode tables supply the character data
- * and nothing is pinned in this package. The fallback exists for Hermes (React
- * Native), which has no `Intl.Segmenter`.
+ * in-house implementation of UAX #29 extended grapheme clusters (Unicode 18) driven
+ * by Unicode property escapes, so the engine's own Unicode tables supply most of the
+ * character data. Only the `Indic_Conjunct_Break` sets, which have no property
+ * escape, are pinned here. The fallback exists for Hermes (React Native), which has
+ * no `Intl.Segmenter`.
  *
  * Every entry point streams: callers that only need a count, one offset, or a
  * prefix never materialize the full boundary array.
@@ -53,31 +54,16 @@ const SPACING_MARK_RE = /\p{Mc}/u;
 const EXTENDED_PICTOGRAPHIC_RE = /\p{Extended_Pictographic}/u;
 
 /**
- * GB9c (conjunct clusters). Consonants approximate `InCB=Consonant` as any letter of
- * the scripts that take part in the rule; linkers are their viramas (`InCB=Linker`).
+ * GB9c (conjunct clusters), Unicode 18: `\p{InCB=Linker} \p{InCB=Extend}* × \p{InCB=Consonant}`.
+ * JS has no `Indic_Conjunct_Break` property escape, so the Linker and Consonant sets are copied
+ * from DerivedCoreProperties.txt 18.0.0. Consonants are inclusive `[first, last]` pairs in code
+ * point order.
  */
-const INDIC_CONSONANT_RE =
-  /[\p{Script=Bengali}\p{Script=Devanagari}\p{Script=Gujarati}\p{Script=Gurmukhi}\p{Script=Kannada}\p{Script=Malayalam}\p{Script=Oriya}\p{Script=Telugu}\p{Script=Myanmar}\p{Script=Balinese}\p{Script=Khmer}]/u;
-const INDIC_LINKERS = new Set([
-  0x09_4d, 0x09_cd, 0x0a_4d, 0x0a_cd, 0x0b_4d, 0x0c_4d, 0x0c_cd, 0x0d_4d, 0x10_39, 0x17_d2, 0x1b_44, 0x1c_f5, 0x1c_f6,
-]);
-const LETTER_RE = /\p{L}/u;
-/**
- * `InCB=Extend` approximation: ZWJ, or a non-spacing mark with a non-zero combining class. JS has
- * no `ccc` property escape, so this takes Inherited-script marks (combining diacriticals, stress
- * signs) and the Indic nuktas, and leaves out the ccc=0 ones (variation selectors, CGJ).
- */
-const INHERITED_NONSPACING_RE = /\p{Script=Inherited}/u;
-const NONSPACING_RE = /\p{Mn}/u;
-const NUKTAS = new Set([0x09_3c, 0x09_bc, 0x0a_3c, 0x0a_bc, 0x0b_3c, 0x0c_3c, 0x0c_bc, 0x1b_34]);
-function isConjunctExtend(cp: number): boolean {
-  if (cp === ZWJ) return true;
-  if (cp === 0x03_4f || (cp >= 0xfe_00 && cp <= 0xfe_0f) || (cp >= 0x18_0b && cp <= 0x18_0d)) return false;
-  if (cp >= 0xe_01_00 && cp <= 0xe_01_ef) return false;
-  if (NUKTAS.has(cp)) return true;
-  const ch = String.fromCodePoint(cp);
-  return NONSPACING_RE.test(ch) && INHERITED_NONSPACING_RE.test(ch);
-}
+const INDIC_LINKERS = new Set([0x09_4d, 0x09_cd, 0x0a_cd, 0x0b_4d, 0x0c_4d, 0x0d_4d, 0x10_39, 0x17_d2, 0x1a_60, 0x1b_44, 0x1b_ab, 0x1c_f5, 0x1c_f6, 0xa9_c0, 0xaa_f6, 0x1_0a_3f, 0x1_11_33, 0x1_13_d0, 0x1_19_3e, 0x1_1a_3a, 0x1_1a_47, 0x1_1a_99, 0x1_1f_42]);
+const INDIC_CONSONANT_RANGES: readonly number[] = [0x09_15, 0x09_39, 0x09_58, 0x09_5f, 0x09_78, 0x09_7f, 0x09_95, 0x09_a8, 0x09_aa, 0x09_b0, 0x09_b2, 0x09_b2, 0x09_b6, 0x09_b9, 0x09_dc, 0x09_dd, 0x09_df, 0x09_df, 0x09_f0, 0x09_f1, 0x0a_95, 0x0a_a8, 0x0a_aa, 0x0a_b0, 0x0a_b2, 0x0a_b3, 0x0a_b5, 0x0a_b9, 0x0a_f9, 0x0a_f9, 0x0b_15, 0x0b_28, 0x0b_2a, 0x0b_30, 0x0b_32, 0x0b_33, 0x0b_35, 0x0b_39, 0x0b_5c, 0x0b_5d, 0x0b_5f, 0x0b_5f, 0x0b_71, 0x0b_71, 0x0c_15, 0x0c_28, 0x0c_2a, 0x0c_39, 0x0c_58, 0x0c_5a, 0x0d_15, 0x0d_3a, 0x10_00, 0x10_2a, 0x10_3f, 0x10_3f, 0x10_50, 0x10_55, 0x10_5a, 0x10_5d, 0x10_61, 0x10_61, 0x10_65, 0x10_66, 0x10_6e, 0x10_70, 0x10_75, 0x10_81, 0x10_8e, 0x10_8e, 0x17_80, 0x17_b3, 0x1a_20, 0x1a_54, 0x1b_0b, 0x1b_0c, 0x1b_13, 0x1b_33, 0x1b_45, 0x1b_4c, 0x1b_83, 0x1b_a0, 0x1b_ae, 0x1b_af, 0x1b_bb, 0x1b_bd, 0xa9_89, 0xa9_8b, 0xa9_8f, 0xa9_b2, 0xa9_e0, 0xa9_e4, 0xa9_e7, 0xa9_ef, 0xa9_fa, 0xa9_fe, 0xaa_60, 0xaa_6f, 0xaa_71, 0xaa_73, 0xaa_7a, 0xaa_7a, 0xaa_7e, 0xaa_7f, 0xaa_e0, 0xaa_ea, 0xab_c0, 0xab_da, 0x1_0a_00, 0x1_0a_00, 0x1_0a_10, 0x1_0a_13, 0x1_0a_15, 0x1_0a_17, 0x1_0a_19, 0x1_0a_35, 0x1_11_03, 0x1_11_26, 0x1_11_44, 0x1_11_44, 0x1_11_47, 0x1_11_47, 0x1_13_80, 0x1_13_89, 0x1_13_8b, 0x1_13_8b, 0x1_13_8e, 0x1_13_8e, 0x1_13_90, 0x1_13_b5, 0x1_19_00, 0x1_19_06, 0x1_19_09, 0x1_19_09, 0x1_19_0c, 0x1_19_13, 0x1_19_15, 0x1_19_16, 0x1_19_18, 0x1_19_2f, 0x1_1a_00, 0x1_1a_00, 0x1_1a_0b, 0x1_1a_32, 0x1_1a_50, 0x1_1a_50, 0x1_1a_5c, 0x1_1a_83, 0x1_1b_0a, 0x1_1b_0a, 0x1_1d_f1, 0x1_1d_f1, 0x1_1f_04, 0x1_1f_10, 0x1_1f_12, 0x1_1f_33];
+
+/** The one `Grapheme_Cluster_Break=Extend` character that is not `InCB=Extend`. */
+const ZWNJ = 0x20_0c;
 
 /** Mc characters that UAX #29 excludes from SpacingMark. */
 const SPACING_MARK_EXCEPTIONS = new Set([
@@ -122,9 +108,27 @@ function classify(cp: number): BreakClass {
 }
 
 function isIndicConsonant(cp: number): boolean {
-  if (cp < 0x09_00) return false;
-  const ch = String.fromCodePoint(cp);
-  return INDIC_CONSONANT_RE.test(ch) && LETTER_RE.test(ch);
+  if (cp < 0x09_15) return false;
+  let low = 0;
+  let high = INDIC_CONSONANT_RANGES.length / 2 - 1;
+  while (low <= high) {
+    const middle = (low + high) >>> 1;
+    const first = INDIC_CONSONANT_RANGES[middle * 2] ?? 0;
+    const last = INDIC_CONSONANT_RANGES[middle * 2 + 1] ?? 0;
+    if (cp < first) high = middle - 1;
+    else if (cp > last) low = middle + 1;
+    else return true;
+  }
+  return false;
+}
+
+/**
+ * `InCB=Extend` is every `Grapheme_Cluster_Break` Extend or ZWJ character except ZWNJ and the
+ * linkers (DerivedCoreProperties.txt 18.0.0). That includes keycaps, tag characters, variation
+ * selectors and emoji modifiers, so they do not end a conjunct.
+ */
+function isConjunctExtend(cp: number, current: BreakClass): boolean {
+  return (current === Extend || current === Zwj) && cp !== ZWNJ && !INDIC_LINKERS.has(cp);
 }
 
 /** GB11 state: nothing, `ExtPict Extend*`, or that followed by exactly one ZWJ. */
@@ -132,10 +136,6 @@ const NoPictographic = 0;
 const PictographicRun = 1;
 const PictographicZwj = 2;
 
-/** GB9c state: nothing, a consonant (with trailing Extend/Linker), or a linker (Unicode 18 needs no leading consonant). */
-const NoConjunct = 0;
-const ConjunctConsonant = 1;
-const ConjunctLinker = 2;
 
 /**
  * Boundary offsets after position 0 produced by the in-house UAX #29 scanner,
@@ -150,13 +150,14 @@ export function* fallbackBreaks(text: string): Generator<number, void, undefined
   let previous: BreakClass = Other;
   let regionalIndicatorRun = 0;
   let pictographic = NoPictographic;
-  let conjunct = NoConjunct;
+  /** GB9c state: the last character that was not `InCB=Extend` is a linker. */
+  let afterLinker = false;
 
   while (index < text.length) {
     const cp = text.codePointAt(index) ?? 0;
     const width = cp > 0xff_ff ? 2 : 1;
     const current = classify(cp);
-    const consonant = conjunct === ConjunctLinker && isIndicConsonant(cp);
+    const consonant = afterLinker && isIndicConsonant(cp);
 
     if (index > 0) {
       let breakHere = true;
@@ -220,11 +221,9 @@ export function* fallbackBreaks(text: string): Generator<number, void, undefined
     if (INDIC_LINKERS.has(cp)) {
       // Unicode 18 GB9c: a linker joins the next consonant even without a preceding consonant
       // (GraphemeBreakTest 18.0 line `÷ 094D × 0915 ÷`); ICU through Unicode 17 still splits there.
-      conjunct = ConjunctLinker;
-    } else if (isIndicConsonant(cp)) {
-      conjunct = ConjunctConsonant;
-    } else if (!isConjunctExtend(cp)) {
-      conjunct = NoConjunct; // anything that is not InCB=Extend (ZWNJ, tags, keycaps, vowel signs) ends the chain
+      afterLinker = true;
+    } else if (!isConjunctExtend(cp, current)) {
+      afterLinker = false; // anything that is not InCB=Extend (a consonant, ZWNJ, a vowel sign) ends the chain
     }
 
     previousCp = cp;
