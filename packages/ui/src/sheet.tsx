@@ -10,8 +10,76 @@ import { withAsChild } from './as-child.js';
 import type { AsChildProp } from './as-child.js';
 import { cn } from './cn.js';
 
-function Sheet({ ...props }: SheetPrimitive.Root.Props) {
-  return <SheetPrimitive.Root data-slot="sheet" {...props} />;
+/** Whether the sheet is open and modal; `SheetContent` makes the page behind it inert only then. */
+const SheetModalContext = React.createContext<{ open: boolean; modal: boolean }>({ open: false, modal: false });
+
+function Sheet({ open, defaultOpen = false, onOpenChange, modal = true, ...props }: SheetPrimitive.Root.Props) {
+  // Base UI keeps the open state private; mirror it for the uncontrolled case.
+  const [uncontrolledOpen, setUncontrolledOpen] = React.useState(defaultOpen);
+  const handleOpenChange = React.useCallback(
+    (next: boolean, details: SheetPrimitive.Root.ChangeEventDetails) => {
+      onOpenChange?.(next, details);
+      if (!details.isCanceled) setUncontrolledOpen(next);
+    },
+    [onOpenChange],
+  );
+  const modalState = React.useMemo(
+    () => ({ open: open ?? uncontrolledOpen, modal: modal === true }),
+    [modal, open, uncontrolledOpen],
+  );
+  return (
+    <SheetModalContext value={modalState}>
+      <SheetPrimitive.Root
+        data-slot="sheet"
+        open={open}
+        defaultOpen={defaultOpen}
+        modal={modal}
+        onOpenChange={handleOpenChange}
+        {...props}
+      />
+    </SheetModalContext>
+  );
+}
+
+/** How many open sheets hold each element inert, so closing one never frees the page under another. */
+const inertHolds = new WeakMap<Element, number>();
+
+function holdInert(element: Element): boolean {
+  const holds = inertHolds.get(element) ?? 0;
+  // A live region (the toast list) must keep speaking; an element the page made inert stays the page's.
+  if (holds === 0 && (element.hasAttribute('aria-live') || element.hasAttribute('inert'))) return false;
+  inertHolds.set(element, holds + 1);
+  element.setAttribute('inert', '');
+  return true;
+}
+
+function releaseInert(element: Element) {
+  const holds = (inertHolds.get(element) ?? 1) - 1;
+  if (holds > 0) {
+    inertHolds.set(element, holds);
+    return;
+  }
+  inertHolds.delete(element);
+  element.removeAttribute('inert');
+}
+
+/**
+ * Makes every top-level element outside the sheet's portal `inert` while a modal sheet is open:
+ * Tab, a screen reader's virtual cursor and the pointer cannot reach the page behind it. Base UI's
+ * focus guards and `aria-hidden` do the same job; `inert` holds even where they slip.
+ * A layout effect, so the page is freed before Base UI returns focus to the opener.
+ */
+function useInertOutside(popup: HTMLElement | null, active: boolean) {
+  React.useLayoutEffect(() => {
+    if (!active || popup == null) return;
+    const body = popup.ownerDocument.body;
+    let portal: Element = popup;
+    while (portal.parentElement != null && portal.parentElement !== body) portal = portal.parentElement;
+    const held = [...body.children].filter((element) => element !== portal && holdInert(element));
+    return () => {
+      for (const element of held) releaseInert(element);
+    };
+  }, [active, popup]);
 }
 
 function SheetTrigger({
@@ -53,14 +121,28 @@ function SheetContent({
   className,
   children,
   side = 'right',
+  ref,
   ...props
 }: SheetPrimitive.Popup.Props & {
   side?: 'top' | 'right' | 'bottom' | 'left';
 }) {
+  const { open, modal } = React.useContext(SheetModalContext);
+  const [popup, setPopup] = React.useState<HTMLDivElement | null>(null);
+  useInertOutside(popup, open && modal);
+  const popupRef = React.useCallback(
+    (node: HTMLDivElement | null) => {
+      setPopup(node);
+      if (typeof ref === 'function') ref(node);
+      else if (ref != null) ref.current = node;
+    },
+    [ref],
+  );
   return (
     <SheetPortal>
       <SheetOverlay />
       <SheetPrimitive.Popup
+        ref={popupRef}
+        aria-modal={modal || undefined}
         data-slot="sheet-content"
         data-side={side}
         className={cn(
