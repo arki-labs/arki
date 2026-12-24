@@ -119,6 +119,7 @@ export class OpenRouterService implements LLMProvider {
       try {
         const result = await generateText({
           model: this.client(this.model),
+          instructions: options.systemPrompt,
           messages: messages.map(msg => ({ role: msg.role, content: msg.content })),
           temperature: options.temperature ?? this.defaultTemperature,
           maxOutputTokens: options.maxTokens,
@@ -165,6 +166,7 @@ export class OpenRouterService implements LLMProvider {
     yield* this.stream('streamConversation', options, () =>
       streamText({
         model: this.client(this.model),
+        instructions: options.systemPrompt,
         messages: messages.map(msg => ({ role: msg.role, content: msg.content })),
         temperature: options.temperature ?? this.defaultTemperature,
         maxOutputTokens: options.maxTokens,

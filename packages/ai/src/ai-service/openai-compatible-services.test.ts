@@ -207,3 +207,62 @@ describe.each(services)('$name service: every failure is returned, never thrown'
     );
   });
 });
+
+/** A model that records the prompt the real AI SDK hands it. */
+function recording() {
+  const seen: { prompt: unknown[] } = { prompt: [] };
+  const model = new MockLanguageModelV4({
+    doGenerate: options => {
+      seen.prompt = options.prompt;
+      return Promise.resolve({ content: [{ type: 'text', text: 'ok' }], finishReason: { unified: 'stop', raw: 'stop' }, usage, warnings: [] });
+    },
+  });
+  return { model, seen };
+}
+
+describe.each(services)('$name service: a conversation keeps its system prompt', ({ service }) => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    apiKey.value = 'test-key';
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('generateConversation sends systemPrompt to the model as its system message', async () => {
+    // WHY: the system prompt carries the rules (answer in JSON, the schema). Dropped or rejected, every structured call fails.
+    const { model, seen } = recording();
+    useModel(model);
+
+    const result = await service().generateConversation(messages, { systemPrompt: 'Answer in JSON.' });
+
+    expect(result).toBe('ok');
+    expect(seen.prompt[0]).toEqual({ role: 'system', content: 'Answer in JSON.' });
+  });
+
+  it('streamConversation sends systemPrompt to the model as its system message', async () => {
+    const seen: { prompt: unknown[] } = { prompt: [] };
+    useModel(
+      new MockLanguageModelV4({
+        doStream: options => {
+          seen.prompt = options.prompt;
+          return Promise.resolve({
+            stream: simulateReadableStream<LanguageModelV4StreamPart>({
+              chunks: [
+                { type: 'text-start', id: '1' },
+                { type: 'text-delta', id: '1', delta: 'ok' },
+                { type: 'text-end', id: '1' },
+                { type: 'finish', finishReason: { unified: 'stop', raw: 'stop' }, usage },
+              ],
+            }),
+          });
+        },
+      }),
+    );
+
+    const items = await collect(service().streamConversation(messages, { systemPrompt: 'Answer in JSON.' }));
+
+    expect(items).toEqual(['ok']);
+    expect(seen.prompt[0]).toEqual({ role: 'system', content: 'Answer in JSON.' });
+  });
+});

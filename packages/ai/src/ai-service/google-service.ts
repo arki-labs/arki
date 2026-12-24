@@ -101,6 +101,7 @@ export class GoogleService implements LLMProvider {
       try {
         const result = await generateText({
           model: google(this.model),
+          instructions: options.systemPrompt,
           messages: messages.map(msg => ({ role: msg.role, content: msg.content })),
           temperature: options.temperature ?? this.defaultTemperature,
           maxOutputTokens: options.maxTokens,
@@ -147,6 +148,7 @@ export class GoogleService implements LLMProvider {
     yield* this.stream('streamConversation', options, () =>
       streamText({
         model: google(this.model),
+        instructions: options.systemPrompt,
         messages: messages.map(msg => ({ role: msg.role, content: msg.content })),
         temperature: options.temperature ?? this.defaultTemperature,
         maxOutputTokens: options.maxTokens,
