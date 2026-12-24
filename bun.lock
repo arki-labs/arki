@@ -16,7 +16,7 @@
     },
     "packages/admin": {
       "name": "@arki/admin",
-      "version": "0.3.2",
+      "version": "0.3.3",
       "dependencies": {
         "@arki/clock": "workspace:*",
         "@arki/contracts": "workspace:*",
@@ -53,7 +53,7 @@
     },
     "packages/ai": {
       "name": "@arki/ai",
-      "version": "0.3.0",
+      "version": "0.4.0",
       "dependencies": {
         "@ai-sdk/anthropic": "catalog:ai",
         "@ai-sdk/gateway": "^4.0.180",
@@ -128,7 +128,7 @@
     },
     "packages/async": {
       "name": "@arki/async",
-      "version": "0.3.2",
+      "version": "0.3.3",
       "dependencies": {
         "@arki/clock": "workspace:*",
         "@arki/failure": "workspace:*",
@@ -162,7 +162,7 @@
     },
     "packages/auth": {
       "name": "@arki/auth",
-      "version": "0.7.1",
+      "version": "0.8.0",
       "dependencies": {
         "@arki/contracts": "workspace:*",
         "@arki/db": "workspace:*",
@@ -255,7 +255,7 @@
     },
     "packages/bench": {
       "name": "@arki/bench",
-      "version": "0.2.1",
+      "version": "0.2.2",
       "bin": {
         "arki-bench": "./dist/cli.js",
       },
@@ -274,7 +274,7 @@
     },
     "packages/cas": {
       "name": "@arki/cas",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "dependencies": {
         "@arki/expr": "workspace:*",
         "@arki/failure": "workspace:*",
@@ -298,7 +298,7 @@
     },
     "packages/chat-ui": {
       "name": "@arki/chat-ui",
-      "version": "0.2.1",
+      "version": "0.2.2",
       "dependencies": {
         "@arki/ai": "workspace:*",
         "@arki/icons": "workspace:*",
@@ -351,7 +351,7 @@
     },
     "packages/clock": {
       "name": "@arki/clock",
-      "version": "0.2.3",
+      "version": "0.2.4",
       "dependencies": {
         "@arki/failure": "workspace:*",
       },
@@ -368,7 +368,7 @@
     },
     "packages/code-editor": {
       "name": "@arki/code-editor",
-      "version": "0.1.4",
+      "version": "0.1.5",
       "dependencies": {
         "@arki/icons": "workspace:*",
         "@arki/ui": "workspace:*",
@@ -412,7 +412,7 @@
     },
     "packages/content": {
       "name": "@arki/content",
-      "version": "0.2.1",
+      "version": "0.2.2",
       "dependencies": {
         "@arki/failure": "workspace:*",
         "fast-xml-parser": "catalog:",
@@ -428,7 +428,7 @@
     },
     "packages/content-build": {
       "name": "@arki/content-build",
-      "version": "0.2.1",
+      "version": "0.2.2",
       "bin": {
         "arki-content": "./dist/src/cli.js",
       },
@@ -479,7 +479,7 @@
     },
     "packages/content-react": {
       "name": "@arki/content-react",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "dependencies": {
         "@arki/content": "workspace:*",
         "@arki/date": "workspace:*",
@@ -518,7 +518,7 @@
     },
     "packages/contracts": {
       "name": "@arki/contracts",
-      "version": "0.4.4",
+      "version": "0.4.5",
       "dependencies": {
         "@arki/failure": "workspace:*",
         "@arki/schema": "workspace:*",
@@ -551,7 +551,7 @@
     },
     "packages/date": {
       "name": "@arki/date",
-      "version": "0.5.3",
+      "version": "0.5.4",
       "dependencies": {
         "@arki/clock": "workspace:*",
         "@arki/failure": "workspace:*",
@@ -600,7 +600,7 @@
     },
     "packages/db": {
       "name": "@arki/db",
-      "version": "0.7.0",
+      "version": "0.7.1",
       "dependencies": {
         "@arki/clock": "workspace:*",
         "@arki/contracts": "workspace:*",
@@ -666,7 +666,7 @@
     },
     "packages/dot": {
       "name": "@arki/dot",
-      "version": "0.11.1",
+      "version": "0.11.2",
       "bin": {
         "dot": "./bin/dot.js",
       },
@@ -709,7 +709,7 @@
     },
     "packages/embeddings": {
       "name": "@arki/embeddings",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "dependencies": {
         "@arki/clock": "workspace:*",
         "@arki/failure": "workspace:*",
@@ -764,7 +764,7 @@
     },
     "packages/env": {
       "name": "@arki/env",
-      "version": "0.2.2",
+      "version": "0.2.3",
       "dependencies": {
         "@arki/failure": "workspace:*",
         "@arki/schema": "workspace:*",
@@ -790,7 +790,7 @@
     },
     "packages/expr": {
       "name": "@arki/expr",
-      "version": "0.1.1",
+      "version": "0.2.0",
       "dependencies": {
         "@arki/failure": "workspace:*",
         "@arki/math": "workspace:*",
@@ -817,7 +817,7 @@
     },
     "packages/failure": {
       "name": "@arki/failure",
-      "version": "0.4.2",
+      "version": "0.4.3",
       "dependencies": {
         "@standard-schema/spec": "^1.1.0",
       },
@@ -855,7 +855,7 @@
     },
     "packages/fs": {
       "name": "@arki/fs",
-      "version": "0.3.1",
+      "version": "0.3.2",
       "dependencies": {
         "@arki/contracts": "workspace:*",
         "@arki/env": "workspace:*",
@@ -909,7 +909,7 @@
     },
     "packages/geo": {
       "name": "@arki/geo",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "dependencies": {
         "@arki/contracts": "workspace:*",
         "@arki/env": "workspace:*",
@@ -962,7 +962,7 @@
     },
     "packages/http": {
       "name": "@arki/http",
-      "version": "0.5.1",
+      "version": "0.5.2",
       "dependencies": {
         "@arki/contracts": "workspace:*",
         "@arki/failure": "workspace:*",
@@ -1008,7 +1008,7 @@
     },
     "packages/icons": {
       "name": "@arki/icons",
-      "version": "0.2.2",
+      "version": "0.2.3",
       "dependencies": {
         "@iconify-icon/react": "catalog:",
         "@iconify/json": "catalog:",
@@ -1039,7 +1039,7 @@
     },
     "packages/intl": {
       "name": "@arki/intl",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "dependencies": {
         "@arki/failure": "workspace:*",
         "all-iso-language-codes": "catalog:",
@@ -1065,7 +1065,7 @@
     },
     "packages/journal": {
       "name": "@arki/journal",
-      "version": "0.5.1",
+      "version": "0.6.0",
       "dependencies": {
         "@arki/async": "workspace:*",
         "@arki/contracts": "workspace:*",
@@ -1123,7 +1123,7 @@
     },
     "packages/kv": {
       "name": "@arki/kv",
-      "version": "0.6.1",
+      "version": "0.6.2",
       "dependencies": {
         "@arki/contracts": "workspace:*",
         "@arki/env": "workspace:*",
@@ -1162,7 +1162,7 @@
     },
     "packages/live": {
       "name": "@arki/live",
-      "version": "0.3.1",
+      "version": "0.3.2",
       "dependencies": {
         "@arki/failure": "workspace:*",
         "@arki/log": "workspace:*",
@@ -1236,7 +1236,7 @@
     },
     "packages/lock": {
       "name": "@arki/lock",
-      "version": "0.2.3",
+      "version": "0.3.0",
       "dependencies": {
         "@arki/clock": "workspace:*",
         "@arki/contracts": "workspace:*",
@@ -1293,7 +1293,7 @@
     },
     "packages/log": {
       "name": "@arki/log",
-      "version": "0.4.1",
+      "version": "0.5.0",
       "devDependencies": {
         "@arki/bench": "workspace:*",
         "@arki/eslint-config": "workspace:*",
@@ -1323,7 +1323,7 @@
     },
     "packages/mail": {
       "name": "@arki/mail",
-      "version": "0.6.1",
+      "version": "0.6.2",
       "dependencies": {
         "@arki/failure": "workspace:*",
         "@arki/log": "workspace:*",
@@ -1377,7 +1377,7 @@
     },
     "packages/math": {
       "name": "@arki/math",
-      "version": "0.2.1",
+      "version": "0.3.0",
       "dependencies": {
         "@arki/failure": "workspace:*",
         "@arki/log": "workspace:*",
@@ -1405,7 +1405,7 @@
     },
     "packages/mcp": {
       "name": "@arki/mcp",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "dependencies": {
         "@arki/auth": "workspace:*",
         "@arki/failure": "workspace:*",
@@ -1430,7 +1430,7 @@
     },
     "packages/money": {
       "name": "@arki/money",
-      "version": "0.2.1",
+      "version": "0.2.2",
       "dependencies": {
         "@arki/failure": "workspace:*",
         "@arki/math": "workspace:*",
@@ -1463,7 +1463,7 @@
     },
     "packages/native-ui": {
       "name": "@arki/native-ui",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "dependencies": {
         "@arki/math": "workspace:*",
         "@arki/string": "workspace:*",
@@ -1517,7 +1517,7 @@
     },
     "packages/offline": {
       "name": "@arki/offline",
-      "version": "0.3.0",
+      "version": "0.4.0",
       "dependencies": {
         "@arki/async": "workspace:*",
         "@arki/contracts": "workspace:*",
@@ -1584,7 +1584,7 @@
     },
     "packages/payments": {
       "name": "@arki/payments",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "dependencies": {
         "@arki/contracts": "workspace:*",
         "@arki/date": "workspace:*",
@@ -1619,7 +1619,7 @@
     },
     "packages/payments-native": {
       "name": "@arki/payments-native",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "dependencies": {
         "@arki/failure": "workspace:*",
         "@arki/schema": "workspace:*",
@@ -1639,7 +1639,7 @@
     },
     "packages/pubsub": {
       "name": "@arki/pubsub",
-      "version": "0.3.1",
+      "version": "0.4.0",
       "dependencies": {
         "@arki/log": "workspace:*",
         "@opentelemetry/api": "catalog:opentelemetry",
@@ -1681,7 +1681,7 @@
     },
     "packages/queue": {
       "name": "@arki/queue",
-      "version": "0.4.1",
+      "version": "0.4.2",
       "dependencies": {
         "@arki/async": "workspace:*",
         "@arki/contracts": "workspace:*",
@@ -1731,7 +1731,7 @@
     },
     "packages/resilience": {
       "name": "@arki/resilience",
-      "version": "0.3.4",
+      "version": "0.3.5",
       "dependencies": {
         "@arki/clock": "workspace:*",
         "@arki/failure": "workspace:*",
@@ -1765,7 +1765,7 @@
     },
     "packages/schedule": {
       "name": "@arki/schedule",
-      "version": "0.2.1",
+      "version": "0.2.2",
       "dependencies": {
         "@arki/failure": "workspace:*",
         "@arki/lock": "workspace:*",
@@ -1809,7 +1809,7 @@
     },
     "packages/schema": {
       "name": "@arki/schema",
-      "version": "0.3.3",
+      "version": "0.3.4",
       "dependencies": {
         "@arki/failure": "workspace:*",
         "@standard-schema/spec": "^1.1.0",
@@ -1832,7 +1832,7 @@
     },
     "packages/seo": {
       "name": "@arki/seo",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "dependencies": {
         "schema-dts": "catalog:",
       },
@@ -1869,7 +1869,7 @@
     },
     "packages/string": {
       "name": "@arki/string",
-      "version": "0.6.0",
+      "version": "0.6.1",
       "dependencies": {
         "@arki/failure": "workspace:*",
         "@arki/log": "workspace:*",
@@ -1890,7 +1890,7 @@
     },
     "packages/tanstack-start": {
       "name": "@arki/tanstack-start",
-      "version": "0.5.0",
+      "version": "0.6.0",
       "dependencies": {
         "@arki/contracts": "workspace:*",
         "@arki/failure": "workspace:*",
@@ -1968,7 +1968,7 @@
     },
     "packages/testing": {
       "name": "@arki/testing",
-      "version": "0.4.1",
+      "version": "0.5.0",
       "dependencies": {
         "@arki/date": "workspace:*",
         "@arki/failure": "workspace:*",
@@ -2016,7 +2016,7 @@
     },
     "packages/ts": {
       "name": "@arki/ts",
-      "version": "0.1.3",
+      "version": "0.2.0",
       "devDependencies": {
         "@arki/bench": "workspace:*",
         "@arki/eslint-config": "workspace:*",
@@ -2032,7 +2032,7 @@
     },
     "packages/ui": {
       "name": "@arki/ui",
-      "version": "0.2.3",
+      "version": "0.3.0",
       "dependencies": {
         "@arki/date": "workspace:*",
         "@arki/failure": "workspace:*",
@@ -6682,7 +6682,7 @@
 
     "react-icons": ["react-icons@5.7.0", "", { "peerDependencies": { "react": "*" } }, "sha512-LBLy340Rzqy6+/yVhZKT3B/QpP1BZaesGqasf09HPOBzRarcDIFH0WwXlXQfE7q7ipxK4MSiC5DIBWURCny6fw=="],
 
-    "react-is": ["react-is@16.13.1", "", {}, "sha512-24e6ynE2H+OKt4kqsOvNd8kBpV65zoxbA4BVsEOB3ARVWQki/DHzaUoC5KuON/BiccDaCCTZBuOcfZs70kR8bQ=="],
+    "react-is": ["react-is@18.3.1", "", {}, "sha512-/LLMVyas0ljjAtoYiPqYiL8VWXzUUdThrmU5+n20DZv+a+ClRoevUzw5JxU+Ieh5/c87ytoTBV9G1FiKfNJdmg=="],
 
     "react-json-tree": ["react-json-tree@0.20.1", "", { "dependencies": { "@types/lodash": "^4.17.27", "react-base16-styling": "^0.10.1" }, "peerDependencies": { "@types/react": "^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0", "react": "^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0" } }, "sha512-2bUIaqK/FTEzloV7sYUBIyQs/N4LxdxhtZRMIH25P1po5HBXAzjAF6FppLxuL1XMYWwpr/GlEvwJ5IJaT63QRQ=="],
 
@@ -7874,6 +7874,8 @@
 
     "happy-dom/whatwg-mimetype": ["whatwg-mimetype@3.0.0", "", {}, "sha512-nt+N2dzIutVRxARx1nghPKGv1xHikU7HKdfafKkLNLindmPU/ch3U31NOCGGA/dmPcmb1VlofO0vnKAcsm0o/Q=="],
 
+    "hoist-non-react-statics/react-is": ["react-is@16.13.1", "", {}, "sha512-24e6ynE2H+OKt4kqsOvNd8kBpV65zoxbA4BVsEOB3ARVWQki/DHzaUoC5KuON/BiccDaCCTZBuOcfZs70kR8bQ=="],
+
     "http-errors/statuses": ["statuses@2.0.2", "", {}, "sha512-DvEy55V3DB7uknRo+4iOGT5fP1slR8wQohVdknigZPMpMstaKJQWhwiYBACJE3Ul2pTnATihhBYnRhZQHGBiRw=="],
 
     "hyperformula/chevrotain": ["chevrotain@6.5.0", "", { "dependencies": { "regexp-to-ast": "0.4.0" } }, "sha512-BwqQ/AgmKJ8jcMEjaSnfMybnKMgGTrtDKowfTP3pX4jwVy0kNjRsT/AP6h+wC3+3NC+X8X15VWBnTCQlX+wQFg=="],
@@ -7966,9 +7968,9 @@
 
     "postcss/nanoid": ["nanoid@3.3.20", "", { "bin": { "nanoid": "bin/nanoid.cjs" } }, "sha512-uKdg2G3GNCKQn9byYOpxbGqrT2fGO5KRt5J/8b3pok8rT6qxGWF6hxMyJiEYtAf+FVyYuD9hRaDqX5uPFYJ4ZQ=="],
 
-    "pretty-format/react-is": ["react-is@18.3.1", "", {}, "sha512-/LLMVyas0ljjAtoYiPqYiL8VWXzUUdThrmU5+n20DZv+a+ClRoevUzw5JxU+Ieh5/c87ytoTBV9G1FiKfNJdmg=="],
-
     "prompts/sisteransi": ["sisteransi@1.0.5", "", {}, "sha512-bLGGlR1QxBcynn2d5YmDX4MGjlZvy2MRBDRNHLJ8VI6l6+9FUiyTFNJ0IveOSP0bcXgVDPRcfGqA0pjaqUpfVg=="],
+
+    "prop-types/react-is": ["react-is@16.13.1", "", {}, "sha512-24e6ynE2H+OKt4kqsOvNd8kBpV65zoxbA4BVsEOB3ARVWQki/DHzaUoC5KuON/BiccDaCCTZBuOcfZs70kR8bQ=="],
 
     "react-devtools-core/ws": ["ws@7.5.16", "", { "peerDependencies": { "bufferutil": "^4.0.1", "utf-8-validate": "^5.0.2" }, "optionalPeers": ["bufferutil", "utf-8-validate"] }, "sha512-8CbXTtQSYrAg8TnuSFQ6ZDRN/hNd5hgzFIaB5M+qintUkMQdDJZ0tfKFUP7J4ZMpv4QKhSohzr+DJvxOJx75PQ=="],
 
