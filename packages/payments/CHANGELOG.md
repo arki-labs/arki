@@ -1,5 +1,46 @@
 # @arki/payments
 
+## 0.7.0
+
+### Minor Changes
+
+- 4864038: The Stripe provider pins Stripe API version `2026-12-16.endive` (Stripe SDK 23.4). Stripe objects and webhook payloads follow that version, and Stripe error messages in `healthCheck().details` now include the request id. Upgrade steps: `docs/upgrades/0.6.0-to-0.7.0.md`.
+
+  no docs impact: the upgrade guide is the docs change.
+  no demo impact: demos pick up the new versions from the catalog.
+
+- 062093a: Dunning email goes through the app's `@arki/mail` mailer instead of calling Resend's REST API. `EmailProvider.create` and `CommunicationOrchestrationConfig.email` take `{ mail: Pick<Mailer, 'send'>, from?, timeoutMs? }`; `apiKey`, `fromEmail`, `fromName` and `apiBaseUrl` are gone. A mail failure maps to the same `payments.notification_provider_*` failures, named after the transport (such as `cloudflare`). `EmailProvider` has no `getDeliveryStatus` any more: a mailer only sends, so the service reports `null` for an email and delivery news comes from the webhook. `CommunicationSent.messageId` is `null` when the transport gives no id. Breaking in 0.x; see `docs/upgrades/0.6.0-to-0.7.0.md`. `@arki/payments` now depends on `@arki/mail`.
+
+  Docs: `docs/api-reference.md` channel providers.
+  no demo impact: no demo sends dunning email.
+
+### Patch Changes
+
+- 2a96ccf: Zod moves to 4.6.7. 4.6.5 has CVE-2023-54404 (GHSA-mrhx-c7xc-m3w5): validating an oversized constrained collection can exhaust memory. Every library pins the same exact version, so apps get one Zod copy. No docs impact: no API changed. No demo impact: demos take the same catalog.
+- 4864038: Dependencies move to their latest versions (December 2026 upgrade). Lint fixes from the newer lint rules change no behaviour.
+
+  no docs impact: the upgrade guide covers it; the package docs name no dependency versions.
+  no demo impact: demos pick up the new versions from the catalog.
+
+- 65fb158: Stop publishing the hostile-input test harness and the test-support helpers. `src/hostile-input/` is used only by tests, but the build compiled it, and its case files pulled `test-support`, `service-test-support` and `stripe-test-support` into `dist/` with sourcemaps that point at unshipped sources. The build and the `files` list now both leave the folder out.
+
+  no docs impact: only the published file list in package.json changed.
+  no demo impact: no runtime file changed, only what the package ships.
+
+- Updated dependencies [2a96ccf]
+- Updated dependencies [4864038]
+  - @arki/money@0.2.2
+  - @arki/contracts@0.4.5
+  - @arki/date@0.5.4
+  - @arki/db@0.7.1
+  - @arki/env@0.2.3
+  - @arki/failure@0.4.3
+  - @arki/http@0.5.2
+  - @arki/journal@0.6.0
+  - @arki/kv@0.6.2
+  - @arki/log@0.5.0
+  - @arki/schema@0.3.4
+
 ## 0.6.0
 
 ### Minor Changes
