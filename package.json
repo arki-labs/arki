@@ -395,7 +395,10 @@
     "typescript": "catalog:"
   },
   "overrides": {
-    "@redis/client": "^5.12.5",
+    "@bull-board/hono": {
+      "hono": "^5.0.5"
+    },
+    "@redis/client": "^6.4.0",
     "@tanstack/query-core": "5.108.9",
     "@types/css-font-loading-module": "^0.0.14",
     "@types/react": "19.3.4",
@@ -410,7 +413,7 @@
     "punycode": "npm:punycode.js@^2.3.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "redis": "5.12.5",
+    "redis": "6.4.0",
     "tailwindcss": "4.3.5",
     "tree-sitter": "0.25.1",
     "vite": "8.4.6",
