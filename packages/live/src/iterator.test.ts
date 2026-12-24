@@ -50,24 +50,68 @@ describe('pullIterator', () => {
     expect(cleanup).toHaveBeenCalledTimes(1);
   });
 
-  it('calls run one at a time: a return() waits for the pending next()', async () => {
-    const order: string[] = [];
-    const answers: ((result: IteratorResult<number, void>) => void)[] = [];
+  it('next() calls run one at a time, in order', async () => {
+    let running = 0;
+    let most = 0;
+    let count = 0;
+    const iterator = pullIterator<number>(
+      async () => {
+        running += 1;
+        most = Math.max(most, running);
+        await new Promise(resolve => setTimeout(resolve, 1));
+        running -= 1;
+        return { done: false, value: count++ };
+      },
+      () => {
+        // Nothing to release.
+      },
+    );
+    const results = await Promise.all([iterator.next(), iterator.next(), iterator.next()]);
+    expect(results.map(result => result.value)).toEqual([0, 1, 2]);
+    expect(most).toBe(1);
+  });
+
+  it('a return() does not wait for a pending next(): cleanup runs at once and the next() ends done', async () => {
+    // Why: a pull waits for data that may never come. If return() queued behind it, nothing could
+    // close the stream, and a cancelled response body kept its hub slot for ever.
+    let wake: (() => void) | undefined;
+    const cleanup = vi.fn(() => {
+      wake?.();
+    });
     const iterator = pullIterator<number>(
       () =>
         new Promise(resolve => {
-          answers.push(resolve);
+          wake = () => {
+            resolve({ done: false, value: 1 });
+          };
         }),
-      () => {
-        order.push('cleanup');
-      },
+      cleanup,
     );
-    const pending = iterator.next().then(result => order.push(`next ${String(result.value)}`));
-    const returned = iterator.return?.().then(() => order.push('return'));
+    const pending = iterator.next();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(await iterator.return?.()).toEqual({ done: true, value: undefined });
+    expect(cleanup).toHaveBeenCalledTimes(1);
+    expect(await pending).toEqual({ done: true, value: undefined });
+    expect(await iterator.next()).toEqual({ done: true, value: undefined });
+  });
+
+  it('two return() calls run cleanup once, and both wait for it', async () => {
+    let release: (() => void) | undefined;
+    const cleanup = vi.fn(
+      () =>
+        new Promise<void>(resolve => {
+          release = resolve;
+        }),
+    );
+    const iterator = pullIterator<number>(() => Promise.resolve({ done: false, value: 0 }), cleanup);
+    const order: string[] = [];
+    const first = iterator.return?.().then(() => order.push('first'));
+    const second = iterator.return?.().then(() => order.push('second'));
     await new Promise(resolve => setTimeout(resolve, 0));
     expect(order).toEqual([]);
-    for (const answer of answers) answer({ done: false, value: 1 });
-    await Promise.all([pending, returned]);
-    expect(order).toEqual(['next 1', 'cleanup', 'return']);
+    release?.();
+    await Promise.all([first, second]);
+    expect(order).toEqual(['first', 'second']);
+    expect(cleanup).toHaveBeenCalledTimes(1);
   });
 });

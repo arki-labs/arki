@@ -9,14 +9,20 @@ const ignore = (): void => {
  * endpoint all run there, so each stream is a `pull` step plus a `cleanup`.
  *
  * It keeps the promises a generator made:
- * - calls run one at a time, in order (a `return()` waits for a pending `next()`);
+ * - `next()` calls run one at a time, in order;
  * - `cleanup` runs once: when `pull` says done, when `pull` throws (then the
  *   error goes on, unless `cleanup` throws its own), or on `return()`;
  * - after that, `next()` is done and `return()` does nothing.
  *
- * One difference, on purpose: a `return()` before the first `next()` runs
- * `cleanup` too. A generator skipped its `finally` there and leaked what the
- * caller had already set up.
+ * Two differences, on purpose:
+ * - A `return()` does not wait for a pending `next()`. It runs `cleanup` at
+ *   once, and the pending `next()` ends done when its `pull` settles. A
+ *   generator queues `return()` behind `next()`, so a stream whose `pull`
+ *   waits for data that never comes could never be closed: a cancelled
+ *   response body kept its hub slot. `cleanup` must make a pending `pull`
+ *   settle (wake it, cancel its read).
+ * - A `return()` before the first `next()` runs `cleanup` too. A generator
+ *   skipped its `finally` there and leaked what the caller had already set up.
  */
 export function pullIterator<T>(
   // `NoInfer`: `T` comes from the caller's declared iterator type, not from a done result's `undefined`.
@@ -24,14 +30,22 @@ export function pullIterator<T>(
   cleanup: () => void | Promise<void>,
 ): AsyncIterableIterator<T, void, undefined> {
   const finished: IteratorReturnResult<void> = { done: true, value: undefined };
-  let over = false;
-  /** The call before this one; each call starts when it settles. */
+  /** The `next()` before this one; each starts when it settles. */
   let previous: Promise<unknown> = Promise.resolve();
+  /** Settles when `cleanup` is over. A later `return()` waits for it, but only the first caller sees its error. */
+  let cleaned: Promise<void> | undefined;
+  /** `cleanup` has started, so the stream is over. A function: a check after an `await` must read it again. */
+  const over = (): boolean => cleaned !== undefined;
 
-  async function finish(): Promise<void> {
-    if (over) return;
-    over = true;
+  async function runCleanup(): Promise<void> {
     await cleanup();
+  }
+
+  function finish(): Promise<void> {
+    if (cleaned !== undefined) return cleaned;
+    const run = runCleanup();
+    cleaned = run.catch(ignore);
+    return run;
   }
 
   function inTurn<R>(step: () => Promise<R>): Promise<R> {
@@ -43,19 +57,22 @@ export function pullIterator<T>(
   return {
     next: () =>
       inTurn(async () => {
-        if (over) return finished;
+        if (over()) return finished;
         const result = await pull().catch(async (error: unknown) => {
+          // Returned while this pull ran: its error comes from the cleanup, and nobody reads it.
+          if (over()) return finished;
           await finish();
           throw error;
         });
+        // Returned while this pull ran: the caller has left, so what the pull read is dropped.
+        if (over()) return finished;
         if (result.done === true) await finish();
         return result;
       }),
-    return: () =>
-      inTurn(async () => {
-        await finish();
-        return finished;
-      }),
+    return: async () => {
+      await finish();
+      return finished;
+    },
     [Symbol.asyncIterator]() {
       return this;
     },
