@@ -38,7 +38,13 @@ function manifestWith(extra: object): ReturnType<typeof readManifest> {
  */
 async function runLikeHermes(script: string, setup = '', settleMs = 20, untilLines = 0): Promise<string[]> {
   const lines: string[] = [];
-  const context = vm.createContext({ print: (...args: unknown[]) => lines.push(args.map(String).join(' ')) });
+  const context = vm.createContext({
+    print: (...args: unknown[]) => lines.push(args.map(String).join(' ')),
+    // Like the hermes CLI: setTimeout ignores the delay and runs callbacks in call order, after microtasks.
+    setTimeout: (callback: () => void) => {
+      setImmediate(callback);
+    },
+  });
   if (setup) vm.runInContext(setup, context);
   vm.runInContext(script, context);
   await new Promise(resolve => setTimeout(resolve, settleMs));
@@ -229,6 +235,9 @@ describe('hermesScript', () => {
       hermesScript(`
         const order = [];
         setTimeout(() => { order.push('timer'); }, 0);
+        // A slow machine: the timer is already due before the first microtask runs.
+        const busyUntil = Date.now() + 5;
+        while (Date.now() < busyUntil) {}
         await Promise.resolve();
         order.push('microtask');
         await new Promise(resolve => setTimeout(resolve, 5));

@@ -15,12 +15,17 @@ const CONSOLE_SHIM = 'globalThis.console = { log: print, warn: print, error: pri
  * `setTimeout` / `clearTimeout` with real delays. The bare `hermes` CLI has a
  * `setTimeout` that ignores the delay and fires in call order, which is not what
  * the React Native host does. This one keeps a queue ordered by due time and
- * runs one due timer per microtask turn (polling `Date.now()` until one is due),
- * so promise continuations run between timers as they do on a real event loop.
+ * runs one due timer per turn of the CLI's own `setTimeout` (polling
+ * `Date.now()` until one is due). The CLI runs its timers only after the
+ * microtask queue drains, so promise continuations run between timers as they do
+ * on a real event loop, even when a timer is already due. A host with no
+ * `setTimeout` at all falls back to microtask turns, where a due timer can run
+ * before promise continuations queued after it.
  * Like Node and browsers, a delay under 1 ms counts as 1 ms.
  */
 const TIMER_SHIM = `
 {
+  const hostSetTimeout = typeof globalThis.setTimeout === 'function' ? globalThis.setTimeout : undefined;
   const timers = [];
   let nextId = 1;
   let polling = false;
@@ -47,7 +52,8 @@ const TIMER_SHIM = `
   const schedule = () => {
     if (polling || timers.length === 0) return;
     polling = true;
-    Promise.resolve().then(poll);
+    if (hostSetTimeout) hostSetTimeout(poll, 0);
+    else Promise.resolve().then(poll);
   };
   globalThis.setTimeout = (callback, delay, ...args) => {
     const id = nextId++;
