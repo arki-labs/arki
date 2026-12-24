@@ -148,8 +148,11 @@ describe('live.client.connection (client)', () => {
     });
     client.start();
     cleanups.push(() => client.stop());
-    // The 30 ms max age sends bye; the client reconnects at once with its cursor.
-    await expect.poll(() => events.filter(event => event.kind === 'hello').length, { timeout: 2000 }).toBe(2);
+    // The 30 ms max age sends bye; the client reconnects at once with its cursor. At least two: a bye comes every
+    // 30 ms and the poll looks every 50 ms, so the count can pass 2 between two looks.
+    await expect
+      .poll(() => events.filter(event => event.kind === 'hello').length, { timeout: 2000 })
+      .toBeGreaterThanOrEqual(2);
     client.stop();
     // Wait for the stopped connection itself, not a count: on a slow machine another bye can come before
     // the stop, and its connection span ends some ticks after `stop()` returns.
