@@ -57,7 +57,9 @@ async function wireUntilChange(): Promise<string> {
 describe('frames carry receipts, never transaction ids', () => {
   it('no frame on the wire contains a decimal xid8; each receipt equals receipts.of(txid) of its own transaction', async () => {
     const wire = await wireUntilChange();
-    for (const txid of TXIDS) expect(wire).not.toContain(txid);
+    // A txid counts only as a whole token. A random receipt or a frame field may hold the same digits
+    // inside a longer word or number, and that is not a leak.
+    for (const txid of TXIDS) expect(wire).not.toMatch(new RegExp(`(?<![\\w-])${txid}(?![\\w-])`));
     const change = wire
       .split('\n\n')
       .map(block => block.replace(/^data: /, ''))
