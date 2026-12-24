@@ -1,5 +1,40 @@
 # @arki/kv
 
+## 0.6.2
+
+### Patch Changes
+
+- 71bfe94: Creating a `KV` no longer opens a Redis connection: the rate-limiter client now connects on first use, as the docs promised.
+
+  docs impact: README and `docs/agent-guide.md` describe the connection timing.
+  no demo impact: no demo shows this.
+
+- 4864038: Dependencies move to their latest versions (December 2026 upgrade). Lint fixes from the newer lint rules change no behaviour.
+
+  no docs impact: the upgrade guide covers it; the package docs name no dependency versions.
+  no demo impact: demos pick up the new versions from the catalog.
+
+- 7aab7c5: Removed the unused `unstorage` dev dependency.
+
+  no docs impact: not mentioned in docs.
+  no demo impact: no demo shows this.
+
+- 4864038: Runs on keyv 6 and `@keyv/redis` 6. `setIfNotExists` on Redis now builds its key with the store's own prefix, so a value it writes is found by `get`.
+
+  no docs impact: the upgrade guide covers it; the package docs name no dependency versions.
+  no demo impact: demos pick up the new versions from the catalog.
+
+- Updated dependencies [b06a9aa]
+- Updated dependencies [2a96ccf]
+- Updated dependencies [766dc71]
+- Updated dependencies [c5a3bf7]
+- Updated dependencies [c0637e6]
+- Updated dependencies [4864038]
+- Updated dependencies [4864038]
+- Updated dependencies [7aab7c5]
+  - @arki/dot@0.11.2
+  - @arki/http@0.5.2
+
 ## 0.6.1
 
 ### Patch Changes

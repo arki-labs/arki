@@ -1,5 +1,38 @@
 # @arki/emails
 
+## 0.6.2
+
+### Patch Changes
+
+- 8255d28: A mail can carry files. `MailContent` gains `attachments?: readonly MailAttachment[]`, where a `MailAttachment` is `{ filename, content: Uint8Array, contentType }`, exported from the root entry. Pass attachments to `sendRaw`, or return them from a template's new optional `attachments` renderer. Every transport carries them: Resend and Unosend as base64 `attachments` with `content_type`, Mailpit as `Attachments`, Cloudflare as base64 `attachments` with `type` and `disposition`, SES as `Content.Simple.Attachments`. The log transport logs only each file's name, type and size. A file name that is empty or holds a path separator or a control character, or an empty `contentType`, is the returned `MailInvalidMessage`. The Postgres outbox stores attachment bytes as base64 and reads them back as bytes; they count against `maxBytes`. `@arki/mail` now depends on `@arki/string` for its portable base64 encoder.
+
+  no demo impact: no demo sends attachments.
+
+- 2a96ccf: Zod moves to 4.6.7. 4.6.5 has CVE-2023-54404 (GHSA-mrhx-c7xc-m3w5): validating an oversized constrained collection can exhaust memory. Every library pins the same exact version, so apps get one Zod copy. No docs impact: no API changed. No demo impact: demos take the same catalog.
+- 062093a: Docs only: the README and agent guide examples send through `cloudflare()` (Cloudflare Email Sending) instead of `resend()`. The `resend()` transport is unchanged.
+
+  no demo impact: docs only.
+
+- 4864038: Dependencies move to their latest versions (December 2026 upgrade). Lint fixes from the newer lint rules change no behaviour.
+
+  no docs impact: the upgrade guide covers it; the package docs name no dependency versions.
+  no demo impact: demos pick up the new versions from the catalog.
+
+- Updated dependencies [b06a9aa]
+- Updated dependencies [2a96ccf]
+- Updated dependencies [766dc71]
+- Updated dependencies [c5a3bf7]
+- Updated dependencies [c0637e6]
+- Updated dependencies [c0637e6]
+- Updated dependencies [71f1190]
+- Updated dependencies [c299e51]
+- Updated dependencies [4864038]
+- Updated dependencies [982b6d5]
+- Updated dependencies [4864038]
+  - @arki/dot@0.11.2
+  - @arki/journal@0.6.0
+  - @arki/resilience@0.3.5
+
 ## 0.6.1
 
 ### Patch Changes

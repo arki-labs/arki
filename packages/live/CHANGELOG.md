@@ -1,5 +1,36 @@
 # @arki/live
 
+## 0.3.2
+
+### Patch Changes
+
+- 2a96ccf: Zod moves to 4.6.7. 4.6.5 has CVE-2023-54404 (GHSA-mrhx-c7xc-m3w5): validating an oversized constrained collection can exhaust memory. Every library pins the same exact version, so apps get one Zod copy. No docs impact: no API changed. No demo impact: demos take the same catalog.
+- abb983d: A client that cancels the response body now detaches from the hub at once. Before, cancelling the body called the stream's `return()`, and `return()` waited for the pending `next()`, which waited for the next hub frame. On a quiet stream that frame never came, so the stream kept its hub slot and its `live.stream` span stayed open until the max age or a write. Every dead tab behind a server that does not abort the request signal held a slot. The streams (endpoint, hub feed and client) now run their cleanup on `return()` without waiting for a pending `next()`. That `next()` then ends done.
+
+  no docs impact: the docs never described the old wait; this makes a cancelled stream behave as the README expects.
+  no demo impact: the demos never cancel a stream body by hand.
+
+- 4864038: Dependencies move to their latest versions (December 2026 upgrade). Lint fixes from the newer lint rules change no behaviour.
+
+  no docs impact: the upgrade guide covers it; the package docs name no dependency versions.
+  no demo impact: demos pick up the new versions from the catalog.
+
+- Updated dependencies [b06a9aa]
+- Updated dependencies [2a96ccf]
+- Updated dependencies [766dc71]
+- Updated dependencies [c5a3bf7]
+- Updated dependencies [c0637e6]
+- Updated dependencies [c482362]
+- Updated dependencies [367312e]
+- Updated dependencies [4864038]
+- Updated dependencies [fd98927]
+- Updated dependencies [4864038]
+- Updated dependencies [7aab7c5]
+  - @arki/dot@0.11.2
+  - @arki/db@0.7.1
+  - @arki/http@0.5.2
+  - @arki/resilience@0.3.5
+
 ## 0.3.1
 
 ### Patch Changes

@@ -1,5 +1,30 @@
 # @arki/schedule
 
+## 0.2.2
+
+### Patch Changes
+
+- 2a96ccf: Zod moves to 4.6.7. 4.6.5 has CVE-2023-54404 (GHSA-mrhx-c7xc-m3w5): validating an oversized constrained collection can exhaust memory. Every library pins the same exact version, so apps get one Zod copy. No docs impact: no API changed. No demo impact: demos take the same catalog.
+- 4f8d65c: `schedule({ paused: [...] })` and `createScheduleRuntime({ paused: [...] })` take a list of schedule names the clock never fires. A paused schedule gets no timer and no durable registration, but stays in `scheduler.names` and still runs on `trigger(name)`. An app parks a job with one line and keeps a way to run it by hand. A name no schedule has throws `ARKI_SCHEDULE_E001` at boot, so a typo cannot leave a job running. On a bare runtime the names are typed from its schedules.
+
+  Docs: `docs/reference/dot.md` (Pause some schedules), the agent guide task map and `llms.txt`.
+  no demo impact: no demo pauses a schedule.
+
+- 4864038: Dependencies move to their latest versions (December 2026 upgrade). Lint fixes from the newer lint rules change no behaviour.
+
+  no docs impact: the upgrade guide covers it; the package docs name no dependency versions.
+  no demo impact: demos pick up the new versions from the catalog.
+
+- Updated dependencies [b06a9aa]
+- Updated dependencies [2a96ccf]
+- Updated dependencies [766dc71]
+- Updated dependencies [c5a3bf7]
+- Updated dependencies [c0637e6]
+- Updated dependencies [4864038]
+- Updated dependencies [4864038]
+  - @arki/dot@0.11.2
+  - @arki/lock@0.3.0
+
 ## 0.2.1
 
 ### Patch Changes

@@ -2,6 +2,38 @@
 
 Renumbered to 0.1.0 on 2026-10-13. The package was never published; the 2.0.x versions below were workspace-only. It stays below 1.0 until its API is stable: a breaking change bumps the minor version.
 
+## 0.4.2
+
+### Patch Changes
+
+- 2a96ccf: Zod moves to 4.6.7. 4.6.5 has CVE-2023-54404 (GHSA-mrhx-c7xc-m3w5): validating an oversized constrained collection can exhaust memory. Every library pins the same exact version, so apps get one Zod copy. No docs impact: no API changed. No demo impact: demos take the same catalog.
+- 71ebaab: The runtime-local (PGlite) queue returns the rows of every statement in a multi-statement query to pg-boss, not only the first statement's. pg-boss 12.39 runs its maintenance as one transaction (`BEGIN; lock; batch; COMMIT`) and reads its result row from among all the rows. With only `BEGIN`'s empty rows, every maintenance pass failed with "maintenance batch returned no result row" and crashed the process.
+
+  no demo impact: no demo runs a queue long enough for a maintenance pass.
+
+- 4864038: Dependencies move to their latest versions (December 2026 upgrade). Lint fixes from the newer lint rules change no behaviour.
+
+  no docs impact: the upgrade guide covers it; the package docs name no dependency versions.
+  no demo impact: demos pick up the new versions from the catalog.
+
+- Updated dependencies [b06a9aa]
+- Updated dependencies [2a96ccf]
+- Updated dependencies [766dc71]
+- Updated dependencies [c5a3bf7]
+- Updated dependencies [c0637e6]
+- Updated dependencies [c0637e6]
+- Updated dependencies [71f1190]
+- Updated dependencies [c299e51]
+- Updated dependencies [4f8d65c]
+- Updated dependencies [4864038]
+- Updated dependencies [982b6d5]
+- Updated dependencies [4864038]
+  - @arki/dot@0.11.2
+  - @arki/admin@0.3.3
+  - @arki/journal@0.6.0
+  - @arki/schedule@0.2.2
+  - @arki/resilience@0.3.5
+
 ## 0.4.1
 
 ### Patch Changes

@@ -1,5 +1,34 @@
 # @arki/http
 
+## 0.5.2
+
+### Patch Changes
+
+- 2a96ccf: Zod moves to 4.6.7. 4.6.5 has CVE-2023-54404 (GHSA-mrhx-c7xc-m3w5): validating an oversized constrained collection can exhaust memory. Every library pins the same exact version, so apps get one Zod copy. No docs impact: no API changed. No demo impact: demos take the same catalog.
+- 4864038: Runs on hono 5. Raw handler mounts and RPC mounts now go through hono's `hono/mount` middleware, since hono 5 removed `app.mount()`. Routing and request rewriting behave as before.
+
+  no docs impact: the upgrade guide covers it; the package docs name no dependency versions.
+  no demo impact: demos pick up the new versions from the catalog.
+
+- 4864038: Dependencies move to their latest versions (December 2026 upgrade). Lint fixes from the newer lint rules change no behaviour.
+
+  no docs impact: the upgrade guide covers it; the package docs name no dependency versions.
+  no demo impact: demos pick up the new versions from the catalog.
+
+- 7aab7c5: Removed the unused `@sinclair/typebox` dev dependency.
+
+  no docs impact: not mentioned in docs.
+  no demo impact: no demo shows this.
+
+- Updated dependencies [b06a9aa]
+- Updated dependencies [2a96ccf]
+- Updated dependencies [766dc71]
+- Updated dependencies [c5a3bf7]
+- Updated dependencies [c0637e6]
+- Updated dependencies [4864038]
+  - @arki/dot@0.11.2
+  - @arki/resilience@0.3.5
+
 ## 0.5.1
 
 ### Patch Changes

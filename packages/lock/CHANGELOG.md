@@ -1,5 +1,30 @@
 # @arki/lock
 
+## 0.3.0
+
+### Minor Changes
+
+- 4864038: Two peer ranges move a major. `ioredis` is now `^6.2.0` for the Redis lock store. `fast-check` is now `^5.0.1` for the property-test helpers; in fast-check 5, `fc.assert` always returns a promise. Upgrade steps: `docs/upgrades/0.2.3-to-0.3.0.md`.
+
+  no docs impact: the upgrade guide is the docs change.
+  no demo impact: demos pick up the new versions from the catalog.
+
+### Patch Changes
+
+- 2a96ccf: Zod moves to 4.6.7. 4.6.5 has CVE-2023-54404 (GHSA-mrhx-c7xc-m3w5): validating an oversized constrained collection can exhaust memory. Every library pins the same exact version, so apps get one Zod copy. No docs impact: no API changed. No demo impact: demos take the same catalog.
+- 4864038: Dependencies move to their latest versions (December 2026 upgrade). Lint fixes from the newer lint rules change no behaviour.
+
+  no docs impact: the upgrade guide covers it; the package docs name no dependency versions.
+  no demo impact: demos pick up the new versions from the catalog.
+
+- Updated dependencies [b06a9aa]
+- Updated dependencies [2a96ccf]
+- Updated dependencies [766dc71]
+- Updated dependencies [c5a3bf7]
+- Updated dependencies [c0637e6]
+- Updated dependencies [4864038]
+  - @arki/dot@0.11.2
+
 ## 0.2.3
 
 ### Patch Changes

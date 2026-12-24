@@ -1,5 +1,31 @@
 # @arki/dot
 
+## 0.11.2
+
+### Patch Changes
+
+- b06a9aa: The compiler error for a unit at the wrong place in a list now says why: `DOT: a unit in this list cannot be mounted here: a service it needs comes later, or a key it provides is already taken`. It used to say only that the unit "cannot be mounted at its position". Only the message changed; the same code is refused.
+
+  no docs impact: `docs/quickstart.md` quotes the new message in the same change.
+  no demo impact: the demos do not quote this message.
+
+- 2a96ccf: Zod moves to 4.6.7. 4.6.5 has CVE-2023-54404 (GHSA-mrhx-c7xc-m3w5): validating an oversized constrained collection can exhaust memory. Every library pins the same exact version, so apps get one Zod copy. No docs impact: no API changed. No demo impact: demos take the same catalog.
+- 766dc71: `dot doctor`, `dot explain`, `dot dev` and `dot env` now load a TypeScript app under Node when its relative imports have no extension (`./core/auth/config`), name a folder (`./units` for `units/index.ts`) or name the `.js` of a `.ts` file. The CLI registers a `module.registerHooks` resolve hook (Node 22.15+) that only retries after Node's own resolution fails. A file Node cannot strip (`.tsx`, enums, TypeScript in `node_modules`) still returns `dot.app_import_failed`, now with a `causeRemediation` that says to run the CLI under Bun.
+- c5a3bf7: `dot new` scaffolds apps on the current `@arki/*` releases: contracts 0.4.4, env 0.2.2, log 0.4.1, db 0.7.0, journal 0.5.1, failure 0.4.2 and ui 0.2.3. It still pinned older ones (db ^0.5.1, failure ^0.3.0), which below 1.0 do not match the current releases.
+
+  no docs impact: the README and guides do not list template versions; the upgrade guide takes this note.
+  no demo impact: demos use the workspace packages.
+
+- c0637e6: `llms.txt` points to `examples/shop/`, a small shop built with Dot that lives in the repo. The example is not in the npm package. The package's `typecheck` and `lint` now cover it, against the live `src`, so it cannot stop compiling and its `@ts-expect-error` refusals cannot start compiling unnoticed. No code changed.
+
+  no docs impact: `llms.txt` updated in this change.
+  no demo impact: the demos do not use the example.
+
+- 4864038: Dependencies move to their latest versions (December 2026 upgrade). Lint fixes from the newer lint rules change no behaviour.
+
+  no docs impact: the upgrade guide covers it; the package docs name no dependency versions.
+  no demo impact: demos pick up the new versions from the catalog.
+
 ## 0.11.1
 
 ### Patch Changes
@@ -437,28 +463,28 @@
   **Apps must now switch logging on.** Until an app calls `configure()` (or mounts `log()` in a Dot app), only the first 64 records at `warn` and above are kept, and nothing else is written.
 
   ```ts
-  import { configure } from '@arki/log';
-  import { asyncContext, fromEnv, stdout } from '@arki/log/node';
+  import { configure } from "@arki/log";
+  import { asyncContext, fromEnv, stdout } from "@arki/log/node";
 
   configure({
     ...fromEnv(), // LOG_LEVEL, DEBUG=arki:kv:*
     context: asyncContext(),
     channels: { stdout: stdout() },
-    default: { level: 'info', channels: ['stdout'] },
+    default: { level: "info", channels: ["stdout"] },
   });
   ```
 
   A Dot app does the same as its first `.use(...)`:
 
   ```ts
-  import { log } from '@arki/dot/log';
+  import { log } from "@arki/dot/log";
 
-  defineApp('checkout').use(
+  defineApp("checkout").use(
     log(() => ({
       ...fromEnv(),
       context: asyncContext(),
       channels: { stdout: stdout() },
-      default: { level: 'info', channels: ['stdout'] },
+      default: { level: "info", channels: ["stdout"] },
     })),
   );
   ```

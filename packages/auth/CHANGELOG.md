@@ -1,5 +1,65 @@
 # @arki/auth
 
+## 0.8.0
+
+### Minor Changes
+
+- c3dce8d: New `authCookiePrefix(definition)`: the prefix of an app's auth cookies (`auth-<app key>`). A phone app passes it as the Expo client's `cookiePrefix`; without it the client keeps only `better-auth.*` cookies and drops the session after every sign-in.
+- 062093a: The auth env preset (`@arki/auth/env`) drops `RESEND_API_KEY` and declares `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_EMAIL_API_TOKEN` instead, both optional, for `cloudflare()` from `@arki/mail/http/cloudflare`. Breaking in 0.x: an app that read `env.RESEND_API_KEY` from the preset must read the Cloudflare keys, or declare `RESEND_API_KEY` itself. See `docs/upgrades/0.7.1-to-0.8.0.md`.
+
+  Docs: README env example and `docs/examples/fixture.ts`.
+  no demo impact: no demo reads the preset's mail key.
+
+- 21f280b: The integration tester's `onSetup` and `onUserCreate` hooks may now return the users as stored. An app that creates test users by signing them up through its auth system does not choose their ids; the auth system does. `onSetup` returns the `TesterUsers` it stored and `onUserCreate` returns the `TestUser` it stored, and the tester then uses those users (and their ids) for `getUser()`, `asUser()`, `asModerator()`, `asAdmin()`, `createUser()` and the callers they build. A hook that returns nothing keeps the users it was given, so existing testers work unchanged.
+
+  no docs impact: no doc page covers the tester hooks; their JSDoc says what to return. no demo impact: no demo uses the integration tester.
+
+- 4864038: `@electric-sql/pglite` is a peer dependency for the in-process Postgres test setup. Its range is now `^0.6.4`. Upgrade steps: `docs/upgrades/0.7.1-to-0.8.0.md`.
+
+  no docs impact: the upgrade guide is the docs change.
+  no demo impact: demos pick up the new versions from the catalog.
+
+### Patch Changes
+
+- 2a96ccf: Zod moves to 4.6.7. 4.6.5 has CVE-2023-54404 (GHSA-mrhx-c7xc-m3w5): validating an oversized constrained collection can exhaust memory. Every library pins the same exact version, so apps get one Zod copy. No docs impact: no API changed. No demo impact: demos take the same catalog.
+- 378c243: The shared test containers now reach Vitest workers. `setupGlobalTestContainers` puts their addresses in `process.env` (`ARKI_TEST_POSTGRES_URL`, `ARKI_TEST_REDIS_URL`) instead of on `globalThis`, which worker processes never see; `POSTGRES_GLOBAL_KEY` and `REDIS_GLOBAL_KEY` are replaced by `POSTGRES_URL_ENV_KEY` and `REDIS_URL_ENV_KEY`. Before, every test file started its own Postgres and Redis. The integration tester gives each test file its own database and Redis namespace in the shared containers, so files stay as isolated as before.
+- d536613: Added `@arki/auth/native`: `nativePasskeys({ fetch, device })` runs passkey ceremonies in a React Native or Expo app. It calls the engine's passkey routes through the app's auth client fetch (`authClient.$fetch`, so the session and challenge cookies travel), and the platform passkey API (`Passkey` from `react-native-passkey`) answers on the device. `add`, `signIn`, `list` and `remove` return their value or one of `auth.passkey_cancelled`, `auth.passkey_device_failed`, `auth.passkey_refused` (with the engine's code, such as `SESSION_NOT_FRESH`) and `auth.passkey_unreachable`. A passkey sign-in makes a stale session fresh again.
+
+  Added `runtime().passkeyOrigins` to `@arki/auth/pg` and `@arki/auth/sqlite`: more origins a passkey answer may name besides the origin of `url`, for a native Android app's `android:apk-key-hash:<hash>`. Boot refuses an entry that is neither an http(s) origin nor an Android app origin, and refuses the option when the `passkey` method is off.
+
+  Docs: README "Public imports", `llms.txt`.
+  no demo impact: no demo has a native app.
+
+- 4864038: Dependencies move to their latest versions (December 2026 upgrade). Lint fixes from the newer lint rules change no behaviour.
+
+  no docs impact: the upgrade guide covers it; the package docs name no dependency versions.
+  no demo impact: demos pick up the new versions from the catalog.
+
+- Updated dependencies [b06a9aa]
+- Updated dependencies [8255d28]
+- Updated dependencies [2a96ccf]
+- Updated dependencies [062093a]
+- Updated dependencies [71bfe94]
+- Updated dependencies [766dc71]
+- Updated dependencies [c5a3bf7]
+- Updated dependencies [c0637e6]
+- Updated dependencies [c482362]
+- Updated dependencies [367312e]
+- Updated dependencies [4864038]
+- Updated dependencies [378c243]
+- Updated dependencies [fd98927]
+- Updated dependencies [4864038]
+- Updated dependencies [4864038]
+- Updated dependencies [7aab7c5]
+- Updated dependencies [4864038]
+- Updated dependencies [7aab7c5]
+  - @arki/dot@0.11.2
+  - @arki/mail@0.6.2
+  - @arki/db@0.7.1
+  - @arki/http@0.5.2
+  - @arki/testing@0.5.0
+  - @arki/kv@0.6.2
+
 ## 0.7.1
 
 ### Patch Changes

@@ -1,5 +1,57 @@
 # @arki/tanstack-start
 
+## 0.6.0
+
+### Minor Changes
+
+- 9a5a6a8: Breaking: the Sentry entries and helpers now name the job, not the product. `./sentry/client`, `./sentry/server`, `./sentry/browser` and `./sentry/bridge` are `./error-reporting/client`, `./error-reporting/server`, `./error-reporting/browser` and `./error-reporting/bridge`. `initSentryClient` and `initSentryServer` are `initErrorReportingClient` and `initErrorReportingServer` (with `InitErrorReportingClientOptions` and `InitErrorReportingServerOptions`), and `registerSentryCapture` is `registerErrorCapture`. The middleware helpers from `@sentry/tanstackstart-react` are re-exported as `errorReportingFunctionMiddleware`, `errorReportingRequestMiddleware`, `wrapFetchWithErrorReporting` and `wrapMiddlewaresWithErrorReporting`. The devtools panel reads `VITE_ERROR_REPORTING_DSN` instead of `VITE_SENTRY_DSN`. The old names are gone, with no aliases. The SDK is still Sentry's (`@sentry/*` peers, the `Sentry` namespace), so any server that accepts Sentry's event format receives the reports, such as GlitchTip. Upgrade steps: `docs/upgrades/0.5.0-to-0.6.0.md`.
+
+  no demo impact: no demo shows error reporting.
+
+- 6b66dd6: `fleetVite()` no longer installs a Nitro module, and its return type is now `Plugin` (was `Plugin & { nitro: NitroModule }`). Nitro 3.0.261103-rc does the module's job itself: it serves the client `assets/` folder as its own public-asset base and answers a missing file there with a 404 and `Cache-Control: no-store`, so a missing chunk is still never cached as a 404 for a year. The old module also made every build fail on that Nitro, because it registered `.output/public/assets` as a public-asset source inside the output folder Nitro clears. Needs `nitro` 3.0.261103-rc or later.
+
+  no docs impact: the guide never described the module; the source comment that did is gone with it.
+  no demo impact: no demo builds a TanStack Start app.
+
+### Patch Changes
+
+- 233cae0: `fleetVite()` now gives each dev-server port its own prebuilt-deps folder, `node_modules/.vite/port-<port>`. Before, a second `vite dev` of the same app (an e2e stack on another port) shared `node_modules/.vite` with the first. Whichever server re-optimized rewrote the chunks the other was still serving, and the browser loaded two copies of a library. With two copies of TanStack Query, the auth UI threw "No QueryClient set" under a provider that was there. An app that sets its own `cacheDir` keeps it. The first `vite dev` after the upgrade prebuilds its deps once into the new folder.
+
+  no docs impact: README `fleetVite()` row updated in this change. no demo impact: demos start one dev server each.
+
+- 2a96ccf: Zod moves to 4.6.7. 4.6.5 has CVE-2023-54404 (GHSA-mrhx-c7xc-m3w5): validating an oversized constrained collection can exhaust memory. Every library pins the same exact version, so apps get one Zod copy. No docs impact: no API changed. No demo impact: demos take the same catalog.
+- e2c685e: `initSentryClient` no longer sends a view transition the browser skipped. When a second transition starts before the first ends (a second click, a page change during an animation), the browser rejects the first one's `ready` promise with `AbortError: Transition was skipped`. TanStack Router starts a transition per navigation and does not catch it, so every fast double click reached the error tool as an unhandled rejection, though the page updated as asked. The filter matches only an `AbortError` whose message names the transition, before and after the SDK loads; other aborts and other transition errors are still sent.
+
+  no demo impact: no demo shows error reporting.
+
+- 4864038: Dependencies move to their latest versions (December 2026 upgrade). Lint fixes from the newer lint rules change no behaviour.
+
+  no docs impact: the upgrade guide covers it; the package docs name no dependency versions.
+  no demo impact: demos pick up the new versions from the catalog.
+
+- 8c6112c: `fleetVite()` now copies every line the dev server prints to `.local/dev-<port>.log` in the app folder, without colours and with local times. A browser error such as "Failed to fetch dynamically imported module" is often explained by a line the server printed a moment before ("optimized dependencies changed. reloading"), which the terminal has scrolled away by the time someone looks. Each line is written at once, so a crash keeps its last words; a restart adds to the file, which starts over past 10 MB. `vite build` writes no log.
+
+  no docs impact: README `fleetVite()` row updated in this change. no demo impact: demos read no log file.
+
+- 773e102: `fleetVite()` now adds `src/start.ts` to the browser dependency scan. TanStack Start scans only `entry-client` and `router` for the browser, but `start.ts` runs there too. What it imports (`@arki/date/tanstack` in every fleet app) was found only when the first page loaded it. Vite then rebuilt its deps and reloaded the page, and pages loading in that window failed: "does not provide an export named 'default'" or "Failed to fetch dynamically imported module". Vite merges the entry with the framework's list; an app without the file is not affected.
+
+  no docs impact: README `fleetVite()` row updated in this change. no demo impact: demos pick up the scan entry with no change.
+
+- eecd5ee: `registerStaleChunkReload()` (also turned on by `registerPwa()`) now calls `preventDefault()` on the `vite:preloadError` it recovers from with a reload. Before, Vite still threw the load error into the app, so error reporting filed an issue for every stale tab after a deploy. Errors it does not recover from (offline, or a second failure within 10 seconds) still throw.
+
+  no docs impact: docs do not describe the event handling.
+  no demo impact: no demo shows this.
+
+- Updated dependencies [b06a9aa]
+- Updated dependencies [2a96ccf]
+- Updated dependencies [766dc71]
+- Updated dependencies [c5a3bf7]
+- Updated dependencies [c0637e6]
+- Updated dependencies [4f8d65c]
+- Updated dependencies [4864038]
+  - @arki/dot@0.11.2
+  - @arki/schedule@0.2.2
+
 ## 0.5.0
 
 ### Minor Changes

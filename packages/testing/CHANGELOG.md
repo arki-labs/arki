@@ -1,5 +1,23 @@
 # @arki/testing
 
+## 0.5.0
+
+### Minor Changes
+
+- 378c243: The shared test containers now reach Vitest workers. `setupGlobalTestContainers` puts their addresses in `process.env` (`ARKI_TEST_POSTGRES_URL`, `ARKI_TEST_REDIS_URL`) instead of on `globalThis`, which worker processes never see; `POSTGRES_GLOBAL_KEY` and `REDIS_GLOBAL_KEY` are replaced by `POSTGRES_URL_ENV_KEY` and `REDIS_URL_ENV_KEY`. Before, every test file started its own Postgres and Redis. The integration tester gives each test file its own database and Redis namespace in the shared containers, so files stay as isolated as before.
+- 4864038: `msw` is a peer dependency for `@arki/testing/msw`. Its range is now `^3.0.13`. `setupMswServer` keeps its options: `onUnhandledRequest` still takes `error`, `warn` or `bypass` and is passed to msw 3 as `onUnhandledFrame`. The re-exported `http`, `HttpResponse`, `delay` and `passthrough` now come from msw 3. Upgrade steps: `docs/upgrades/0.4.1-to-0.5.0.md`.
+
+  no docs impact: the upgrade guide is the docs change.
+  no demo impact: demos pick up the new versions from the catalog.
+
+### Patch Changes
+
+- 2a96ccf: Zod moves to 4.6.7. 4.6.5 has CVE-2023-54404 (GHSA-mrhx-c7xc-m3w5): validating an oversized constrained collection can exhaust memory. Every library pins the same exact version, so apps get one Zod copy. No docs impact: no API changed. No demo impact: demos take the same catalog.
+- 4864038: Dependencies move to their latest versions (December 2026 upgrade). Lint fixes from the newer lint rules change no behaviour.
+
+  no docs impact: the upgrade guide covers it; the package docs name no dependency versions.
+  no demo impact: demos pick up the new versions from the catalog.
+
 ## 0.4.1
 
 ### Patch Changes
