@@ -240,6 +240,8 @@ function Sidebar({
   side = 'left',
   variant = 'sidebar',
   collapsible = 'offcanvas',
+  mobileTitle = 'Sidebar',
+  mobileDescription = 'Displays the mobile sidebar.',
   className,
   children,
   ...props
@@ -247,6 +249,10 @@ function Sidebar({
   side?: 'left' | 'right';
   variant?: 'sidebar' | 'floating' | 'inset';
   collapsible?: 'offcanvas' | 'icon' | 'none';
+  /** Screen-reader title of the mobile drawer. */
+  mobileTitle?: string;
+  /** Screen-reader description of the mobile drawer. */
+  mobileDescription?: string;
 }) {
   sidebarLog.debug('Sidebar: rendering', { side, variant, collapsible });
   const { isMobile, state, openMobile, setOpenMobile } = useSidebar();
@@ -281,8 +287,8 @@ function Sidebar({
         {...props}
       >
         <SheetHeader className="sr-only">
-          <SheetTitle>Sidebar</SheetTitle>
-          <SheetDescription>Displays the mobile sidebar.</SheetDescription>
+          <SheetTitle>{mobileTitle}</SheetTitle>
+          <SheetDescription>{mobileDescription}</SheetDescription>
         </SheetHeader>
         <SheetContent
           data-sidebar="sidebar"
@@ -352,11 +358,19 @@ function SidebarTrigger({
   className,
   onClick,
   iconClassName,
+  collapseLabel = 'Collapse Sidebar',
+  expandLabel = 'Expand Sidebar',
   ...props
-}: React.ComponentProps<typeof Button> & { iconClassName?: string }) {
+}: React.ComponentProps<typeof Button> & {
+  iconClassName?: string;
+  /** Label while the sidebar is open. */
+  collapseLabel?: string;
+  /** Label while the sidebar is collapsed. */
+  expandLabel?: string;
+}) {
   renderLog.debug('SidebarTrigger: rendering');
   const { toggleSidebar, open } = useSidebar();
-  const title = open ? 'Collapse Sidebar' : 'Expand Sidebar';
+  const title = open ? collapseLabel : expandLabel;
 
   renderLog.debug('SidebarTrigger: state', { open, title });
 
@@ -391,7 +405,11 @@ function SidebarTrigger({
   );
 }
 
-function SidebarRail({ className, ...props }: React.ComponentProps<'button'>) {
+function SidebarRail({
+  className,
+  label = 'Toggle Sidebar',
+  ...props
+}: React.ComponentProps<'button'> & { /** Accessible name and tooltip of the rail. */ label?: string }) {
   renderLog.debug('SidebarRail: rendering');
   const { toggleSidebar } = useSidebar();
 
@@ -399,13 +417,13 @@ function SidebarRail({ className, ...props }: React.ComponentProps<'button'>) {
     <button
       data-sidebar="rail"
       data-slot="sidebar-rail"
-      aria-label="Toggle Sidebar"
+      aria-label={label}
       tabIndex={-1}
       onClick={() => {
         eventLog.debug('SidebarRail: click event - toggling sidebar');
         toggleSidebar();
       }}
-      title="Toggle Sidebar"
+      title={label}
       className={cn(
         'hover:after:bg-sidebar-border absolute inset-y-0 z-20 hidden w-4 -translate-x-1/2 transition-all ease-linear group-data-[side=left]:-right-4 group-data-[side=right]:left-0 after:absolute after:inset-y-0 after:left-1/2 after:w-[2px] sm:flex',
         'in-data-[side=left]:cursor-w-resize in-data-[side=right]:cursor-e-resize',
