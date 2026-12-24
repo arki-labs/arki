@@ -27,7 +27,9 @@ jobs:
       # then reuses these builds from the turbo cache.
       - name: Build every package
         run: bun run build
+      # A push compares against the commit before the push (github.event.before), so every
+      # commit in it counts, not only the last one. A new branch has no such commit (all zeros).
       - name: Affected packages
         env:
-          BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'HEAD^1' }}
+          BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || (github.event.before != '0000000000000000000000000000000000000000' && github.event.before) || 'HEAD^1' }}
         run: bun run turbo run build typecheck lint test --continue --filter="...[$BASE]"
