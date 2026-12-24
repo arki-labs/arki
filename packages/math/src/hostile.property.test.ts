@@ -10,7 +10,10 @@ import { ratio } from './rational.js';
 // Seeded, so every run checks the same cases and a failure prints a replayable seed and path.
 // For a deep run raise the case count: MATH_PROPERTY_RUNS=20000 bun run test.
 // The package compiles without Node types (it runs on every runtime); the test runner is Node.
-declare const process: { readonly env: Readonly<Record<string, string | undefined>> };
+declare const process: {
+  readonly env: Readonly<Record<string, string | undefined>>;
+  readonly cpuUsage: () => { readonly user: number; readonly system: number };
+};
 const RUNS = Math.max(300, Number(process.env.MATH_PROPERTY_RUNS) || 0);
 const config = { seed: 20_261_014, numRuns: RUNS };
 

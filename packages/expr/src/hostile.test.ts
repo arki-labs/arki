@@ -120,6 +120,10 @@ const ALPHABET = [
 
 const tight: Limits = { length: 200, tokens: 80, depth: 12, nodes: 60 };
 
+/** Node's CPU clock. The package compiles without Node types, like math's property tests. */
+type CpuUsage = { readonly user: number; readonly system: number };
+declare const process: { readonly cpuUsage: (previous?: CpuUsage) => CpuUsage };
+
 /** Per entry, both syntaxes, in CPU milliseconds. */
 const BUDGET_MS = 50;
 
