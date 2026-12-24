@@ -1,6 +1,6 @@
 {
   "name": "@arki/icons",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "private": false,
   "description": "Icon sets for ARKI apps — Iconify, Phosphor, Simple Icons and flag packs behind one React entry point.",
   "keywords": [

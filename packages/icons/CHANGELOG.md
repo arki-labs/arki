@@ -1,5 +1,19 @@
 # @arki/icons
 
+## 0.2.3
+
+### Patch Changes
+
+- 4864038: Dependencies move to their latest versions (December 2026 upgrade). Lint fixes from the newer lint rules change no behaviour.
+
+  no docs impact: the upgrade guide covers it; the package docs name no dependency versions.
+  no demo impact: demos pick up the new versions from the catalog.
+
+- 7aab7c5: Removed the unused `@iconify/react` and `@iconify/tailwind4` dependencies.
+
+  no docs impact: not mentioned in docs.
+  no demo impact: no demo shows this.
+
 ## 0.2.2
 
 ### Patch Changes

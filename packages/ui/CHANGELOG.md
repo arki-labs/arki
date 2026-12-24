@@ -1,5 +1,52 @@
 # @arki/ui
 
+## 0.3.0
+
+### Minor Changes
+
+- 4864038: The resizable components run on react-resizable-panels 4, and `Calendar` runs on react-day-picker 10. Both components take the library's own props, so the library changes reach callers. Upgrade steps: `docs/upgrades/0.2.3-to-0.3.0.md`.
+
+  no docs impact: the upgrade guide is the docs change.
+  no demo impact: demos pick up the new versions from the catalog.
+
+- f67155f: The hooks under `@arki/ui/hooks/*` no longer wrap `@mantine/hooks`, `usehooks-ts` or `@rehooks/local-storage`. `useDebouncedValue`, `useDebouncedCallback`, `useDebouncedState`, `useToggle`, `usePagination`, `useMediaQuery`, `useLocalStorage` (with `writeStorage` and `deleteFromStorage`), `useCopyToClipboard` and `useTimeout` are small hooks written in this package, with the same names and call shapes. `useToggle` still accepts an updater function. `usePagination` now exports the `PaginationOptions` and `PaginationItem` types. `useLocalStorage` uses a new change event, so another library writing through `@rehooks/local-storage` will not refresh it in the same tab. Unused `react-spring`, `react-tweet` and `@reecelucas/react-use-hotkeys` are removed.
+
+  no docs impact: the agent guide's hooks line now says which hook still re-exports a library.
+  no demo impact: no demo imports these hooks.
+
+- e2f2315: `useTheme()` now returns `colorScheme`: `'dark'` when the resolved theme's classes include `dark`, otherwise `'light'` (`undefined` outside a provider). A named theme such as `evening: ['dark', 'evening']` in `themeClasses` used to look light to any part that compared `resolvedTheme === 'dark'` (a code editor's theme); read `colorScheme` instead. `ThemeProvider`'s `themes` prop and `useTheme().themes` are now `readonly string[]`, so an `as const` list shared with `themeScript` passes as it is.
+
+  Upgrade: code that mutates `useTheme().themes` must copy it first (`[...themes]`).
+
+  Docs: the agent guide's theme section shows a named dark theme and `colorScheme`.
+  no demo impact: no demo shows the theme hook's return value.
+
+### Patch Changes
+
+- 4864038: Dependencies move to their latest versions (December 2026 upgrade). Lint fixes from the newer lint rules change no behaviour.
+
+  no docs impact: the upgrade guide covers it; the package docs name no dependency versions.
+  no demo impact: demos pick up the new versions from the catalog.
+
+- 737a1fb: The small hooks follow the React Compiler rules, so the compiler no longer skips them:
+
+  - `useDebouncedCallback` keeps one function for the life of the component. A new `delay` applies from the next call. Before, a new `delay` made a new function.
+  - `useLocalStorage` keeps the first `defaultValue` it was given while nothing is stored. Before, it kept the one from the render where the stored value last changed.
+  - `useTimeout` runs the latest callback through `useEffectEvent`. Its behaviour is unchanged.
+
+  no docs impact: the docs do not describe these details.
+  no demo impact: the demos do not depend on them.
+
+- 434b721: `RadioGroupItem`: the checked dot now sits in the centre of the circle. Its indicator had no size, so the dot was centred on the top-left corner.
+- e5fcea5: `DialogContent` takes an `overlay` option. Pass props for the overlay (`overlay={{ className: 'bg-black/10' }}`, merged over the default `bg-black/50`) or `overlay={false}` to render no overlay. A dialog that previews the page behind it no longer needs app CSS aimed at `data-slot="dialog-overlay"`. Without the option the dialog renders exactly as before. The agent guide names the option under "Open a dialog from a button".
+
+  no demo impact: no demo changes how a dialog dims the page.
+
+- 2a96ccf: Zod moves to 4.6.7. 4.6.5 has CVE-2023-54404 (GHSA-mrhx-c7xc-m3w5): validating an oversized constrained collection can exhaust memory. Every library pins the same exact version, so apps get one Zod copy. No docs impact: no API changed. No demo impact: demos take the same catalog.
+- Updated dependencies [4864038]
+- Updated dependencies [7aab7c5]
+  - @arki/icons@0.2.3
+
 ## 0.2.3
 
 ### Patch Changes
