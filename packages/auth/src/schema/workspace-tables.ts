@@ -107,13 +107,18 @@ export function workspaceTables<
       .notNull()
       .references(() => user.id, cascade);
 
-  const Member = c.table('members', {
-    id: ids.member.primaryColumn(),
-    organizationId: organizationReference(),
-    userId: userReference(),
-    role: c.text(name('role')).notNull(),
-    createdAt: make.filledAt(fill, name('createdAt')),
-  });
+  const Member = c.table(
+    'members',
+    {
+      id: ids.member.primaryColumn(),
+      organizationId: organizationReference(),
+      userId: userReference(),
+      role: c.text(name('role')).notNull(),
+      createdAt: make.filledAt(fill, name('createdAt')),
+    },
+    // Every workspace call looks up the caller's member row by (organization, user).
+    table => [c.index('members_organization_id_user_id_idx').on(table.organizationId, table.userId)],
+  );
 
   const Invitation = c.table('invitations', {
     id: ids.invitation.primaryColumn(),
