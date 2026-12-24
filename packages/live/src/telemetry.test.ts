@@ -151,17 +151,24 @@ describe('live.client.connection (client)', () => {
     // The 30 ms max age sends bye; the client reconnects at once with its cursor.
     await expect.poll(() => events.filter(event => event.kind === 'hello').length, { timeout: 2000 }).toBe(2);
     client.stop();
+    // Wait for the stopped connection itself, not a count: on a slow machine another bye can come before
+    // the stop, and its connection span ends some ticks after `stop()` returns.
+    const connectionSpans = () => spans.finished.filter(span => span.name === 'live.client.connection');
     await expect
-      .poll(() => spans.finished.filter(span => span.name === 'live.client.connection').length, { timeout: 2000 })
-      .toBeGreaterThanOrEqual(2);
+      .poll(() => connectionSpans().at(-1)?.attributes['live.client.outcome'], { timeout: 2000 })
+      .toBe('stopped');
 
-    const connections = spans.finished.filter(span => span.name === 'live.client.connection');
+    const connections = connectionSpans();
+    expect(connections.length).toBeGreaterThanOrEqual(2);
     expect(connections[0]?.attributes).toEqual({
       'live.client.attempt': 0,
       'http.response.status_code': 200,
       'live.client.outcome': 'bye',
     });
-    expect(connections.at(-1)?.attributes['live.client.outcome']).toBe('stopped');
+    // Every connection before the last ended with bye; only the stop ended the last one.
+    expect(connections.slice(0, -1).map(span => span.attributes['live.client.outcome'])).toEqual(
+      connections.slice(0, -1).map(() => 'bye'),
+    );
     for (const span of connections) {
       expect(span.status.code).toBe(SpanStatusCode.UNSET);
       expectNoStreamData(span);
@@ -200,6 +207,54 @@ describe('live.client.connection (client)', () => {
     expect(connection.status.code).toBe(SpanStatusCode.UNSET);
     const counted = await counter(spans, 'live.client.connections');
     expect(counted.map(point => [point.attributes, point.value])).toEqual([[{ outcome: 'unauthorized' }, 1]]);
+  });
+
+  // WHY: a fetch may answer after `stop()` aborted it (an in-process fetch, a polyfill that ignores the
+  // signal, an answer already on its way). The client stopped that connection, so it must count as
+  // `stopped`, not as a `retry` that never happens; a late `retry` also lands in whatever reads the metrics next.
+  it.each([
+    ['answers 503 (the hub is not ready)', { ready: false }],
+    ['answers 401', { grant: null }],
+  ] as const)('a stop() while fetch is in flight ends the connection as stopped when the server %s', async (_, how) => {
+    using spans = captureSpans();
+    const rigged = await rig(how);
+    const client = createLiveClient({
+      url: '/api/live',
+      fetch: (input, init) => {
+        client.stop();
+        return rigged.fetch(input, init);
+      },
+      onEvent: () => Promise.resolve(),
+    });
+    client.start();
+    cleanups.push(() => client.stop());
+    await expect.poll(() => spans.finished.filter(span => span.name === 'live.client.connection').length).toBe(1);
+    const connection = spans.named('live.client.connection');
+    expect(connection.attributes['live.client.outcome']).toBe('stopped');
+    expect(connection.status.code).toBe(SpanStatusCode.UNSET);
+    const counted = await counter(spans, 'live.client.connections');
+    expect(counted.map(point => [point.attributes, point.value])).toEqual([[{ outcome: 'stopped' }, 1]]);
+    expect(client.status()).toBe('closed');
+  });
+
+  it('a stop() while fetch is in flight ends the connection at once when fetch ignores the signal and the body stays quiet', async () => {
+    using spans = captureSpans();
+    // A body that never sends a byte: only the stop can end this connection before the 35 s idle limit.
+    const quiet = new ReadableStream<Uint8Array>();
+    const client = createLiveClient({
+      url: 'http://live.test/api/live',
+      fetch: () => {
+        client.stop();
+        return Promise.resolve(new Response(quiet, { headers: { 'content-type': 'text/event-stream' } }));
+      },
+      onEvent: () => Promise.resolve(),
+    });
+    client.start();
+    cleanups.push(() => client.stop());
+    await expect
+      .poll(() => spans.finished.filter(span => span.name === 'live.client.connection').length, { timeout: 2000 })
+      .toBe(1);
+    expect(spans.named('live.client.connection').attributes['live.client.outcome']).toBe('stopped');
   });
 
   it('a gap backs off: the connection is failed with outcome retry', async () => {

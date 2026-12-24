@@ -91,7 +91,9 @@ function sseMessages(
   const cancel = (): void => {
     reader.cancel().catch(noop);
   };
-  drop.addEventListener('abort', cancel, { once: true });
+  // A listener added to a signal that has already aborted never runs: cancel now, so the read ends at once.
+  if (drop.aborted) cancel();
+  else drop.addEventListener('abort', cancel, { once: true });
   const decoder = new TextDecoder();
   let buffer = '';
   /** Chunks of an unfinished line that came with no line end: joined once, when the line ends. */
@@ -242,7 +244,10 @@ export function createLiveClient(options: LiveClientOptions): LiveClient {
         backoff: 'retry',
         stop: 'unauthorized',
       };
-      telemetry.end(ended[outcome.next], outcome.next === 'backoff' ? outcome.reason : undefined);
+      // A fetch can answer after `stop()` aborted it (an in-process or polyfilled fetch, an answer already
+      // on its way). The stop ended this connection, so it is `stopped`, never a `retry` that will not happen.
+      if (stopped()) telemetry.end('stopped');
+      else telemetry.end(ended[outcome.next], outcome.next === 'backoff' ? outcome.reason : undefined);
       return outcome;
     } catch (error) {
       // Mirrors `run`: a stop is no failure, a missing streaming body ends the client, anything else is retried.
