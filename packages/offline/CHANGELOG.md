@@ -1,5 +1,34 @@
 # @arki/offline
 
+## 0.4.0
+
+### Minor Changes
+
+- 905f0b0: `createOfflineRuntime`'s browser `Provider` now does what `PersistedQueryClientProvider` does after a restore. Both render the same code. Data fetched before this page load is marked stale and refetches. A settled mutation writes the cache at once with the runtime's `buster` and `shouldPersistQuery`. `useForgetOtherUsersQueries(userId)` works under it (it threw before). In a server render the hook does nothing.
+
+  Breaking: under the preset, restored data within its `staleTime` now refetches once the restore is done. See `docs/upgrades/0.3-to-0.4.md`.
+
+  no demo impact: no demo in this repo renders the preset Provider.
+
+- 43cdd2b: `PersistedQueryClientProvider` fixes three saved-cache faults. After the restore, data fetched before this page load is marked stale and refetches (restored data kept its old fetch time, so it counted as fresh). When a mutation settles, the cache is written at once with the provider's `buster` and `dehydrateOptions` (the persister's own writes wait up to a second). New `useForgetOtherUsersQueries(userId)`: a sign-out or another account drops the last user's answers from memory and IndexedDB, once the restore is done.
+
+  Breaking: the provider's `persister` is now an `IdbPersister`, which gains a `storageKey` field. See `docs/upgrades/0.3-to-0.4.md`.
+
+  no demo impact: the offline demos do not render the provider.
+
+### Patch Changes
+
+- 4864038: Dependencies move to their latest versions (December 2026 upgrade). Lint fixes from the newer lint rules change no behaviour.
+
+  no docs impact: the upgrade guide covers it; the package docs name no dependency versions.
+  no demo impact: demos pick up the new versions from the catalog.
+
+- 2a96ccf: Zod moves to 4.6.7. 4.6.5 has CVE-2023-54404 (GHSA-mrhx-c7xc-m3w5): validating an oversized constrained collection can exhaust memory. Every library pins the same exact version, so apps get one Zod copy. No docs impact: no API changed. No demo impact: demos take the same catalog.
+- 4b53570: The IndexedDB persister and the mutation queues load the Temporal codecs (and with them `temporal-polyfill`, about 56 KB) on their first read or write, not when the module loads. Before, every page that mounted `PersistedQueryClientProvider` carried the polyfill in its entry script, even when nothing stored held a Temporal value. The stored format is unchanged, so existing caches and queues restore as before. A queue read or write whose codecs cannot load (the chunk did not arrive) returns `offline.queue_storage_unavailable`. `serializeServerQueries` and `hydrateServerQueries` stay synchronous and load the codecs with their own module.
+
+  no docs impact: the public API and the stored format are unchanged; the persister's JSDoc says when the codecs load.
+  no demo impact: no demo measures the entry script.
+
 ## 0.3.0
 
 ### Minor Changes

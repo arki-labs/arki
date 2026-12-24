@@ -1,5 +1,16 @@
 # @arki/seo
 
+## 0.1.3
+
+### Patch Changes
+
+- 4864038: Dependencies move to their latest versions (December 2026 upgrade). Lint fixes from the newer lint rules change no behaviour.
+
+  no docs impact: the upgrade guide covers it; the package docs name no dependency versions.
+  no demo impact: demos pick up the new versions from the catalog.
+
+- 8e2c4bd: `renderRobotsTxt` now repeats the `disallow` paths in every named bot group (GPTBot, Bingbot and the rest). A crawler obeys only the group that names it, so those bots were free to crawl `/api/` and `/auth/`.
+
 ## 0.1.2
 
 ### Patch Changes

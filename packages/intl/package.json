@@ -1,6 +1,6 @@
 {
   "name": "@arki/intl",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Locale helpers for web apps: ISO language lookups, a localized slug registry, message dictionary loading, and a TanStack Start locale provider.",
   "license": "MIT",
   "type": "module",

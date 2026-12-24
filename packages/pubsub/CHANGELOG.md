@@ -1,5 +1,23 @@
 # @arki/pubsub
 
+## 0.4.0
+
+### Minor Changes
+
+- 4864038: `ioredis` is a peer dependency for the Redis transport. Its range is now `^6.2.0`; version 5 no longer satisfies it. Upgrade steps: `docs/upgrades/0.3.1-to-0.4.0.md`.
+
+  no docs impact: the upgrade guide is the docs change.
+  no demo impact: demos pick up the new versions from the catalog.
+
+### Patch Changes
+
+- 4864038: Dependencies move to their latest versions (December 2026 upgrade). Lint fixes from the newer lint rules change no behaviour.
+
+  no docs impact: the upgrade guide covers it; the package docs name no dependency versions.
+  no demo impact: demos pick up the new versions from the catalog.
+
+- 2a96ccf: Zod moves to 4.6.7. 4.6.5 has CVE-2023-54404 (GHSA-mrhx-c7xc-m3w5): validating an oversized constrained collection can exhaust memory. Every library pins the same exact version, so apps get one Zod copy. No docs impact: no API changed. No demo impact: demos take the same catalog.
+
 ## 0.3.1
 
 ### Patch Changes

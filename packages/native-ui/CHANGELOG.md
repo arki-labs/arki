@@ -1,5 +1,21 @@
 # @arki/native-ui
 
+## 0.3.0
+
+### Minor Changes
+
+- 4864038: The peer dependencies follow Expo SDK 58: `react-native` 0.88.2 and `react-native-gesture-handler` ~3.3.0. React Native 0.88 types `View`, `Text` and `TextInput` as function components with a `ReactNativeElement` ref; the component prop types follow that. The component names and props are otherwise the same. Upgrade steps: `docs/upgrades/0.2.0-to-0.3.0.md`.
+
+  no docs impact: the upgrade guide is the docs change.
+  no demo impact: demos pick up the new versions from the catalog.
+
+### Patch Changes
+
+- 4864038: Dependencies move to their latest versions (December 2026 upgrade). Lint fixes from the newer lint rules change no behaviour.
+
+  no docs impact: the upgrade guide covers it; the package docs name no dependency versions.
+  no demo impact: demos pick up the new versions from the catalog.
+
 ## 0.2.0
 
 ### Minor Changes

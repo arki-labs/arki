@@ -1,5 +1,19 @@
 # @arki/content
 
+## 0.2.2
+
+### Patch Changes
+
+- 4864038: Dependencies move to their latest versions (December 2026 upgrade). Lint fixes from the newer lint rules change no behaviour.
+
+  no docs impact: the upgrade guide covers it; the package docs name no dependency versions.
+  no demo impact: demos pick up the new versions from the catalog.
+
+- aad31fe: `parseFeed` keeps the child elements of an extension element. `FeedExtension` gains an optional `children` field (extension elements by name), present only when the element has child elements. A YouTube channel feed's `media:group` now gives its `media:description` and `media:thumbnail`, which were dropped before. `generateFeed` writes `children` back out and declares the namespaces of nested names, so a parse and generate round trip keeps them.
+
+  no docs impact: the field is documented on the `FeedExtension` type; the guides do not describe extension parsing.
+  no demo impact: no demo reads feed extensions.
+
 ## 0.2.1
 
 ### Patch Changes
