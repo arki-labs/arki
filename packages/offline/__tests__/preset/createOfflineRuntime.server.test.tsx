@@ -10,6 +10,7 @@ vi.mock('idb-keyval', () => ({
 }));
 
 const { createOfflineRuntime } = await import('../../src/preset/createOfflineRuntime.ts');
+const { useForgetOtherUsersQueries } = await import('../../src/query/useForgetOtherUsersQueries.ts');
 
 const SCHEDULE_KEY = ['digest', 'preferences'];
 
@@ -44,6 +45,20 @@ describe('createOfflineRuntime on the server', () => {
     const offline = createOfflineRuntime({ tier: 'cache-only', appId: 'leak-test' });
 
     expect(() => offline.queryClient).toThrow(/only in the browser/);
+  });
+});
+
+describe('useForgetOtherUsersQueries on the server', () => {
+  // The same component tree renders on the server and in the browser. The server Provider has no stored
+  // cache to forget, so the hook must render there instead of failing the whole page.
+  it('renders under the runtime Provider without a persisted cache', () => {
+    const offline = createOfflineRuntime({ tier: 'cache-only', appId: 'owner-test' });
+    function Page() {
+      useForgetOtherUsersQueries('usr_a');
+      return <p>page</p>;
+    }
+
+    expect(renderToString(<offline.Provider><Page /></offline.Provider>)).toContain('page');
   });
 });
 

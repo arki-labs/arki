@@ -218,6 +218,6 @@ describe('useForgetOtherUsersQueries', () => {
           <Owner userId="usr_a" />
         </QueryClientProvider>,
       ),
-    ).toThrow('useForgetOtherUsersQueries needs a PersistedQueryClientProvider above it');
+    ).toThrow('useForgetOtherUsersQueries needs a PersistedQueryClientProvider or an offline runtime Provider above it');
   });
 });

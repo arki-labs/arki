@@ -6,7 +6,7 @@ Read `llms.txt` first for the map. This guide is the detail. When this guide and
 
 1. Tier 1 keeps reads: the TanStack Query cache is persisted to IndexedDB with `createIdbPersister`. No backend change is needed.
 2. Tier 2 keeps writes: a mutation made offline is stored in IndexedDB and replayed in order when the connection returns. Each carries an idempotency key, and the server drops repeats.
-3. `createOfflineRuntime()` from `@arki/offline/preset` wires the tiers, the provider and the dev panel.
+3. `createOfflineRuntime()` from `@arki/offline/preset` wires the tiers, the provider and the dev panel. Its browser `Provider` behaves like `PersistedQueryClientProvider` after the restore; both render the same code.
 4. `offlineSafe(procedure)` from `@arki/offline/orpc` marks a contract procedure as safe to queue. The `idempotency()` middleware stores the first answer for each `Idempotency-Key`.
 5. Each queued entry stores the `actorId()` that queued it. A replay under another account is dead-lettered as `ACTOR_MISMATCH`.
 6. Tier 3 (true local-first sync) is not built.
@@ -20,14 +20,14 @@ Read `llms.txt` first for the map. This guide is the detail. When this guide and
 2. Wrap the app in `PersistedQueryClientProvider` with that persister.
 3. Pass a `buster` to drop the whole cache when the API changes.
 4. After the restore the provider refetches data fetched before this page load, and it writes the cache at once when a mutation settles.
-5. Call `useForgetOtherUsersQueries(userId)` under the provider so a sign-out or another account drops the last user's answers.
+5. Call `useForgetOtherUsersQueries(userId)` under the provider (or `offline.Provider`) so a sign-out or another account drops the last user's answers.
 
 ### Queue writes while offline
 
 1. Mark the contract procedure with `offlineSafe`.
 2. Add the `idempotency()` middleware on the server.
 3. `createOfflineRuntime({ tier: 'queue', appId, rpc, actorId })` from `@arki/offline/preset`.
-4. Mount `offline.Provider`. Queue with `useOfflineMutation`.
+4. Mount `offline.Provider`. Queue with `useOfflineMutation`. Call `useForgetOtherUsersQueries(userId)` under it.
 5. Check every result with `isFailure`.
 
 ### Recover a stuck queue
@@ -56,7 +56,7 @@ Read `llms.txt` first for the map. This guide is the detail. When this guide and
 - `./pwa` needs a service worker. `./query`, `./mutations`, `./status` and `./devtools` need a browser.
 - Match on `error.code`, never on the message.
 - `PersistedQueryClientProvider` takes an `IdbPersister`. Pass `dehydrateOptions` as a stable value: a new one resubscribes the writes.
-- `useForgetOtherUsersQueries` takes `undefined` for "not known yet" and `null` for signed out, like `actorId()`.
+- `useForgetOtherUsersQueries` takes `undefined` for "not known yet" and `null` for signed out, like `actorId()`. In the browser it throws outside `PersistedQueryClientProvider` and `offline.Provider`; in a server render it does nothing.
 
 ## Errors
 

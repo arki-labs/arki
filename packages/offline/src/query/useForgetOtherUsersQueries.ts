@@ -1,9 +1,9 @@
 import type { QueryClient } from '@tanstack/react-query';
-import { useIsRestoring, useQueryClient } from '@tanstack/react-query';
+import { isServer, useIsRestoring, useQueryClient } from '@tanstack/react-query';
 import { useContext, useEffect } from 'react';
 
 import type { IdbPersister } from './idb-persister.js';
-import { PersisterContext } from './PersistedQueryClientProvider.js';
+import { PersisterContext } from './PersistedCacheScope.js';
 
 /** The localStorage key that holds whose answers the cache under `storageKey` holds: a user id, or '' for signed out. */
 function ownerKey(persister: IdbPersister): string {
@@ -55,7 +55,9 @@ function forgetOtherUsersQueries(persister: IdbPersister, queryClient: QueryClie
  * - Another user, or a sign-out: their answers leave memory (active queries fetch again) and IndexedDB.
  * - No owner was recorded: the stored copy is dropped; the page in memory stays.
  *
- * Use it under `PersistedQueryClientProvider`; it throws without one.
+ * Use it under `PersistedQueryClientProvider` or the `Provider` of `createOfflineRuntime` from
+ * `@arki/offline/preset`. In the browser it throws without one. A server render has no stored cache
+ * and runs no effects, so there it does nothing.
  *
  * @example
  * ```tsx
@@ -67,10 +69,15 @@ function forgetOtherUsersQueries(persister: IdbPersister, queryClient: QueryClie
  */
 export function useForgetOtherUsersQueries(userId: string | null | undefined): void {
   const persister = useContext(PersisterContext);
-  if (persister === null) throw new Error('useForgetOtherUsersQueries needs a PersistedQueryClientProvider above it');
+  // A server render has no persister (the offline runtime's server Provider is not persisted) and runs no effects.
+  if (persister === null && !isServer) {
+    throw new Error(
+      'useForgetOtherUsersQueries needs a PersistedQueryClientProvider or an offline runtime Provider above it',
+    );
+  }
   const queryClient = useQueryClient();
   const isRestoring = useIsRestoring();
   useEffect(() => {
-    if (userId !== undefined && !isRestoring) forgetOtherUsersQueries(persister, queryClient, userId);
+    if (persister !== null && userId !== undefined && !isRestoring) forgetOtherUsersQueries(persister, queryClient, userId);
   }, [persister, queryClient, userId, isRestoring]);
 }

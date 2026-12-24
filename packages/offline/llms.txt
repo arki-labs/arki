@@ -25,7 +25,7 @@
 - Keep reads across reloads (Tier 1): `createIdbPersister`, `PersistedQueryClientProvider` from `@arki/offline/query`.
 - Queue writes while offline (Tier 2): `@arki/offline/mutations` and the idempotency marker in `@arki/offline/orpc`.
 - Cache the app shell: `registerOfflineRoutes` from `@arki/offline/pwa`.
-- Wire it all: `createOfflineRuntime()` from `@arki/offline/preset`.
+- Wire it all: `createOfflineRuntime()` from `@arki/offline/preset`. Its `Provider` refetches restored data, saves after mutations and serves `useForgetOtherUsersQueries`, like `PersistedQueryClientProvider`.
 - Local data: `@arki/offline/collections`. Online state: `@arki/offline/status`. Debug panel: `@arki/offline/devtools`.
 
 ## Rules that bite

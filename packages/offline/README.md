@@ -109,12 +109,12 @@ registerOfflineRoutes({
 });
 ```
 
-Once the stored cache is restored, `PersistedQueryClientProvider` also:
+Once the stored cache is restored, `PersistedQueryClientProvider` (and `offline.Provider` from `createOfflineRuntime` in the browser) also:
 
 - refetches what the restore brought back. Restored data keeps the time it was fetched, so within its `staleTime` it would count as fresh and a reload right after a change would show the old data. The stored copy still shows at once, and offline, until the server answers.
 - writes the cache at once when a mutation settles, with the provider's `buster` and `dehydrateOptions`. The persister's own writes wait up to a second.
 
-Keep one user's saved answers away from the next user on the same browser with `useForgetOtherUsersQueries(userId)` under the provider. Pass the signed-in user's id, `null` once signed out, or `undefined` while nobody knows yet. The cache records its owner in localStorage under `<storageKey>-owner`. A sign-out or another account drops the last user's answers from memory and IndexedDB, once the restore is done. A cache filled while signed out holds only public answers, so it stays.
+Keep one user's saved answers away from the next user on the same browser with `useForgetOtherUsersQueries(userId)` under the provider or `offline.Provider`. Pass the signed-in user's id, `null` once signed out, or `undefined` while nobody knows yet. The cache records its owner in localStorage under `<storageKey>-owner`. A sign-out or another account drops the last user's answers from memory and IndexedDB, once the restore is done. A cache filled while signed out holds only public answers, so it stays.
 
 ```tsx skip="fragment: uses the app own session"
 import { useForgetOtherUsersQueries } from '@arki/offline/query';
@@ -191,7 +191,7 @@ The replay request carries the session signed in *at replay*, not the one that q
 <offline.Provider>{children}</offline.Provider>
 ```
 
-**Server rendering.** In the browser, `offline.Provider` uses one persisted QueryClient for the app's lifetime (`offline.queryClient`). On the server the module that holds `offline` serves every request, so one client there would be one cache for every user. So on the server `offline.Provider` makes a fresh, unpersisted QueryClient for each request, and `offline.queryClient` and `offline.persistNow()` throw. Read the client with `useQueryClient()` inside the provider. In the browser, `offline.persistNow()` resolves `offline.query_cache_persist_failed` when IndexedDB refuses the write (storage full, private mode), and `offline.dispose()` stops the queue's replay loop and removes its window listeners (tests, hot reload).
+**Server rendering.** In the browser, `offline.Provider` uses one persisted QueryClient for the app's lifetime (`offline.queryClient`). On the server the module that holds `offline` serves every request, so one client there would be one cache for every user. So on the server `offline.Provider` makes a fresh, unpersisted QueryClient for each request, and `offline.queryClient` and `offline.persistNow()` throw. Read the client with `useQueryClient()` inside the provider. `useForgetOtherUsersQueries` does nothing in a server render. In the browser, `offline.Provider` does what `PersistedQueryClientProvider` does after the restore: it refetches data fetched before this page load, writes the cache at once when a mutation settles (with the runtime's `buster` and `shouldPersistQuery`), and serves `useForgetOtherUsersQueries`. In the browser, `offline.persistNow()` resolves `offline.query_cache_persist_failed` when IndexedDB refuses the write (storage full, private mode), and `offline.dispose()` stops the queue's replay loop and removes its window listeners (tests, hot reload).
 
 #### The strict idempotency contract
 

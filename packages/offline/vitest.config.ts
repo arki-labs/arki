@@ -13,6 +13,7 @@ const BROWSER_SUITES = [
   '__tests__/mutations/dead-letter.test.ts',
   '__tests__/mutations/telemetry.test.ts',
   '__tests__/query/PersistedQueryClientProvider.test.tsx',
+  '__tests__/preset/createOfflineRuntime.test.tsx',
 ];
 
 export default defineConfig({

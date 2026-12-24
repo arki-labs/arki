@@ -9,7 +9,9 @@ import { OfflineDevPanel } from '../devtools/DevPanel.js';
 import { OfflineQueueProvider } from '../mutations/OfflineQueueProvider.js';
 import { createOfflineMutationQueue } from '../mutations/queue.js';
 import type { QueryCachePersistFailed } from '../query/failures.js';
+import type { PersistedQueryClient } from '../query/createPersistedQueryClient.js';
 import { createPersistedQueryClient } from '../query/createPersistedQueryClient.js';
+import { PersistedCacheScope } from '../query/PersistedCacheScope.js';
 
 // ---------------------------------------------------------------------------
 // Public types
@@ -203,9 +205,12 @@ export function createOfflineRuntime(config: OfflineRuntimeConfig): OfflineRunti
   /**
    * The browser provider. While the restore runs, `IsRestoringProvider` holds back the first fetches of
    * mounted queries, as TanStack's `PersistQueryClientProvider` does, so a query does not fetch what
-   * the restore is about to put back.
+   * the restore is about to put back. Inside it, `PersistedCacheScope` does what `PersistedQueryClientProvider`
+   * does after a restore: it marks data from before this page load stale, saves the cache when a mutation
+   * settles, and serves `useForgetOtherUsersQueries`.
    */
-  function BrowserQueryClientProvider(props: { client: QueryClient; children: ReactNode }): ReactNode {
+  function BrowserQueryClientProvider(props: { persisted: PersistedQueryClient; children: ReactNode }): ReactNode {
+    const { queryClient, persister, buster, dehydrateOptions } = props.persisted;
     const [isRestoring, setIsRestoring] = useState(!restoreDone);
     useEffect(() => {
       let active = true;
@@ -215,8 +220,11 @@ export function createOfflineRuntime(config: OfflineRuntimeConfig): OfflineRunti
       };
     }, [isRestoring]);
     return createElement(QueryClientProvider, {
-      client: props.client,
-      children: createElement(IsRestoringProvider, { value: isRestoring, children: props.children }),
+      client: queryClient,
+      children: createElement(IsRestoringProvider, {
+        value: isRestoring,
+        children: createElement(PersistedCacheScope, { persister, buster, dehydrateOptions, children: props.children }),
+      }),
     });
   }
 
@@ -251,7 +259,7 @@ export function createOfflineRuntime(config: OfflineRuntimeConfig): OfflineRunti
       return createElement(RequestQueryClientProvider, { defaultOptions: queryDefaults, children: content });
     }
 
-    return createElement(BrowserQueryClientProvider, { client: persisted.queryClient, children: content });
+    return createElement(BrowserQueryClientProvider, { persisted, children: content });
   }
 
   return {

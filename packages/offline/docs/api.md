@@ -7,7 +7,7 @@ Every exported value, grouped by import path. Types are not listed. For the desi
 - `createPersistedQueryClient`: creates a TanStack QueryClient paired with an IndexedDB backed persister.
 - `createIdbPersister`: creates an async storage persister backed by IndexedDB through idb-keyval. One storage key holds the whole cache.
 - `PersistedQueryClientProvider`: `PersistQueryClientProvider` for the client and IndexedDB persister pair. After the restore it refetches data fetched before this page load, and it writes the cache at once when a mutation settles.
-- `useForgetOtherUsersQueries`: under the provider, drops the last user's saved answers from memory and IndexedDB on a sign-out or another account.
+- `useForgetOtherUsersQueries`: under the provider (or `createOfflineRuntime`'s `Provider`), drops the last user's saved answers from memory and IndexedDB on a sign-out or another account.
 - `QueryCachePersistFailed`: the failure for a cache write to IndexedDB that did not work. The in-memory cache stays usable.
 - `useIsRestoring`: tells whether the persisted cache is still being restored.
 
@@ -69,4 +69,4 @@ Every exported value, grouped by import path. Types are not listed. For the desi
 
 ## @arki/offline/preset
 
-- `createOfflineRuntime`: creates a fully wired offline runtime in one call. The tier picks cache only, or cache plus queue.
+- `createOfflineRuntime`: creates a fully wired offline runtime in one call. The tier picks cache only, or cache plus queue. In the browser its `Provider` restores the cache like `PersistedQueryClientProvider`: it refetches data fetched before this page load, writes the cache at once when a mutation settles, and serves `useForgetOtherUsersQueries`.
