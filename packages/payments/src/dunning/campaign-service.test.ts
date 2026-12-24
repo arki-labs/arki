@@ -103,6 +103,37 @@ function answerCloudflare(request: IncomingMessage, response: ServerResponse) {
   });
 }
 
+let standInPort: number;
+
+/**
+ * The send timeout of the shared service. Why 5 s: a send is a real HTTP call to the local stand-in,
+ * and on a busy 2-core CI runner the first one (Node loads its fetch then) took longer than the
+ * 300 ms this once was. The execution then failed and never ran the stop check.
+ */
+const SEND_TIMEOUT_MS = 5000;
+
+/** The email provider on a real mailer and Cloudflare transport; only the host is the local stand-in. */
+function communicationsTimingOutAfter(timeoutMs: number) {
+  const communications = new CommunicationOrchestrationService(db, tables);
+  communications.registerProvider(
+    orThrow(
+      EmailProvider.create({
+        mail: mailer({
+          transport: cloudflare({
+            accountId: 'acc_test',
+            apiToken: 'cf_test',
+            fetch: (input, init) =>
+              fetch(`http://127.0.0.1:${standInPort}${new URL(input instanceof Request ? input.url : input).pathname}`, init),
+          }),
+          from: 'Billing <billing@example.com>',
+        }),
+        timeoutMs,
+      }),
+    ),
+  );
+  return communications;
+}
+
 beforeAll(async () => {
   cloudflareStandIn = createServer(answerCloudflare);
   await new Promise<void>(resolve => cloudflareStandIn.listen(0, '127.0.0.1', resolve));
@@ -132,24 +163,8 @@ beforeAll(async () => {
   await db
     .insert(core.customers)
     .values({ id: customerId, userId, providerCustomerId: 'cus_test', email: 'buyer@example.com' });
-  const communications = new CommunicationOrchestrationService(db, tables);
-  communications.registerProvider(
-    orThrow(
-      EmailProvider.create({
-        // A real mailer and Cloudflare transport; only the host is the local stand-in
-        mail: mailer({
-          transport: cloudflare({
-            accountId: 'acc_test',
-            apiToken: 'cf_test',
-            fetch: (input, init) =>
-              fetch(`http://127.0.0.1:${address.port}${new URL(input instanceof Request ? input.url : input).pathname}`, init),
-          }),
-          from: 'Billing <billing@example.com>',
-        }),
-        timeoutMs: 300,
-      }),
-    ),
-  );
+  standInPort = address.port;
+  const communications = communicationsTimingOutAfter(SEND_TIMEOUT_MS);
   service = new DunningCampaignService(db, serviceTables, () => communications);
 });
 
@@ -959,19 +974,25 @@ describe('a scheduled execution in a named schema', () => {
     const campaignId = await createdCampaign('Recovery: analytics');
     const campaign = await service.getCampaign(campaignId);
     const templateId = campaign?.templates?.[0]?.id;
-    await db.insert(tables.dunningExecutions).values({
-      campaignId,
-      templateId,
-      customerId: buyer.id,
-      triggerType: 'manual',
-      triggerData: {},
-      status: 'scheduled',
-      scheduledAt: sub(now(), { minutes: 1 }),
-      startedAt: sub(now(), { hours: 1 }),
-    });
+    const [scheduled] = await db
+      .insert(tables.dunningExecutions)
+      .values({
+        campaignId,
+        templateId,
+        customerId: buyer.id,
+        triggerType: 'manual',
+        triggerData: {},
+        status: 'scheduled',
+        scheduledAt: sub(now(), { minutes: 1 }),
+        startedAt: sub(now(), { hours: 1 }),
+      })
+      .returning();
     await newPayment(buyer, 'succeeded', now());
 
-    await service.processScheduledExecutions(1000);
+    const report = await service.processScheduledExecutions(1000);
+
+    // A send that failed would skip the stop check; say so instead of a missing analytics row
+    expect(report.failed.filter(fault => fault.id === scheduled?.id)).toEqual([]);
 
     // The sent message counts in the default-currency row; the recovered payment in its own currency's row
     const rows = await db
@@ -1321,8 +1342,13 @@ describe('a message that did not go out fails the execution and is reported', ()
   // The message may have gone out: a retry could send it twice, so a timeout fails the execution for good
   it('a provider timeout is listed with its code and never retried', async () => {
     const { id } = await dueExecution('send-timeout');
+    const communications = communicationsTimingOutAfter(100);
+    const impatient = new DunningCampaignService(db, serviceTables, () => communications);
 
-    const report = await tickWhileCloudflare({ status: 200, body: CLOUDFLARE_SENT, delayMs: 600 });
+    cloudflareAnswer = { status: 200, body: CLOUDFLARE_SENT, delayMs: SEND_TIMEOUT_MS };
+    const report = await impatient.processScheduledExecutions(1000).finally(() => {
+      cloudflareAnswer = { status: 200, body: CLOUDFLARE_SENT };
+    });
 
     expect(report.failed.find(fault => fault.id === id)?.failure?.code).toBe('payments.notification_provider_timeout');
     expect(await storedExecution(id)).toMatchObject({ status: 'failed', nextRetryAt: null });
