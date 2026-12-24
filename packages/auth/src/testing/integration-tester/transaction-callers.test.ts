@@ -34,13 +34,28 @@ type Caller = { addWidget(name: string): Promise<void> };
 
 const user: TestUser = { id: orThrow(createUserId()), email: 'test@example.com', name: 'Test' };
 
+const swallow = (): null => null;
+
+/**
+ * The last test terminates its own transaction's backend. node-postgres then emits 'error' on that client,
+ * and on the pool once the client is back in it; without a listener either one is an uncaught exception.
+ */
+function createDatabase(connectionString: string) {
+  const { db } = initDb.schema(schema).create({ connectionString, isDev: true });
+  db.$client.on('error', swallow);
+  db.$client.on('connect', connection => {
+    connection.on('error', swallow);
+  });
+  return db;
+}
+
 const t = initTester
   .context<Context>()
   .caller<Caller>()
   .create({
     schema,
     migrationsFolder: path.resolve(path.dirname(fileURLToPath(import.meta.url)), '__fixtures__/migrations'),
-    createDatabase: connectionString => initDb.schema(schema).create({ connectionString, isDev: true }).db,
+    createDatabase,
     createRepositories: (db: Handle) => ({
       async countWidgets(): Promise<number> {
         const rows = await db.select({ id: widgets.id }).from(widgets);
