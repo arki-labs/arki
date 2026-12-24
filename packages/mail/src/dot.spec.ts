@@ -25,9 +25,10 @@ const tables = journalTables();
 const journal = initJournal({ tables }).compose({});
 let db: PgliteDatabase;
 let client: PGlite;
+// PGlite boots here: about 2 s of CPU cold, and more than the 10 s hook default on a busy 2-core CI runner.
 beforeAll(async () => {
   ({ db, client } = await openJournalDb(tables));
-});
+}, 60_000);
 afterAll(async () => {
   await client.close();
 });

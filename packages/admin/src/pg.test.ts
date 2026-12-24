@@ -32,7 +32,8 @@ afterAll(async () => {
   await Promise.all(clients.map(async client => client.close()));
 });
 
-describe('T(admin-pg-store) pgForemanStore', () => {
+// Each test boots its own PGlite: about 2 s of CPU cold, 2.7 s for the first here, past 5 s on a busy CI runner.
+describe('T(admin-pg-store) pgForemanStore', { timeout: 30_000 }, () => {
   it('works inside an app schema, where apps with a schemaFilter keep their tables', async () => {
     const client = new PGlite('memory://');
     clients.push(client);

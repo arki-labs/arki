@@ -29,6 +29,7 @@ let db: FilesDb;
 let migration: string[];
 let drift: string[];
 
+// PGlite boots here: about 2 s of CPU cold, and more than the 10 s hook default on a busy 2-core CI runner.
 beforeAll(async () => {
   const local = await orThrow(initDbRuntimeLocal({ memory: true }, { relations }));
   closeRuntime = local.close;
@@ -38,7 +39,7 @@ beforeAll(async () => {
   for (const statement of migration) await db.execute(sql.raw(statement));
   const push = await pushSchema({ files }, local.db);
   drift = push.sqlStatements;
-});
+}, 60_000);
 
 afterAll(async () => {
   await orThrow(closeRuntime());

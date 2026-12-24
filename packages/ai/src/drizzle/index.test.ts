@@ -122,6 +122,7 @@ const pgClient = new PGlite();
 const pgDb = drizzle({ client: pgClient });
 const pgStore = pgOutbox.store(pgDb);
 
+// The first query boots PGlite: about 2 s of CPU cold, and more than the 10 s hook default on a busy 2-core CI runner.
 beforeAll(async () => {
   await pgClient.exec(`
     CREATE SCHEMA ai_test;
@@ -133,7 +134,7 @@ beforeAll(async () => {
     );
     CREATE INDEX idx_vector_tombstones_created ON ai_test.vector_tombstones (created_at);
   `);
-});
+}, 60_000);
 
 afterAll(async () => {
   await pgClient.close();

@@ -20,6 +20,7 @@ let closeRuntime: SuccessOf<typeof initDbRuntimeLocal>['close'];
 let db: FilesDb;
 let storage: FileStorage<typeof files>;
 
+// PGlite boots here: about 2 s of CPU cold, and more than the 10 s hook default on a busy 2-core CI runner.
 beforeAll(async () => {
   const local = await orThrow(initDbRuntimeLocal({ memory: true }, { relations: defineRelations({ files }) }));
   closeRuntime = local.close;
@@ -31,7 +32,7 @@ beforeAll(async () => {
     bucket: 'uploads',
     limits: { maxSize: 10, allowedMime: ['*/*'] },
   });
-});
+}, 60_000);
 
 afterAll(async () => {
   await orThrow(closeRuntime());

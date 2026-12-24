@@ -49,6 +49,7 @@ const router = implementer.router({
 });
 const clientFor = (user: UserId | null) => createRouterClient(router, { context: { userId: user } });
 
+// PGlite boots here: about 2 s of CPU cold, and more than the 10 s hook default on a busy 2-core CI runner.
 beforeAll(async () => {
   const local = await orThrow(initDbRuntimeLocal({ memory: true }, { relations: defineRelations({ files }) }));
   closeRuntime = local.close;
@@ -59,7 +60,7 @@ beforeAll(async () => {
     bucket: 'uploads',
     limits: { maxSize: 100, allowedMime: ['text/*'] },
   });
-});
+}, 60_000);
 
 afterAll(async () => {
   vi.unstubAllGlobals();

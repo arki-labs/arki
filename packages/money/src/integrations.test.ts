@@ -73,6 +73,7 @@ describe('drizzle on Postgres (PGlite)', () => {
   let client: PGlite;
   let db: ReturnType<typeof drizzle>;
 
+  // PGlite boots here: about 2 s of CPU cold, and more than the 10 s hook default on a busy 2-core CI runner.
   beforeAll(async () => {
     client = new PGlite('memory://');
     await client.waitReady;
@@ -80,7 +81,7 @@ describe('drizzle on Postgres (PGlite)', () => {
     await client.exec(
       'create table prices (id serial primary key, total bigint not null, unit numeric(30, 4) not null, jpy bigint not null, flexible jsonb not null)',
     );
-  });
+  }, 60_000);
 
   afterAll(async () => {
     await client.close();
