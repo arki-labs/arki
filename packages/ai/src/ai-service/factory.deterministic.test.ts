@@ -7,20 +7,26 @@
  * code under test asks for a creative temperature.
  *
  * Runs against the real Ollama daemon (`OLLAMA_BASE_URL`, default http://127.0.0.1:11434) and
- * model (`AI_TEST_MODEL`, default `gemma4:latest`). Without them the test fails with setup text.
+ * model (`AI_TEST_MODEL`, default `gemma4:latest`). A runner where nothing answers (CI) skips the
+ * tests, and the skip names the daemon. A daemon without the model still runs them, so they fail
+ * with setup text instead of passing quietly.
  */
 import { isFailure, orThrow } from '@arki/failure';
 import { describe, expect, it } from 'vitest';
 
 import { z } from '@arki/contracts';
 
+import { ProviderUnavailable } from '../failures';
 import { createLLMProvider } from './factory';
 import { OllamaService } from './ollama-service';
+import { probeLLMProvider } from './probe';
 
 const model = process.env['AI_TEST_MODEL'] ?? 'gemma4:latest';
 const prompt = 'Write one short, unusual sentence about a lighthouse keeper.';
+const probe = await probeLLMProvider({ provider: 'ollama', model });
+const ollamaUnreachable = ProviderUnavailable.is(probe) && probe.data.problem === 'unreachable';
 
-describe('deterministic mode on a real local model', () => {
+describe.skipIf(ollamaUnreachable)('deterministic mode on a real local model (needs `ollama serve`)', () => {
   it('answers one input the same way twice, even when the call asks for temperature 1.5', { timeout: 180_000 }, async () => {
     const llm = createLLMProvider({ provider: 'ollama', model, deterministicSeed: 7 });
 

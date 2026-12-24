@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { FaithfulnessCase } from './__fixtures__/claims.js';
 import { faithfulnessCases, hardFaithfulnessCases, sourceA, sourceB } from './__fixtures__/claims.js';
+import { NEEDS_OLLAMA, ollamaRunning } from './__fixtures__/ollama.js';
 import { createJudge } from './judge.js';
 import { grounded } from './scorers.js';
 
@@ -43,7 +44,7 @@ async function calibrate(cases: readonly FaithfulnessCase[]) {
   return { tpr, tnr, wrong };
 }
 
-describe('grounded calibration (gemma4 as judge)', () => {
+describe.skipIf(!ollamaRunning)(`grounded calibration (gemma4 as judge) ${NEEDS_OLLAMA}`, () => {
   it(
     'catches 90% of the fabrications and keeps 90% of the faithful claims, on all 36 labelled claims',
     { timeout: 600_000 },

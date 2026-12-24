@@ -7,6 +7,7 @@ import { describe, it } from 'vitest';
 import { isFailure } from '@arki/failure';
 
 import { ollama } from '../services/ollama.js';
+import { NEEDS_OLLAMA, ollamaRunning } from './__fixtures__/ollama.js';
 import { cosine, createEmbedder, createJudge } from './judge.js';
 import { UnscorableError } from './matcher.js';
 import { containsFacts, grounded, rubric, shape, similarTo } from './scorers.js';
@@ -18,7 +19,7 @@ const EMBEDDING = 'nomic-embed-text:latest';
 const lisbon =
   'Lisbon City Council published a canopy study on 12 June 2023. On the hottest day, streets with 30 percent tree canopy were 4 degrees Celsius cooler at noon than streets with no canopy. The council plants 5000 trees each year.';
 
-describe('ollama service', () => {
+describe.skipIf(!ollamaRunning)(`ollama service ${NEEDS_OLLAMA}`, () => {
   it('reports the digest of the judge and the embedding model, and fails with the pull command for a missing one', async () => {
     const started = await ollama({ judge: JUDGE, embedding: EMBEDDING }).start({ runId: 'ai-test' });
     expect(started.value.judge).toBe(JUDGE);
@@ -33,7 +34,7 @@ describe('ollama service', () => {
   });
 });
 
-describe('createJudge', { timeout: 180_000 }, () => {
+describe.skipIf(!ollamaRunning)(`createJudge ${NEEDS_OLLAMA}`, { timeout: 180_000 }, () => {
   it('refuses a judge that is the model under test, by digest, unless told it is allowed', async () => {
     await expect(createJudge({ model: JUDGE, target: JUDGE })).rejects.toThrow(/JUDGE_IS_TARGET/);
     const judge = await createJudge({ model: JUDGE, target: JUDGE, allowSameModelAsJudge: true });
@@ -66,7 +67,7 @@ describe('code scorers', () => {
 });
 
 describe('toScore', { timeout: 180_000 }, () => {
-  it('an unscorable result throws, even under .not: missing evidence is never a pass', async () => {
+  it.skipIf(!ollamaRunning)(`an unscorable result throws, even under .not: missing evidence is never a pass ${NEEDS_OLLAMA}`, async () => {
     const judge = await createJudge({ model: JUDGE });
     await expect(expect('').toScore(containsFacts([]))).rejects.toThrow(UnscorableError);
     await expect(expect('').not.toScore(containsFacts([]))).rejects.toThrow(UnscorableError);
@@ -78,7 +79,7 @@ describe('toScore', { timeout: 180_000 }, () => {
   });
 });
 
-describe('judge scorers on the real model', { timeout: 180_000 }, () => {
+describe.skipIf(!ollamaRunning)(`judge scorers on the real model ${NEEDS_OLLAMA}`, { timeout: 180_000 }, () => {
   it('grounded passes a faithful summary and fails one with a wrong number, and says which claim', async () => {
     const judge = await createJudge({ model: JUDGE });
     await expect('Streets with 30 percent canopy were 4 degrees cooler at noon.').toScore(
@@ -118,7 +119,7 @@ describe('judge scorers on the real model', { timeout: 180_000 }, () => {
   });
 });
 
-describe('similarTo', { timeout: 180_000 }, () => {
+describe.skipIf(!ollamaRunning)(`similarTo ${NEEDS_OLLAMA}`, { timeout: 180_000 }, () => {
   it('separates a paraphrase from an unrelated text, and is documented as gist only', async () => {
     const embedder = await createEmbedder({ model: EMBEDDING });
     const anchor = 'Streets with 30 percent tree canopy were 4 degrees cooler at noon.';
