@@ -72,6 +72,29 @@ bun run changeset         # record a version bump
 Install a dependency inside the package folder (`bun add <dep>`), never at the
 root. Shared versions live in the root `catalog` / `catalogs`.
 
+In a fresh clone, run `bun run build` once before any check, as CI does.
+Packages read each other's types from `dist/`, and `library-check` reports
+every baseline entry as stale when nothing is built.
+
+## Shared working tree
+
+Several agents may work in this folder at once. Installs, dependency upgrades
+and full test runs change `node_modules`, `bun.lock` and caches under everyone.
+
+- Before `bun install`, `bun add`, a dependency upgrade, a full `bun run build`
+  or a test run across many packages, take the lock:
+  `mkdir .local/heavy.lock` (it fails if someone holds it), then
+  `echo "$$ <your task> $(date +%s)" > .local/heavy.lock/owner`.
+  Wait and retry while it is held. Remove it when you finish.
+- Remove someone else's lock only when its PID is dead and none of its jobs
+  still run.
+- A dependency upgrade holds the lock until it is committed, so other agents
+  never build on a half-upgraded tree.
+- For a long check while the tree is busy, work in a fresh clone
+  (`git clone ~/Developer/arki /tmp/arki-<task>`), then copy back only your
+  own files.
+- Run tests that start containers one package at a time (`--concurrency=1`).
+
 ## Git
 
 - `main` is the only branch maintainers push. Contributors open pull requests.

@@ -32,6 +32,7 @@ coverage/
 .claude/settings.local.json
 .remember/
 .work/
+.local/
 
 # test and bench output
 .generated/
