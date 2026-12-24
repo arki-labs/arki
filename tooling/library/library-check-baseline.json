@@ -102,6 +102,11 @@
     },
     {
       "package": "@arki/payments",
+      "error": "TYPES_E001 export \"./core/journal/support\" exposes Zod types: ZodString",
+      "reason": "zod producer: the package defines its data with zod and infers its types from it, by design (founder, 2026-10-16). eventTextSchema and eventVarcharSchema are the zod text schemas an app's own journal command schemas compose (docs/api-reference.md). Kept exact so a new Zod name, e.g. a zod-only accept API, still fails."
+    },
+    {
+      "package": "@arki/payments",
       "error": "TYPES_E001 export \"./core/money\" exposes Zod types: $ZodBranded, $ZodTypeInternals, ZodArray, ZodBoolean, ZodCustom, ZodDefault, ZodEmail, ZodEnum, ZodNumber, ZodObject, ZodOptional, ZodPipe, ZodRecord, ZodString, ZodTransform, ZodType, ZodUnknown",
       "reason": "zod producer: the package defines its data with zod and infers its types from it, by design (founder, 2026-10-16). Kept exact so a new Zod name, e.g. a zod-only accept API, still fails."
     },
@@ -189,6 +194,11 @@
       "package": "@arki/payments",
       "error": "TYPES_E001 export \"./core/types\" exposes Zod types: $ZodBranded, $ZodTypeInternals, ZodArray, ZodBoolean, ZodCustom, ZodDefault, ZodEmail, ZodEnum, ZodNumber, ZodObject, ZodOptional, ZodPipe, ZodRecord, ZodString, ZodTransform, ZodType, ZodUnknown",
       "reason": "zod producer: the package defines its data with zod and infers its types from it, by design (founder, 2026-10-16). Kept exact so a new Zod name, e.g. a zod-only accept API, still fails."
+    },
+    {
+      "package": "@arki/payments",
+      "error": "TYPES_E001 export \"./core/user-id\" exposes Zod types: ZodCustom",
+      "reason": "zod producer: the package defines its data with zod and infers its types from it, by design (founder, 2026-10-16). userIdSchema is the zod schema of the owner column, also re-exported by ./core (baselined). Kept exact so a new Zod name, e.g. a zod-only accept API, still fails."
     },
     {
       "package": "@arki/payments",
