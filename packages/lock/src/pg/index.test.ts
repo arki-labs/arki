@@ -422,16 +422,25 @@ describe('PGlite: the SQL is valid on a real engine', () => {
     expect(result).toBe('ran');
   });
 
-  it('keepAlive: false keeps a PGlite job fast: no beat blocks the thread for 200 ms between its awaits', async () => {
-    const locks = createLocks({ store: pgSession(db, { keepAlive: false }), namespace: 'pglite' });
-    const startedAt = performance.now();
-    const result = await locks.mutex('no-beats').tryRun(async () => {
-      for (let step = 0; step < 5; step++) await delay(5);
-      return 'ran';
-    });
-    expect(result).toBe('ran');
-    // With beats, each await can wait out a 200 ms synchronous pg_sleep.
-    expect(performance.now() - startedAt).toBeLessThan(150);
+  // A beat is a `pg_sleep` that PGlite runs synchronously, so it blocks the thread between the job's
+  // awaits, up to 200 ms each. Why count statements, not time: the job took 31 ms without beats and
+  // 75 ms with them, both under the 150 ms this test once allowed, and a busy CI runner took 154 ms.
+  it('keepAlive: false sends no beat on PGlite, so no pg_sleep blocks the thread between the job awaits', async () => {
+    const statements: string[] = [];
+    const logged = drizzle({ client: pglite, logger: { logQuery: query => statements.push(query) } });
+    const beatsOf = async (keepAlive: boolean) => {
+      statements.length = 0;
+      const locks = createLocks({ store: pgSession(logged, { keepAlive }), namespace: 'pglite' });
+      const result = await locks.mutex(`beats-${String(keepAlive)}`).tryRun(async () => {
+        for (let step = 0; step < 5; step++) await delay(5);
+        return 'ran';
+      });
+      expect(result).toBe('ran');
+      return statements.filter(statement => /select pg_sleep\(/i.test(statement)).length;
+    };
+    // The same job with beats on does send them, so this test fails if beats come back.
+    expect(await beatsOf(true)).toBeGreaterThan(0);
+    expect(await beatsOf(false)).toBe(0);
   });
 
   it('keepAlive: false grants carry no lost promise on PGlite: there is no connection to lose', async () => {
