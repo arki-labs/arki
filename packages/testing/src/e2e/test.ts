@@ -129,7 +129,9 @@ export function e2eTest<M extends E2EServices, TServices, TUser, TFactories>(
       async ({}, use, workerInfo) => {
         await serveWorker({
           stack: options.stack.attach(orThrow(readManifest())),
-          workerIndex: workerInfo.parallelIndex,
+          // `workerIndex`, not `parallelIndex`: after a failed test Playwright starts the replacement
+          // worker in the same slot while the old one may still be dropping its database.
+          workerIndex: workerInfo.workerIndex,
           serve: options.serve,
           use,
         });
