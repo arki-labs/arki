@@ -120,31 +120,53 @@ const ALPHABET = [
 
 const tight: Limits = { length: 200, tokens: 80, depth: 12, nodes: 60 };
 
+/** Per entry, both syntaxes, in CPU milliseconds. */
+const BUDGET_MS = 50;
+
+/**
+ * The CPU milliseconds `run` takes: the least of up to three runs, retried only while over
+ * `budget`. Why: the budget catches an input that makes the parser slow, and such an input is
+ * slow every run. Wall time on a busy 2-core CI runner also counted other jobs and failed a
+ * two-character input (`·pi`) at 55 ms. CPU time drops other jobs; the retry drops a one-off GC
+ * or compiler pause in this process.
+ */
+function leastCpuMs(run: () => void, budget: number): number {
+  let least = Number.POSITIVE_INFINITY;
+  for (let attempt = 0; attempt < 3 && least >= budget; attempt++) {
+    const before = process.cpuUsage();
+    run();
+    const used = process.cpuUsage(before);
+    least = Math.min(least, (used.user + used.system) / 1000);
+  }
+  return least;
+}
+
 /**
  * Parses `text` as both an expression and an equation and asserts that nothing
  * escapes: bad text and broken budgets come back as failures (a `ParseError` with
- * an in-range span, or an `ExprLimitError`), within 50 ms per entry.
+ * an in-range span, or an `ExprLimitError`), within 50 ms of CPU per entry.
  */
 function survives(text: string, limits: Limits | undefined): void {
   for (const entry of [parse, parseEquation]) {
-    const started = Date.now();
-    for (const syntax of [undefined, decimalComma]) {
-      const parsed = entry(text, { limits, syntax });
-      if (!isFailure(parsed)) {
-        print(parsed);
-        continue;
+    const parseBoth = () => {
+      for (const syntax of [undefined, decimalComma]) {
+        const parsed = entry(text, { limits, syntax });
+        if (!isFailure(parsed)) {
+          print(parsed);
+          continue;
+        }
+        expect(['expr.invalid_text', 'expr.over_budget']).toContain(parsed.code);
+        if (parsed.cause instanceof ParseError) {
+          expect(parsed.code).toBe('expr.invalid_text');
+          expect(parsed.cause.span.start).toBeGreaterThanOrEqual(0);
+          expect(parsed.cause.span.end).toBeLessThanOrEqual(text.length);
+        } else {
+          expect(parsed.code).toBe('expr.over_budget');
+          expect(parsed.cause).toBeInstanceOf(ExprLimitError);
+        }
       }
-      expect(['expr.invalid_text', 'expr.over_budget']).toContain(parsed.code);
-      if (parsed.cause instanceof ParseError) {
-        expect(parsed.code).toBe('expr.invalid_text');
-        expect(parsed.cause.span.start).toBeGreaterThanOrEqual(0);
-        expect(parsed.cause.span.end).toBeLessThanOrEqual(text.length);
-      } else {
-        expect(parsed.code).toBe('expr.over_budget');
-        expect(parsed.cause).toBeInstanceOf(ExprLimitError);
-      }
-    }
-    expect(Date.now() - started).toBeLessThan(50);
+    };
+    expect(leastCpuMs(parseBoth, BUDGET_MS), text).toBeLessThan(BUDGET_MS);
   }
 }
 

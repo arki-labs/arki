@@ -17,8 +17,19 @@ const config = { seed: 20_261_014, numRuns: RUNS };
 /**
  * Generous per-call budget: a resource limit answers in milliseconds, a missing one takes
  * seconds to minutes. The worst legitimate call is a gcd of two 10_000-digit numbers (~0.5 s).
+ * It is CPU time, read by `cpuMs`, not wall time.
  */
 const BUDGET_MS = 2000;
+
+/**
+ * CPU milliseconds this process has used. Why CPU time: the budget asks how much work a call
+ * does. Wall time also counts the time other jobs hold the CPU, and on a busy 2-core CI runner
+ * that turned a 250 ms call into 2343 ms. A missing limit is still seconds of real work.
+ */
+function cpuMs(): number {
+  const { user, system } = process.cpuUsage();
+  return (user + system) / 1000;
+}
 
 /**
  * Untrusted input must either produce a value or throw a typed `MathError`, quickly.
@@ -26,14 +37,14 @@ const BUDGET_MS = 2000;
  * Returns the value, or `undefined` after a `MathError`.
  */
 function attempt<T>(run: () => T): T | undefined {
-  const started = Date.now();
+  const started = cpuMs();
   try {
     return run();
   } catch (error) {
     expect(error, String(error)).toBeInstanceOf(MathError);
     return undefined;
   } finally {
-    expect(Date.now() - started).toBeLessThan(BUDGET_MS);
+    expect(cpuMs() - started).toBeLessThan(BUDGET_MS);
   }
 }
 
@@ -160,12 +171,12 @@ describe('hostile inputs: deep values never hang and only throw MathError', () =
   // so 14 squarings of a 10_000-digit value ran for ~6 s and ended in the engine's
   // "RangeError: Maximum BigInt size exceeded" instead of a ResourceLimitError.
   function expectSquaringStops<T extends { times(other: T): T }>(start: T): void {
-    const started = Date.now();
+    const started = cpuMs();
     expect(() => {
       let x = start;
       for (let i = 0; i < 40; i++) x = x.times(x);
     }).toThrow(ResourceLimitError);
-    expect(Date.now() - started).toBeLessThan(BUDGET_MS);
+    expect(cpuMs() - started).toBeLessThan(BUDGET_MS);
   }
 
   it('regression: repeated squaring hits ResourceLimitError quickly (Decimal and Rational)', () => {
@@ -174,11 +185,11 @@ describe('hostile inputs: deep values never hang and only throw MathError', () =
   });
 
   it("regression: x + 1/x doubles a Rational's digits too, and also stops at the limit", () => {
-    const started = Date.now();
+    const started = cpuMs();
     expect(() => {
       let x = ratio(`${'7'.repeat(6000)}/${'3'.repeat(6000)}`);
       for (let i = 0; i < 40; i++) x = x.plus(x.inverse());
     }).toThrow(ResourceLimitError);
-    expect(Date.now() - started).toBeLessThan(BUDGET_MS);
+    expect(cpuMs() - started).toBeLessThan(BUDGET_MS);
   });
 });
