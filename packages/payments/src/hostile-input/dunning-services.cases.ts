@@ -677,7 +677,10 @@ export const dunningServicesArea = area<Ctx>({
     }),
     op('dunning/services/communication-service.ts::CommunicationOrchestrationService.getDeliveryStatus', {
       // An SMS row: the email channel has no delivery status (a mailer only sends), so it would read null
-      arrange: async ctx => args((await newCommunication(ctx, { channel: 'sms' })).communication.id),
+      arrange: async ctx => {
+        const { communication } = await newCommunication(ctx, { channel: 'sms' });
+        return args(communication.id);
+      },
       call: (ctx, id) => ctx.communications.getDeliveryStatus(id),
       valid: result => expect(result).toMatchObject({ status: 'delivered' }),
     }),
