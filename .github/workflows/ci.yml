@@ -40,4 +40,13 @@ jobs:
       - name: Affected packages
         env:
           BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || (github.event.before != '0000000000000000000000000000000000000000' && github.event.before) || 'HEAD^1' }}
-        run: bun run turbo run build typecheck lint test --continue --filter="...[$BASE]"
+        run: bun run turbo run build typecheck lint --continue --filter="...[$BASE]"
+      # Tests run in their own step, two packages at a time: one per core. Each Vitest run already
+      # takes a worker per core minus one, and most suites boot PGlite or a container. With turbo's
+      # default of 10 tasks, next to tsc and ESLint, tests that take a second alone took 20 to 40
+      # times longer and passed their timeouts. It runs even when lint fails, so both are reported.
+      - name: Test affected packages
+        if: ${{ !cancelled() }}
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || (github.event.before != '0000000000000000000000000000000000000000' && github.event.before) || 'HEAD^1' }}
+        run: bun run turbo run test --continue --concurrency=2 --filter="...[$BASE]"
