@@ -4,5 +4,14 @@
   ],
   "tags": [
     "platform"
-  ]
+  ],
+  "tasks": {
+    "build": {
+      "dependsOn": [
+        "$TURBO_EXTENDS$",
+        "@arki/ui#build",
+        "@arki/icons#build"
+      ]
+    }
+  }
 }
