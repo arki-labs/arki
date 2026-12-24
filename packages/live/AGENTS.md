@@ -38,7 +38,7 @@ Where things live:
 ## Verify
 
 ```sh
-bun run build && bun run typecheck && bun run lint && bun run test
+bun run build && bun run typecheck && bun run lint && bun run test   # Docker; session.pg.test.ts runs in Playwright Chromium
 bun run test:docs
 HERMES_BIN=/path/to/hermes bun run test:runtimes -- --require-all
 bun run test:peers && bun run test:pack

@@ -26,6 +26,10 @@ jobs:
         with:
           deno-version: v2.x
       - run: bun install --frozen-lockfile
+      # Browser suites (@arki/offline's IndexedDB tests, @arki/live's session test) run in real Chromium
+      # through Vitest's Playwright provider. It launches the headless shell, so install that and its system libraries.
+      - name: Install Playwright Chromium
+        run: node_modules/.bin/playwright install --with-deps --only-shell chromium
       # lint runs library-check --all, which reads every package's built types, not
       # only the affected ones. So build every package first; the affected run below
       # then reuses these builds from the turbo cache.
