@@ -93,7 +93,8 @@ function renamed(node: Node): Node {
       return node;
     }
     case 'unary':
-    case 'factorial': {
+    case 'factorial':
+    case 'percent': {
       return { ...node, arg: renamed(node.arg) };
     }
     case 'group': {
@@ -104,6 +105,10 @@ function renamed(node: Node): Node {
     }
     case 'call': {
       return { ...node, args: node.args.map(arg => renamed(arg)) };
+    }
+    case 'array': {
+      // An array constant holds only literals, never pi or e as a variable.
+      return node;
     }
   }
 }

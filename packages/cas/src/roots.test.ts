@@ -89,8 +89,10 @@ function evaluateField(node: Node, scope: Readonly<Record<string, Rational>>, ra
       }
     }
     // eslint-disable-next-line no-fallthrough -- every binary operator returns above
-    case 'factorial': {
-      throw new Error('unexpected factorial');
+    case 'factorial':
+    case 'percent':
+    case 'array': {
+      throw new Error(`unexpected ${node.kind}`);
     }
   }
 }
