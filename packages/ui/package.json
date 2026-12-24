@@ -829,6 +829,7 @@
     "@tailwindcss/node": "^4.3.5",
     "@tailwindcss/oxide": "^4.3.5",
     "@testing-library/react": "catalog:testing",
+    "@testing-library/user-event": "catalog:testing",
     "@types/debug": "catalog:",
     "@types/node": "catalog:node",
     "@types/react": "catalog:react",
