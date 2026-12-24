@@ -91,10 +91,13 @@ function createSwOutputSyncPlugin(swFileName: string, pwaApi: unknown): Plugin {
       const candidates = [path.resolve(root, outDir, swFileName), path.resolve(root, 'dist', swFileName)];
       for (const source of candidates) {
         if (!(await fileExists(source))) continue;
-        await copyFile(source, path.resolve(publicDir, swFileName));
+        const target = path.resolve(publicDir, swFileName);
+        // TanStack Start can point this outDir at `.output/public` itself: the SW is already in place.
+        if (source === target) return;
+        await copyFile(source, target);
         const mapSource = `${source}.map`;
         if (await fileExists(mapSource)) {
-          await copyFile(mapSource, path.resolve(publicDir, `${swFileName}.map`));
+          await copyFile(mapSource, `${target}.map`);
         }
         return;
       }
