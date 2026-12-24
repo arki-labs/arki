@@ -22,7 +22,8 @@ class FakeMediaQueryList extends EventTarget {
 }
 
 const lists = new Map<string, FakeMediaQueryList>();
-const originalMatchMedia = window.matchMedia;
+// jsdom has no matchMedia; keep whatever is there and put exactly that back.
+const originalMatchMedia = Object.getOwnPropertyDescriptor(window, 'matchMedia');
 
 function install(initial: Record<string, boolean>) {
   lists.clear();
@@ -40,11 +41,8 @@ function install(initial: Record<string, boolean>) {
 }
 
 afterEach(() => {
-  Object.defineProperty(window, 'matchMedia', {
-    configurable: true,
-    writable: true,
-    value: originalMatchMedia,
-  });
+  if (originalMatchMedia) Object.defineProperty(window, 'matchMedia', originalMatchMedia);
+  else Reflect.deleteProperty(window, 'matchMedia');
 });
 
 describe('useMediaQuery', () => {

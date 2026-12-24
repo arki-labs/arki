@@ -1,5 +1,5 @@
 /** `useLocalStorage` and its write and delete helpers, synced across tabs and components. Values are stored as JSON. */
-import { useCallback, useMemo, useSyncExternalStore } from 'react';
+import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 
 const CHANGE_EVENT = 'arki-ui:local-storage';
 
@@ -48,17 +48,17 @@ export function useLocalStorage<T = string>(
 export function useLocalStorage<T = string>(key: string, defaultValue: T | null = null) {
   const raw = useSyncExternalStore(subscribe, () => readRaw(key), readServer);
 
+  // The first default is kept: callers often pass a new object each render, which must not re-parse or change the value.
+  const [fallback] = useState(defaultValue);
   const value = useMemo<T | null>(() => {
-    if (raw === null) return defaultValue;
+    if (raw === null) return fallback;
     try {
       // Stored JSON is trusted to match T: the caller wrote it with the same key.
       return JSON.parse(raw);
     } catch {
-      return defaultValue;
+      return fallback;
     }
-    // defaultValue is read only when nothing is stored, so a new object each render must not re-parse.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [raw]);
+  }, [raw, fallback]);
 
   const write = useCallback((next: T) => writeStorage(key, next), [key]);
   const remove = useCallback(() => deleteFromStorage(key), [key]);
