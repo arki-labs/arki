@@ -64,18 +64,26 @@ function releaseInert(element: Element) {
 }
 
 /**
- * Makes every top-level element outside the sheet's portal `inert` while a modal sheet is open:
- * Tab, a screen reader's virtual cursor and the pointer cannot reach the page behind it. Base UI's
- * focus guards and `aria-hidden` do the same job; `inert` holds even where they slip.
+ * Makes everything outside the sheet `inert` while a modal sheet is open: Tab, a screen reader's
+ * virtual cursor and the pointer cannot reach the page behind it. Base UI's focus guards and
+ * `aria-hidden` do the same job; `inert` holds even where they slip.
+ * From the sheet's own portal up to `<body>`, every sibling on the way is held: the page, and for
+ * a sheet opened from inside another sheet (its portal nests in the parent's), the parent sheet's
+ * content too. The sheet's own portal (its backdrop and focus guards) and the path to it stay live.
  * A layout effect, so the page is freed before Base UI returns focus to the opener.
  */
 function useInertOutside(popup: HTMLElement | null, active: boolean) {
   React.useLayoutEffect(() => {
     if (!active || popup == null) return;
     const body = popup.ownerDocument.body;
-    let portal: Element = popup;
-    while (portal.parentElement != null && portal.parentElement !== body) portal = portal.parentElement;
-    const held = [...body.children].filter((element) => element !== portal && holdInert(element));
+    const held: Element[] = [];
+    // The sheet's own portal; a popup placed straight in `<body>` is its own.
+    let inside: Element | null = popup.parentElement === body ? popup : popup.parentElement;
+    while (inside != null && inside !== body && inside.parentElement != null) {
+      const keep = inside;
+      held.push(...[...inside.parentElement.children].filter((element) => element !== keep && holdInert(element)));
+      inside = inside.parentElement;
+    }
     return () => {
       for (const element of held) releaseInert(element);
     };

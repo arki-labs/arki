@@ -5,14 +5,14 @@ import { describe, expect, it } from 'vitest';
 
 import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from '../sheet';
 
-function Page({ withInner = false }: { withInner?: boolean }) {
+function Page({ withInner = false, outerOpen }: { withInner?: boolean; outerOpen?: boolean }) {
   const [innerOpen, setInnerOpen] = useState(false);
   return (
     <>
       <nav>
         <a href="#today">Today</a>
       </nav>
-      <Sheet>
+      <Sheet {...(outerOpen === undefined ? {} : { open: outerOpen })}>
         <SheetTrigger>Explain</SheetTrigger>
         <SheetContent>
           <SheetTitle>Explanation</SheetTitle>
@@ -78,6 +78,49 @@ describe('Sheet holds the reader', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Share card' })).toBeNull());
     expect(container.hasAttribute('inert')).toBe(true);
     expect(outer.closest('[inert]')).toBeNull();
+  });
+
+  // Why: with a sheet opened from a sheet, the reader is in the inner one. Tab and a screen reader
+  // must not wander back into the explanation underneath, and closing either sheet frees exactly
+  // what it held.
+  it('makes the parent sheet inert while a sheet opened from it is open, and frees it on close', async () => {
+    const user = userEvent.setup();
+    const { container } = render(<Page withInner />);
+    await user.click(screen.getByRole('button', { name: 'Explain' }));
+    await screen.findByRole('dialog', { name: 'Explanation' });
+    const share = screen.getByRole('button', { name: 'Share' });
+    await user.click(screen.getByRole('button', { name: 'Share card' }));
+    const inner = await screen.findByRole('dialog', { name: 'Share card' });
+
+    expect(share.closest('[inert]')).not.toBeNull();
+    expect(inner.closest('[inert]')).toBeNull();
+    for (let step = 0; step < 4; step += 1) {
+      await user.tab();
+      expect(inner.contains(document.activeElement)).toBe(true);
+    }
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Share card' })).toBeNull());
+    expect(share.closest('[inert]')).toBeNull();
+    expect(container.hasAttribute('inert')).toBe(true);
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(document.querySelector('[inert]')).toBeNull();
+  });
+
+  it('frees the page and the parent sheet when the parent closes with the inner sheet still open', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<Page withInner outerOpen />);
+    await screen.findByRole('dialog', { name: 'Explanation' });
+    await user.click(screen.getByRole('button', { name: 'Share card' }));
+    await screen.findByRole('dialog', { name: 'Share card' });
+    expect(screen.getByRole('button', { name: 'Share', hidden: true }).closest('[inert]')).not.toBeNull();
+
+    rerender(<Page withInner outerOpen={false} />);
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(document.querySelector('[inert]')).toBeNull();
   });
 
   it('leaves a non-modal sheet beside a usable page', async () => {
