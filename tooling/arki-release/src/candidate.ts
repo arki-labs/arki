@@ -532,16 +532,33 @@ function tarOctal(block: Buffer, start: number, length: number): number {
   return text === '' ? 0 : Number.parseInt(text, 8);
 }
 
-/** The `path=` record of a pax extended header, if any. */
+/**
+ * The `path` record of a pax extended header, if any. Each record is
+ * `<length> <key>=<value>\n`, where `<length>` counts the bytes of the whole
+ * record, so a value may hold any byte, a newline included.
+ */
 function paxPath(body: Buffer): string | null {
-  for (const record of body.toString('utf8').split('\n')) {
-    const match = /^\d+ path=(.*)$/.exec(record);
-    if (match?.[1] !== undefined) return match[1];
+  let found: string | null = null;
+  for (let at = 0; at < body.length; ) {
+    const space = body.indexOf(0x20, at);
+    if (space === -1) break;
+    const length = Number.parseInt(body.subarray(at, space).toString('utf8'), 10);
+    if (!Number.isSafeInteger(length) || length <= space - at) break;
+    const record = body.subarray(space + 1, at + length - 1).toString('utf8');
+    if (record.startsWith('path=')) found = record.slice('path='.length);
+    at += length;
   }
-  return null;
+  return found;
 }
 
-/** Each regular file of an uncompressed tar, with its path without the `package/` prefix. */
+/**
+ * Each regular file of an uncompressed tar, with its path without the
+ * `package/` prefix. A name longer than the 100-byte ustar field comes in one
+ * of three ways, and each tar writes its own: the ustar `prefix` field (npm
+ * and bsdtar when the path splits at a slash), a pax `x` header with a `path`
+ * record (bsdtar and npm otherwise), or a GNU `L` entry whose body is the name
+ * (GNU tar, the default on Linux).
+ */
 function* tarFiles(tar: Buffer): Generator<{ readonly path: string; readonly size: number; readonly mode: number; readonly body: Buffer }> {
   let nextPath: string | null = null;
   for (let offset = 0; offset + BLOCK <= tar.length; ) {
@@ -552,9 +569,15 @@ function* tarFiles(tar: Buffer): Generator<{ readonly path: string; readonly siz
     const body = tar.subarray(offset + BLOCK, offset + BLOCK + size);
     offset += BLOCK + Math.ceil(size / BLOCK) * BLOCK;
     if (type === 'x') {
-      nextPath = paxPath(body);
+      nextPath = paxPath(body) ?? nextPath;
       continue;
     }
+    if (type === 'L') {
+      nextPath = tarString(body, 0, body.length);
+      continue;
+    }
+    // A pax global header (`g`) and a GNU long link target (`K`) name no file.
+    if (type === 'g' || type === 'K') continue;
     const prefix = tarString(header, 345, 155);
     const name = nextPath ?? (prefix === '' ? tarString(header, 0, 100) : `${prefix}/${tarString(header, 0, 100)}`);
     nextPath = null;

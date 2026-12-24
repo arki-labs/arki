@@ -260,6 +260,29 @@ describe('readTarball and lastShippedCommits', () => {
     expect(await readTarballText(tgz, 'dist/api.json')).toBeNull();
   });
 
+  // Why: each tar stores a name past 100 bytes its own way, and CI packs with GNU
+  // tar while a Mac packs with bsdtar. A reader that knows one way cuts the name
+  // short on the other machine, so the audit checks a file that does not exist.
+  const gnuFormat = execFileSync('tar', ['--version'], { encoding: 'utf8' }).includes('GNU tar') ? 'gnu' : 'gnutar';
+  it.each([
+    { format: 'ustar', stores: 'the prefix field', file: 'index-with-a-long-file-name.js' },
+    { format: 'pax', stores: 'a pax path record', file: `${'p'.repeat(120)}.js` },
+    { format: gnuFormat, stores: 'a GNU long name entry', file: `${'g'.repeat(120)}.js` },
+  ])('reads a long name from $stores ($format)', async ({ format, file }) => {
+    const pkg = path.join(root, format, 'package');
+    const deep = 'dist/a/very/long/folder/name/that/goes/past/the/one/hundred/byte/ustar/name/field/limit';
+    mkdirSync(path.join(pkg, deep), { recursive: true });
+    writeFileSync(path.join(pkg, 'package.json'), JSON.stringify({ name: '@arki/a', version: '1.0.0' }));
+    writeFileSync(path.join(pkg, deep, file), 'export {};\n');
+    const tgz = path.join(root, `${format}.tgz`);
+    execFileSync('tar', [`--format=${format}`, '-czf', tgz, '-C', path.join(root, format), 'package'], {
+      env: { ...process.env, COPYFILE_DISABLE: '1' },
+    });
+    const contents = await readTarball(tgz);
+    expect(contents.files.map(f => f.path).toSorted()).toEqual([`${deep}/${file}`, 'package.json']);
+    expect(await readTarballText(tgz, `${deep}/${file}`)).toBe('export {};\n');
+  });
+
   it('fails the frozen packlist when a shipped map names a source the tarball lacks', async () => {
     // Why: the founder publishes these exact bytes; a map pointing at a missing src/ file
     // made every consumer's Vite print "Sourcemap points to missing source files".
