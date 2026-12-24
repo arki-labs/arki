@@ -1,5 +1,29 @@
 # @arki/chat-ui
 
+## 0.2.2
+
+### Patch Changes
+
+- 7aab7c5: Removed the unused `clsx`, `tailwind-merge` and `@assistant-ui/react-ai-sdk` dependencies.
+
+  no docs impact: not mentioned in docs.
+  no demo impact: no demo shows this.
+
+- 4864038: Dependencies move to their latest versions (December 2026 upgrade). Lint fixes from the newer lint rules change no behaviour.
+
+  no docs impact: the upgrade guide covers it; the package docs name no dependency versions.
+  no demo impact: demos pick up the new versions from the catalog.
+
+- Updated dependencies [38ffa87]
+- Updated dependencies [2a96ccf]
+- Updated dependencies [08537cc]
+- Updated dependencies [199fb47]
+- Updated dependencies [b77ded2]
+- Updated dependencies [4864038]
+- Updated dependencies [4864038]
+- Updated dependencies [4e76230]
+  - @arki/ai@0.4.0
+
 ## 0.2.1
 
 ### Patch Changes

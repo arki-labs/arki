@@ -1,5 +1,44 @@
 # @arki/ai
 
+## 0.4.0
+
+### Minor Changes
+
+- 4864038: `streamdown` is a peer dependency for the chat Markdown renderer. Its range is now `^2.8.4`; version 1 no longer satisfies it. Upgrade steps: `docs/upgrades/0.3.0-to-0.4.0.md`.
+
+  no docs impact: the upgrade guide is the docs change.
+  no demo impact: demos pick up the new versions from the catalog.
+
+- 4e76230: The default Ollama model is now `qwen4:latest` (was `qwen3.6:latest`). With `LLM_PROVIDER` unset and no `LLM_MODEL`, run `ollama pull qwen4`, or set `LLM_MODEL` to keep the old model.
+
+### Patch Changes
+
+- 38ffa87: `AnthropicService.generateStructuredData` and `generateStructuredDataFromMessages` take an optional `onUsage` callback. It is called once for every call the provider answered with a `CallUsage`: the AI SDK's own `LanguageModelUsage` (input, output, cache read and cache write tokens), the id of the model that served the answer, and the provider's response id. An answer that did not match the schema, or was cut off, was billed too, so it is reported even though the call returns a failure. A call that got no answer (a local rate limit, a network or HTTP error) is not reported. Use it to record what each call cost. The two methods now share one exported options type, `AnthropicStructuredOptions`. Without the option nothing changes.
+
+  no docs impact: the option and its type are described by their JSDoc.
+  no demo impact: no demo calls Anthropic structured generation.
+
+- 2a96ccf: Zod moves to 4.6.7. 4.6.5 has CVE-2023-54404 (GHSA-mrhx-c7xc-m3w5): validating an oversized constrained collection can exhaust memory. Every library pins the same exact version, so apps get one Zod copy. No docs impact: no API changed. No demo impact: demos take the same catalog.
+- 08537cc: `OllamaService` takes `contextLength` (Ollama's `num_ctx`). Without it the daemon loads recent models at their full trained context, so a 23 GB model reserves about 27 GB and two models evict each other; batch jobs with short prompts can now load them small.
+- 199fb47: `ProviderFailed`'s message names the HTTP status when the provider answered with one: `anthropic/claude-sonnet-5-5 could not answer (HTTP 400)`. Before, a request the provider rejected and an outage logged the same line, so a log could not show that retrying would not help. The code and the data (`status`) are unchanged.
+
+  no docs impact: the agent guide's failure table already describes `ai.provider_failed`; its row now mentions the status.
+  no demo impact: no demo shows this failure's message.
+
+- b77ded2: `AnthropicService.generateStructuredData` and `generateStructuredDataFromMessages` take an optional `effort` (`low`, `medium`, `high`, `xhigh`, `max`, typed from the Anthropic SDK). It sets how much a model thinks before it answers. Models that cannot turn thinking off, such as Sonnet 5.5, spend most of their output on it at the default `high`, so a lower effort makes a call faster and cheaper. Without it nothing changes.
+
+  no docs impact: the option is described by its JSDoc.
+  no demo impact: no demo calls Anthropic structured generation.
+
+- 4864038: Dependencies move to their latest versions (December 2026 upgrade). Lint fixes from the newer lint rules change no behaviour.
+
+  no docs impact: the upgrade guide covers it; the package docs name no dependency versions.
+  no demo impact: demos pick up the new versions from the catalog.
+
+- Updated dependencies [2a96ccf]
+- Updated dependencies [4864038]
+  - @arki/embeddings@0.2.1
+
 ## 0.3.0
 
 ### Minor Changes
