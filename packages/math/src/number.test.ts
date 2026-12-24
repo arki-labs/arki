@@ -142,7 +142,9 @@ function expectSame(actual: number | string, expected: number | string, label: s
  * every mode on a seeded mix that over-samples the hard cases: typed ties (`x.xx5`), values
  * already at the requested precision, near-integers, huge and tiny magnitudes.
  */
-describe('round / roundTo fast path matches exact decimal rounding', () => {
+// Heavy by design: 100,000 values in every mode, compared with exact decimal rounding. Up to 1.8 s
+// here, past the 5 s default on a busy CI runner.
+describe('round / roundTo fast path matches exact decimal rounding', { timeout: 30_000 }, () => {
   const random = rng(20_261_013);
   const int = (n: number): number => Math.floor(random() * n);
 

@@ -86,7 +86,8 @@ describe('simple-text grapheme scan', () => {
     '…', // …
   ];
 
-  it('agrees with full segmentation for counts and offsets', () => {
+  // Heavy by design: 2000 random texts, each segmented twice. ~0.2 s here, 5.9 s on a busy CI runner.
+  it('agrees with full segmentation for counts and offsets', { timeout: 30_000 }, () => {
     const next = rng(11);
     for (let round = 0; round < 2000; round++) {
       const text = randomText(next, pool, 10);

@@ -65,7 +65,8 @@ describe('sentences stays linear on long punctuation runs', () => {
 });
 
 describe('words / wordCount on very large text', () => {
-  it('counts 10 MB of hyphen-joined text without a stack overflow', () => {
+  // Heavy by design: 10 MB of text. ~0.3 s here, 6.3 s on a busy CI runner.
+  it('counts 10 MB of hyphen-joined text without a stack overflow', { timeout: 30_000 }, () => {
     const text = 'a-a-a-'.repeat(Math.ceil((10 * 1024 * 1024) / 6));
     // `a-a-a-` repeated is one long word per run: every `a` joins the next through a hyphen.
     // The last hyphen of each repeat joins the next repeat, so the whole text is one word minus the trailing hyphen.

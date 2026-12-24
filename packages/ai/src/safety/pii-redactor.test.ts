@@ -75,7 +75,8 @@ describe('PIIRedactor default email and street-address patterns (audit-2 #10)', 
     return performance.now() - started;
   }
 
-  it.each(['1 ', 'a.', 'aa.'])('text of %j with no PII scans in time that grows linearly with its length', unit => {
+  // Heavy by design: 18 scans of up to 256 KB each. Up to 1.2 s here, 13 s on a busy CI runner.
+  it.each(['1 ', 'a.', 'aa.'])('text of %j with no PII scans in time that grows linearly with its length', { timeout: 30_000 }, unit => {
     const small = unit.repeat(Math.ceil(65_536 / unit.length));
     const large = unit.repeat(Math.ceil(262_144 / unit.length));
     // The fastest of three runs drops pauses from other work on the machine.
