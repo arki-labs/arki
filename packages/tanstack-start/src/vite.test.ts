@@ -172,9 +172,9 @@ describe('fleetVite', () => {
       const server = await startServer(root);
       try {
         // The optimizer logs through its environment's logger, in colour.
-        server.environments.client.logger.info('\u001B[32moptimized dependencies changed. reloading\u001B[39m');
+        server.environments.client.logger.info('\u{1B}[32moptimized dependencies changed. reloading\u{1B}[39m');
         expect(devLog(root)).toMatch(/info \(client\) optimized dependencies changed\. reloading\n/);
-        expect(devLog(root)).not.toContain('\u001B');
+        expect(devLog(root)).not.toContain('\u{1B}');
       } finally {
         await server.close();
       }

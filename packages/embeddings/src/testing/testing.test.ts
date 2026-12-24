@@ -153,13 +153,13 @@ describe('fromArkiEmbedder', () => {
   it('gives equal texts cosine 1 and different texts less, so similarTo can trust an @arki/embeddings embedder', async () => {
     const embedder = fromArkiEmbedder(fakeEmbedder({ dimensions: 32 }));
 
-    const [first, same, other] = orThrow(
+    const [first = [], same = [], other = []] = orThrow(
       await embedder.embed(['canopy cools streets', 'canopy cools streets', 'bike lanes']),
     );
 
     expect(embedder.model).toBe('fake-32');
-    expect(judgeCosine(first ?? [], same ?? [])).toBeCloseTo(1, 6);
-    expect(judgeCosine(first ?? [], other ?? [])).toBeLessThan(0.99);
+    expect(judgeCosine(first, same)).toBeCloseTo(1, 6);
+    expect(judgeCosine(first, other)).toBeLessThan(0.99);
   });
 
   it('throws the failure message when the embedder fails, because a judge cannot go on without vectors', async () => {

@@ -104,6 +104,7 @@ const appliedRowSchema = z.object({
   name: z
     .string()
     .nullish()
+    // eslint-disable-next-line unicorn/prefer-default-parameters -- `nullish()` also yields null, which a default parameter would not replace
     .transform(name => name ?? null),
 });
 

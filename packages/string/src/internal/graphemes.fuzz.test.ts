@@ -17,46 +17,46 @@ const POOL: readonly string[] = [
   '1',
   ' ',
   '-',
-  '\u00E9', // ASCII and precomposed
-  '\u0301',
-  '\u0308',
-  '\u200D',
-  '\u200C',
-  '\uFE0F',
-  '\u20E3', // marks, ZWJ, ZWNJ, VS16, keycap
+  '\u{E9}', // ASCII and precomposed
+  '\u{301}',
+  '\u{308}',
+  '\u{200D}',
+  '\u{200C}',
+  '\u{FE0F}',
+  '\u{20E3}', // marks, ZWJ, ZWNJ, VS16, keycap
   '\u{1F469}',
   '\u{1F4BB}',
   '\u{1F3FD}',
   '\u{1F6D1}',
   '\u{1F3F4}',
-  '\u2764', // pictographs, modifier
+  '\u{2764}', // pictographs, modifier
   '\u{1F1F7}',
   '\u{1F1F4}',
   '\u{1F1EC}', // regional indicators
   '\u{E0067}',
   '\u{E0062}',
   '\u{E007F}', // tags
-  '\u1100',
-  '\u1161',
-  '\u11A8',
-  '\uAC00',
-  '\uAC01', // Hangul L V T LV LVT
-  '\u0915',
-  '\u094D',
-  '\u0924',
-  '\u093E',
-  '\u0995',
-  '\u09CD', // Devanagari/Bengali consonants, virama, vowel sign
-  '\u0905',
-  '\u0902',
-  '\u0A95',
-  '\u0ACD', // Devanagari independent vowel (not a consonant), anusvara, Gujarati consonant and virama
-  '\u0600',
-  '\u06DD', // prepend
+  '\u{1100}',
+  '\u{1161}',
+  '\u{11A8}',
+  '\u{AC00}',
+  '\u{AC01}', // Hangul L V T LV LVT
+  '\u{915}',
+  '\u{94D}',
+  '\u{924}',
+  '\u{93E}',
+  '\u{995}',
+  '\u{9CD}', // Devanagari/Bengali consonants, virama, vowel sign
+  '\u{905}',
+  '\u{902}',
+  '\u{A95}',
+  '\u{ACD}', // Devanagari independent vowel (not a consonant), anusvara, Gujarati consonant and virama
+  '\u{600}',
+  '\u{6DD}', // prepend
   '\r',
   '\n',
   '\t',
-  '\u2028',
+  '\u{2028}',
 ];
 
 /** Deterministic PRNG (mulberry32) so failures reproduce. */
@@ -105,7 +105,7 @@ describe('fallback scanner vs Intl.Segmenter (fuzz)', () => {
   const native = (text: string): number[] => [...[...segmenter.segment(text)].map(s => s.index), text.length];
 
   // GraphemeBreakTest-18.0.0 line 179: `÷ 094D × 0915 ÷`. Engines through Unicode 17 split it.
-  const engineOnUnicode18 = native('\u094D\u0915').length === 2;
+  const engineOnUnicode18 = native('\u{94D}\u{915}').length === 2;
 
   it('agrees on 3000 random strings (seed 20261009)', () => {
     const next = random(20_261_009);

@@ -56,11 +56,11 @@
     "gzip": true
   },
   {
-    "name": "@arki/cas/derivation (@arki/expr and @arki/math ignored): RFC target derivative + 5 kB, measured 17.91 kB (+2.07 kB); 12-05: limit 19340 B after cas reads the percent node and refuses arrays (measured 19320 B)",
+    "name": "@arki/cas/derivation (@arki/expr and @arki/math ignored): RFC target derivative + 5 kB, measured 17.91 kB (+2.07 kB); 12-05: limit 19340 B after cas reads the percent node and refuses arrays (measured 19320 B); 12-24: limit 19360 B after the dependency upgrade (measured 19345 B)",
     "path": "dist/derivation.js",
     "import": "{ derivation, ruleFormula, TEMPLATE_KEYS }",
     "ignore": ["@arki/expr", "@arki/math"],
-    "limit": "19340 B",
+    "limit": "19360 B",
     "gzip": true
   },
   {
@@ -85,10 +85,10 @@
     "gzip": true
   },
   {
-    "name": "@arki/cas/derivation with @arki/expr parse/print and the @arki/math subpaths: measured 28.02 kB; 12-05: limit 31120 B after expr grew with the percent, Excel and array nodes; cas reads them (measured 31100 B)",
+    "name": "@arki/cas/derivation with @arki/expr parse/print and the @arki/math subpaths: measured 28.02 kB; 12-05: limit 31120 B after expr grew with the percent, Excel and array nodes; cas reads them (measured 31100 B); 12-24: limit 31140 B after the dependency upgrade (measured 31126 B)",
     "path": "dist/derivation.js",
     "import": "{ derivation }",
-    "limit": "31120 B",
+    "limit": "31140 B",
     "gzip": true
   },
   {

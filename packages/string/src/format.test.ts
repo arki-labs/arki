@@ -4,14 +4,14 @@ import { collapseWhitespace, dedent, excerpt, initials, squish, truncate, wrapTe
 
 describe('whitespace', () => {
   it('collapseWhitespace keeps one leading/trailing space', () => {
-    expect(collapseWhitespace(' \tA\r\n B\u00A0 ')).toBe(' A B ');
+    expect(collapseWhitespace(' \tA\r\n B\u{A0} ')).toBe(' A B ');
   });
   it('squish', () => {
-    expect(squish(' \tA\r\n B\u00A0 ')).toBe('A B');
+    expect(squish(' \tA\r\n B\u{A0} ')).toBe('A B');
     expect(squish(squish('  a   b  '))).toBe(squish('  a   b  '));
   });
   it('does not strip zero-width characters', () => {
-    expect(squish('a\u200Bb')).toBe('a\u200Bb');
+    expect(squish('a\u{200B}b')).toBe('a\u{200B}b');
   });
 });
 

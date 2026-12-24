@@ -7,6 +7,8 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'node',
+    // The account-switch test replaces `idb-keyval` for the offline queue; a mock only reaches code Vitest transforms itself.
+    server: { deps: { inline: [/@arki\/offline/] } },
     include: ['src/**/*.test.ts'],
     testTimeout: 30_000,
     hookTimeout: 120_000,

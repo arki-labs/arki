@@ -8,8 +8,8 @@ type Props = {
   md?: string;
 };
 
-export function Preview({ md }: Props) {
-  const { value: content, failure, retry } = useProcessor(md || '');
+export function Preview({ md = '' }: Props) {
+  const { value: content, failure, retry } = useProcessor(md);
   return (
     <div className="prose-headings:font-cal prose prose-sm h-[158px] w-full overflow-auto rounded-md border border-input px-3 py-2 dark:prose-invert">
       {failure === undefined ? (

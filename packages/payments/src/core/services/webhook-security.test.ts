@@ -174,7 +174,7 @@ describe('WebhookSecurityService: Stripe signatures', () => {
     expect(result).toMatchObject(refusedBy('signature', 'Invalid signature format'));
   });
 
-  it.each(['t=1\r\nX-Injected: 1', 't=1,v1=\uD800', 't=1,v1=\u00FF'])(
+  it.each(['t=1\r\nX-Injected: 1', 't=1,v1=\u{D800}', 't=1,v1=\u{FF}'])(
     'refuses a signature %j a header cannot carry as malformed, instead of throwing',
     async (header) => {
       const result = await validateStripe(eventPayload(), header);
@@ -255,7 +255,7 @@ describe('WebhookSecurityService: allowedIps', () => {
   });
 
   it.each([
-    ['a lone surrogate past the prefix limit', '\uD800/33'],
+    ['a lone surrogate past the prefix limit', '\u{D800}/33'],
     ['a prefix past 32 bits', '10.0.0.0/33'],
     ['a prefix past 128 bits', '2001:db8::/129'],
     ['an empty prefix', '10.0.0.0/'],

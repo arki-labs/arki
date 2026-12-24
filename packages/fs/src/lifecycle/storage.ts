@@ -107,10 +107,10 @@ const urlOptionsSchema = z.strictObject({
 });
 
 function mimeAllowed(mime: string, allowed: readonly string[]): boolean {
-  const [type] = mime.toLowerCase().split('/');
+  const [type = ''] = mime.toLowerCase().split('/');
   return allowed.some(pattern => {
     const lower = pattern.toLowerCase();
-    return lower === mime.toLowerCase() || lower === '*/*' || lower === `${type ?? ''}/*`;
+    return lower === mime.toLowerCase() || lower === '*/*' || lower === `${type}/*`;
   });
 }
 

@@ -9,7 +9,7 @@
 import type { Decimal } from '@arki/math/decimal';
 import { isFailure, orThrow } from '@arki/failure';
 import { RoundingNecessaryError } from '@arki/math/errors';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
 import type { ExcelErrorValue, ExcelFunction } from '../index.js';
@@ -362,14 +362,14 @@ describe('RATE', () => {
     // Borrow 100, repay 1000 a period for 5 periods: about 1000 % a period.
     expect(excelNewton(5, -1000, 100)).toBeUndefined();
     const rate = floatCell('RATE(5, -1000, 100)');
-    expect(Number(rate)).toBeCloseTo(9.999_94, 5);
+    expect(Number(rate)).toBeCloseTo(9.99994, 5);
     expect(floatCell(`PV(${String(rate)}, 5, -1000)`)).toBeCloseTo(100, 6);
   });
 
   it('is #NUM! when no rate solves the equation, and takes a guess to pick a root', () => {
     expect(floatCell('RATE(48, 200, 8000)')).toBe('#NUM!');
     expect(floatCell('RATE(0, -200, 8000)')).toBe('#NUM!');
-    expect(Number(floatCell('RATE(48, -200, 8000, 0, 0, 0.5)'))).toBeCloseTo(0.007_701_472_5, 9);
+    expect(Number(floatCell('RATE(48, -200, 8000, 0, 0, 0.5)'))).toBeCloseTo(0.0077014725, 9);
   });
 
   it('is float-only: an iterated root has no exact value, so it is not-in-domain in Decimal', () => {
@@ -411,7 +411,7 @@ describe('IRR', () => {
   it('finds the root the guess points away from: Microsoft’s two-year example needs a guess in Excel', () => {
     // From 10 % Excel's steps leave the valid range (rate > -100 %); a guess of -10 % finds -44.4 %.
     expect(excelIrrSearch([-70_000, 12_000, 15_000])).toBeLessThan(-1);
-    expect(floatCell('IRR({-70000, 12000, 15000})')).toBeCloseTo(-0.443_506_941_334_74, 12);
+    expect(floatCell('IRR({-70000, 12000, 15000})')).toBeCloseTo(-0.44350694133474, 12);
   });
 
   it('makes the net present value 0: NPV(IRR(v), v₁…) + v₀ = 0', () => {
@@ -489,8 +489,8 @@ describe('MIRR and FVSCHEDULE', () => {
     expect(floatCell('FVSCHEDULE(100, 0.05)')).toBeCloseTo(105, 12);
   });
 
-  it('FVSCHEDULE with one rate n times is FV with that rate over n periods, exactly in Decimal', () => {
-    fc.assert(
+  it('FVSCHEDULE with one rate n times is FV with that rate over n periods, exactly in Decimal', async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: -500, max: 500 }), fc.integer({ min: 1, max: 1_000_000 }), (basis, cents) => {
         const rate = (basis / 10_000).toString();
         const principal = (cents / 100).toString();

@@ -76,7 +76,7 @@ describe('with no SDK registered', () => {
       superviseUsecase(() => Promise.reject(cause)),
     );
     if (typeof throwSync !== 'function' || typeof rejectAsync !== 'function')
-      throw new Error('expected callable wrappers');
+      throw new TypeError('expected callable wrappers');
     expect(throwSync()).toMatchObject({ code: UnexpectedDefect.code, cause });
     expect(await rejectAsync()).toMatchObject({ code: UnexpectedDefect.code, cause });
   });
@@ -182,7 +182,7 @@ describe('with an SDK registered', () => {
           throw primary;
         }),
       );
-      if (typeof wrapped !== 'function') throw new Error('expected function');
+      if (typeof wrapped !== 'function') throw new TypeError('expected function');
       expect(wrapped()).toMatchObject({ code: UnexpectedDefect.code, cause: primary });
       expect(await success).toBe('kept');
       expect(reporter).toHaveBeenCalledTimes(3);
@@ -226,7 +226,7 @@ describe('with an SDK registered', () => {
         throw cause;
       });
       const wrapped = traceUsecase('reporter', 'defect', defect);
-      if (typeof wrapped !== 'function') throw new Error('expected function');
+      if (typeof wrapped !== 'function') throw new TypeError('expected function');
       expect(wrapped()).toMatchObject({ code: UnexpectedDefect.code, cause });
       expect(status).toHaveBeenCalledTimes(2);
       expect(end).toHaveBeenCalledTimes(2);

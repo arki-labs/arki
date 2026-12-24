@@ -345,7 +345,7 @@ describe('what is accepted into the queue', () => {
   it('a lone surrogate in the template input is a returned MailInvalidMessage, not a Postgres error', async () => {
     const outbox = outboxWith(provider('ok').transport);
     const result = await db.transaction(tx =>
-      outbox.enqueue(tx, magicLink, { url: 'https://app.dev/l/\uD800' }, { to }),
+      outbox.enqueue(tx, magicLink, { url: 'https://app.dev/l/\u{D800}' }, { to }),
     );
     expect(result).toMatchObject({ code: 'mail.invalid_message', status: 422 });
     expect(await queue().queued()).toEqual([]);
@@ -363,9 +363,9 @@ describe('what is accepted into the queue', () => {
 
   it.each([
     ['empty', ''],
-    ['holding a NUL character', 'order\u00001'],
+    ['holding a NUL character', 'order\u{0}1'],
     // The driver writes a lone surrogate as U+FFFD, so 'k\uD800' and 'k\uDC00' would share one dedupe slot.
-    ['holding a lone surrogate', 'order\uD800'],
+    ['holding a lone surrogate', 'order\u{D800}'],
     ['over 256 characters', 'k'.repeat(257)],
   ])('an idempotencyKey %s is a returned MailInvalidMessage and queues nothing', async (_case, idempotencyKey) => {
     const outbox = outboxWith(provider('ok').transport);

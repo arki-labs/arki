@@ -47,8 +47,8 @@ describe('text round-trips', () => {
     expect([...orThrow(utf8Encode(sample))]).toEqual([...new TextEncoder().encode(sample)]);
   });
   it('rejects unpaired surrogates', () => {
-    expect(InvalidUtf8.is(toBase64('\uD83D'))).toBe(true);
-    expect(InvalidUtf8.is(byteLength('x\uDC00'))).toBe(true);
+    expect(InvalidUtf8.is(toBase64('\u{D83D}'))).toBe(true);
+    expect(InvalidUtf8.is(byteLength('x\u{DC00}'))).toBe(true);
   });
   it('encodes an url-safe alphabet', () => {
     expect(orThrow(toBase64('ûÿ', { alphabet: 'url' }))).not.toMatch(/[+/=]/u);
@@ -153,7 +153,7 @@ it('returns exact canonical failures and narrows successes without leaking input
 });
 
 it('keeps both canonical failure envelopes safe and actionable', () => {
-  for (const value of [utf8Encode('secret\uD800'), base64ToBytes('secret!')]) {
+  for (const value of [utf8Encode('secret\u{D800}'), base64ToBytes('secret!')]) {
     expect(isFailure(value)).toBe(true);
     if (!isFailure(value)) throw new Error('Expected failure');
     expect(value.status).toBe(400);

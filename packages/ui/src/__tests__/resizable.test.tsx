@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '../resizable';
@@ -9,19 +9,22 @@ const storageKey = 'react-resizable-panels:test-layout';
 function TwoPanels() {
   return (
     <ResizablePanelGroup direction="horizontal" autoSaveId="test-layout">
-      <ResizablePanel id="a" order={1} defaultSize={50} minSize={10}>
+      <ResizablePanel id="a" defaultSize={50} minSize={10}>
         A
       </ResizablePanel>
       <ResizableHandle />
-      <ResizablePanel id="b" order={2} defaultSize={50} minSize={10}>
+      <ResizablePanel id="b" defaultSize={50} minSize={10}>
         B
       </ResizablePanel>
     </ResizablePanelGroup>
   );
 }
 
+/** Each panel's share of the group, in percent. The library sets it as the panel's flex-grow. */
 function panelSizes() {
-  return [...document.querySelectorAll<HTMLElement>('[data-panel-size]')].map(panel => panel.dataset.panelSize);
+  return [...document.querySelectorAll<HTMLElement>('[data-panel]')].map(panel =>
+    Math.round(Number.parseFloat(panel.style.flexGrow) * 100),
+  );
 }
 
 afterEach(() => localStorage.clear());
@@ -29,20 +32,20 @@ afterEach(() => localStorage.clear());
 // The saved layout is outside data: an older version, a hand edit or another app can leave anything under the key.
 describe('ResizablePanelGroup with autoSaveId', () => {
   it('restores a saved layout that fits', () => {
-    localStorage.setItem(storageKey, JSON.stringify({ 'a,b': { expandToSizes: {}, layout: [30, 70] } }));
+    localStorage.setItem(storageKey, JSON.stringify({ a: 30, b: 70 }));
     render(<TwoPanels />);
-    expect(panelSizes()).toEqual(['30.0', '70.0']);
+    expect(panelSizes()).toEqual([30, 70]);
   });
 
   it.each([
     ['an empty entry', {}],
-    ['an entry in the older array format', [30, 70]],
-    ['a layout for a different number of panels', { expandToSizes: {}, layout: [100] }],
+    ['an entry that is not a layout', [30, 70]],
+    ['a layout for different panels', { c: 100 }],
   ])('uses the default layout when the saved entry is %s', (_name, entry) => {
-    localStorage.setItem(storageKey, JSON.stringify({ 'a,b': entry }));
+    localStorage.setItem(storageKey, JSON.stringify(entry));
     render(<TwoPanels />);
     expect(screen.getByText('A')).toBeTruthy();
-    expect(panelSizes()).toEqual(['50.0', '50.0']);
+    expect(panelSizes()).toEqual([50, 50]);
   });
 });
 
@@ -68,17 +71,14 @@ function Workbench({ withThird }: { withThird: boolean }) {
 }
 
 describe('ToolPanelGroup', () => {
-  it('uses the default layout when the layout it saved earlier was corrupted', async () => {
-    const first = render(<Workbench withThird={false} />);
-    await waitFor(() => expect(localStorage.getItem('react-resizable-panels:arki-bench')).not.toBeNull());
-    first.unmount();
-    const saved = localStorage.getItem('react-resizable-panels:arki-bench') ?? '{}';
-    const corrupted = Object.fromEntries(Object.keys(JSON.parse(saved) as object).map(key => [key, {}]));
-    localStorage.setItem('react-resizable-panels:arki-bench', JSON.stringify(corrupted));
-
+  it.each([
+    ['empty', {}],
+    ['for panels the group does not have', { gone: 100 }],
+  ])('uses the default layout when the layout it saved earlier is %s', (_name, saved) => {
+    localStorage.setItem('react-resizable-panels:arki-bench', JSON.stringify(saved));
     render(<Workbench withThird={false} />);
     expect(screen.getByText('Left')).toBeTruthy();
-    expect(panelSizes()).toEqual(['50.0', '50.0']);
+    expect(panelSizes()).toEqual([50, 50]);
   });
 
   it('restores without throwing after a panel mounted while another was maximized', () => {
@@ -96,6 +96,6 @@ describe('ToolPanelGroup', () => {
     window.removeEventListener('error', onError);
     expect(thrown).toEqual([]);
     expect(screen.getByTitle('Expand panel')).toBeTruthy();
-    expect(panelSizes().every(size => Number(size) > 0)).toBe(true);
+    expect(panelSizes().every(size => size > 0)).toBe(true);
   });
 });

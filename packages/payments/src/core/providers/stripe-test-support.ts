@@ -33,9 +33,8 @@ export function createFakeStripeHttp(respond: (request: RecordedStripeRequest) =
       headers[key.toLowerCase()] = value;
     }
     const body = typeof init?.body === 'string' ? init.body : '';
-    const form: Record<string, string> = {};
     // GET and DELETE params travel in the query string, POST params in the body
-    for (const [key, value] of [...url.searchParams, ...new URLSearchParams(body)]) form[key] = value;
+    const form: Record<string, string> = Object.fromEntries([...url.searchParams, ...new URLSearchParams(body)]);
 
     const request: RecordedStripeRequest = { method: init?.method ?? 'GET', path: url.pathname, form, headers };
     requests.push(request);

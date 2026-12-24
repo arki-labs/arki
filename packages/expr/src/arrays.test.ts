@@ -13,7 +13,7 @@ import { isFailure, orThrow } from '@arki/failure';
 import { decimal, isDecimal } from '@arki/math/decimal';
 import { InvalidArgumentError } from '@arki/math/errors';
 import { isRational, ratio } from '@arki/math/rational';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
 import type { ArrayArgument, ArrayFunction } from './arrays.js';
@@ -225,9 +225,9 @@ describe('array constants: reading', () => {
     expect(excel.rules.arrayConstants).toBe(true);
   });
 
-  it('never throws on hostile brace input, and what parses prints back to the same tree', () => {
+  it('never throws on hostile brace input, and what parses prints back to the same tree', async () => {
     const pieces = ['{', '}', ',', ';', '.', '1', '2.5', '-', '+', 'TRUE', 'x', 'SUM(', ')', '%', ' '];
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(fc.constantFrom(...pieces), { maxLength: 40 }), fc.boolean(), (parts, comma) => {
         const syntax = comma ? decimalComma : undefined;
         const result = parse(parts.join(''), { language: excel, syntax });
@@ -334,7 +334,7 @@ describe('array constants: compile', () => {
   });
 
   it('reads the values with each domain’s own number type', () => {
-    expect(evaluate('SUMPRODUCT({0.1,0.2})', { language: proofFloat })).toBe(0.300_000_000_000_000_04);
+    expect(evaluate('SUMPRODUCT({0.1,0.2})', { language: proofFloat })).toBe(0.30000000000000004);
     const exact = compileDecimal(parseText('SUMPRODUCT({0.1,0.2}, {1,TRUE})', { language: proofDecimal }), {
       language: proofDecimal,
     });

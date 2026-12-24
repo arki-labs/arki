@@ -233,9 +233,9 @@ function isRoute(value: AnyRoute | Readonly<Record<string, AnyRoute>>): value is
 }
 
 function buildCall(contract: AnyRoute, transport: Transport): ErasedCall {
-  return async (input, init) => {
+  return async (input = {}, init = {}) => {
     try {
-      return await call(contract, transport, input ?? {}, init ?? {});
+      return await call(contract, transport, input, init);
     } catch (error) {
       if (error instanceof UnexpectedFailure && ValidatorDefect.is(error.failure)) return error.failure;
       if (error instanceof HttpError && InvalidInput.is(error.cause)) return error.cause;

@@ -93,8 +93,8 @@ describe('escape', () => {
     expect(escapeRegExp('1 2\t3')).toBe(String.raw`\x31\x202\t3`);
     expect(escapeRegExp('a-b,c')).toBe(String.raw`\x61\x2db\x2cc`);
     expect(escapeRegExp('é👍')).toBe('é👍');
-    expect(escapeRegExp('\u2028')).toBe(String.raw`\u2028`);
-    expect(escapeRegExp('\uD83D')).toBe(String.raw`\ud83d`);
+    expect(escapeRegExp('\u{2028}')).toBe(String.raw`\u2028`);
+    expect(escapeRegExp('\u{D83D}')).toBe(String.raw`\ud83d`);
     expect(escapeRegExp('')).toBe('');
     for (const sample of ['hello.world', '(1+1)*[2]', 'x|y', 'a\nb', '3.14']) {
       expect(new RegExp(`^${escapeRegExp(sample)}$`, 'u').test(sample)).toBe(true);

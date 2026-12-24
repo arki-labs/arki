@@ -435,7 +435,7 @@ export function storeContract(makeStore: MakeStore, options: ContractOptions = {
         const ttl = leaseTtl(store, o);
         const [released, extended, ...grants] = await Promise.all([
           store.release(holder),
-          store.extend !== undefined && ttl !== undefined && !isFailure(ttl) ? store.extend(holder, ttl) : Promise.resolve(null),
+          store.extend === undefined || ttl === undefined || isFailure(ttl) ? Promise.resolve(null) : store.extend(holder, ttl),
           ...Array.from({ length: callers }, () => store.acquire(key, requestFor(store, o))),
         ]);
         check(released === 'released', 'holder release should win its own race');

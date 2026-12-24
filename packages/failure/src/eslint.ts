@@ -491,7 +491,7 @@ function tupleFirstValue(checker: TypeChecker, node: Node, seen = new Set<TypeSy
     return tupleFirstValue(checker, node.expression, seen);
   if (isArrayLiteralExpression(node)) {
     const first = node.elements[0];
-    return first !== undefined && !isSpreadElement(first) ? first : undefined;
+    return first === undefined || isSpreadElement(first) ? undefined : first;
   }
   if (!isIdentifier(node)) return undefined;
   const symbol = checker.getSymbolAtLocation(node);

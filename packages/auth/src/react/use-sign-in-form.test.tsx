@@ -77,6 +77,10 @@ function recordingHandlers(answer: { password?: ReturnType<typeof SignInRefused>
 }
 
 afterEach(() => {
+  // jsdom 31 schedules its frame loop (requestAnimationFrame, focus fix-up) with one setTimeout and
+  // waits for it. A timer left pending when the fake clock goes away never fires, so no later
+  // frame runs. Run it first, while the clock is still fake.
+  if (vi.isFakeTimers()) vi.runOnlyPendingTimers();
   vi.useRealTimers();
 });
 

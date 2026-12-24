@@ -53,7 +53,7 @@ export function useMapBounds(options: UseMapBoundsOptions = {}) {
    * Fit the map to show all provided coordinates
    */
   const fitToMarkers = useCallback(
-    (coordinates: Coordinates[], customPadding?: number) => {
+    (coordinates: Coordinates[], customPadding = padding) => {
       if (!map || !isLoaded || coordinates.length === 0) return;
 
       const bounds = new google.maps.LatLngBounds();
@@ -62,7 +62,7 @@ export function useMapBounds(options: UseMapBoundsOptions = {}) {
         bounds.extend(new google.maps.LatLng(coord.lat, coord.lng));
       }
 
-      map.fitBounds(bounds, customPadding ?? padding);
+      map.fitBounds(bounds, customPadding);
     },
     [map, isLoaded, padding],
   );

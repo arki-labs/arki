@@ -196,8 +196,8 @@ export default defineSuite({
         post({ name: 'w', qty: 2, tags: [], extra: true }),
         post({ name: 'many tags', qty: 9999, tags: Array.from({ length: 20 }, (_, index) => `t${index}`) }),
       ],
-      expected: ({ body }) =>
-        `200 ${JSON.stringify({ ok: true, name: (JSON.parse(body ?? '{}') as { name: string }).name })}`,
+      expected: ({ body = '{}' }) =>
+        `200 ${JSON.stringify({ ok: true, name: (JSON.parse(body) as { name: string }).name })}`,
       baseline: 'arki',
       mode: 'async',
       cases: c => rows(c),

@@ -289,13 +289,10 @@ describe('hermesScript', () => {
     const lines = await runLikeHermes(
       hermesScript(`
         const order = [];
-        setTimeout(() => console.log(order.join()), 1);
         queueMicrotask(() => order.push('micro'));
         order.push('sync');
+        Promise.resolve().then(() => {}).then(() => console.log(order.join()));
       `),
-      '',
-      20,
-      1,
     );
     expect(lines).toEqual(['sync,micro']);
   });

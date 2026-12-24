@@ -83,7 +83,7 @@
     "@arki/vitest-config": "workspace:*",
     "@types/node": "catalog:node",
     "ts-essentials": "^10.2.1",
-    "type-fest": "^5.10.0",
+    "type-fest": "^6.0.3",
     "typescript": "catalog:",
     "vitest": "catalog:"
   },

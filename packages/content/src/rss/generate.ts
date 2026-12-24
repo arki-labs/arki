@@ -21,7 +21,7 @@ const KNOWN_NAMESPACES: Record<string, string> = {
 
 // XML 1.0 forbids most control characters even when escaped, so they are dropped.
 // eslint-disable-next-line no-control-regex
-const INVALID_XML_CHARS = /[\u0000-\u0008\v\f\u000E-\u001F￾￿]/g;
+const INVALID_XML_CHARS = /[\u{0}-\u{8}\v\f\u{E}-\u{1F}\u{FFFE}\u{FFFF}]/gu;
 
 function escapeText(value: string): string {
   return value

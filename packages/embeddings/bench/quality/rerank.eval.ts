@@ -171,7 +171,7 @@ async function firstStage(set: RetrievalSet): Promise<ReadonlyMap<string, readon
     });
     if (isEmbedFailure(batch)) throw new Error(`${set.name} ${what}: ${batch.message}`);
     return batch.vectors.map(vector => {
-      if (!(vector instanceof Float32Array)) throw new Error('expected float32 vectors');
+      if (!(vector instanceof Float32Array)) throw new TypeError('expected float32 vectors');
       return l2Normalize(vector);
     });
   };

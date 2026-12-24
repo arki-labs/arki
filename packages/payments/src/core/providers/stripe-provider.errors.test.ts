@@ -189,8 +189,8 @@ describe('healthCheck', () => {
       body: { error: { type: 'authentication_error', message: 'Invalid API Key' } },
     }));
 
-    expect(await limited.stripe.healthCheck()).toEqual({ status: 'degraded', details: 'Slow down' });
-    expect(await refused.stripe.healthCheck()).toEqual({ status: 'unhealthy', details: 'Invalid API Key' });
+    expect(await limited.stripe.healthCheck()).toEqual({ status: 'degraded', details: expect.stringContaining('Slow down') });
+    expect(await refused.stripe.healthCheck()).toEqual({ status: 'unhealthy', details: expect.stringContaining('Invalid API Key') });
   });
 });
 

@@ -38,6 +38,7 @@
     "react.js",
     "tanstack-start.js",
     "types.d.ts",
+    "unicorn-rules-added-after-62.js",
     "README.md",
     "LICENSE"
   ],

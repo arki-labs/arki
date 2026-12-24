@@ -1187,14 +1187,14 @@ export class IntegrationTester<
    * const email = tester.generateEmail('admin'); // 'admin-a1b2c3d4@example.com'
    * ```
    */
-  generateEmail(prefix?: string): string {
+  generateEmail(prefix = 'test'): string {
     const hash = crypto
       .createHash('sha256')
       .update(`${this.randomSeed}-${this.randomCounter++}`)
       .digest('hex')
       .slice(0, 8);
 
-    const emailPrefix = prefix ?? 'test';
+    const emailPrefix = prefix;
     return `${emailPrefix}-${hash}@example.com`;
   }
 

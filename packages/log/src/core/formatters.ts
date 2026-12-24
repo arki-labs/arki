@@ -70,17 +70,17 @@ function layersOverlap(layers: readonly (Fields | undefined)[]): boolean {
 }
 
 const ANSI = {
-  reset: '\u001B[0m',
-  dim: '\u001B[2m',
-  bold: '\u001B[1m',
-  cyan: '\u001B[36m',
+  reset: '\u{1B}[0m',
+  dim: '\u{1B}[2m',
+  bold: '\u{1B}[1m',
+  cyan: '\u{1B}[36m',
   levels: {
-    trace: '\u001B[90m',
-    debug: '\u001B[34m',
-    info: '\u001B[32m',
-    warn: '\u001B[33m',
-    error: '\u001B[31m',
-    fatal: '\u001B[1;41;97m',
+    trace: '\u{1B}[90m',
+    debug: '\u{1B}[34m',
+    info: '\u{1B}[32m',
+    warn: '\u{1B}[33m',
+    error: '\u{1B}[31m',
+    fatal: '\u{1B}[1;41;97m',
   },
 } as const;
 
@@ -146,7 +146,7 @@ export function logfmt(): Formatter {
 }
 
 // eslint-disable-next-line no-control-regex
-const BARE = /^[^\s"=\u0000-\u001F\\]+$/;
+const BARE = /^[^\s"=\u{0}-\u{1F}\\]+$/u;
 
 function quoteIfNeeded(value: Value): string {
   const text = isFieldMap(value) || isValueArray(value) ? jsonValue(value) : formatValue(value);

@@ -4,7 +4,6 @@ import { cn } from '../lib/cn.js';
 import type { Icon as PhosphorIcon } from 'phosphor-react-native';
 import * as React from 'react';
 import { View } from 'react-native';
-import type { ViewProps } from 'react-native';
 
 function Alert({
   className,
@@ -13,8 +12,7 @@ function Alert({
   icon,
   iconClassName,
   ...props
-}: ViewProps &
-  React.RefAttributes<View> & {
+}: React.ComponentProps<typeof View> & {
     icon: PhosphorIcon;
     variant?: 'default' | 'destructive';
     iconClassName?: string;

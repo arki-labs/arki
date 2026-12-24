@@ -103,7 +103,7 @@ export function mailbox(httpUrl: string): Mailbox {
       );
       const deadline = Date.now() + timeoutMs;
       const matches = (mail: MailSummary) =>
-        subject === undefined ? true : typeof subject === 'string' ? mail.subject === subject : subject.test(mail.subject);
+        subject === undefined || (typeof subject === 'string' ? mail.subject === subject : subject.test(mail.subject));
       for (;;) {
         const mails = await all(to);
         const first = mails.find(mail => matches(mail));

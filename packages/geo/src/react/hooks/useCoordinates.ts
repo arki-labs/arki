@@ -75,6 +75,7 @@ export function useCoordinates(
     setCoordinatesState(null);
   }, []);
 
+  // eslint-disable-next-line unicorn/prefer-logical-operator-over-ternary -- `&&` would yield `null` for missing coordinates; `isValid` is a boolean
   const isValid = coordinates ? !InvalidCoordinates.is(validateCoordinates(coordinates)) : false;
 
   return {

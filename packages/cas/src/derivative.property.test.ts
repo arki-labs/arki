@@ -12,7 +12,7 @@
  *    of its `before`. Each order's simplification ends at that order's
  *    result, and every template key is in `TEMPLATE_KEYS`.
  */
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import type { Expr } from '@arki/expr';
@@ -78,8 +78,8 @@ function attempt<T>(run: () => T): T | undefined {
 }
 
 describe('derivative properties', () => {
-  it('agrees with the numeric derivative at random points', () => {
-    fc.assert(
+  it('agrees with the numeric derivative at random points', async () => {
+    await fc.assert(
       fc.property(smooth, point, (input, x) => {
         const result = attempt(() => derivative(input, 'x').result);
         const expected = oracle(input, x);
@@ -90,9 +90,9 @@ describe('derivative properties', () => {
     );
   });
 
-  it('polynomials: the coefficients of the derivative are exactly k·cₖ', () => {
+  it('polynomials: the coefficients of the derivative are exactly k·cₖ', async () => {
     const coefficients = fc.array(fc.integer({ min: -9, max: 9 }), { minLength: 1, maxLength: 7 });
-    fc.assert(
+    await fc.assert(
       fc.property(coefficients, coefficients, (a, b) => {
         // A product of two polynomials, so the input is not already in coefficient form.
         const input = `(${polynomialText(a)}) * (${polynomialText(b)})`;
@@ -107,8 +107,8 @@ describe('derivative properties', () => {
     );
   });
 
-  it('order 2 equals order 1 applied to the normalized first derivative (as values: the printed factoring may differ)', () => {
-    fc.assert(
+  it('order 2 equals order 1 applied to the normalized first derivative (as values: the printed factoring may differ)', async () => {
+    await fc.assert(
       fc.property(smooth, point, (input, x) => {
         const second = attempt(() => derivative(input, 'x', { order: 2 }).result);
         const first = attempt(() => derivative(input, 'x').result);
@@ -123,8 +123,8 @@ describe('derivative properties', () => {
 });
 
 describe('derivation properties', () => {
-  it('same result as derivative; each derivative step is right on its own; simplification ends at the result', () => {
-    fc.assert(
+  it('same result as derivative; each derivative step is right on its own; simplification ends at the result', async () => {
+    await fc.assert(
       fc.property(smooth, point, (input, x) => {
         const steps = attempt(() => derivation(input, 'x'));
         const plain = attempt(() => derivative(input, 'x'));

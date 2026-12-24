@@ -206,7 +206,7 @@ const idempotencyKeySchema = z
   .string()
   .min(1)
   .max(255)
-  .regex(/^[\u0021-\u007E](?:[\u0020-\u007E]*[\u0021-\u007E])?$/, 'must be printable ASCII with no outer spaces');
+  .regex(/^[\u{21}-\u{7E}](?:[\u{20}-\u{7E}]*[\u{21}-\u{7E}])?$/u, 'must be printable ASCII with no outer spaces');
 
 /**
  * The request options for the caller's idempotency key, checked before any request: a key a header
@@ -388,7 +388,7 @@ export class StripeProvider extends BasePaymentProvider {
     super(config);
     this.references = options.references;
     this.stripe = new Stripe(config.apiKey, {
-      apiVersion: '2026-09-30.endive',
+      apiVersion: '2026-12-16.endive',
       typescript: true,
       httpClient: options.httpClient,
       maxNetworkRetries: options.maxNetworkRetries,

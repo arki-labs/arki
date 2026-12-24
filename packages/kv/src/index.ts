@@ -263,9 +263,8 @@ export class KV {
     return await this.#run('setIfNotExists', options, async () => {
       debugKV.debug('[kv] Setting key if absent: {key} (ttl: {ttl}s)', { key, ttl: expirationSeconds });
       await this.#whenRedisReady();
-      const keyvKey = this.namespace ? `${this.namespace}:${key}` : key;
-      const redisKey = this.namespace ? this.#store.createKeyPrefix(keyvKey, this.namespace) : keyvKey;
-      const stored = await this.#keyv.serializeData({ value, expires: Date.now() + expirationSeconds * 1000 });
+      const redisKey = this.#store.createKeyPrefix(key, this.namespace);
+      const stored = await this.#keyv.encode({ value, expires: Date.now() + expirationSeconds * 1000 });
       const result = await this.#redisClient.set(
         redisKey,
         typeof stored === 'string' ? stored : JSON.stringify(stored),
@@ -471,7 +470,7 @@ export class KV {
 
     try {
       debugKV.debug('[kv] Disconnecting Keyv store');
-      await this.#within(this.#keyv.opts.store.disconnect?.());
+      await this.#within(this.#store.disconnect());
       debugKV.debug('[kv] Keyv store disconnected');
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);

@@ -5,14 +5,14 @@ type Props = {
   height?: number | string;
 };
 
-const MarkdownImage = ({ src, alt, width, height }: Props) => {
+const MarkdownImage = ({ src, alt = '', width, height }: Props) => {
   // Markdown is authored or user text, so it must not crash the page. Without a source there is
   // nothing to show. Missing alt text is a decorative image, which is valid: `alt=""`.
   if (!src) return null;
   return (
     <img
       src={src}
-      alt={alt ?? ''}
+      alt={alt}
       width={width === undefined ? undefined : Number(width)}
       height={height === undefined ? undefined : Number(height)}
       className="rounded-md shadow-md"

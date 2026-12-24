@@ -71,10 +71,10 @@ describe('lockReferences', () => {
   it('returns missing() for a value with a lone surrogate, even when a row holds the U+FFFD the driver would send for it', async () => {
     const { db, client } = await openDb();
     // The host app's user row, written as the fixture writes its users: the text the driver sends for 'usr_\ud800buyer'
-    await db.insert(users).values({ id: 'usr_\uFFFDbuyer' });
+    await db.insert(users).values({ id: 'usr_\u{FFFD}buyer' });
 
     const lone = await db.transaction(async tx =>
-      lockReferences(tx, core.customers, [userReference('usr_\uD800buyer')]),
+      lockReferences(tx, core.customers, [userReference('usr_\u{D800}buyer')]),
     );
     await client.close();
 

@@ -6,7 +6,7 @@ import { createMoneyFormatter, formatMoney, formatMoneyToParts } from './format.
 import { Currency, Money, money, RoundingNecessaryError } from './index.js';
 
 // Intl uses non-breaking spaces in many locales; compare with plain spaces.
-const plain = (text: string) => text.replaceAll(/[\u00A0\u202F]/g, ' ');
+const plain = (text: string) => text.replaceAll(/[\u{A0}\u{202F}]/gu, ' ');
 
 describe('formatMoney', () => {
   it('formats with the locale and shows every stored decimal', () => {

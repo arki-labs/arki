@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import { isFailure } from '@arki/failure';
@@ -171,7 +171,7 @@ describe('typed errors instead of NaN or Infinity', () => {
     expect(thrown(() => f.at(1))).toBeInstanceOf(DivisionByZeroError);
   });
 
-  it('every scientific function is implemented, and f() never yields NaN or Infinity for any finite input', () => {
+  it('every scientific function is implemented, and f() never yields NaN or Infinity for any finite input', async () => {
     const binary = new Set(['pow', 'mod']);
     const optional = new Set(['log', 'nthRoot']);
     const formulas = scientific.functionNames().flatMap(fn => {
@@ -187,7 +187,7 @@ describe('typed errors instead of NaN or Infinity', () => {
       fc.integer({ min: -200, max: 200 }),
       fc.constantFrom(0, -0, 1, -1, 0.5, 90, 180, 1e308, -1e308, 5e-324),
     );
-    fc.assert(
+    await fc.assert(
       fc.property(value, value, (x, y) => {
         for (const f of compiled) {
           try {
@@ -363,9 +363,9 @@ describe('host functions and constants (RFC §9)', () => {
       language: physics,
       variables: ['x'],
       functions: { hypot: Math.hypot },
-      constants: { g: 9.806_65 },
+      constants: { g: 9.80665 },
     });
-    expect(f.at(3)).toBe(5 + 9.806_65);
+    expect(f.at(3)).toBe(5 + 9.80665);
     // @ts-expect-error -- the language declares hypot and g, so both implementations are required
     const missing = () => compile(parseText('hypot(3, 4)', { language: physics }), { language: physics });
     expect(thrown(missing)).toBeInstanceOf(InvalidArgumentError);

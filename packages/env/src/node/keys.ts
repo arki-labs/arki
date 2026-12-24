@@ -79,9 +79,9 @@ export function writePrivateKey(
   return writeEnvText(keysPath, next, true);
 }
 
-function splitKeys(value: string | undefined) {
+function splitKeys(value = '') {
   const keys: EnvPrivateKey[] = [];
-  for (const raw of (value ?? '')
+  for (const raw of value
     .split(',')
     .map(key => key.trim())
     .filter(key => key !== '')) {

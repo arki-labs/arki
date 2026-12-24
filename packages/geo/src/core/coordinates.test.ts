@@ -93,7 +93,7 @@ describe('validateCoordinates', () => {
 // caller's constant, so a bad one is the documented invariant failure.
 describe('precision', () => {
   const invariantBroken = expect.objectContaining({ code: FAILURE_ERROR_CODES.invariant });
-  const point = { lat: 40.712_76, lng: -74.006 };
+  const point = { lat: 40.71276, lng: -74.006 };
   const bounds = { north: 1, south: 0, east: 1, west: 0 };
 
   it.each([-1, 101, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(

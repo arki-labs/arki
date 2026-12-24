@@ -501,7 +501,8 @@ it('propagates caller -> local producer -> pg-boss envelope once', async () => {
     ).toBe('private-id');
     expect(send).toHaveBeenCalledTimes(1);
     const envelope = z.object({ trace: z.string() }).parse(send.mock.calls[0]?.[1]);
-    const spans = exporter.getFinishedSpans();
+    // pg-boss traces its own internal polling ("receive ..."); only the enqueue span is ours
+    const spans = exporter.getFinishedSpans().filter(span => span.name === 'queue.enqueue');
     expect(spans).toHaveLength(1);
     expect(spans[0]?.parentSpanContext?.spanId).toBe(parent.spanContext().spanId);
     expect(spans[0]?.attributes).toEqual({ 'messaging.destination.name': 'declared-job' });

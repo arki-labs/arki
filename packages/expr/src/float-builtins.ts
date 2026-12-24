@@ -130,7 +130,7 @@ function round(a: number): number {
 function modRaw(a: number, b: number): number {
   if (b === 0) return Number.NaN;
   const r = a % b;
-  return r !== 0 && r < 0 !== b < 0 ? r + b : r;
+  return r === 0 || r < 0 === b < 0 ? r : r + b;
 }
 
 function nthRootRaw(a: number, n: number): number {

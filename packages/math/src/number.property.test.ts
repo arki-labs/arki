@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import type { RoundingMode } from './rounding.js';
@@ -44,8 +44,8 @@ function expectNoNegativeZero(value: number | string): void {
 }
 
 describe('number rounding properties: the fast paths agree with the exact oracle', () => {
-  it('round(x, places, mode) equals roundExact for every mode and never returns -0', () => {
-    fc.assert(
+  it('round(x, places, mode) equals roundExact for every mode and never returns -0', async () => {
+    await fc.assert(
       fc.property(doubleArb, fc.integer({ min: -25, max: 25 }), modeArb, (x, places, mode) => {
         const actual = outcome(() => round(x, places, mode));
         expect(actual).toStrictEqual(outcome(() => roundExact(x, places, mode)));
@@ -55,7 +55,7 @@ describe('number rounding properties: the fast paths agree with the exact oracle
     );
   });
 
-  it('roundTo(x, step, mode) equals roundToExact for every mode and never returns -0', () => {
+  it('roundTo(x, step, mode) equals roundToExact for every mode and never returns -0', async () => {
     const stepArb = fc.oneof(
       fc.constantFrom(0.01, 0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 25, 100, 0.001, 0.125, 1e-9, 1e6),
       fc
@@ -66,7 +66,7 @@ describe('number rounding properties: the fast paths agree with the exact oracle
       doubleArb.filter(x => Math.abs(x) < 1e15),
       fc.double({ min: -1e6, max: 1e6, noNaN: true }),
     );
-    fc.assert(
+    await fc.assert(
       fc.property(valueArb, stepArb, modeArb, (x, step, mode) => {
         const actual = outcome(() => roundTo(x, step, mode));
         expect(actual).toStrictEqual(outcome(() => roundToExact(x, step, mode)));
@@ -76,8 +76,8 @@ describe('number rounding properties: the fast paths agree with the exact oracle
     );
   });
 
-  it('roundToSignificant equals exact Decimal rounding of the shortest text, and never returns -0', () => {
-    fc.assert(
+  it('roundToSignificant equals exact Decimal rounding of the shortest text, and never returns -0', async () => {
+    await fc.assert(
       fc.property(doubleArb, fc.integer({ min: 1, max: 20 }), modeArb, (x, digits, mode) => {
         const actual = outcome(() => roundToSignificant(x, digits, mode));
         const expected = outcome(() => {

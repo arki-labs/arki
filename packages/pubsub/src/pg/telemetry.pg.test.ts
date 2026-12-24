@@ -34,7 +34,7 @@ it('spans publish, publishIn and the delivery; the listen is db.listen.start onl
   const unsubscribe = await pubsub.subscribe('user_4711_orders', payload => {
     got.push(payload);
   });
-  if (typeof unsubscribe !== 'function') throw new Error(`subscribe failed: ${unsubscribe.code}`);
+  if (typeof unsubscribe !== 'function') throw new TypeError(`subscribe failed: ${unsubscribe.code}`);
   await pubsub.publish('user_4711_orders', 'secret one');
   await drizzle({ client: pool }).transaction(async tx => {
     await pubsub.publishIn(tx, 'user_4711_orders', 'secret two');

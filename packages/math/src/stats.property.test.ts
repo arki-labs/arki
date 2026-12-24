@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import { mean, percentileRank, quantile, QUANTILE_METHODS, variance } from './stats.js';
@@ -17,8 +17,8 @@ const factorArb = fc.oneof(fc.integer({ min: -10, max: 10 }), fc.double({ min: -
 const largest = (values: readonly number[]): number => values.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
 
 describe('stats properties', () => {
-  it('mean is shift and scale equivariant: mean(a·x + b) ≈ a·mean(x) + b', () => {
-    fc.assert(
+  it('mean is shift and scale equivariant: mean(a·x + b) ≈ a·mean(x) + b', async () => {
+    await fc.assert(
       fc.property(sampleArb, factorArb, factorArb, (values, a, b) => {
         const actual = mean(values.map(v => a * v + b));
         const expected = a * mean(values) + b;
@@ -29,8 +29,8 @@ describe('stats properties', () => {
     );
   });
 
-  it('variance is ≥ 0, shift invariant and scales by a²', () => {
-    fc.assert(
+  it('variance is ≥ 0, shift invariant and scales by a²', async () => {
+    await fc.assert(
       fc.property(sampleArb, factorArb, factorArb, (values, a, b) => {
         const base = variance(values);
         expect(base).toBeGreaterThanOrEqual(0);
@@ -44,8 +44,8 @@ describe('stats properties', () => {
     );
   });
 
-  it('a constant sample has variance exactly 0', () => {
-    fc.assert(
+  it('a constant sample has variance exactly 0', async () => {
+    await fc.assert(
       fc.property(valueArb, fc.integer({ min: 2, max: 40 }), (value, n) => {
         expect(variance(Array.from({ length: n }, () => value))).toBe(0);
       }),
@@ -53,8 +53,8 @@ describe('stats properties', () => {
     );
   });
 
-  it('quantile is monotonic in q for every method, and stays within [min, max]', () => {
-    fc.assert(
+  it('quantile is monotonic in q for every method, and stays within [min, max]', async () => {
+    await fc.assert(
       fc.property(
         sampleArb,
         fc.double({ min: 0, max: 1, noNaN: true }),
@@ -73,8 +73,8 @@ describe('stats properties', () => {
     );
   });
 
-  it("percentileRank 'weak' and quantile 'inverseCdf' are inverse step functions", () => {
-    fc.assert(
+  it("percentileRank 'weak' and quantile 'inverseCdf' are inverse step functions", async () => {
+    await fc.assert(
       fc.property(
         fc.array(fc.integer({ min: -10, max: 10 }), { minLength: 1, maxLength: 40 }),
         fc.integer({ min: -12, max: 12 }),
@@ -93,8 +93,8 @@ describe('stats properties', () => {
     );
   });
 
-  it('percentileRank is in [0, 100], non-decreasing in the score, and strict ≤ mean ≤ weak', () => {
-    fc.assert(
+  it('percentileRank is in [0, 100], non-decreasing in the score, and strict ≤ mean ≤ weak', async () => {
+    await fc.assert(
       fc.property(sampleArb, valueArb, valueArb, (values, s, t) => {
         const [low, high] = s <= t ? [s, t] : [t, s];
         for (const kind of ['strict', 'weak', 'mean', 'rank'] as const) {

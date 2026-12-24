@@ -30,7 +30,7 @@ const escapeHtml = (text: string): string =>
 
 /** JSON that is safe inside a `<script>`: no `</script>`, no line separators. */
 const scriptJson = (value: unknown): string =>
-  JSON.stringify(value).replaceAll('<', '\\u003c').replaceAll('\u2028', '\\u2028').replaceAll('\u2029', '\\u2029');
+  JSON.stringify(value).replaceAll('<', '\\u003c').replaceAll('\u{2028}', '\\u2028').replaceAll('\u{2029}', '\\u2029');
 
 const truncated = (text: string, max: number): string => (text.length <= max ? text : `${text.slice(0, max - 1)}…`);
 

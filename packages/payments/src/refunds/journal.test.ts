@@ -732,7 +732,7 @@ describe('refund command text Postgres cannot store', () => {
   // Event data is jsonb: a lone surrogate passed the command schema and failed the event insert as
   // db.transaction_rejected (22P02); in a refund id the journal threw ID_MISMATCH as db.transaction_defect
   it('refuses a lone surrogate in any text or id an event keeps as schema.invalid_input, and writes nothing', async () => {
-    const lone = 'a\uD800';
+    const lone = 'a\u{D800}';
     const eventsBefore = await countEvents(db);
     for (const field of ['customerNote', 'internalNotes', 'metadata', 'paymentId', 'refundId'] as const) {
       const refused = await journal.run(db, commands.requestRefund, { ...request(), [field]: `${field === 'refundId' ? 'rfnd' : field === 'paymentId' ? 'pay' : ''}${lone}` }, meta);

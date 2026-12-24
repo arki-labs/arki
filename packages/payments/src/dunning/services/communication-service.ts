@@ -107,7 +107,7 @@ function timeoutProblem(setting: string, timeoutMs: number | undefined): Configu
  */
 const headerValueSchema = z
   .string()
-  .regex(/^[^\0\n\r\u0100-\uFFFF]*$/, 'holds a NUL, a line break or a character above U+00FF, which no HTTP header can carry');
+  .regex(/^[^\0\n\r\u{100}-\u{FFFF}]*$/u, 'holds a NUL, a line break or a character above U+00FF, which no HTTP header can carry');
 
 /** A header name `fetch` accepts: an HTTP token. */
 const headerNameSchema = z.string().regex(/^[\w!#$%&'*+.^`|~-]+$/, 'is not an HTTP header name');

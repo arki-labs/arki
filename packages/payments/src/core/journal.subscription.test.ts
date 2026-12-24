@@ -603,7 +603,7 @@ describe('what the caller sends that the tables cannot hold is a typed failure, 
 });
 
 describe('a lone surrogate, which the jsonb event data refuses (22P02), is a typed failure and writes nothing', () => {
-  const lone = 'a\uD800';
+  const lone = 'a\u{D800}';
 
   it('syncSubscription and createSubscription refuse one in the provider subscription id or the stream id as schema.invalid_input', async () => {
     const before = await countEvents(db);

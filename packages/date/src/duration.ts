@@ -435,13 +435,13 @@ export type DurationIntlOptions = Readonly<{ locale?: string }> & Readonly<Intl.
  * (Hermes, Node ≤ 22) throw a `RangeError` — use `humanizeDuration` when every runtime
  * must print the same text.
  */
-export function formatDurationIntl(d: Duration, options?: DurationIntlOptions): string {
+export function formatDurationIntl(d: Duration, options: DurationIntlOptions = {}): string {
   if (!hasDurationFormat()) {
     throw new RangeError(
       'formatDurationIntl: Intl.DurationFormat is not available in this runtime; use humanizeDuration',
     );
   }
-  const { locale: requested, ...intl } = options ?? {};
+  const { locale: requested, ...intl } = options;
   const locale = resolveLocale(requested);
   return durationFormat(locale, intl).format({
     years: d.years,

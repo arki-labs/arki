@@ -21,14 +21,14 @@ describe('parseNumber', () => {
   });
 
   it('accepts both narrow no-break and plain spaces as fr-FR groups', () => {
-    expect(parseNumber('1\u202F234,56', { locale: 'fr-FR' })).toBe(1234.56);
-    expect(parseNumber('1\u00A0234,56', { locale: 'fr-FR' })).toBe(1234.56);
+    expect(parseNumber('1\u{202F}234,56', { locale: 'fr-FR' })).toBe(1234.56);
+    expect(parseNumber('1\u{A0}234,56', { locale: 'fr-FR' })).toBe(1234.56);
     expect(parseNumber('1 234,56', { locale: 'fr-FR' })).toBe(1234.56);
   });
 
   it('accepts the Unicode minus', () => {
-    expect(parseNumber('\u22125', { locale: 'sv-SE' })).toBe(-5);
-    expect(parseNumber('\u22125')).toBe(-5);
+    expect(parseNumber('\u{2212}5', { locale: 'sv-SE' })).toBe(-5);
+    expect(parseNumber('\u{2212}5')).toBe(-5);
   });
 
   it('parses locale digits built from the symbols the runtime reports', () => {
@@ -91,13 +91,13 @@ describe('explicit symbols', () => {
     const german = { symbols: { decimal: ',', group: '.' } };
     expect(parseNumber('1.234,56', german)).toBe(1234.56);
     expect(orThrow(parseDecimal('-1.234.567,891', german)).toString()).toBe('-1234567.891');
-    expect(parseNumber('\u22125', german)).toBe(-5);
+    expect(parseNumber('\u{2212}5', german)).toBe(-5);
   });
 
   it('reads custom digits and space groups', () => {
     const arabic = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
     expect(parseNumber('١٢٣٫٥', { symbols: { decimal: '٫', group: '٬', digits: arabic } })).toBe(123.5);
-    expect(parseNumber('1\u202F234,5', { symbols: { decimal: ',', group: '\u202F' } })).toBe(1234.5);
+    expect(parseNumber('1\u{202F}234,5', { symbols: { decimal: ',', group: '\u{202F}' } })).toBe(1234.5);
   });
 
   it('returns InvalidNumber when the text does not fit the given symbols', () => {
@@ -124,7 +124,7 @@ describe('long runs of spaces in outside text', () => {
   });
 
   it('still trims the spaces and no-break spaces around a number', () => {
-    expect(parseNumber(`${' '.repeat(50_000)}12.5\u00A0\u202F\t `)).toBe(12.5);
+    expect(parseNumber(`${' '.repeat(50_000)}12.5\u{A0}\u{202F}\t `)).toBe(12.5);
   });
 });
 

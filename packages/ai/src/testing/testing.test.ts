@@ -79,7 +79,7 @@ describe('createFakeLLMProvider', () => {
     const llm = createFakeLLMProvider({ answers: ['Hello there'] });
     let text = '';
     for await (const chunk of llm.streamConversation([{ role: 'user', content: 'Hi' }])) {
-      if (typeof chunk !== 'string') throw new Error(`unexpected failure ${chunk.code}`);
+      if (typeof chunk !== 'string') throw new TypeError(`unexpected failure ${chunk.code}`);
       text += chunk;
     }
 

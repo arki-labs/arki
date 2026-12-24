@@ -529,7 +529,7 @@ describe('fast paths give the same answers as the plain definitions', () => {
   });
 
   it('mean and sum still handle sums that overflow', () => {
-    expect(mean([1.5e308, 1.5e308, -1e308])).toBeCloseTo(6.666_666_666_666_667e307, -293);
+    expect(mean([1.5e308, 1.5e308, -1e308])).toBeCloseTo(6.666666666666667e307, -293);
     expect(() => sum([1.5e308, 1.5e308])).toThrow(NumericRangeError);
   });
 
@@ -572,18 +572,18 @@ describe('standardError', () => {
 describe('marginOfError and confidenceInterval', () => {
   // Reference: z(0.975) = 1.959_963_984_540_054; t(0.975, df = 9) = 2.262_157_162_740_992 (R: qt(0.975, 9)).
   it('uses the exact z critical value', () => {
-    expect(marginOfError({ stddev: 10, n: 100, method: 'z' })).toBeCloseTo(1.959_963_984_540_054, 9);
+    expect(marginOfError({ stddev: 10, n: 100, method: 'z' })).toBeCloseTo(1.959963984540054, 9);
   });
   it('uses the exact t critical value by default', () => {
-    expect(marginOfError({ stddev: 10, n: 10 })).toBeCloseTo((2.262_157_162_740_992 * 10) / Math.sqrt(10), 9);
+    expect(marginOfError({ stddev: 10, n: 10 })).toBeCloseTo((2.262157162740992 * 10) / Math.sqrt(10), 9);
   });
   it('builds an interval around the mean (R: t.test(1:10)$conf.int is 3.334149 7.665851)', () => {
     const ci = confidenceInterval([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     expect(ci.mean).toBe(5.5);
     expect(ci.level).toBe(0.95);
-    expect(ci.lower).toBeCloseTo(3.334_149, 6);
-    expect(ci.upper).toBeCloseTo(7.665_851, 6);
-    expect(ci.marginOfError).toBeCloseTo(2.165_851, 6);
+    expect(ci.lower).toBeCloseTo(3.334149, 6);
+    expect(ci.upper).toBeCloseTo(7.665851, 6);
+    expect(ci.marginOfError).toBeCloseTo(2.165851, 6);
   });
   it('is narrower with z than with t, and wider at higher levels', () => {
     const data = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
@@ -598,7 +598,7 @@ describe('marginOfError and confidenceInterval', () => {
     expect(() => confidenceInterval([1, 2, 3], { level: 1 })).toThrow(InvalidArgumentError);
     expect(() => confidenceInterval([1])).toThrow(EmptyDataError);
     expect(() => marginOfError({ stddev: 1, n: 1 })).toThrow(InvalidArgumentError);
-    expect(marginOfError({ stddev: 1, n: 1, method: 'z' })).toBeCloseTo(1.959_963_984_540_054, 9);
+    expect(marginOfError({ stddev: 1, n: 1, method: 'z' })).toBeCloseTo(1.959963984540054, 9);
   });
 });
 
@@ -616,7 +616,7 @@ describe('sampleSize', () => {
   });
   it('does not round an exact integer up', () => {
     // z = 1 would need level 0.6826894921370859; use sd = E / z * 10 style: E = 1.959_963_984_540_054, sd = 1 -> n = 1
-    expect(sampleSize({ marginOfError: 1.959_963_984_540_054, stddev: 1 })).toBe(1);
+    expect(sampleSize({ marginOfError: 1.959963984540054, stddev: 1 })).toBe(1);
   });
   it('rejects a non-positive margin or both spreads', () => {
     expect(() => sampleSize({ marginOfError: 0 })).toThrow(InvalidArgumentError);

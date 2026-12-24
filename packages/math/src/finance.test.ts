@@ -117,10 +117,10 @@ describe('netPresentValue', () => {
 
 describe('internalRateOfReturn', () => {
   it('finds the rate that zeroes the NPV', () => {
-    expect(internalRateOfReturn([-100, 60, 60])).toBeCloseTo(0.130_662, 6);
+    expect(internalRateOfReturn([-100, 60, 60])).toBeCloseTo(0.130662, 6);
   });
   it('falls back to bisection when Newton starts badly', () => {
-    expect(internalRateOfReturn([-100, 60, 60], { guess: 50 })).toBeCloseTo(0.130_662, 6);
+    expect(internalRateOfReturn([-100, 60, 60], { guess: 50 })).toBeCloseTo(0.130662, 6);
     expect(internalRateOfReturn([-100, 0, 0, 0, 200], { guess: -0.9 })).toBeCloseTo(2 ** 0.25 - 1, 6);
   });
   // Underflowed NPVs (0/0 = NaN) used to count as a sign change and give a false root near -1.
@@ -128,7 +128,7 @@ describe('internalRateOfReturn', () => {
     const flows = [-100, ...Array.from({ length: 99 }, () => 0), 200];
     const rate = internalRateOfReturn(flows);
     expect(rate).toBeCloseTo(2 ** (1 / 100) - 1, 12);
-    expect(rate).toBeCloseTo(0.006_955_550_056_718_809, 12);
+    expect(rate).toBeCloseTo(0.006955550056718809, 12);
   });
   it('rejects flows without a sign change', () => {
     expect(() => internalRateOfReturn([100, 50])).toThrow(InvalidArgumentError);
@@ -143,7 +143,7 @@ describe('effectiveRate / nominalRate', () => {
     expect(effectiveRate(0.1, 1).toString()).toBe('0.1');
   });
   it('inverts it', () => {
-    expect(nominalRate(0.126_825, 12, { scale: 4, rounding: 'halfEven' }).toString()).toBe('0.1200');
+    expect(nominalRate(0.126825, 12, { scale: 4, rounding: 'halfEven' }).toString()).toBe('0.1200');
     expect(nominalRate(0.21, 2, { scale: 4 }).toString()).toBe('0.2000');
   });
   it('keeps nominal ÷ n exact instead of rounding it as a Decimal', () => {
@@ -198,7 +198,7 @@ describe('periodsToReach', () => {
     expect(periodsToReach(1000, 2000, 0.07)).toBeCloseTo(10.24, 2);
   });
   it('does not overflow when target ÷ principal is beyond float range', () => {
-    expect(periodsToReach(1e-300, 1e300, 0.1)).toBeCloseTo(14_495.314_756_858_084, 8);
+    expect(periodsToReach(1e-300, 1e300, 0.1)).toBeCloseTo(14_495.314756858084, 8);
   });
   it('rejects impossible goals', () => {
     expect(() => periodsToReach(1000, 2000, 0)).toThrow(InvalidArgumentError);

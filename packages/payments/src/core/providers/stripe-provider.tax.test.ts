@@ -377,7 +377,7 @@ describe('calculateTax', () => {
       await stripe.calculateTax({
         customerId: customer.id,
         currency: 'USD',
-        lineItems: [{ ...item, taxCode: 'txcd_\uD800' }],
+        lineItems: [{ ...item, taxCode: 'txcd_\u{D800}' }],
       }),
     ).toMatchObject({ code: 'schema.invalid_input' });
     expect(

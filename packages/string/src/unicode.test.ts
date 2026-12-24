@@ -149,17 +149,17 @@ describe('fallback scanner agrees with Intl.Segmenter on emoji sequences', () =>
 
   // Expected values come from DerivedCoreProperties.txt 18.0.0 (InCB) and UAX #29 rev. 49 GB9c.
   it.each([
-    ['a keycap is InCB=Extend', 'क्\u20E3त', [0, 4]],
+    ['a keycap is InCB=Extend', 'क्\u{20E3}त', [0, 4]],
     ['a tag character is InCB=Extend', 'क्\u{E0067}त', [0, 5]],
-    ['VS16 is InCB=Extend', 'क्\uFE0Fत', [0, 4]],
-    ['an anusvara (ccc 0) is InCB=Extend', 'क्\u0902त', [0, 4]],
+    ['VS16 is InCB=Extend', 'क्\u{FE0F}त', [0, 4]],
+    ['an anusvara (ccc 0) is InCB=Extend', 'क्\u{902}त', [0, 4]],
     ['an emoji modifier is InCB=Extend', 'ক্\u{1F3FD}ক', [0, 5]],
-    ['ZWNJ ends the conjunct', 'क्\u200Cत', [0, 3, 4]],
-    ['a vowel sign ends the conjunct', 'क्\u093Eत', [0, 3, 4]],
+    ['ZWNJ ends the conjunct', 'क्\u{200C}त', [0, 3, 4]],
+    ['a vowel sign ends the conjunct', 'क्\u{93E}त', [0, 3, 4]],
     ['an independent vowel is not InCB=Consonant', 'क्अ', [0, 2, 3]],
     ['Gurmukhi has no InCB=Linker', 'ਕ੍ਤ', [0, 2, 3]],
-    ['the Javanese pangkon is a linker', '\uA98F\uA9C0\uA98F', [0, 3]],
-    ['the Vedic jihvamuliya is a linker (new in 18)', '\u1CF5क', [0, 2]],
+    ['the Javanese pangkon is a linker', '\u{A98F}\u{A9C0}\u{A98F}', [0, 3]],
+    ['the Vedic jihvamuliya is a linker (new in 18)', '\u{1CF5}क', [0, 2]],
   ])('GB9c: %s', (_name, text, expected) => {
     expect(fallbackBoundaries(text)).toEqual(expected);
   });
@@ -188,7 +188,7 @@ describe('native windowed scan', () => {
   // The native path segments a 256-unit prefix first and grows it. Put hard cases right on that
   // edge so a boundary decided by lookbehind (ZWJ chain, flag pairs, surrogate pair) stays exact.
   it('does not break a ZWJ family straddling the first window', () => {
-    const family = '\u{1F468}\u200D\u{1F469}\u200D\u{1F467}\u200D\u{1F466}'; // 11 code units at 250
+    const family = '\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}\u{200D}\u{1F466}'; // 11 code units at 250
     const text = pad(250) + family + pad(300);
     expect(graphemeBoundaries(text)).toEqual([...range(0, 250), ...range(261, 561)]);
     expect(boundaryAt(text, 251)).toBe(261);
@@ -208,7 +208,7 @@ describe('native windowed scan', () => {
   });
 
   it('streams the same boundaries as a one-shot segmentation on long text', () => {
-    const text = 'The quick brown fox \u{1F469}\u200D\u{1F4BB} jumps é. '.repeat(100);
+    const text = 'The quick brown fox \u{1F469}\u{200D}\u{1F4BB} jumps é. '.repeat(100);
     const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
     const expected = [...[...segmenter.segment(text)].map(s => s.index), text.length];
     expect(graphemeBoundaries(text)).toEqual(expected);

@@ -39,7 +39,7 @@ afterEach(async () => {
 /** The Logs API edge `otelSink` writes to: it keeps what the bridge emits. */
 function logsApi(): { provider: LoggerProvider; emitted: OtelLogRecord[] } {
   const emitted: OtelLogRecord[] = [];
-  return { provider: { getLogger: () => ({ emit: record => emitted.push(record) }) }, emitted };
+  return { provider: { getLogger: () => ({ emit: record => emitted.push(record), enabled: () => true }) }, emitted };
 }
 
 it('gives a record written inside an active span that span’s trace and span ids, so the log joins its trace', async () => {

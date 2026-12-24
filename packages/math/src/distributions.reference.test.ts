@@ -122,20 +122,20 @@ const SPECIAL: Record<string, (...args: number[]) => number> = {
 
 const DISTRIBUTIONS: Record<string, (...params: number[]) => ContinuousDistribution | DiscreteDistribution> = {
   normal: (mean = 0, sd = 1) => normal(mean, sd),
-  studentT: df => studentT(df ?? Number.NaN),
-  chiSquare: df => chiSquare(df ?? Number.NaN),
-  fisherF: (d1, d2) => fisherF(d1 ?? Number.NaN, d2 ?? Number.NaN),
-  noncentralT: (df, ncp) => noncentralT(df ?? Number.NaN, ncp ?? Number.NaN),
-  exponential: rate => exponential(rate ?? Number.NaN),
-  binomial: (n, p) => binomial(n ?? Number.NaN, p ?? Number.NaN),
-  poisson: lambda => poisson(lambda ?? Number.NaN),
-  gammaDistribution: (shape, scale) => gammaDistribution(shape ?? Number.NaN, scale),
-  betaDistribution: (a, b, min, max) => betaDistribution(a ?? Number.NaN, b ?? Number.NaN, min, max),
+  studentT: (df = Number.NaN) => studentT(df),
+  chiSquare: (df = Number.NaN) => chiSquare(df),
+  fisherF: (d1 = Number.NaN, d2 = Number.NaN) => fisherF(d1, d2),
+  noncentralT: (df = Number.NaN, ncp = Number.NaN) => noncentralT(df, ncp),
+  exponential: (rate = Number.NaN) => exponential(rate),
+  binomial: (n = Number.NaN, p = Number.NaN) => binomial(n, p),
+  poisson: (lambda = Number.NaN) => poisson(lambda),
+  gammaDistribution: (shape = Number.NaN, scale) => gammaDistribution(shape, scale),
+  betaDistribution: (a = Number.NaN, b = Number.NaN, min, max) => betaDistribution(a, b, min, max),
   lognormal: (mu, sigma) => lognormal(mu, sigma),
-  weibull: (shape, scale) => weibull(shape ?? Number.NaN, scale),
-  hypergeometric: (population, successes, draws) =>
-    hypergeometric(population ?? Number.NaN, successes ?? Number.NaN, draws ?? Number.NaN),
-  negativeBinomial: (successes, p) => negativeBinomial(successes ?? Number.NaN, p ?? Number.NaN),
+  weibull: (shape = Number.NaN, scale) => weibull(shape, scale),
+  hypergeometric: (population = Number.NaN, successes = Number.NaN, draws = Number.NaN) =>
+    hypergeometric(population, successes, draws),
+  negativeBinomial: (successes = Number.NaN, p = Number.NaN) => negativeBinomial(successes, p),
 };
 
 function evaluator(entry: Entry): (args: number[]) => number {
@@ -147,13 +147,13 @@ function evaluator(entry: Entry): (args: number[]) => number {
   const method = entry.method;
   if (method === 'pmf') {
     if (!('pmf' in d)) throw new Error(`${entry.name} has no pmf`);
-    return ([x]) => d.pmf(x ?? Number.NaN);
+    return ([x = Number.NaN]) => d.pmf(x);
   }
   if (method === 'pdf') {
     if (!('pdf' in d)) throw new Error(`${entry.name} has no pdf`);
-    return ([x]) => d.pdf(x ?? Number.NaN);
+    return ([x = Number.NaN]) => d.pdf(x);
   }
-  if (method === 'cdf' || method === 'sf' || method === 'quantile') return ([x]) => d[method](x ?? Number.NaN);
+  if (method === 'cdf' || method === 'sf' || method === 'quantile') return ([x = Number.NaN]) => d[method](x);
   throw new Error(`unknown method ${method}`);
 }
 

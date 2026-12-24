@@ -110,7 +110,7 @@ function degree(n: Decimal): number {
 function mod(a: Decimal, b: Decimal): Decimal {
   if (b.isZero()) throw new DivisionByZeroError(`mod(${a.toString()}, 0) divides by zero`);
   const r = a.mod(b);
-  return !r.isZero() && r.isNegative() !== b.isNegative() ? r.plus(b) : r;
+  return r.isZero() || r.isNegative() === b.isNegative() ? r : r.plus(b);
 }
 
 function factorial(x: Decimal, env: DecimalEnv): Decimal {

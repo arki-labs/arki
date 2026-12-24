@@ -413,7 +413,7 @@ function buildJobOps(deps: JobOpsDeps, managed: 'refuse' | 'allow') {
   /** Without a sink nothing is ever exported, so `unexported` is 0 and `oldestUnexportedAt` null. */
   const archiveStatus = async (db: DbHandle) => {
     const sinkWaiting = policy.sink === undefined ? sql`false` : sql`${jobArchive.exportedAt} IS NULL`;
-    const [row] = await db
+    const [row = { rows: 0, unexported: 0, oldestUnexportedAt: null, pastKeepUntil: 0 }] = await db
       .select({
         rows: sql<number>`count(*)::int`,
         unexported: sql<number>`(count(*) filter (where ${sinkWaiting}))::int`,
@@ -423,7 +423,7 @@ function buildJobOps(deps: JobOpsDeps, managed: 'refuse' | 'allow') {
         pastKeepUntil: sql<number>`(count(*) filter (where ${jobArchive.keepUntil} < now()))::int`,
       })
       .from(jobArchive);
-    return row ?? { rows: 0, unexported: 0, oldestUnexportedAt: null, pastKeepUntil: 0 };
+    return row;
   };
 
   const overrideOf = deps.overrideFor ?? noOverride;

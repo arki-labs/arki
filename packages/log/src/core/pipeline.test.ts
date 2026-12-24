@@ -222,7 +222,7 @@ describe('formatters', () => {
     });
     log.error('user {id} failed', { id: 7, extra: 'x y', error: new Error('boom', { cause: new Error('root') }) });
     const line = out[0] ?? '';
-    expect(line).toContain('\u001B[36m7\u001B[0m');
+    expect(line).toContain('\u{1B}[36m7\u{1B}[0m');
     expect(line).toContain('extra=');
     expect(line).toContain('"x y"');
     expect(line).toContain('Error: boom');

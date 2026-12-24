@@ -469,7 +469,7 @@ export class WebhookHandler extends EventEmitter {
   private async recordError(webhookId: WebhookId, errorMessage: string): Promise<void> {
     // A message can quote payload text; the column cannot hold U+0000, so it becomes U+FFFD
     const recorded = await this.paymentRepository.updateWebhookEvent(webhookId, {
-      errorMessage: errorMessage.replaceAll('\u0000', '\uFFFD'),
+      errorMessage: errorMessage.replaceAll('\u0000', '\u{FFFD}'),
     });
     if (isFailure(recorded)) {
       logger.warn('Webhook {webhookId} has no row to record its error on: {code}', { webhookId, code: recorded.code });

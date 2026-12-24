@@ -149,7 +149,7 @@ class LatexPrinter {
   private name(name: string): string {
     const symbol = this.language.constantSpec(name)?.latex ?? greek(name);
     if (symbol !== undefined) return symbol;
-    return name.length === 1 ? name : `\\mathit{${name.split('_').join('\\_')}}`;
+    return name.length === 1 ? name : `\\mathit{${name.replaceAll('_', '\\_')}}`;
   }
 
   /** Where `\frac`, `^{}` and `\sqrt{}` already group, the user's outer parentheses are not printed. */

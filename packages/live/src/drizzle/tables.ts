@@ -10,8 +10,8 @@ import { live as liveFromTags } from '../manifest.js';
  * Postgres calls `public`.
  */
 export function tableTag(table: PgTable): TableTag {
-  const { name, schema } = getTableConfig(table);
-  return { schema: schema ?? 'public', table: name };
+  const { name, schema = 'public' } = getTableConfig(table);
+  return { schema, table: name };
 }
 
 /**

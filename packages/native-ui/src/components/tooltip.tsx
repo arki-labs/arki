@@ -7,9 +7,9 @@ import { Platform, StyleSheet } from 'react-native';
 import { FadeInDown, FadeInUp, FadeOut } from 'react-native-reanimated';
 import { FullWindowOverlay as RNFullWindowOverlay } from 'react-native-screens';
 
-const Tooltip = TooltipPrimitive.Root;
+const Tooltip: typeof TooltipPrimitive.Root = TooltipPrimitive.Root;
 
-const TooltipTrigger = TooltipPrimitive.Trigger;
+const TooltipTrigger: typeof TooltipPrimitive.Trigger = TooltipPrimitive.Trigger;
 
 const FullWindowOverlay = Platform.OS === 'ios' ? RNFullWindowOverlay : React.Fragment;
 

@@ -1,6 +1,5 @@
 import { cn } from '../lib/cn.js';
 import { Platform, TextInput  } from 'react-native';
-import type {TextInputProps} from 'react-native';
 
 function Textarea({
   className,
@@ -8,7 +7,7 @@ function Textarea({
   numberOfLines = Platform.select({ web: 2, native: 8 }), // On web, numberOfLines also determines initial height. On native, it determines the maximum height.
   placeholderClassName,
   ...props
-}: TextInputProps & React.RefAttributes<TextInput>) {
+}: React.ComponentProps<typeof TextInput>) {
   return (
     <TextInput
       className={cn(

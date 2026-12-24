@@ -94,7 +94,7 @@ function arkiBinary(corpus: readonly Float32Array[]): Uint8Array[] {
 function transformersBinary(flat: Float32Array): Uint8Array[] {
   const packed = quantize_embeddings(new Tensor('float32', flat, [COUNT, DIMENSIONS]), 'ubinary');
   const data = packed.data;
-  if (!(data instanceof Uint8Array)) throw new Error('ubinary did not answer bytes');
+  if (!(data instanceof Uint8Array)) throw new TypeError('ubinary did not answer bytes');
   const width = DIMENSIONS / 8;
   return Array.from({ length: COUNT }, (_, index) => data.subarray(index * width, (index + 1) * width));
 }
@@ -110,7 +110,7 @@ function arkiTruncate(corpus: readonly Float32Array[]): Float32Array[] {
 function transformersTruncate(flat: Float32Array): Float32Array[] {
   const short = new Tensor('float32', flat, [COUNT, DIMENSIONS]).slice(null, [0, SHORT]).normalize(2, -1);
   const data = short.data;
-  if (!(data instanceof Float32Array)) throw new Error('normalize did not answer float32');
+  if (!(data instanceof Float32Array)) throw new TypeError('normalize did not answer float32');
   return Array.from({ length: COUNT }, (_, index) => data.subarray(index * SHORT, (index + 1) * SHORT));
 }
 

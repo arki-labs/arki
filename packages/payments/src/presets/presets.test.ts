@@ -481,7 +481,7 @@ describe('Stripe: createSubscriptionBilling().createCheckoutSession for a user w
   // a lone surrogate made the provider throw. Both are refused now before any Stripe request
   it.each([
     ['U+0000', 'usr_a\u0000b'],
-    ['a lone surrogate', 'usr_a\uD800'],
+    ['a lone surrogate', 'usr_a\u{D800}'],
   ] as const)('a user id holding %s is refused as schema.invalid_input before Stripe makes a customer', async (_what, owner) => {
     const { billing, requests } = billingWhereStripeCreates('cus_never_made_for_bad_id');
 
@@ -711,8 +711,8 @@ describe('RevenueCat: projectRevenueCatEvent', () => {
 
   // Event data is jsonb: a lone surrogate failed the insert with a raw 22P02 (db.transaction_rejected)
   it.each([
-    ['the transaction id', { original_transaction_id: 'rc_lone_\uD800' }],
-    ['the store', { store: '\uD800' }],
+    ['the transaction id', { original_transaction_id: 'rc_lone_\u{D800}' }],
+    ['the store', { store: '\u{D800}' }],
   ])('a lone surrogate in %s is returned as schema.invalid_input, and nothing is written', async (_where, changes) => {
     const before = await countEvents(db);
 

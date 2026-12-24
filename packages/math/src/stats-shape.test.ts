@@ -121,7 +121,7 @@ describe('edges', () => {
       state = (state * 1_103_515_245 + 12_345) % 2_147_483_648;
       return 1e9 + (state / 2_147_483_648 - 0.5) * 1e6;
     });
-    expect(relative(skewness(data, { ddof: 0 }), -0.002_831_780_212_878_05)).toBeLessThan(1e-12);
+    expect(relative(skewness(data, { ddof: 0 }), -0.00283178021287805)).toBeLessThan(1e-12);
   });
 
   it('symmetric data has zero skewness, and the shape ignores location and scale', () => {

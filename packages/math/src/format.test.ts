@@ -15,7 +15,7 @@ import {
 
 /** The formatted text, failing the test when a failure came back. */
 function textOf(result: string | InvalidCurrencyFailure): string {
-  if (typeof result !== 'string') throw new Error(`expected text, got failure ${result.code}`);
+  if (typeof result !== 'string') throw new TypeError(`expected text, got failure ${result.code}`);
   return result;
 }
 
@@ -59,7 +59,7 @@ describe('formatNumber', () => {
 
 describe('formatCurrency', () => {
   it('uses locale conventions', () => {
-    expect(textOf(formatCurrency(1234.5, 'EUR', { locale: 'de-DE' })).replaceAll('\u00A0', ' ')).toBe('1.234,50 €');
+    expect(textOf(formatCurrency(1234.5, 'EUR', { locale: 'de-DE' })).replaceAll('\u{A0}', ' ')).toBe('1.234,50 €');
   });
 
   it('supports accounting negatives', () => {
@@ -228,7 +228,7 @@ describe('runtimes whose Intl reads decimal text through a double (Hermes)', () 
 
   it('formats money exactly, because amounts fit in 15 digits', async () => {
     const m = await loadWithDoubleOnlyIntl();
-    expect(m.formatCurrency(m.decimal('1234.5'), 'EUR', { locale: 'de-DE' })).toBe('1.234,50\u00A0€');
+    expect(m.formatCurrency(m.decimal('1234.5'), 'EUR', { locale: 'de-DE' })).toBe('1.234,50\u{A0}€');
     expect(m.formatCurrency(m.decimal('999999999999.99'), 'USD')).toBe('$999,999,999,999.99');
     expect(m.createFormatter({ currency: 'USD' }).formatCurrency(m.decimal('19.99'))).toBe('$19.99');
   });

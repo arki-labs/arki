@@ -1128,7 +1128,7 @@ describe('WebhookHandler: what the webhook_events row cannot hold is refused bef
   });
 
   it('a body holding a lone surrogate is a final payload failure: the jsonb column refuses it (22P02)', async () => {
-    const { handler, counter } = countingHandler({ result: { ...valid, data: { object: 'subscription', note: 'a\uD800b' } } });
+    const { handler, counter } = countingHandler({ result: { ...valid, data: { object: 'subscription', note: 'a\u{D800}b' } } });
 
     expect(await deliver(handler, 'evt_lone_body')).toMatchObject({ code: 'payments.webhook_payload_invalid', data: { retryable: false } });
     expect(counter.runs).toBe(0);
@@ -1150,7 +1150,7 @@ describe('WebhookHandler: what the webhook_events row cannot hold is refused bef
 
     await expect(deliver(handler, 'evt_nul_error')).rejects.toThrow('bad');
 
-    expect(await rowFor('evt_nul_error')).toMatchObject({ processed: false, errorMessage: 'bad\uFFFDthing' });
+    expect(await rowFor('evt_nul_error')).toMatchObject({ processed: false, errorMessage: 'bad\u{FFFD}thing' });
   });
 
   it('an event row deleted while it ran returns webhook_event_not_found instead of a success', async () => {

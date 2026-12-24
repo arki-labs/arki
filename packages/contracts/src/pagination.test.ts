@@ -29,7 +29,7 @@ describe('keyset', () => {
 
   it('keeps Unicode and reserved URL characters lossless on engines without TextDecoder', () => {
     const byName = keyset({ name: 'asc', id: 'asc' });
-    for (const name of ['Ștefan 🎯 café', '\uD800']) {
+    for (const name of ['Ștefan 🎯 café', '\u{D800}']) {
       const cursor = orThrow(byName.encode({ name, id: 'u_/+?' }));
       expect(cursor).toMatch(/^[\w-]+$/);
       expect(orThrow(byName.decode(cursor))).toEqual({ name, id: 'u_/+?' });

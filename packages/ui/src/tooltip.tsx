@@ -12,13 +12,13 @@ import { cn } from './cn.js';
 function TooltipProvider({
   delay = 0,
   // Radix-era alias kept for backwards compat — Base UI renamed to `delay`.
-  delayDuration,
+  delayDuration = delay,
   ...props
 }: TooltipPrimitive.Provider.Props & { delayDuration?: number }) {
   return (
     <TooltipPrimitive.Provider
       data-slot="tooltip-provider"
-      delay={delayDuration ?? delay}
+      delay={delayDuration}
       {...props}
     />
   );

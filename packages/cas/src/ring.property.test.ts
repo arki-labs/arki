@@ -11,7 +11,7 @@
  * - Every result round-trips: its source is canonical text that prints back
  *   to itself.
  */
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import type { Expr, Node } from '@arki/expr';
@@ -103,8 +103,8 @@ const zero = (text: string): string => expand(text).result.source;
 describe('ring laws in ℚ[π, e][x, y]', () => {
   const runs = { numRuns: 200 };
 
-  it('commutativity of + and *', () => {
-    fc.assert(
+  it('commutativity of + and *', async () => {
+    await fc.assert(
       fc.property(polynomials, polynomials, (a, b) => {
         expect(zero(`((${a}) + (${b})) - ((${b}) + (${a}))`)).toBe('0');
         expect(zero(`((${a}) * (${b})) - ((${b}) * (${a}))`)).toBe('0');
@@ -113,8 +113,8 @@ describe('ring laws in ℚ[π, e][x, y]', () => {
     );
   });
 
-  it('associativity of + and *', () => {
-    fc.assert(
+  it('associativity of + and *', async () => {
+    await fc.assert(
       fc.property(polynomials, polynomials, polynomials, (a, b, c) => {
         expect(zero(`(((${a}) + (${b})) + (${c})) - ((${a}) + ((${b}) + (${c})))`)).toBe('0');
         expect(zero(`(((${a}) * (${b})) * (${c})) - ((${a}) * ((${b}) * (${c})))`)).toBe('0');
@@ -123,8 +123,8 @@ describe('ring laws in ℚ[π, e][x, y]', () => {
     );
   });
 
-  it('distributivity, identities and inverses', () => {
-    fc.assert(
+  it('distributivity, identities and inverses', async () => {
+    await fc.assert(
       fc.property(polynomials, polynomials, polynomials, (a, b, c) => {
         expect(zero(`(${a}) * ((${b}) + (${c})) - ((${a}) * (${b}) + (${a}) * (${c}))`)).toBe('0');
         expect(zero(`((${a}) + 0) * 1 - (${a})`)).toBe('0');
@@ -136,8 +136,8 @@ describe('ring laws in ℚ[π, e][x, y]', () => {
 });
 
 describe('values are preserved exactly (π and e substituted by rationals)', () => {
-  it('expand of a polynomial equals its input at every rational point', () => {
-    fc.assert(
+  it('expand of a polynomial equals its input at every rational point', async () => {
+    await fc.assert(
       fc.property(polynomials, point, (text, p) => {
         const input = orThrow(parse(text));
         const { result } = expand(input);
@@ -151,8 +151,8 @@ describe('values are preserved exactly (π and e substituted by rationals)', () 
     );
   });
 
-  it('rationalize: where the input is defined, the result is defined and equal; conditions only name divisors', () => {
-    fc.assert(
+  it('rationalize: where the input is defined, the result is defined and equal; conditions only name divisors', async () => {
+    await fc.assert(
       fc.property(quotients, point, (text, p) => {
         const input = orThrow(parse(text));
         let form: ReturnType<typeof rationalize>;
@@ -181,8 +181,8 @@ describe('values are preserved exactly (π and e substituted by rationals)', () 
     );
   });
 
-  it('round trip: AST → polynomial → AST is canonical and stable', () => {
-    fc.assert(
+  it('round trip: AST → polynomial → AST is canonical and stable', async () => {
+    await fc.assert(
       fc.property(polynomials, text => {
         const { result } = expand(text);
         expect(print(orThrow(parse(result.source)))).toBe(result.source);

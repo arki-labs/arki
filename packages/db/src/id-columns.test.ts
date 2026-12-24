@@ -147,7 +147,7 @@ describe('idColumns', () => {
       caught = error;
     }
     expect(caught).toBeInstanceOf(UnexpectedFailure);
-    if (!(caught instanceof UnexpectedFailure)) throw new Error('Expected the scalar failure bridge');
+    if (!(caught instanceof UnexpectedFailure)) throw new TypeError('Expected the scalar failure bridge');
     expect(caught.failure).toBe(failure);
     expect(caught.cause).toBe(cause);
     expect(await db.select().from(injectedRows)).toEqual([]);

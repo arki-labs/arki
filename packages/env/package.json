@@ -107,10 +107,10 @@
     "@arki/library-tooling": "workspace:*",
     "@arki/tsconfig": "workspace:*",
     "@arki/vitest-config": "workspace:*",
-    "@dotenvx/primitives": "3.3.1",
+    "@dotenvx/primitives": "4.4.0",
     "@types/node": "catalog:node",
     "arktype": "catalog:",
-    "envalid": "^8.2.0",
+    "envalid": "^9.0.0",
     "typescript": "catalog:",
     "valibot": "catalog:",
     "vitest": "catalog:"

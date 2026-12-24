@@ -156,9 +156,9 @@ export function engineOptions(input: EngineInput): BetterAuthOptions {
   };
 
   const plugins: BetterAuthPlugin[] = [
-    ...(runtime.productionUrl !== undefined && originOf(runtime.productionUrl) !== originOf(runtime.url)
-      ? [oAuthProxy({ currentURL: runtime.url, productionURL: runtime.productionUrl })]
-      : []),
+    ...(runtime.productionUrl === undefined || originOf(runtime.productionUrl) === originOf(runtime.url)
+      ? []
+      : [oAuthProxy({ currentURL: runtime.url, productionURL: runtime.productionUrl })]),
     ...(definition.expo ? [expo()] : []),
     ...(methods.includes('magicLink')
       ? [

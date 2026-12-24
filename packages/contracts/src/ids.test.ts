@@ -263,7 +263,7 @@ describe('ID generation failures', () => {
     vi.stubGlobal('crypto', {
       getRandomValues(bytes: Uint8Array) {
         const buffer = bytes.buffer;
-        if (!(buffer instanceof ArrayBuffer)) throw new Error('Expected a transferable array buffer');
+        if (!(buffer instanceof ArrayBuffer)) throw new TypeError('Expected a transferable array buffer');
         structuredClone(buffer, { transfer: [buffer] });
         return bytes;
       },
@@ -424,7 +424,7 @@ describe('custom generation format', () => {
       {
         getRandomValues(bytes: Uint8Array) {
           const buffer = bytes.buffer;
-          if (!(buffer instanceof ArrayBuffer)) throw new Error('Expected a transferable array buffer');
+          if (!(buffer instanceof ArrayBuffer)) throw new TypeError('Expected a transferable array buffer');
           structuredClone(buffer, { transfer: [buffer] });
           return bytes;
         },
@@ -469,7 +469,7 @@ describe('custom generation format', () => {
     { alphabet: 'aa', length: 21 },
     { alphabet: 'abca', length: 21 },
     { alphabet: '😀a', length: 21 },
-    { alphabet: '\uD800a', length: 21 },
+    { alphabet: '\u{D800}a', length: 21 },
     { alphabet: Array.from({ length: 257 }, (_, index) => String.fromCodePoint(index)).join(''), length: 21 },
     ...[0, -1, 1.5, 257, Infinity, Number.NaN, '21', null].map(length => ({ alphabet: 'ab', length })),
     { alphabet: 'ab', length: 21, generate: () => 'unsafe' },
@@ -610,7 +610,7 @@ describe('UUID generation format', () => {
     vi.stubGlobal('crypto', {
       getRandomValues(bytes: Uint8Array) {
         const buffer = bytes.buffer;
-        if (!(buffer instanceof ArrayBuffer)) throw new Error('Expected a transferable array buffer');
+        if (!(buffer instanceof ArrayBuffer)) throw new TypeError('Expected a transferable array buffer');
         structuredClone(buffer, { transfer: [buffer] });
         return bytes;
       },

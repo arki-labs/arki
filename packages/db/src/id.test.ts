@@ -26,7 +26,7 @@ describe('legacy ID generation', () => {
   it.each(['pt', 'usr_', '', 'legacy:/'])('keeps prefix %j exactly as supplied', prefix => {
     const result = createPrefixedId(prefix);
     expect(typeof result).toBe('string');
-    if (typeof result !== 'string') throw new Error('Expected secure generation to succeed');
+    if (typeof result !== 'string') throw new TypeError('Expected secure generation to succeed');
     expect(result.slice(0, prefix.length)).toBe(prefix);
     expect(result.slice(prefix.length)).toMatch(/^[a-z][a-z0-9]{23}$/);
   });

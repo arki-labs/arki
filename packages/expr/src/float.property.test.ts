@@ -6,7 +6,7 @@
  * domain promises honest IEEE results with typed errors, so any wider gap
  * means an operator, a fold or an error mapping is wrong.
  */
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import type { Rational } from '@arki/math/rational';
@@ -138,8 +138,8 @@ const zero = (op: '/' | '^', right: Node): Node => ({
 });
 
 describe('float against Rational', () => {
-  it('stays within the running error bound of the exact value, or both throw the same error class', () => {
-    fc.assert(
+  it('stays within the running error bound of the exact value, or both throw the same error class', async () => {
+    await fc.assert(
       fc.property(trees, root => {
         const expected = exact(root);
         fc.pre(expected.kind !== 'unbounded');
@@ -159,9 +159,9 @@ describe('float against Rational', () => {
     );
   });
 
-  it('the oracle is the rational domain: same value, or the same error class (so float is bounded against it)', () => {
+  it('the oracle is the rational domain: same value, or the same error class (so float is bounded against it)', async () => {
     // Why: RFC §19 states float's bound against the Rational domain; this pins the oracle above to it.
-    fc.assert(
+    await fc.assert(
       fc.property(trees, root => {
         const expected = exact(root);
         fc.pre(expected.kind !== 'unbounded');

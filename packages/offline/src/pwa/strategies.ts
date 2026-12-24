@@ -26,13 +26,13 @@ export function createStrategy(
   strategy: FetchStrategy,
   config: StrategyConfig,
 ): NetworkFirst | StaleWhileRevalidate | CacheFirst {
-  const plugins = config.maxAgeSeconds !== undefined || config.maxEntries !== undefined
-    ? [new ExpirationPlugin({
+  const plugins = config.maxAgeSeconds === undefined && config.maxEntries === undefined
+    ? []
+    : [new ExpirationPlugin({
         maxAgeSeconds: config.maxAgeSeconds,
         maxEntries: config.maxEntries,
         purgeOnQuotaError: true,
-      })]
-    : [];
+      })];
 
   switch (strategy) {
     case 'networkFirst': {

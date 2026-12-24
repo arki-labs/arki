@@ -6,7 +6,7 @@ import { isFailureLike, serializeError, serializeFailure } from './serialize.js'
 
 // Control characters, quote, backslash, and any surrogate (lone ones must be escaped).
 // eslint-disable-next-line no-control-regex
-const NEEDS_ESCAPE = /[\u0000-\u001F"\\\uD800-\uDFFF]/;
+const NEEDS_ESCAPE = /[\u{0}-\u{1F}"\\\u{D800}-\u{DFFF}]/u;
 
 /** How deep nested objects and arrays are written before `"[MaxDepth]"`. */
 const MAX_DEPTH = 10;

@@ -20,7 +20,7 @@
 
 import { InvalidArgumentError, ResourceLimitError } from './errors.js';
 
-const EULER_GAMMA = 0.577_215_664_901_532_9;
+const EULER_GAMMA = 0.5772156649015329;
 const TWO_OVER_PI = 2 / Math.PI;
 const SERIES_TO = 2;
 const HANKEL_FROM = 25;

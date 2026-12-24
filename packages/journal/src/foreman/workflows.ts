@@ -1355,10 +1355,10 @@ export function workflowsModule<
       .strict(),
     output: z.object({ runId: z.string(), replayOf: z.string(), state: RunState }).strict(),
     // A finished run is replayed as well, so this reads the run without `openRun`, which refuses one.
-    preview: async ({ runId, overrides }, _ctx: Record<string, never>) => {
+    preview: async ({ runId, overrides = {} }, _ctx: Record<string, never>) => {
       const detail = await journal.workflows.run(db, runId);
       if (detail === undefined) throw notFound(runId);
-      const overridden = Object.keys(overrides ?? {});
+      const overridden = Object.keys(overrides);
       return {
         revision: revisionOf(detail),
         runId,

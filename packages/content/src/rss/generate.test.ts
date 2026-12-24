@@ -47,7 +47,7 @@ describe('generateRss', () => {
   });
 
   it('drops control characters that XML forbids', () => {
-    const xml = generateRss({ ...feed, title: 'a\u0001b' });
+    const xml = generateRss({ ...feed, title: 'a\u{1}b' });
     expect(xml).toContain('<title>ab</title>');
   });
 

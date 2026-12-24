@@ -58,7 +58,7 @@ export function gcd(a: bigint, b: bigint): bigint {
 /** Floor division (toward −∞), like Python's `//`. */
 export function floorDiv(a: bigint, b: bigint): bigint {
   const q = a / b;
-  return a % b !== 0n && a < 0n !== b < 0n ? q - 1n : q;
+  return a % b === 0n || a < 0n === b < 0n ? q : q - 1n;
 }
 
 /** Splits `n` into `[rest, count]` where `n = rest * factor^count`. */

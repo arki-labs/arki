@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import type { Complex } from '@arki/math/complex';
@@ -166,7 +166,7 @@ describe('the real axis is the float domain', () => {
     'abs',
   ];
 
-  it.each(['rad', 'deg'] as const)('every function returns float’s value wherever float has one (%s)', angle => {
+  it.each(['rad', 'deg'] as const)('every function returns float’s value wherever float has one (%s)', async angle => {
     const xs = fc.oneof(
       // No -0: a Complex never carries one (by design in @arki/math), so -0 reads as 0.
       fc.double({ min: -1e3, max: 1e3, noNaN: true }).filter(x => !Object.is(x, -0)),
@@ -175,7 +175,7 @@ describe('the real axis is the float domain', () => {
     for (const name of FUNCTIONS) {
       const float = compileFloat(parseText(`${name}(x)`), { variables: ['x'], angle });
       const f = compile(parseText(`${name}(x)`), { variables: ['x'], angle });
-      fc.assert(
+      await fc.assert(
         fc.property(xs, x => {
           let expected: number;
           try {

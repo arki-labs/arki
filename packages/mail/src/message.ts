@@ -32,7 +32,7 @@ const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?:^|[^\uD800-\uDBFF]
 const PATH_SEPARATOR = /[/\\]/;
 /** A control character (U+0000 to U+001F, U+007F to U+009F): it would break the MIME header that carries the name or type. */
 // eslint-disable-next-line no-control-regex -- matching control characters is the point
-const CONTROL_CHARACTER = /[\u0000-\u001F\u007F-\u009F]/;
+const CONTROL_CHARACTER = /[\u{0}-\u{1F}\u{7F}-\u{9F}]/u;
 /** A character `fetch` refuses in a header value: NUL, CR, LF, or anything above U+00FF (a header value is bytes). */
 const UNSENDABLE_IN_HEADER = /[\0\n\r\u{100}-\u{10FFFF}]/u;
 

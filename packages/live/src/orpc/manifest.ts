@@ -33,14 +33,14 @@ const jsonNode = z.looseObject({
 function hasPath(node: unknown, path: readonly string[], defs: Readonly<Record<string, unknown>>, depth = 0): boolean {
   const parsed = jsonNode.safeParse(node);
   if (!parsed.success || depth > 64) return false;
-  const { properties, anyOf, oneOf, allOf, $ref } = parsed.data;
+  const { properties, anyOf = [], oneOf = [], allOf = [], $ref } = parsed.data;
   if ($ref?.startsWith('#/$defs/')) return hasPath(defs[$ref.slice('#/$defs/'.length)], path, defs, depth + 1);
   const [head, ...rest] = path;
   if (head === undefined) return true;
   if (properties !== undefined && Object.hasOwn(properties, head) && hasPath(properties[head], rest, defs, depth + 1)) {
     return true;
   }
-  return [...(anyOf ?? []), ...(oneOf ?? []), ...(allOf ?? [])].some(branch => hasPath(branch, path, defs, depth + 1));
+  return [...(anyOf), ...(oneOf), ...(allOf)].some(branch => hasPath(branch, path, defs, depth + 1));
 }
 
 /** Whether the procedure's input schema has `path`; E001 when it cannot say. */

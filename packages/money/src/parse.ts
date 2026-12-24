@@ -66,7 +66,7 @@ type Grammar = {
 };
 
 const SPACES = /\s/g;
-const BIDI = /[\u061C\u200E\u200F]/g;
+const BIDI = /[\u{61C}\u{200E}\u{200F}]/gu;
 const ASCII_DIGITS = /^\d+$/;
 
 function normalizeSpaces(text: string): string {
@@ -74,14 +74,14 @@ function normalizeSpaces(text: string): string {
 }
 
 function grammarFromSymbols(currency: Currency, symbols: ParseSymbols): Grammar {
-  const [primary, secondary] = symbols.groupSizes ?? [3];
+  const [primary, secondary = primary] = symbols.groupSizes ?? [3];
   return {
     decimal: normalizeSpaces(symbols.decimal),
     group: symbols.group === undefined ? undefined : normalizeSpaces(symbols.group),
     primary,
-    secondary: secondary ?? primary,
+    secondary,
     digits: undefined,
-    minus: ['-', '\u2212'],
+    minus: ['-', '\u{2212}'],
     marks: sortMarks([currency.code, ...(symbols.currency ?? [])]),
   };
 }
@@ -142,7 +142,7 @@ function grammarFromIntl(currency: Currency, locale: string) {
     primary,
     secondary,
     digits: localDigits === '0123456789' ? undefined : localDigits,
-    minus: [...new Set([find('minusSign') ?? '-', '-', '\u2212'])],
+    minus: [...new Set([find('minusSign') ?? '-', '-', '\u{2212}'])],
     marks: sortMarks(marks),
   };
 }

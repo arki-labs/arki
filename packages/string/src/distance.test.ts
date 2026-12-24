@@ -19,7 +19,7 @@ describe('levenshtein', () => {
   });
 
   it('counts graphemes, not code units: one accent or one flag is one edit', () => {
-    expect(levenshtein('cafe', 'cafe\u0301')).toBe(1); // decomposed é
+    expect(levenshtein('cafe', 'cafe\u{301}')).toBe(1); // decomposed é
     expect(levenshtein('a\u{1F1F7}\u{1F1F4}', 'a')).toBe(1);
   });
 
@@ -95,7 +95,7 @@ describe('maxCells bounds the quadratic comparisons', () => {
 
   it('at or below maxCells they compute the same answer as without it, counting cells in graphemes', () => {
     // 'cafe' (4) × 'cafe' + combining accent (4 graphemes, 5 code units) = 16 cells.
-    expect(levenshtein('cafe', 'cafe\u0301', { maxCells: 16 })).toBe(1);
+    expect(levenshtein('cafe', 'cafe\u{301}', { maxCells: 16 })).toBe(1);
     expect(jaroWinkler('MARTHA', 'MARHTA', { maxCells: 36 })).toBe(jaroWinkler('MARTHA', 'MARHTA'));
     expect(levenshtein(long, `${long}x`, { maxCells: Infinity })).toBe(1);
   });

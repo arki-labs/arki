@@ -172,12 +172,19 @@ export function createRuntimeLocalQueueInstance<TContext>(
     for (const value of Object.values(registry)) {
       if (is(value, recordSchema)) {
         if ('_type' in value) {
-          if ((value as { _type: string })._type === 'job') {
-            registerJobDef(value as JobDefinition<unknown, unknown, unknown>, services);
-          } else if ((value as { _type: string })._type === 'schedule') {
-            registerScheduleDef(value as ScheduleDefinition, services);
-          } else if ((value as { _type: string })._type === 'flow') {
-            observeQueue(() => debugRegister.warn('[runtime-local] flow definitions are not supported — skipping'));
+          switch ((value as { _type: string })._type) {
+            case 'job': {
+              registerJobDef(value as JobDefinition<unknown, unknown, unknown>, services);
+              break;
+            }
+            case 'schedule': {
+              registerScheduleDef(value as ScheduleDefinition, services);
+              break;
+            }
+            case 'flow': {
+              observeQueue(() => debugRegister.warn('[runtime-local] flow definitions are not supported — skipping'));
+              break;
+            }
           }
         } else {
           await traverseRegistry(value, services);

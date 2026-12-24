@@ -98,7 +98,7 @@
     "sharp": "catalog:image-processing",
     "shiki": "catalog:content",
     "unified": "catalog:",
-    "unist-util-visit": "^5.1.0",
+    "unist-util-visit": "^5.2.0",
     "vfile": "^6.0.3"
   },
   "devDependencies": {

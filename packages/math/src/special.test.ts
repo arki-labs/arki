@@ -9,13 +9,13 @@ describe("Excel's documented examples", () => {
   // the true value to the published bound and Excel's printed value to the 2e-7 Excel itself keeps.
   const cases: [string, number, number, number][] = [
     // https://support.microsoft.com/en-us/office/besseli-function-8d33855c-9a8d-444b-98e0-852267b1c0df
-    ['BESSELI(1.5, 1)', besselI(1, 1.5), 0.981_666_428_577_907_6, 0.981_666_428],
+    ['BESSELI(1.5, 1)', besselI(1, 1.5), 0.9816664285779076, 0.981666428],
     // https://support.microsoft.com/en-us/office/besselj-function-839cb181-48de-408b-9d80-bd02982d94f7
-    ['BESSELJ(1.9, 2)', besselJ(2, 1.9), 0.329_925_727_692_387_2, 0.329_925_829],
+    ['BESSELJ(1.9, 2)', besselJ(2, 1.9), 0.3299257276923872, 0.329925829],
     // https://support.microsoft.com/en-us/office/besselk-function-606d11bc-06d3-4d53-9ecb-2803e2b90b70
-    ['BESSELK(1.5, 1)', besselK(1, 1.5), 0.277_387_800_456_843_8, 0.277_387_804],
+    ['BESSELK(1.5, 1)', besselK(1, 1.5), 0.2773878004568438, 0.277387804],
     // https://support.microsoft.com/en-us/office/bessely-function-f3a356b3-da89-42c3-8974-2da54d6353a2
-    ['BESSELY(2.5, 1)', besselY(1, 2.5), 0.145_918_137_966_785_8, 0.145_918_138],
+    ['BESSELY(2.5, 1)', besselY(1, 2.5), 0.1459181379667858, 0.145918138],
   ];
   for (const [formula, got, exact, documented] of cases) {
     it(`${formula} is ${exact}; Excel documents ${documented}`, () => {

@@ -180,7 +180,7 @@
     "@orpc/client": "catalog:backend",
     "@orpc/server": "catalog:backend",
     "@tanstack/react-router": "catalog:tanstack/start",
-    "@tanstack/router-core": "^1.171.34",
+    "@tanstack/router-core": "^1.173.1",
     "@testing-library/react": "catalog:testing",
     "@types/react": "catalog:react",
     "date-fns": "catalog:utilities",
@@ -190,7 +190,7 @@
     "luxon": "^3.7.2",
     "react": "catalog:react",
     "react-dom": "catalog:react",
-    "seroval": "^1.6.8",
+    "seroval": "^1.9.6",
     "superjson": "catalog:utilities",
     "vitest": "catalog:",
     "zod": "catalog:"

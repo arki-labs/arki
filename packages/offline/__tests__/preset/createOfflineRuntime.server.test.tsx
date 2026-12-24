@@ -16,14 +16,14 @@ const SCHEDULE_KEY = ['digest', 'preferences'];
 
 /** What the owner's request puts in the cache while the server renders their page. */
 function OwnerPage() {
-  const { data } = useQuery({ queryKey: SCHEDULE_KEY, queryFn: () => 'unused', initialData: 'owner: Mondays 07:00' });
+  const { data = 'nothing cached' } = useQuery({ queryKey: SCHEDULE_KEY, queryFn: () => 'unused', initialData: 'owner: Mondays 07:00' });
   return <p>{data}</p>;
 }
 
 /** A stranger's request renders the same page, and must start from an empty cache. */
 function StrangerPage() {
-  const { data } = useQuery({ queryKey: SCHEDULE_KEY, queryFn: () => 'unused', enabled: false });
-  return <p>{data ?? 'nothing cached'}</p>;
+  const { data = 'nothing cached' } = useQuery({ queryKey: SCHEDULE_KEY, queryFn: () => 'unused', enabled: false });
+  return <p>{data}</p>;
 }
 
 describe('createOfflineRuntime on the server', () => {

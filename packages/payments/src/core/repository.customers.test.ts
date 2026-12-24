@@ -314,7 +314,7 @@ describe('PaymentRepository writes refuse what the columns cannot hold, as typed
 });
 
 describe('jsonb values refuse a lone surrogate, which Postgres refuses with 22P02', () => {
-  const lone = ['\uD800', 'a\uDC00', 'x\uD83D', '\uDFFF\uD800'];
+  const lone = ['\u{D800}', 'a\u{DC00}', 'x\u{D83D}', '\u{DFFF}\u{D800}'];
 
   it('pgJsonSchema and pgJsonRecordSchema refuse a lone surrogate in a string or key, and keep a real pair', () => {
     for (const text of lone) {
@@ -323,20 +323,20 @@ describe('jsonb values refuse a lone surrogate, which Postgres refuses with 22P0
       expect(pgJsonRecordSchema.safeParse({ note: text }).success).toBe(false);
       expect(pgJsonRecordSchema.safeParse({ [text]: 1 }).success).toBe(false);
     }
-    expect(pgJsonRecordSchema.safeParse({ emoji: '\uD83D\uDE00', key: 'plain' }).success).toBe(true);
-    expect(pgJsonSchema.safeParse('\uD83D\uDE00').success).toBe(true);
+    expect(pgJsonRecordSchema.safeParse({ emoji: '\u{1F600}', key: 'plain' }).success).toBe(true);
+    expect(pgJsonSchema.safeParse('\u{1F600}').success).toBe(true);
   });
 
   it('createWebhookEvent refuses it as schema.invalid_input and store nothing; a real pair is stored', async () => {
     expect(
-      await repo.createWebhookEvent({ provider: 'stripe', eventType: 'customer.created', providerEventId: 'evt_lone', data: { n: '\uD800' } }),
+      await repo.createWebhookEvent({ provider: 'stripe', eventType: 'customer.created', providerEventId: 'evt_lone', data: { n: '\u{D800}' } }),
     ).toMatchObject({ code: 'schema.invalid_input' });
     expect(await repo.findWebhookEventByProviderEventId('evt_lone', 'stripe')).toBeNull();
 
     const kept = orThrow(
-      await repo.createWebhookEvent({ provider: 'stripe', eventType: 'customer.created', providerEventId: 'evt_pair', data: { n: '\uD83D\uDE00' } }),
+      await repo.createWebhookEvent({ provider: 'stripe', eventType: 'customer.created', providerEventId: 'evt_pair', data: { n: '\u{1F600}' } }),
     );
-    expect(kept.data).toEqual({ n: '\uD83D\uDE00' });
+    expect(kept.data).toEqual({ n: '\u{1F600}' });
   });
 });
 

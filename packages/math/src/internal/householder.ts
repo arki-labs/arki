@@ -14,6 +14,8 @@
  * is the tail of the `j`-th Householder vector (its head is an implied 1).
  */
 
+import { swap } from './swap.js';
+
 const SQRT_EPSILON = Math.sqrt(Number.EPSILON);
 
 export type HouseholderQr = {
@@ -55,8 +57,8 @@ export function householderQr(columns: Float64Array[], m: number, pivoting: bool
       let best = k;
       for (let j = k + 1; j < n; j++) if (norms[j]! > norms[best]!) best = j;
       if (best !== k) {
-        [columns[k], columns[best]] = [columns[best]!, columns[k]!];
-        [permutation[k], permutation[best]] = [permutation[best]!, permutation[k]!];
+        swap(columns, k, best);
+        swap(permutation, k, best);
         norms[best] = norms[k]!;
         reference[best] = reference[k]!;
       }

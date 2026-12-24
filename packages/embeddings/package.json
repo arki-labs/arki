@@ -162,7 +162,7 @@
     "@arki/tsconfig": "workspace:*",
     "@arki/vitest-config": "workspace:*",
     "@huggingface/transformers": "catalog:ai",
-    "@langchain/classic": "1.0.52",
+    "@langchain/classic": "1.0.68",
     "@langchain/core": "catalog:",
     "@types/node": "catalog:node",
     "ai": "catalog:ai",

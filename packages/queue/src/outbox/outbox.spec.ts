@@ -361,7 +361,7 @@ describe('pieces', () => {
     expect(runner.retryDelay(job('mail.welcome.v1', 1), bad)).toBeUndefined();
   });
 
-  it('a queue job\u2019s retention reaches the journal archive: the runner returns it, and a job without one gets undefined', () => {
+  it('a queue job\u{2019}s retention reaches the journal archive: the runner returns it, and a job without one gets undefined', () => {
     expect(runner.retention?.(job('wrapped', 1))).toEqual({ dead: '30d' });
     expect(runner.retention?.(job('shout', 1))).toBeUndefined();
     expect(runner.retention?.(job('unlisted', 1))).toBeUndefined();

@@ -163,7 +163,7 @@
     "@orpc/contract": "catalog:backend",
     "@orpc/server": "catalog:backend",
     "@types/node": "catalog:node",
-    "awilix": "^13.0.5",
+    "awilix": "^14.0.2",
     "typescript": "catalog:",
     "vite": "catalog:build-tools",
     "vitest": "catalog:"

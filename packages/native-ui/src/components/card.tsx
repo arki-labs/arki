@@ -1,9 +1,8 @@
 import { Text, TextClassContext } from './text.js';
 import { cn } from '../lib/cn.js';
 import { View  } from 'react-native';
-import type {ViewProps} from 'react-native';
 
-function Card({ className, ...props }: ViewProps & React.RefAttributes<View>) {
+function Card({ className, ...props }: React.ComponentProps<typeof View>) {
   return (
     <TextClassContext.Provider value="text-card-foreground">
       <View
@@ -17,7 +16,7 @@ function Card({ className, ...props }: ViewProps & React.RefAttributes<View>) {
   );
 }
 
-function CardHeader({ className, ...props }: ViewProps & React.RefAttributes<View>) {
+function CardHeader({ className, ...props }: React.ComponentProps<typeof View>) {
   return <View className={cn('flex flex-col gap-1.5 px-6', className)} {...props} />;
 }
 
@@ -42,11 +41,11 @@ function CardDescription({
   return <Text className={cn('text-muted-foreground text-sm', className)} {...props} />;
 }
 
-function CardContent({ className, ...props }: ViewProps & React.RefAttributes<View>) {
+function CardContent({ className, ...props }: React.ComponentProps<typeof View>) {
   return <View className={cn('px-6', className)} {...props} />;
 }
 
-function CardFooter({ className, ...props }: ViewProps & React.RefAttributes<View>) {
+function CardFooter({ className, ...props }: React.ComponentProps<typeof View>) {
   return <View className={cn('flex flex-row items-center px-6', className)} {...props} />;
 }
 

@@ -29,7 +29,7 @@ describe('StringError codes', () => {
   });
 
   it('keeps canonical UTF-8 and base64 failures apart, so callers can report the right one', () => {
-    expect(toBase64('\uD83D')).toMatchObject({ code: 'string.invalid_utf8' });
+    expect(toBase64('\u{D83D}')).toMatchObject({ code: 'string.invalid_utf8' });
     expect(fromBase64('/w==')).toMatchObject({ code: 'string.invalid_utf8' });
     expect(fromBase64('abc')).toMatchObject({ code: 'string.invalid_base64' });
   });

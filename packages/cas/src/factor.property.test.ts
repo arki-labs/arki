@@ -6,7 +6,7 @@
  *    multiplicities), and content(P) = content(A)·content(B). A factor that
  *    was not irreducible would break the second property for some pairs.
  */
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import { Rational } from '@arki/math/rational';
@@ -25,8 +25,8 @@ function factorMap(f: Factored): Map<string, number> {
 }
 
 describe('factor properties', () => {
-  it('content times the factors is the input; factors of A·B are those of A and B', () => {
-    fc.assert(
+  it('content times the factors is the input; factors of A·B are those of A and B', async () => {
+    await fc.assert(
       fc.property(polynomial, polynomial, (a, b) => {
         const product = `(${a}) * (${b})`;
         const [fp, fa, fb] = [factor(product, 'x'), factor(a, 'x'), factor(b, 'x')];

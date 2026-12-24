@@ -161,7 +161,7 @@
     "currency.js": "^2.0.4",
     "dinero.js": "1",
     "drizzle-orm": "catalog:drizzle",
-    "mysql2": "^3.24.5",
+    "mysql2": "^3.27.0",
     "vitest": "catalog:",
     "zod": "catalog:"
   },

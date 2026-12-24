@@ -81,8 +81,8 @@ const SidebarProvider = React.forwardRef<
   // Use safe defaults during SSR/SSG to avoid "uncached data" errors
   const isMobileQuery = useIsMobile();
   const isTabletQuery = useIsTablet();
-  const isMobile = isClient ? isMobileQuery : false;
-  const isTablet = isClient ? isTabletQuery : false;
+  const isMobile = isClient && isMobileQuery;
+  const isTablet = isClient && isTabletQuery;
 
   mobileLog.debug('SidebarProvider: device detection', { isClient, isMobileQuery, isTabletQuery, isMobile, isTablet });
 
@@ -90,7 +90,7 @@ const SidebarProvider = React.forwardRef<
 
   // This is the internal state of the sidebar.
   // We use openProp and setOpenProp for control from outside the component.
-  const [_open, _setOpen] = React.useState(isTablet ? false : defaultOpen);
+  const [_open, _setOpen] = React.useState(!isTablet && defaultOpen);
   const open = openProp ?? _open;
 
   // Mirror `open` into a ref so `setOpen` can read the latest value without

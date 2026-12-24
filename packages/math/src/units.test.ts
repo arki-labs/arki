@@ -54,7 +54,7 @@ describe('convert', () => {
     expect(convert(1, 'in', 'cm')).toBe(2.54);
     expect(convert(1, 'ft', 'in')).toBe(12);
     expect(convert(1, 'nmi', 'm')).toBe(1852);
-    expect(convert(1, 'lb', 'kg')).toBe(0.453_592_37);
+    expect(convert(1, 'lb', 'kg')).toBe(0.45359237);
     expect(convert(1, 'atm', 'Pa')).toBe(101_325);
     expect(convert(1, 'cal', 'J')).toBe(4.184);
     expect(convert(1, 'kWh', 'J')).toBe(3_600_000);
@@ -84,7 +84,7 @@ describe('convert', () => {
   });
 
   it('matches known psi and mmHg values', () => {
-    expect(convert(1, 'psi', 'Pa')).toBeCloseTo(6894.757_293_168, 9);
+    expect(convert(1, 'psi', 'Pa')).toBeCloseTo(6894.757293168, 9);
     expect(convert(760, 'mmHg', 'Pa')).toBe(101_325);
   });
 
@@ -133,7 +133,7 @@ describe('convertExact', () => {
   it('has exact psi', () => {
     // 0.45359237 × 9.80665 / 0.0254² does not terminate as a decimal; the quoted figure is rounded.
     expect(convertExact(1, 'psi', 'Pa').toString()).toBe('8896443230521/1290320000');
-    expect(convertExact(1, 'psi', 'Pa').toNumber()).toBeCloseTo(6894.757_293_168, 9);
+    expect(convertExact(1, 'psi', 'Pa').toNumber()).toBeCloseTo(6894.757293168, 9);
   });
 
   it('is exact among deg, grad and turn but refuses rad', () => {
@@ -193,7 +193,7 @@ describe('formatUnit', () => {
     expect(formatUnit(5, 'km', { locale: 'en' })).toBe('5 km');
     expect(formatUnit(5, 'km', { locale: 'en', display: 'long' })).toBe('5 kilometers');
     expect(formatUnit(1, 'km', { locale: 'en', display: 'long' })).toBe('1 kilometer');
-    expect(formatUnit(1.234_56, 'kg', { locale: 'en', maximumFractionDigits: 1 })).toBe('1.2 kg');
+    expect(formatUnit(1.23456, 'kg', { locale: 'en', maximumFractionDigits: 1 })).toBe('1.2 kg');
   });
 
   it('falls back to number plus symbol for units Intl does not name', () => {
@@ -205,7 +205,7 @@ describe('formatUnit', () => {
 
 describe('review regressions', () => {
   it('temperature conversion does not overflow near the double limit', () => {
-    expect(Math.abs(convert(1e308, 'F', 'C') / 5.555_555_555_555_556e307 - 1)).toBeLessThan(1e-14);
+    expect(Math.abs(convert(1e308, 'F', 'C') / 5.555555555555556e307 - 1)).toBeLessThan(1e-14);
     expect(Number.isFinite(convert(1e308, 'F', 'C'))).toBe(true);
     expect(Math.abs(convert(8e307, 'C', 'F') / 1.44e308 - 1)).toBeLessThan(1e-14);
     expect(Number.isFinite(convert(8e307, 'C', 'F'))).toBe(true);
@@ -229,15 +229,15 @@ describe('review regressions', () => {
 
 describe('power, frequency, force, torque and data rate', () => {
   it('defines mechanical horsepower as 550 ft·lbf/s and metric horsepower as 75 kgf·m/s', () => {
-    expect(convert(1, 'hp', 'W')).toBe(745.699_871_582_270_2);
+    expect(convert(1, 'hp', 'W')).toBe(745.6998715822702);
     expect(convertExact(1, 'hp', 'W').eq('745.69987158227022')).toBe(true);
     expect(convertExact(1, 'hp_metric', 'W').eq('735.49875')).toBe(true);
-    expect(convert(1, 'hp_metric', 'W')).toBe(735.498_75);
-    expect(convert(1, 'hp', 'hp_metric')).toBeCloseTo(1.013_869_665, 9);
+    expect(convert(1, 'hp_metric', 'W')).toBe(735.49875);
+    expect(convert(1, 'hp', 'hp_metric')).toBeCloseTo(1.013869665, 9);
   });
 
   it('converts BTU/h through the International Table BTU', () => {
-    expect(convert(1, 'kW', 'BTU/h')).toBeCloseTo(3412.141_633, 5);
+    expect(convert(1, 'kW', 'BTU/h')).toBeCloseTo(3412.141633, 5);
     expect(convertExact(3600, 'BTU/h', 'W').eq('1055.05585262')).toBe(true);
   });
 
@@ -248,15 +248,15 @@ describe('power, frequency, force, torque and data rate', () => {
   });
 
   it('derives pound-force and kilogram-force from standard gravity', () => {
-    expect(convert(1, 'kgf', 'N')).toBe(9.806_65);
-    expect(convert(1, 'lbf', 'N')).toBeCloseTo(4.448_221_615, 9);
+    expect(convert(1, 'kgf', 'N')).toBe(9.80665);
+    expect(convert(1, 'lbf', 'N')).toBeCloseTo(4.448221615, 9);
     expect(convert(1, 'N', 'dyn')).toBe(100_000);
     expect(convert(1, 'kN', 'N')).toBe(1000);
   });
 
   it('builds torque from force times length', () => {
-    expect(convert(1, 'kgf*m', 'N*m')).toBe(9.806_65);
-    expect(convert(1, 'lbf*ft', 'N*m')).toBeCloseTo(1.355_817_948, 9);
+    expect(convert(1, 'kgf*m', 'N*m')).toBe(9.80665);
+    expect(convert(1, 'lbf*ft', 'N*m')).toBeCloseTo(1.355817948, 9);
   });
 
   it('separates bits from bytes and decimal from binary in data rates', () => {
@@ -289,9 +289,9 @@ describe('fuel economy', () => {
   });
 
   it('knows an imperial gallon is bigger than a US one, so mpg_imp is a bigger number for the same car', () => {
-    expect(convert(30, 'mpg', 'l/100km')).toBeCloseTo(7.840_486, 5);
-    expect(convert(30, 'mpg_imp', 'l/100km')).toBeCloseTo(9.416_031, 5);
-    expect(convert(1, 'mpg_imp', 'mpg')).toBeCloseTo(0.832_674_185, 9);
+    expect(convert(30, 'mpg', 'l/100km')).toBeCloseTo(7.840486, 5);
+    expect(convert(30, 'mpg_imp', 'l/100km')).toBeCloseTo(9.416031, 5);
+    expect(convert(1, 'mpg_imp', 'mpg')).toBeCloseTo(0.832674185, 9);
   });
 
   it('stays exact through the reciprocal', () => {
@@ -339,7 +339,7 @@ describe('units added to existing categories', () => {
   });
 
   it('keeps US and imperial pints apart', () => {
-    expect(convert(1, 'pt_imp', 'pt')).toBeCloseTo(1.200_949_9, 6);
+    expect(convert(1, 'pt_imp', 'pt')).toBeCloseTo(1.2009499, 6);
   });
 
   it('adds speed, energy, pressure, angle and bit units with exact ratios', () => {
@@ -357,7 +357,7 @@ describe('units added to existing categories', () => {
   });
 
   it('still needs π for rad and arc units', () => {
-    expect(convert(1, 'arcsec', 'rad')).toBeCloseTo(4.848_136_811e-6, 14);
+    expect(convert(1, 'arcsec', 'rad')).toBeCloseTo(4.848136811e-6, 14);
     expect(() => convertExact(1, 'arcmin', 'rad')).toThrow(RoundingNecessaryError);
   });
 });
@@ -371,7 +371,7 @@ describe('new categories', () => {
   it('defines the foot-candle as one lumen per square foot', () => {
     // 1 / 0.3048² = 10.7639104167…, kept as a rational
     expect(convertExact(1, 'fc', 'lx').eq(ratio('1562500/145161'))).toBe(true);
-    expect(convert(1, 'fc', 'lx')).toBeCloseTo(10.763_910_416_7, 9);
+    expect(convert(1, 'fc', 'lx')).toBeCloseTo(10.7639104167, 9);
   });
 
   it('defines the curie as exactly 3.7e10 becquerel', () => {
@@ -422,9 +422,9 @@ describe('new units', () => {
     expect(convert(5, 'ct', 'g')).toBe(1);
     expect(convert(1, 't', 'kg')).toBe(1000);
     expect(convert(1, 'GJ', 'MJ')).toBe(1000);
-    expect(convert(1, 'kcal/h', 'W')).toBeCloseTo(1.162_222_222, 8);
+    expect(convert(1, 'kcal/h', 'W')).toBeCloseTo(1.162222222, 8);
     expect(convert(1, 'kcal/h', 'W')).toBe(convert(1, 'kcal', 'J') / 3600);
-    expect(convert(1, 'ft*lbf', 'J')).toBeCloseTo(1.355_817_948_331_4, 12);
+    expect(convert(1, 'ft*lbf', 'J')).toBeCloseTo(1.3558179483314, 12);
     expect(convert(1, 'PB', 'TB')).toBe(1000);
     expect(convert(1, 'EB', 'PB')).toBe(1000);
     expect(convert(1, 'PiB', 'TiB')).toBe(1024);
@@ -437,8 +437,8 @@ describe('new units', () => {
   });
 
   it('treats the parsec like radians: it needs π', () => {
-    expect(convert(1, 'pc', 'au')).toBeCloseTo(206_264.806_247_096_36, 6);
-    expect(convert(1, 'pc', 'ly')).toBeCloseTo(3.261_563_777, 8);
+    expect(convert(1, 'pc', 'au')).toBeCloseTo(206_264.80624709636, 6);
+    expect(convert(1, 'pc', 'ly')).toBeCloseTo(3.261563777, 8);
     expect(() => convertExact(1, 'pc', 'au')).toThrow(RoundingNecessaryError);
     expect(convertExact(2, 'pc', 'pc').toNumber()).toBe(2);
     expect(convertExact(1, 'au', 'm').toNumber()).toBe(149_597_870_700);

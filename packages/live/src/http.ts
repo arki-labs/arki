@@ -284,9 +284,9 @@ export function liveEndpoint<Dimension extends string = never>(options: {
   }
 
   /** The grant's keys per dimension: each normalized, deduplicated and sorted, or `'all'`. E001 for a grant that cannot be right. */
-  function keysOf(scopes: LiveGrant['scopes']): ReadonlyMap<string, readonly string[] | 'all'> {
+  function keysOf(scopes: LiveGrant['scopes'] = {}): ReadonlyMap<string, readonly string[] | 'all'> {
     const keys = new Map<string, readonly string[] | 'all'>();
-    for (const [dimension, granted] of Object.entries(scopes ?? {})) {
+    for (const [dimension, granted] of Object.entries(scopes)) {
       if (granted === undefined) continue;
       const kind = kinds.get(dimension);
       if (kind === undefined) {

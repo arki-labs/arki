@@ -1783,7 +1783,7 @@ describe('the campaign, step and execution doors answer an id, time or setting P
         { ...input, trigger: { type: 'time_based', conditions: { trialEndingDays: 1e9 } } },
         userId,
       ),
-      await campaigns.create({ ...input, settings: { ...settings, timezone: 'UTC\uD800' }, createdBy: userId }),
+      await campaigns.create({ ...input, settings: { ...settings, timezone: 'UTC\u{D800}' }, createdBy: userId }),
       await campaigns.create({ ...input, settings: { ...settings, maxExecutionsPerCustomer: 0 }, createdBy: userId }),
     ];
 
@@ -1802,7 +1802,7 @@ describe('the campaign, step and execution doors answer an id, time or setting P
     const campaignId = await createdCampaign('Lone surrogate step');
     const templates = createDunningTemplateRepository(db, tables);
     const before = await countOf(tables.dunningTemplates);
-    const communication = { channel: 'email' as const, content: 'Pay \uD800', variables: [] };
+    const communication = { channel: 'email' as const, content: 'Pay \u{D800}', variables: [] };
 
     expect(
       await templates.create({ campaignId, name: 'Step', stepNumber: 9, delayHours: 0, communication }),

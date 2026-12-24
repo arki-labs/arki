@@ -98,13 +98,13 @@
     "@arki/eslint-config": "workspace:*",
     "@arki/library-tooling": "workspace:*",
     "@arki/tsconfig": "workspace:*",
-    "@size-limit/esbuild": "^14.2.0",
-    "@size-limit/file": "^14.2.0",
+    "@size-limit/esbuild": "^14.3.0",
+    "@size-limit/file": "^14.3.0",
     "algebrite": "^1.4.0",
-    "fast-check": "^4.10.2",
+    "fast-check": "^5.0.1",
     "mathjs": "catalog:",
-    "nerdamer": "^2.0.0",
-    "size-limit": "^14.2.0",
+    "nerdamer": "^2.1.0",
+    "size-limit": "^14.3.0",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

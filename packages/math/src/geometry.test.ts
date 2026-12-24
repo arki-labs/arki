@@ -54,7 +54,7 @@ describe('solveTriangle: SSS', () => {
   it('keeps the area of a needle triangle accurate (naive Heron loses it to cancellation)', () => {
     // Kahan's example: a = b = 100000, c = 0.01 → area ≈ c/2·√(a² − c²/4) ≈ 500.
     const t = solveTriangle({ a: 100_000, b: 100_000, c: 0.01 });
-    expect(t.area).toBeCloseTo(0.005 * Math.sqrt(1e10 - 0.000_025), 9);
+    expect(t.area).toBeCloseTo(0.005 * Math.sqrt(1e10 - 0.000025), 9);
   });
   it('rejects sides that break the triangle inequality, including the degenerate 1-2-3', () => {
     expect(() => solveTriangle({ a: 1, b: 2, c: 3 })).toThrow(InvalidArgumentError);
@@ -152,8 +152,8 @@ describe('solveTriangle: units, tolerance and malformed input', () => {
     expect(solveTriangle({ a: 1, b: 1 + 1e-12, c: 1.5 }).sideType).toBe('isosceles');
     expect(solveTriangle({ a: 1, b: 1 + 1e-6, c: 1.5 }).sideType).toBe('scalene');
     expect(solveTriangle({ a: 1, b: 1 + 1e-6, c: 1.5 }, { tolerance: 1e-5 }).sideType).toBe('isosceles');
-    expect(solveTriangle({ a: 3, b: 4, c: 5.000_000_1 }).angleType).toBe('obtuse');
-    expect(solveTriangle({ a: 3, b: 4, c: 5.000_000_1 }, { tolerance: 1e-6 }).angleType).toBe('right');
+    expect(solveTriangle({ a: 3, b: 4, c: 5.0000001 }).angleType).toBe('obtuse');
+    expect(solveTriangle({ a: 3, b: 4, c: 5.0000001 }, { tolerance: 1e-6 }).angleType).toBe('right');
   });
   it('throws InvalidArgumentError for malformed parts in both functions', () => {
     for (const solve of [solveTriangle, solveTriangles]) {
@@ -193,7 +193,7 @@ describe('plane figures', () => {
   });
   it('ellipse: a = 2, b = 1 has perimeter 4·2·E(√3/2) ≈ 9.688448220547675 (WolframAlpha)', () => {
     const e = ellipse({ semiAxisX: 2, semiAxisY: 1 });
-    expect(e.perimeter).toBeCloseTo(9.688_448_220_547_675, 13);
+    expect(e.perimeter).toBeCloseTo(9.688448220547675, 13);
     expect(e.area).toBeCloseTo(2 * Math.PI, 15);
     expect(e.eccentricity).toBeCloseTo(Math.sqrt(3) / 2, 15);
     // Axis order does not matter, and a circle is the limit case.

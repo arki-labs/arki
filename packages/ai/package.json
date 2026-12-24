@@ -184,7 +184,7 @@
   },
   "dependencies": {
     "@ai-sdk/anthropic": "catalog:ai",
-    "@ai-sdk/gateway": "^4.0.108",
+    "@ai-sdk/gateway": "^4.0.180",
     "@ai-sdk/google": "catalog:ai",
     "@ai-sdk/groq": "catalog:ai",
     "@ai-sdk/mistral": "catalog:ai",
@@ -248,7 +248,7 @@
     "streamdown": "catalog:ai"
   },
   "devDependencies": {
-    "@ai-sdk/provider": "^4.0.25",
+    "@ai-sdk/provider": "^4.0.43",
     "@ai-sdk/react": "catalog:ai",
     "@arki/clock": "workspace:*",
     "@arki/db": "workspace:*",

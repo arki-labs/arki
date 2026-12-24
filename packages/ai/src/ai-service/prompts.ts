@@ -327,7 +327,7 @@ export const PromptOptimizer = {
     let formatted = prompt.replaceAll(/\n{3,}/g, '\n\n');
 
     // Ensure proper spacing around sections
-    formatted = formatted.replaceAll(/^(#{1,3}\s+(?:\S.*|[\t\v\f \u00A0\u1680\u2000-\u200A\u202F\u205F\u3000\uFEFF]))$/gm, '\n$1\n');
+    formatted = formatted.replaceAll(/^(#{1,3}\s+(?:\S.*|[\t\v\f \u{A0}\u{1680}\u{2000}-\u{200A}\u{202F}\u{205F}\u{3000}\u{FEFF}]))$/gmu, '\n$1\n');
 
     // Trim and return
     return formatted.trim();

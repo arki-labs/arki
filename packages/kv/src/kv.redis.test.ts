@@ -84,9 +84,9 @@ describe('mset', () => {
       ),
     ).toBeUndefined();
     for (const key of [a, b]) {
-      const [redisKey] = await probe.keys(`*${key}`);
+      const [redisKey = ''] = await probe.keys(`*${key}`);
       // Before the fix the TTL was dropped and every pair lived forever (ttl -1).
-      expect(await probe.ttl(redisKey ?? '')).toBeGreaterThan(0);
+      expect(await probe.ttl(redisKey)).toBeGreaterThan(0);
     }
     expect(await kv.mget([a, b], z.number())).toEqual([1, 2]);
     await closeCleanly(kv);
@@ -96,8 +96,8 @@ describe('mset', () => {
     const kv = new KV(url, 'mset-ns');
     const key = fresh('forever');
     expect(await kv.mset([[key, 1]])).toBeUndefined();
-    const [redisKey] = await probe.keys(`*${key}`);
-    expect(await probe.ttl(redisKey ?? '')).toBe(-1);
+    const [redisKey = ''] = await probe.keys(`*${key}`);
+    expect(await probe.ttl(redisKey)).toBe(-1);
     await closeCleanly(kv);
   });
 });

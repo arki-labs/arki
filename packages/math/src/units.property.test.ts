@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import type { Unit, UnitCategory } from './units.js';
@@ -56,8 +56,8 @@ function isPiPair(from: Unit, to: Unit): boolean {
 }
 
 describe('units properties', () => {
-  it('convert there and back gives the value back to within float rounding', () => {
-    fc.assert(
+  it('convert there and back gives the value back to within float rounding', async () => {
+    await fc.assert(
       fc.property(unitPairArb, valueArb, ([from, to], value) => {
         const back = convert(convert(value, from, to), to, from);
         // Temperature is affine: converting -459.67 °F style offsets loses digits relative to the value.
@@ -68,8 +68,8 @@ describe('units properties', () => {
     );
   });
 
-  it('convertExact there and back is exact', () => {
-    fc.assert(
+  it('convertExact there and back is exact', async () => {
+    await fc.assert(
       fc.property(
         unitPairArb.filter(([from, to]) => !isPiPair(from, to)),
         fc.bigInt({ min: -(10n ** 12n), max: 10n ** 12n }).filter(n => n !== 0n),
@@ -83,8 +83,8 @@ describe('units properties', () => {
     );
   });
 
-  it('convert agrees with convertExact to within float rounding', () => {
-    fc.assert(
+  it('convert agrees with convertExact to within float rounding', async () => {
+    await fc.assert(
       fc.property(
         unitPairArb.filter(([from, to]) => !isPiPair(from, to)),
         fc.integer({ min: -1_000_000, max: 1_000_000 }).filter(n => n !== 0),
@@ -107,8 +107,8 @@ describe('units properties', () => {
     ['deg', 'arcmin', 'arcsec'],
   ];
 
-  it('joinUnits(splitUnits(x)) gives x back; every part but the last is a whole number', () => {
-    fc.assert(
+  it('joinUnits(splitUnits(x)) gives x back; every part but the last is a whole number', async () => {
+    await fc.assert(
       fc.property(
         fc.constantFrom(...LADDERS),
         fc.integer({ min: -10_000_000, max: 10_000_000 }),

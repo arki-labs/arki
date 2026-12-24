@@ -40,7 +40,7 @@ sdk.restorePurchases.mockResolvedValue(customerInfo);
 const STRINGS: [string, string][] = [
   ["'\\u0000'", '\u0000'],
   ["'a\\u0000b'", 'a\u0000b'],
-  ["'\\uD800' (lone surrogate)", '\uD800'],
+  ["'\\uD800' (lone surrogate)", '\u{D800}'],
   ['300-char text', 'x'.repeat(300)],
   ['100k-char text', 'x'.repeat(100_000)],
   ["'a\\r\\nb'", 'a\r\nb'],

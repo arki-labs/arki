@@ -9,6 +9,11 @@
  * centralizes the policy and is spread into the provider-neutral
  * `LanguageModelAdapter`.
  *
+ * The integration gets its tracer from this package's own `@opentelemetry/api`, not from the copy
+ * nested inside `@ai-sdk/otel`. A tracer taken before the app registers its provider only goes
+ * live through the copy that registered it; the nested copy's tracer would stay a no-op for the
+ * life of the process, so the first AI call before registration would silence every later span.
+ *
  * The integration is passed PER CALL, never registered globally with
  * `registerTelemetry()`. A global registration would make every AI SDK call
  * in the process record its prompt and completion; per-call keeps tracing
@@ -32,6 +37,7 @@
 
 import type { Telemetry, TelemetryOptions } from 'ai';
 import { OpenTelemetry } from '@ai-sdk/otel';
+import { trace } from '@opentelemetry/api';
 
 import type { GenerateOptions } from './types.js';
 
@@ -72,7 +78,7 @@ export function aiTelemetry(
   telemetry?: GenerateOptions['telemetry'],
 ): { telemetry: TelemetryOptions } | Record<string, never> {
   if (telemetryOff()) return {};
-  integration ??= new OpenTelemetry();
+  integration ??= new OpenTelemetry({ tracer: trace.getTracer('gen_ai') });
   const functionId = telemetry?.functionId ?? defaultFunctionId;
   const recordContent = contentRecorded();
   return {

@@ -52,7 +52,7 @@ export type LocaleNumberSymbols = {
 };
 
 // LRM, RLM and Arabic letter mark: invisible direction marks some locales put around signs.
-const BIDI_MARKS = /[\u200E\u200F؜]/g;
+const BIDI_MARKS = /[\u{200E}\u{200F}؜]/gu;
 const symbolCache = new Map<string, LocaleNumberSymbols>();
 
 /** Everything `normalize` needs for one locale, prepared once and frozen. */
@@ -116,8 +116,8 @@ export function localeNumberSymbols(requested: string): LocaleNumberSymbols {
 }
 
 const STRICT_DECIMAL = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i;
-const OUTER_SPACE = new Set([' ', '\t', '\n', '\r', '\f', '\v', '\u00A0', '\u202F']);
-const GROUP_SPACES = /[ \u00A0\u202F\u2009]/g;
+const OUTER_SPACE = new Set([' ', '\t', '\n', '\r', '\f', '\v', '\u{A0}', '\u{202F}']);
+const GROUP_SPACES = /[ \u{A0}\u{202F}\u{2009}]/gu;
 
 /** The text without leading and trailing {@link OUTER_SPACE}. A scan from both ends: a regex with a `$` alternative is quadratic on a long run of spaces. */
 function trimOuterSpace(input: string): string {
@@ -137,7 +137,7 @@ function normalize(input: string, prepared: PreparedLocale): string {
   return text
     .split(prepared.minusSign)
     .join('-')
-    .replaceAll(/[\u2212\u2013]/g, '-');
+    .replaceAll(/[\u{2212}\u{2013}]/gu, '-');
 }
 
 /** The text in strict ASCII syntax, or `InvalidNumber` when it does not read as a number in the locale or symbols. */

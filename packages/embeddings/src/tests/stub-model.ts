@@ -32,8 +32,8 @@ export function stubModel(
 }
 
 /** A native call answering one tracer vector per text, numbered by the text's own `tN` suffix when present. */
-export const echoTexts = ({ texts, dimensions }: NativeRequest): Promise<NativeEmbeddings> =>
+export const echoTexts = ({ texts, dimensions = 4 }: NativeRequest): Promise<NativeEmbeddings> =>
   Promise.resolve({
-    vectors: texts.map((text, index) => tracer(Number(/t(\d+)$/.exec(text)?.[1] ?? index), dimensions ?? 4)),
+    vectors: texts.map((text, index) => tracer(Number(/t(\d+)$/.exec(text)?.[1] ?? index), dimensions)),
     tokens: { basis: 'reported', count: texts.length },
   });

@@ -577,8 +577,8 @@ describe('the length of an id', () => {
   });
 
   it('an id with an unpaired surrogate is refused by write, replay, verify and repair, because the driver would store it as U+FFFD and reach the history of another id', async () => {
-    const broken = 'x\uD800';
-    const lookalike = 'x\uFFFD';
+    const broken = 'x\u{D800}';
+    const lookalike = 'x\u{FFFD}';
     orThrow(await journal.write(db, long, lookalike, { meta, events: () => [Opened({})] }));
     await expect(cycle(broken).catch(code)).resolves.toBe('ID_MISMATCH');
     await expect(journal.replay(db, long, broken).catch(code)).resolves.toBe('ID_MISMATCH');
@@ -806,8 +806,8 @@ describe('names the journal stores', () => {
   const entityOf = (kind: string) => j.entity(kind, named);
 
   it('an entity kind with an unpaired surrogate is refused at definition', () => {
-    expect(() => entityOf('kind\uD800')).toThrow(/entity kind/);
-    expect(() => entityOf('kind\uDC00x')).toThrow(/entity kind/);
+    expect(() => entityOf('kind\u{D800}')).toThrow(/entity kind/);
+    expect(() => entityOf('kind\u{DC00}x')).toThrow(/entity kind/);
   });
 
   it('an entity kind of 65 characters is refused and one of 64 is accepted', () => {

@@ -96,10 +96,10 @@ export function recover(value: unknown, handlers: Readonly<Record<string, (input
  *   default: return unreachable(shape);
  * }
  */
-export function unreachable(_value: never, message?: string): never {
+export function unreachable(_value: never, message = 'unreachable() was reached'): never {
   throw new FailureError(
     FAILURE_ERROR_CODES.unreachable,
-    message ?? 'unreachable() was reached',
+    message,
     'A union gained a member this code does not handle. Add a branch for it.',
   );
 }

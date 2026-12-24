@@ -65,7 +65,7 @@ function capturingProvider(): { provider: LoggerProvider; emitted: OtelLogRecord
   const provider: LoggerProvider = {
     getLogger: name => {
       scopes.push(name);
-      return { emit: record => emitted.push(record) };
+      return { emit: record => emitted.push(record), enabled: () => true };
     },
   };
   return { provider, emitted, scopes };

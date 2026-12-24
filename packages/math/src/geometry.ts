@@ -241,9 +241,9 @@ function solveParts(parts: TriangleParts, options: TriangleOptions | undefined):
 
   // ASA / AAS: the third angle is π minus the other two, then the law of sines.
   if (sideCount === 1) {
-    const sum = radians.reduce<number>((total, angle) => total + (angle ?? 0), 0);
+    const sum = radians.reduce<number>((total, angle = 0) => total + angle, 0);
     if (sum >= Math.PI) return none('the two given angles add up to a half turn or more');
-    const angles = mapTriple(radians, angle => angle ?? Math.PI - sum);
+    const angles = mapTriple(radians, (angle = Math.PI - sum) => angle);
     const knownSide = sides.findIndex(side => side !== undefined);
     const ratio = at(sides, knownSide) / Math.sin(at(angles, knownSide));
     const solved = mapTriple(sides, (side, i) => side ?? ratio * Math.sin(at(angles, i)));
@@ -260,7 +260,7 @@ function solveParts(parts: TriangleParts, options: TriangleOptions | undefined):
     const q = at(sides, (angleIndex + 2) % 3);
     const half = Math.sin(angle / 2);
     const third = Math.sqrt((p - q) ** 2 + 4 * p * q * half * half);
-    const solved = mapTriple(sides, side => side ?? third);
+    const solved = mapTriple(sides, (side = third) => side);
     return { triangles: [build(solved, radians)], reason: '' };
   }
 

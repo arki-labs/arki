@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import { fromBase, gcd, isPrime, lcm, primeFactors, toBase } from './integer.js';
@@ -23,8 +23,8 @@ function isPrimeByTrialDivision(n: number): boolean {
 }
 
 describe('integer properties: gcd and lcm', () => {
-  it('gcd divides both arguments, and gcd · lcm = |a · b| (bigint)', () => {
-    fc.assert(
+  it('gcd divides both arguments, and gcd · lcm = |a · b| (bigint)', async () => {
+    await fc.assert(
       fc.property(bigArb, bigArb, (a, b) => {
         const g = gcd(a, b);
         expect(g >= 0n).toBe(true);
@@ -43,8 +43,8 @@ describe('integer properties: gcd and lcm', () => {
     );
   });
 
-  it('number and bigint gcd agree on safe integers', () => {
-    fc.assert(
+  it('number and bigint gcd agree on safe integers', async () => {
+    await fc.assert(
       fc.property(safeArb, safeArb, (a, b) => {
         expect(BigInt(gcd(a, b))).toBe(gcd(BigInt(a), BigInt(b)));
       }),
@@ -54,8 +54,8 @@ describe('integer properties: gcd and lcm', () => {
 });
 
 describe('integer properties: toBase / fromBase', () => {
-  it('fromBase(toBase(x, base), base) gives x back, for bigints of any size', () => {
-    fc.assert(
+  it('fromBase(toBase(x, base), base) gives x back, for bigints of any size', async () => {
+    await fc.assert(
       fc.property(bigArb, fc.integer({ min: 2, max: 36 }), (value, base) => {
         const text = toBase(value, base);
         expect(fromBase(text, base)).toBe(value);
@@ -65,8 +65,8 @@ describe('integer properties: toBase / fromBase', () => {
     );
   });
 
-  it('round trips safe numbers too', () => {
-    fc.assert(
+  it('round trips safe numbers too', async () => {
+    await fc.assert(
       fc.property(safeArb, fc.integer({ min: 2, max: 36 }), (value, base) => {
         expect(fromBase(toBase(value, base), base)).toBe(BigInt(value));
       }),
@@ -76,8 +76,8 @@ describe('integer properties: toBase / fromBase', () => {
 });
 
 describe('integer properties: primes', () => {
-  it('isPrime matches trial division below 1e6, for number and bigint', () => {
-    fc.assert(
+  it('isPrime matches trial division below 1e6, for number and bigint', async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: -10, max: 999_999 }), n => {
         const expected = isPrimeByTrialDivision(n);
         expect(isPrime(n)).toBe(expected);
@@ -87,8 +87,8 @@ describe('integer properties: primes', () => {
     );
   });
 
-  it('primeFactors are ascending primes whose product is the input', () => {
-    fc.assert(
+  it('primeFactors are ascending primes whose product is the input', async () => {
+    await fc.assert(
       fc.property(fc.oneof(fc.integer({ min: 0, max: 1_000_000 }), fc.maxSafeNat()), n => {
         const factors = primeFactors(n);
         expect(factors.reduce((product, p) => product * p, 1)).toBe(n < 2 ? 1 : n);
@@ -101,8 +101,8 @@ describe('integer properties: primes', () => {
     );
   });
 
-  it('primeFactors handles bigints up to 2^64 (Pollard–Brent path)', () => {
-    fc.assert(
+  it('primeFactors handles bigints up to 2^64 (Pollard–Brent path)', async () => {
+    await fc.assert(
       fc.property(fc.bigInt({ min: 2n, max: 2n ** 64n - 1n }), n => {
         const factors = primeFactors(n);
         expect(factors.reduce((product, p) => product * p, 1n)).toBe(n);

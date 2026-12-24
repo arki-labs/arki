@@ -27,7 +27,7 @@ describe('backoff.exponential', () => {
   it('jitter varies each wait within its band, and an injected random makes it exact', () => {
     // random 0 -> lowest end (75%), random just under 1 -> top end (125%), capped at max.
     const low = backoff.exponential({ base: 1000, max: 3000, jitter: 0.25, random: () => 0 });
-    const high = backoff.exponential({ base: 1000, max: 3000, jitter: 0.25, random: () => 0.999_999 });
+    const high = backoff.exponential({ base: 1000, max: 3000, jitter: 0.25, random: () => 0.999999 });
     expect(waits(low, 3)).toEqual([750, 1500, 2250]);
     expect(waits(high, 3)).toEqual([1250, 2500, 3000]);
     const real = backoff.exponential({ base: 1000, jitter: 0.25 });

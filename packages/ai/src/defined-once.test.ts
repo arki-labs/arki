@@ -95,7 +95,7 @@ it('validates programmatic sanitizer patterns without dropping or converting Reg
   };
   const parsed = aiServiceConfigSchema.parse({ sanitize: config });
   expect(parsed.sanitize).toEqual(config);
-  if (typeof parsed.sanitize !== 'object') throw new Error('Expected programmatic sanitizer configuration');
+  if (typeof parsed.sanitize !== 'object') throw new TypeError('Expected programmatic sanitizer configuration');
   expect(parsed.sanitize.customInjectionPatterns?.[0]?.pattern).toBe(injectionRule);
   expect(parsed.sanitize.customPIIPatterns?.[0]?.pattern).toBe(piiRule);
   expect(

@@ -153,7 +153,7 @@ describe('a transient entity', () => {
       await db.transaction(tx => journal.write(tx, draft, a, { meta, events: () => [OrderPaid({ amount: 1 })] })),
     );
     const seqs = [transient.events[0]?.seq, kept.events[0]?.seq, later.events[0]?.seq];
-    expect(seqs).toEqual(seqs.toSorted((x, y) => (x ?? 0) - (y ?? 0)));
+    expect(seqs).toEqual(seqs.toSorted((x = 0, y = 0) => x - y));
     expect(new Set(seqs).size).toBe(3);
   });
 

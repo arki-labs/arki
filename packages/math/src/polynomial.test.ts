@@ -100,7 +100,7 @@ describe('quadraticRoots', () => {
     expect(result.kind).toBe('real');
     if (result.kind !== 'real') return;
     expect(result.roots[0]).toBe(1);
-    expect(relativeError(result.roots[1], 1.000_000_028_975_958)).toBeLessThan(1e-15);
+    expect(relativeError(result.roots[1], 1.000000028975958)).toBeLessThan(1e-15);
     // Exactly 121 / 16 (the coefficients are multiples of 1/8); the plain formula says 0, a false double root.
     expect(result.discriminant).toBe(7.5625);
     expect(189_812_534 ** 2 - 4 * 94_906_265.625 * 94_906_268.375).toBe(0);

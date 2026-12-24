@@ -34,9 +34,9 @@ describe('checkMessage', () => {
     ['a NUL character in the text', { ...base, text: 'Hello\u0000' }],
     ['a NUL character in a tag', { ...base, tags: { ref: 'a\u0000b' } }],
     // A lone surrogate is not text: UTF-8 cannot encode it and the outbox's jsonb column refuses it (22P02).
-    ['a lone high surrogate in the subject', { ...base, subject: 'Hi \uD800' }],
-    ['a lone low surrogate in the html', { ...base, html: '<p>\uDC00</p>' }],
-    ['a lone surrogate in a header name', { ...base, headers: { 'X-\uD800': 'v' } }],
+    ['a lone high surrogate in the subject', { ...base, subject: 'Hi \u{D800}' }],
+    ['a lone low surrogate in the html', { ...base, html: '<p>\u{DC00}</p>' }],
+    ['a lone surrogate in a header name', { ...base, headers: { 'X-\u{D800}': 'v' } }],
     // A file name comes from a title the user typed: a path or a control character must not reach the recipient.
     ['an attachment with an empty filename', { ...base, attachments: [attachment({ filename: ' ' })] }],
     ['an attachment filename with a slash', { ...base, attachments: [attachment({ filename: '../etc/passwd' })] }],

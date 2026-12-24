@@ -250,7 +250,7 @@ const rows = Object.entries(EXAMPLES).flatMap(([page, examples]) =>
 describe('statistical functions: Microsoft examples (float)', () => {
   it.each(rows)('$formula = $shown ($page)', ({ formula, shown }) => {
     const result = evaluate(formula, { language: excelFloat });
-    if (typeof result !== 'number') throw new Error(`${formula} failed: ${String(excelError(result))}`);
+    if (typeof result !== 'number') throw new TypeError(`${formula} failed: ${String(excelError(result))}`);
     expect(result).toBeCloseTo(Number(shown), shownDigits(shown));
   });
 

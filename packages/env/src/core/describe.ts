@@ -45,8 +45,8 @@ export function registerEnvDescription(
     ['client', declaration.client],
     ['server', declaration.server],
   ] as const;
-  for (const [scope, schemas] of scopes) {
-    for (const [key, schema] of Object.entries(schemas ?? {})) keys.set(key, { key, secret: isSecretSchema(schema), scope });
+  for (const [scope, schemas = {}] of scopes) {
+    for (const [key, schema] of Object.entries(schemas)) keys.set(key, { key, secret: isSecretSchema(schema), scope });
   }
   descriptions.set(env, declaration.name === undefined ? { keys: [...keys.values()] } : { name: declaration.name, keys: [...keys.values()] });
 }

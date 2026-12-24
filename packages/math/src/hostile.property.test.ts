@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import { Decimal, decimal } from './decimal.js';
@@ -69,15 +69,15 @@ const hostileText = fc.oneof(
 );
 
 describe('hostile inputs: parsing never hangs and only throws MathError', () => {
-  it('decimal(text)', () => {
-    fc.assert(
+  it('decimal(text)', async () => {
+    await fc.assert(
       fc.property(hostileText, text => expectReturnsOrMathError(() => decimal(text))),
       config,
     );
   });
 
-  it('ratio(text), including "a/b" and "w a/b"', () => {
-    fc.assert(
+  it('ratio(text), including "a/b" and "w a/b"', async () => {
+    await fc.assert(
       fc.property(hostileText, hostileText, (a, b) => {
         expectReturnsOrMathError(() => ratio(a));
         expectReturnsOrMathError(() => ratio(`${a}/${b}`));
@@ -87,8 +87,8 @@ describe('hostile inputs: parsing never hangs and only throws MathError', () => 
     );
   });
 
-  it('parseNumber and parseDecimal, in several locales', () => {
-    fc.assert(
+  it('parseNumber and parseDecimal, in several locales', async () => {
+    await fc.assert(
       fc.property(
         hostileText,
         fc.constantFrom('en-US', 'de-DE', 'fr-FR', 'ar-EG', 'hi-IN', 'default'),
@@ -101,8 +101,8 @@ describe('hostile inputs: parsing never hangs and only throws MathError', () => 
     );
   });
 
-  it('fromBase(text, base)', () => {
-    fc.assert(
+  it('fromBase(text, base)', async () => {
+    await fc.assert(
       fc.property(hostileText, fc.integer({ min: 2, max: 36 }), (text, base) =>
         expectReturnsOrMathError(() => fromBase(text, base)),
       ),
@@ -134,8 +134,8 @@ describe('hostile inputs: deep values never hang and only throw MathError', () =
     fc.tuple(digits, digits).map(([p, q]) => ratio(`${p}/${q}`)),
   );
 
-  it('chains of times / plus / dividedBy on values at the size limits', () => {
-    fc.assert(
+  it('chains of times / plus / dividedBy on values at the size limits', async () => {
+    await fc.assert(
       fc.property(
         valueArb,
         valueArb,

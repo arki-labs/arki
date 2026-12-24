@@ -64,8 +64,8 @@ export const LLM_PRICING: Record<string, ModelPricing> = {
     outputPer1k: 0.075,
   },
   'claude-3-haiku-20240307': {
-    inputPer1k: 0.000_25,
-    outputPer1k: 0.001_25,
+    inputPer1k: 0.00025,
+    outputPer1k: 0.00125,
   },
   'claude-3-5-haiku-latest': {
     inputPer1k: 0.0008,
@@ -84,11 +84,11 @@ export const LLM_PRICING: Record<string, ModelPricing> = {
     outputPer1k: 0.01,
   },
   'gpt-4o-mini': {
-    inputPer1k: 0.000_15,
+    inputPer1k: 0.00015,
     outputPer1k: 0.0006,
   },
   'gpt-4o-mini-2024-07-18': {
-    inputPer1k: 0.000_15,
+    inputPer1k: 0.00015,
     outputPer1k: 0.0006,
   },
   'gpt-4-turbo': {
@@ -124,11 +124,11 @@ export const LLM_PRICING: Record<string, ModelPricing> = {
   // Google Models
   // ----------------------------------------
   'gemini-1.5-pro': {
-    inputPer1k: 0.001_25,
+    inputPer1k: 0.00125,
     outputPer1k: 0.005,
   },
   'gemini-1.5-flash': {
-    inputPer1k: 0.000_075,
+    inputPer1k: 0.000075,
     outputPer1k: 0.0003,
   },
   'gemini-2.0-flash': {
@@ -148,7 +148,7 @@ export const LLM_PRICING: Record<string, ModelPricing> = {
     outputPer1k: 0.006,
   },
   'mistral-medium-latest': {
-    inputPer1k: 0.002_75,
+    inputPer1k: 0.00275,
     outputPer1k: 0.0081,
   },
   'mistral-small-latest': {
@@ -164,31 +164,31 @@ export const LLM_PRICING: Record<string, ModelPricing> = {
   // Groq Models (hosted)
   // ----------------------------------------
   'llama-3.3-70b-versatile': {
-    inputPer1k: 0.000_59,
-    outputPer1k: 0.000_79,
+    inputPer1k: 0.00059,
+    outputPer1k: 0.00079,
   },
   'llama-3.1-8b-instant': {
-    inputPer1k: 0.000_05,
-    outputPer1k: 0.000_08,
+    inputPer1k: 0.00005,
+    outputPer1k: 0.00008,
   },
   'openai/gpt-oss-20b': {
-    inputPer1k: 0.000_075,
+    inputPer1k: 0.000075,
     outputPer1k: 0.0003,
   },
   'mixtral-8x7b-32768': {
-    inputPer1k: 0.000_24,
-    outputPer1k: 0.000_24,
+    inputPer1k: 0.00024,
+    outputPer1k: 0.00024,
   },
 
   // ----------------------------------------
   // Embedding Models
   // ----------------------------------------
   'text-embedding-3-small': {
-    inputPer1k: 0.000_02,
+    inputPer1k: 0.00002,
     outputPer1k: 0,
   },
   'text-embedding-3-large': {
-    inputPer1k: 0.000_13,
+    inputPer1k: 0.00013,
     outputPer1k: 0,
   },
   'text-embedding-ada-002': {

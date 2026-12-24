@@ -13,7 +13,7 @@ function nonConvergence(result: unknown): unknown {
 
 /** Wallis's cubic x³ − 2x − 5 (1685), the classic root-finding test; its real root to 20 digits. */
 const wallis = (x: number): number => x ** 3 - 2 * x - 5;
-const WALLIS_ROOT = 2.094_551_481_542_326_5;
+const WALLIS_ROOT = 2.0945514815423265;
 
 describe('findRoot (Brent)', () => {
   it("solves Wallis's cubic, and errorEstimate bounds the actual error", () => {
@@ -44,7 +44,7 @@ describe('findRoot (Brent)', () => {
 
   it('finds the root of tan(x) − x between the poles at π and 3π/2', () => {
     const result = orThrow(findRoot(x => Math.tan(x) - x, [4, 4.6]));
-    expect(Math.abs(result.root - 4.493_409_457_909_064)).toBeLessThanOrEqual(result.errorEstimate);
+    expect(Math.abs(result.root - 4.493409457909064)).toBeLessThanOrEqual(result.errorEstimate);
   });
 
   it('converges to a pole when the sign change is a pole: the documented reason to check |f(root)|', () => {
@@ -204,9 +204,9 @@ describe('findRoots', () => {
     const roots = all.filter(r => Math.abs(f(r.root)) < 1e-6).map(r => r.root);
     expect(all.length).toBeGreaterThan(roots.length);
     expect(roots).toHaveLength(3);
-    expect(roots[0]).toBeCloseTo(4.493_409_457_909_064, 11);
-    expect(roots[1]).toBeCloseTo(7.725_251_836_937_707, 11);
-    expect(roots[2]).toBeCloseTo(10.904_121_659_428_899, 11);
+    expect(roots[0]).toBeCloseTo(4.493409457909064, 11);
+    expect(roots[1]).toBeCloseTo(7.725251836937707, 11);
+    expect(roots[2]).toBeCloseTo(10.904121659428899, 11);
   });
 
   it('misses a double root, as documented', () => {

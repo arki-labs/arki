@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import type { Node } from './ast.js';
@@ -234,8 +234,8 @@ describe('print', () => {
 });
 
 describe('round trip properties', () => {
-  it('parseText(print(ast)) equals ast apart from spans, in display style', () => {
-    fc.assert(
+  it('parseText(print(ast)) equals ast apart from spans, in display style', async () => {
+    await fc.assert(
       fc.property(tree, ({ seed, size }) => {
         const ast = generate(seed, size);
         expect(shape(roundTrip(ast, { style: 'display' }, canonical), false)).toEqual(shape(ast, false));
@@ -244,8 +244,8 @@ describe('round trip properties', () => {
     );
   });
 
-  it('parseText(print(ast)) equals ast apart from spans and storage presentation, in canonical style', () => {
-    fc.assert(
+  it('parseText(print(ast)) equals ast apart from spans and storage presentation, in canonical style', async () => {
+    await fc.assert(
       fc.property(tree, ({ seed, size }) => {
         const ast = generate(seed, size);
         expect(shape(roundTrip(ast, {}, canonical), true)).toEqual(shape(ast, true));
@@ -254,8 +254,8 @@ describe('round trip properties', () => {
     );
   });
 
-  it('the same holds through decimal-comma syntax', () => {
-    fc.assert(
+  it('the same holds through decimal-comma syntax', async () => {
+    await fc.assert(
       fc.property(tree, ({ seed, size }) => {
         const ast = generate(seed, size);
         expect(shape(roundTrip(ast, { syntax: decimalComma }, decimalComma), true)).toEqual(shape(ast, true));
@@ -266,8 +266,8 @@ describe('round trip properties', () => {
     );
   });
 
-  it('print(parseText(s)) is idempotent', () => {
-    fc.assert(
+  it('print(parseText(s)) is idempotent', async () => {
+    await fc.assert(
       fc.property(tree, fc.boolean(), ({ seed, size }, display) => {
         const text = print(generate(seed, size), display ? { style: 'display' } : {});
         const once = print(parseText(text, { variables: VARIABLES }));

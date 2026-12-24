@@ -191,8 +191,8 @@ describe('insert schemas refuse what the columns refuse', () => {
   it.each([
     ['U+0000 in the plan name', planInsertSchema, { ...planBase, name: 'P\u0000ro' }],
     ['U+0000 in a plan feature', planInsertSchema, { ...planBase, features: ['a\u0000'] }],
-    ['a lone surrogate in a plan feature (jsonb refuses it, 22P02)', planInsertSchema, { ...planBase, features: ['a\uD800'] }],
-    ['a lone surrogate in webhook data (jsonb refuses it, 22P02)', webhookEventInsertSchema, { provider: 'stripe', eventType: 'customer.created', providerEventId: 'evt_1', data: { a: '\uDC00' } }],
+    ['a lone surrogate in a plan feature (jsonb refuses it, 22P02)', planInsertSchema, { ...planBase, features: ['a\u{D800}'] }],
+    ['a lone surrogate in webhook data (jsonb refuses it, 22P02)', webhookEventInsertSchema, { provider: 'stripe', eventType: 'customer.created', providerEventId: 'evt_1', data: { a: '\u{DC00}' } }],
     ['a fractional interval count', planInsertSchema, { ...planBase, intervalCount: 1.5 }],
     ['fractional trial days', planInsertSchema, { ...planBase, trialPeriodDays: 1.5 }],
     ['a currency outside ISO 4217', planInsertSchema, { ...planBase, currency: 'ZZZ' }],
@@ -209,8 +209,8 @@ describe('insert schemas refuse what the columns refuse', () => {
   it('the plan input contract refuses a lone surrogate in a feature and keeps an emoji', () => {
     const plan = { name: 'Pro', tier: 'pro', price: { amount: '10', currency: 'EUR' }, interval: 'monthly' } as const;
 
-    expect(createPlanInputSchema.safeParse({ ...plan, features: ['ok', 'a\uD800'] }).success).toBe(false);
-    expect(createPlanInputSchema.safeParse({ ...plan, features: ['\uD83D\uDE00'] }).success).toBe(true);
+    expect(createPlanInputSchema.safeParse({ ...plan, features: ['ok', 'a\u{D800}'] }).success).toBe(false);
+    expect(createPlanInputSchema.safeParse({ ...plan, features: ['\u{1F600}'] }).success).toBe(true);
   });
 
   it('a plan with more than MAX_BATCH_ITEMS features is refused by the input contract and the insert schema', () => {

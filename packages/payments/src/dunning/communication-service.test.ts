@@ -366,7 +366,7 @@ describe('a provider that cannot be reached, or a message id it cannot be asked 
 
   it('a token or apiBaseUrl fetch would refuse before sending fails at boot, so unavailable means a real outage', () => {
     const smsBase = { accountSid: 'AC123', authToken: 'secret', fromNumber: '+15550000000' };
-    for (const secret of ['AC_\nInjected: 1', 'AC_\u0000', 'AC_ ', 'AC_\uD800']) {
+    for (const secret of ['AC_\nInjected: 1', 'AC_\u0000', 'AC_ ', 'AC_\u{D800}']) {
       expect(bootFailureCode(() => SMSProvider.create({ ...smsBase, authToken: secret }))).toBe(
         'payments.configuration_invalid',
       );
@@ -412,7 +412,7 @@ describe('a provider that cannot be reached, or a message id it cannot be asked 
   it('a message id with a lone UTF-16 surrogate returns schema.invalid_input and makes no request', async () => {
     const before = requestCount;
 
-    const fromSms = await sms().getDeliveryStatus('SM\uDC00');
+    const fromSms = await sms().getDeliveryStatus('SM\u{DC00}');
 
     expect(fromSms).toMatchObject({ code: 'schema.invalid_input' });
     expect(requestCount).toBe(before);
@@ -1244,7 +1244,7 @@ describe('the communication doors answer an id, time or JSON Postgres would refu
     // Each was a raw SQLSTATE: 22009 from an instant column, 22P02 from a jsonb one
     const answers = [
       await communications.updateStatus(row.id, 'sent', { sentAt: far }),
-      await communications.updateStatus(row.id, 'sent', { providerResponse: { note: 'x\uD800' } }),
+      await communications.updateStatus(row.id, 'sent', { providerResponse: { note: 'x\u{D800}' } }),
       await service.updateCommunicationStatus({ communicationId: row.id, status: 'delivered', deliveredAt: far }),
       await service.handleCommunicationWebhook({
         providerMessageId: 'email_far_times',
@@ -1255,7 +1255,7 @@ describe('the communication doors answer an id, time or JSON Postgres would refu
         providerMessageId: 'email_far_times',
         event: 'opened',
         timestamp: now(),
-        metadata: { note: 'x\uD800' },
+        metadata: { note: 'x\u{D800}' },
       }),
     ];
 

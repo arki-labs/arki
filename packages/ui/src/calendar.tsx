@@ -116,7 +116,7 @@ function Calendar({
           'absolute top-5 right-1 bg-transparent p-0 opacity-50 hover:opacity-100',
           currentSize.navButtonSize,
         ),
-        table: 'w-full border-collapse',
+        month_grid: 'w-full border-collapse',
         weekdays: 'flex',
         weekday: cn(
           'flex-1',

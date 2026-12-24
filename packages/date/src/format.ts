@@ -606,8 +606,8 @@ const TIME_OPTIONS = [
  * - `Date`/`Instant`: `options.timeZone ?? systemTimeZone()`.
  * A `timeZone` option on a `PlainDate`/`PlainDateTime` throws.
  */
-export function formatIntl(value: Point | Date, options?: FormatIntlOptions): string {
-  const { locale: requested, timeZone, ...intl } = options ?? {};
+export function formatIntl(value: Point | Date, options: FormatIntlOptions = {}): string {
+  const { locale: requested, timeZone, ...intl } = options;
   const locale = resolveLocale(requested);
   const subject = toSubject(value, timeZone, 'formatIntl');
   if (isZonedDateTime(subject)) {
@@ -640,8 +640,8 @@ function rangeFormatter(formatter: Intl.DateTimeFormat): Intl.DateTimeFormat {
  * and must be the same kind of value; the end may precede the start.
  * Engines without `formatRange` (Hermes V1) throw a `RangeError`.
  */
-export function formatRange(start: Point | Date, end: Point | Date, options?: FormatIntlOptions): string {
-  const { locale: requested, timeZone, ...intl } = options ?? {};
+export function formatRange(start: Point | Date, end: Point | Date, options: FormatIntlOptions = {}): string {
+  const { locale: requested, timeZone, ...intl } = options;
   const locale = resolveLocale(requested);
   const from = toSubject(start, timeZone, 'formatRange');
   const to = toSubject(end, timeZone, 'formatRange');

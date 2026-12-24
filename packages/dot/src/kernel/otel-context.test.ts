@@ -24,7 +24,7 @@ const boundaries = [
     'usecase',
     (run: () => unknown) => {
       const wrapped = traceUsecase('context', 'work', run);
-      if (typeof wrapped !== 'function') throw new Error('missing traced function');
+      if (typeof wrapped !== 'function') throw new TypeError('missing traced function');
       return wrapped();
     },
   ],

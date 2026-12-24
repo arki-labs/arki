@@ -154,7 +154,7 @@ export function createOllamaModel(input: OllamaModelOptions = {}) {
         }
       : { ...known, dimensions: options.dimensions ?? known.dimensions };
   // A known model asked for a smaller Matryoshka size gets that size on every request.
-  const recordSize = known !== undefined && facts.dimensions !== known.dimensions ? facts.dimensions : undefined;
+  const recordSize = known === undefined || facts.dimensions === known.dimensions ? undefined : facts.dimensions;
 
   let digest: string | undefined;
   let digestRequest: Promise<void> | undefined;

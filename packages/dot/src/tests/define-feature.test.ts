@@ -158,7 +158,7 @@ const digest = digestLogic.provides({ digests: ({ usecases }) => ({ previewFor: 
 
 type Runnable = { readonly name: string; readonly run: () => Promise<unknown> };
 function runnables(value: unknown): readonly Runnable[] {
-  if (!Array.isArray(value)) throw new Error('expected a list of runnables');
+  if (!Array.isArray(value)) throw new TypeError('expected a list of runnables');
   return value.filter(
     (v): v is Runnable => typeof v === 'object' && v !== null && 'run' in v && typeof v.run === 'function',
   );

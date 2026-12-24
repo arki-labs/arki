@@ -16,11 +16,11 @@ import { useUserChange } from './user-change.js';
  * Safe image wrapper that validates src before rendering.
  * Returns null to allow AvatarFallback to display instead of a broken image.
  */
-function SafeImage({ src, alt, ...props }: React.ImgHTMLAttributes<HTMLImageElement>) {
+function SafeImage({ src, alt = '', ...props }: React.ImgHTMLAttributes<HTMLImageElement>) {
   if (!src || src === '') {
     return null;
   }
-  return <img src={src} alt={alt ?? ''} {...props} />;
+  return <img src={src} alt={alt} {...props} />;
 }
 
 /** The UI flags that follow the definition: which sign-in methods the auth screens offer. */

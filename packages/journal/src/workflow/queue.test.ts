@@ -381,13 +381,13 @@ describe('limits that free room', () => {
     expect(await Promise.all(waiting.map(id => stateOf(id)))).toEqual(['running', 'running', 'queued']);
     orThrow(await journal.limits.reset(db, { name: 'workflow/test.q.pool' }, ops));
     await settle();
-    const [last] = waiting.slice(2);
+    const [last = ''] = waiting.slice(2);
     for (const id of [holder, ...waiting.slice(0, 2)]) {
       await go(pool, id);
       // The reset gave back a total of 1: the last one waits until all three that ran are done.
-      expect(await stateOf(last ?? '')).toBe(id === waiting[1] ? 'parked' : 'queued');
+      expect(await stateOf(last)).toBe(id === waiting[1] ? 'parked' : 'queued');
     }
-    await go(pool, last ?? '');
+    await go(pool, last);
   });
 
   it('a key override that runs out promotes the run it held back, with no operator step', async () => {

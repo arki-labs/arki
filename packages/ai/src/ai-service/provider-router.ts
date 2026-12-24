@@ -367,9 +367,9 @@ export class ProviderRouter {
   /**
    * Create a provider instance based on config
    */
-  private createProvider(config: ProviderConfig, defaultTemperature?: number): LLMProvider {
+  private createProvider(config: ProviderConfig, defaultTemperature = 0.7): LLMProvider {
     const model = resolveModel(config);
-    const temperature = defaultTemperature ?? 0.7;
+    const temperature = defaultTemperature;
 
     // Use AI SDK-native provider wrapper when API key override is provided
     // or for providers that do not have dedicated LLMProvider services here.

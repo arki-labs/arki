@@ -1,14 +1,14 @@
 /** Tool panels: resizable side panels for tool-style apps. */
 'use client';
 
-import type { ImperativePanelGroupHandle, ImperativePanelHandle } from 'react-resizable-panels';
+import type { GroupImperativeHandle, Layout, PanelImperativeHandle } from 'react-resizable-panels';
 import * as React from 'react';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { Panel, PanelResizeHandle } from 'react-resizable-panels';
+import { Separator } from 'react-resizable-panels';
 
 import { DotsSixVertical, CornersOut, CornersIn } from '@arki/icons/phosphor';
 import { cn } from './cn.js';
-import { ResizablePanelGroup } from './resizable.js';
+import { ResizablePanel, ResizablePanelGroup } from './resizable.js';
 
 // ─── Context ──────────────────────────────────────────────────────────────────
 
@@ -16,7 +16,7 @@ type ToolPanelGroupCtx = {
   maximizedPanelId: string | null;
   maximize: (id: string) => void;
   restore: () => void;
-  registerPanel: (id: string, ref: React.RefObject<ImperativePanelHandle | null>) => void;
+  registerPanel: (id: string, ref: React.RefObject<PanelImperativeHandle | null>) => void;
   unregisterPanel: (id: string) => void;
 };
 
@@ -43,7 +43,7 @@ function useToolPanelGroup() {
 // ─── ToolPanelGroup ───────────────────────────────────────────────────────────
 
 /**
- * A context-providing wrapper around `react-resizable-panels` `PanelGroup`.
+ * A context-providing wrapper around `react-resizable-panels` `Group`.
  *
  * Adds maximize/restore semantics so any panel within the group can be
  * expanded to fill 100% while the rest collapse, then restored to the
@@ -66,11 +66,11 @@ function ToolPanelGroup({
   storagePrefix?: string;
 }) {
   const [maximizedPanelId, setMaximizedPanelId] = useState<string | null>(null);
-  const groupRef = useRef<ImperativePanelGroupHandle>(null);
-  const savedLayout = useRef<number[] | null>(null);
-  const panelRefs = useRef(new Map<string, React.RefObject<ImperativePanelHandle | null>>());
+  const groupRef = useRef<GroupImperativeHandle>(null);
+  const savedLayout = useRef<Layout | null>(null);
+  const panelRefs = useRef(new Map<string, React.RefObject<PanelImperativeHandle | null>>());
 
-  const registerPanel = useCallback((panelId: string, ref: React.RefObject<ImperativePanelHandle | null>) => {
+  const registerPanel = useCallback((panelId: string, ref: React.RefObject<PanelImperativeHandle | null>) => {
     panelRefs.current.set(panelId, ref);
   }, []);
 
@@ -83,7 +83,7 @@ function ToolPanelGroup({
     setMaximizedPanelId(panelId);
     for (const [regId, ref] of panelRefs.current) {
       if (regId === panelId) {
-        ref.current?.resize(100);
+        ref.current?.resize('100%');
       } else {
         ref.current?.collapse();
       }
@@ -97,8 +97,9 @@ function ToolPanelGroup({
     const group = groupRef.current;
     if (!layout || !group) return;
     // A panel mounted or unmounted while maximized: the saved layout no longer fits, and the library
-    // throws on a layout of the wrong length. Expand the collapsed panels instead.
-    if (layout.length === group.getLayout().length) {
+    // throws on a layout for other panels. Expand the collapsed panels instead.
+    const panelIds = [...panelRefs.current.keys()];
+    if (panelIds.length === Object.keys(layout).length && panelIds.every(panelId => panelId in layout)) {
       group.setLayout(layout);
       return;
     }
@@ -108,10 +109,10 @@ function ToolPanelGroup({
   return (
     <ToolPanelGroupContext.Provider value={{ maximizedPanelId, maximize, restore, registerPanel, unregisterPanel }}>
       <ResizablePanelGroup
-        ref={groupRef}
+        groupRef={groupRef}
         direction={direction}
         autoSaveId={`${storagePrefix}-${id}`}
-        className={cn('flex h-full w-full', direction === 'vertical' && 'flex-col', className)}
+        className={className}
       >
         {children}
       </ResizablePanelGroup>
@@ -139,7 +140,7 @@ function ToolPanel({
   children: React.ReactNode;
 }) {
   const { registerPanel, unregisterPanel } = useToolPanelGroup();
-  const panelRef = useRef<ImperativePanelHandle>(null);
+  const panelRef = useRef<PanelImperativeHandle>(null);
 
   useEffect(() => {
     registerPanel(id, panelRef);
@@ -147,8 +148,9 @@ function ToolPanel({
   }, [id, registerPanel, unregisterPanel]);
 
   return (
-    <Panel
-      ref={panelRef}
+    <ResizablePanel
+      id={id}
+      panelRef={panelRef}
       defaultSize={defaultSize}
       minSize={minSize}
       collapsible
@@ -156,7 +158,7 @@ function ToolPanel({
       className={cn('flex flex-col overflow-hidden', className)}
     >
       {children}
-    </Panel>
+    </ResizablePanel>
   );
 }
 
@@ -168,12 +170,12 @@ function ToolPanel({
  */
 function ToolPanelHandle({ className }: { className?: string }) {
   return (
-    <PanelResizeHandle
+    <Separator
       className={cn(
         'group relative flex items-center justify-center',
-        'bg-border data-[panel-group-direction=vertical]:h-px data-[panel-group-direction=horizontal]:w-px',
-        'data-[panel-group-direction=horizontal]:after:absolute data-[panel-group-direction=horizontal]:after:inset-y-0 data-[panel-group-direction=horizontal]:after:left-1/2 data-[panel-group-direction=horizontal]:after:w-2 data-[panel-group-direction=horizontal]:after:-translate-x-1/2',
-        'data-[panel-group-direction=vertical]:after:absolute data-[panel-group-direction=vertical]:after:inset-x-0 data-[panel-group-direction=vertical]:after:top-1/2 data-[panel-group-direction=vertical]:after:h-2 data-[panel-group-direction=vertical]:after:-translate-y-1/2',
+        'bg-border aria-[orientation=horizontal]:h-px aria-[orientation=vertical]:w-px',
+        'aria-[orientation=vertical]:after:absolute aria-[orientation=vertical]:after:inset-y-0 aria-[orientation=vertical]:after:left-1/2 aria-[orientation=vertical]:after:w-2 aria-[orientation=vertical]:after:-translate-x-1/2',
+        'aria-[orientation=horizontal]:after:absolute aria-[orientation=horizontal]:after:inset-x-0 aria-[orientation=horizontal]:after:top-1/2 aria-[orientation=horizontal]:after:h-2 aria-[orientation=horizontal]:after:-translate-y-1/2',
         'focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
         className,
       )}
@@ -182,14 +184,14 @@ function ToolPanelHandle({ className }: { className?: string }) {
         className={cn(
           'z-10 flex items-center justify-center rounded border border-border bg-background shadow-sm transition-colors',
           'h-5 w-3.5',
-          'data-[panel-group-direction=vertical]:rotate-90',
+          'aria-[orientation=horizontal]:rotate-90',
           'group-hover:border-primary/40 group-hover:bg-muted',
-          'group-data-[resize-handle-state=drag]:border-primary/60 group-data-[resize-handle-state=drag]:bg-primary/5',
+          'group-data-[separator=active]:border-primary/60 group-data-[separator=active]:bg-primary/5',
         )}
       >
         <DotsSixVertical className="h-3 w-3 text-muted-foreground group-hover:text-foreground" weight="regular" />
       </div>
-    </PanelResizeHandle>
+    </Separator>
   );
 }
 

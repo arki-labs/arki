@@ -216,7 +216,7 @@ function environmentLine(result: BenchResult): string {
   ];
   return `${parts
     .filter(Boolean)
-    .map(part => escapeCell(part ?? ''))
+    .map((part = '') => escapeCell(part))
     .join(' · ')}.`;
 }
 

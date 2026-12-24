@@ -80,7 +80,7 @@ describe('RefundRepository.findByProviderRefundId with U+0000', () => {
 describe('RefundRepository with a status or reason that no row can hold', () => {
   // The columns are enums: Postgres refused any other text with a raw 22P02 (or 22021 for U+0000)
   it('finds nothing, without a query', async () => {
-    for (const hostile of ['\u0000', 'a\u0000b', '\uD800', 'x'.repeat(300), 'not_a_status']) {
+    for (const hostile of ['\u0000', 'a\u0000b', '\u{D800}', 'x'.repeat(300), 'not_a_status']) {
       const status = hostile as RefundStatus;
       expect(await repo.findByStatus(status)).toEqual([]);
       expect(await repo.searchRefunds({ status })).toEqual([]);

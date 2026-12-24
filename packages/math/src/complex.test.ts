@@ -154,10 +154,10 @@ describe('arithmetic', () => {
       [1023, 1023, 0, 0, 2 ** 1023, 0],
       [1020, -844, 656, -780, 2 ** 364, -(2 ** -1072)],
       [-71, 1021, 1001, -323, 2 ** -1072, 2 ** 20],
-      [-347, -54, -1037, -1058, 3.898_125_604_559_113_3e289, 8.174_961_907_852_354e295],
+      [-347, -54, -1037, -1058, 3.8981256045591133e289, 8.174961907852354e295],
       [-1074, -1074, -1073, -1074, 0.6, 0.2],
-      [1015, -989, 1023, 1023, 0.001_953_125, -0.001_953_125],
-      [-622, -1071, -343, -798, 1.029_511_517_893_605_8e-84, 6.971_459_875_150_762e-220],
+      [1015, -989, 1023, 1023, 0.001953125, -0.001953125],
+      [-622, -1071, -343, -798, 1.0295115178936058e-84, 6.971459875150762e-220],
     ];
     for (const [a, b, c, d, re, im] of cases) {
       const quotient = complex(2 ** a, 2 ** b).dividedBy(complex(2 ** c, 2 ** d));
@@ -342,39 +342,39 @@ describe('trigonometric and hyperbolic functions', () => {
 
   // References: mpmath 1.4.1 at 60 digits, rounded to the nearest double.
   it('matches mpmath at 1.5 + 2i', () => {
-    near(z.sin(), 3.752_771_340_479_298, 0.256_553_956_090_481_8);
-    near(z.cos(), 0.266_127_195_313_545_8, -3.617_775_073_940_137_5);
-    near(z.tan(), 0.005_362_060_922_003_056_5, 1.036_920_282_100_185);
-    near(z.sinh(), -0.886_092_909_362_531_4, 2.139_040_009_980_677);
-    near(z.cosh(), -0.978_947_819_646_557_7, 1.936_148_329_510_507_3);
-    near(z.tanh(), 1.064_144_399_176_537_1, -0.080_391_015_310_168_18);
-    near(z.asin(), 0.606_511_518_199_754_8, 1.622_494_148_871_593_8);
-    near(z.acos(), 0.964_284_808_595_141_9, -1.622_494_148_871_593_8);
-    near(z.atan(), 1.311_223_269_671_635, 0.310_428_283_077_195_8);
-    near(z.asinh(), 1.600_410_055_234_613_7, 0.887_765_146_183_905_1);
-    near(z.acosh(), 1.622_494_148_871_593_8, 0.964_284_808_595_141_9);
-    near(z.atanh(), 0.220_089_680_662_022_92, 1.245_257_966_072_656_8);
+    near(z.sin(), 3.752771340479298, 0.2565539560904818);
+    near(z.cos(), 0.2661271953135458, -3.6177750739401375);
+    near(z.tan(), 0.0053620609220030565, 1.036920282100185);
+    near(z.sinh(), -0.8860929093625314, 2.139040009980677);
+    near(z.cosh(), -0.9789478196465577, 1.9361483295105073);
+    near(z.tanh(), 1.0641443991765371, -0.08039101531016818);
+    near(z.asin(), 0.6065115181997548, 1.6224941488715938);
+    near(z.acos(), 0.9642848085951419, -1.6224941488715938);
+    near(z.atan(), 1.311223269671635, 0.3104282830771958);
+    near(z.asinh(), 1.6004100552346137, 0.8877651461839051);
+    near(z.acosh(), 1.6224941488715938, 0.9642848085951419);
+    near(z.atanh(), 0.22008968066202292, 1.2452579660726568);
   });
 
   it('keeps the digits where the plain formulas cancel (mpmath references)', () => {
     // A tiny imaginary part: im = 1e-20 / √0.75. A naive ln(iz + √(1 − z²)) returns 0 here.
-    near(complex(0.5, 1e-20).asin(), 0.523_598_775_598_298_9, 1.154_700_538_379_251_5e-20);
+    near(complex(0.5, 1e-20).asin(), 0.5235987755982989, 1.1547005383792515e-20);
     // Next to the branch point 1: both parts ≈ 1e-5, the naive form keeps about 8 digits.
-    near(complex(1, 1e-10).acos(), 9.999_999_999_916_666e-6, -1.000_000_000_008_333_4e-5);
+    near(complex(1, 1e-10).acos(), 9.999999999916666e-6, -1.0000000000083334e-5);
     // Next to the pole at 1: (1 − x)² + y² underflows to 0.
-    near(complex(1, 1e-200).atanh(), 230.605_082_889_684_55, 0.785_398_163_397_448_3);
+    near(complex(1, 1e-200).atanh(), 230.60508288968455, 0.7853981633974483);
     near(complex(1e-10, 1e-10).sinh(), 1e-10, 1e-10);
   });
 
   it('does not overflow where the result fits (mpmath references)', () => {
-    near(complex(1e300, 1e300).asin(), 0.785_398_163_397_448_3, 691.815_248_669_053_6);
+    near(complex(1e300, 1e300).asin(), 0.7853981633974483, 691.8152486690536);
     // atan(2^28 i) on the cut: π/2 + i·atanh(2^-28), not π/2 + 0i.
-    near(complex(0, 2 ** 28).atan(), 1.570_796_326_794_896_6, 3.725_290_298_461_914e-9);
+    near(complex(0, 2 ** 28).atan(), 1.5707963267948966, 3.725290298461914e-9);
     // atanh z = 1/z − iπ/2 below the real axis, at a size where |z|² overflows.
     near(complex(1e300, -1e300).atanh(), 5e-301, -Math.PI / 2);
     // cosh(710.6) overflows a double, but sin(π/4)·cosh(710.6) does not.
-    near(complex(Math.PI / 4, 710.6).sin(), 1.439_175_797_666_210_7e308, 1.439_175_797_666_210_7e308, 8);
-    near(complex(1, 30).tan(), 1.592_454_540_898_266_7e-26, 1);
+    near(complex(Math.PI / 4, 710.6).sin(), 1.4391757976662107e308, 1.4391757976662107e308, 8);
+    near(complex(1, 30).tan(), 1.5924545408982667e-26, 1);
     expect(complex(800, 1).tanh().re).toBe(1);
   });
 
@@ -397,8 +397,8 @@ describe('trigonometric and hyperbolic functions', () => {
   // Mathematica agree. C99 with +0 would give the conjugate of the first, third,
   // fifth and seventh lines below.
   it('takes counter-clockwise continuity on the branch cuts (mpmath values)', () => {
-    const acosh2 = 1.316_957_896_924_816_8;
-    const atanh2 = 0.549_306_144_334_054_9;
+    const acosh2 = 1.3169578969248168;
+    const atanh2 = 0.5493061443340549;
     near(complex(2).asin(), Math.PI / 2, -acosh2);
     near(complex(-2).asin(), -Math.PI / 2, acosh2);
     near(complex(2).acos(), 0, acosh2);

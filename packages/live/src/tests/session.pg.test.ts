@@ -44,11 +44,18 @@ vi.mock('idb-keyval', () => ({
     idbStore.set(key, value);
     return Promise.resolve();
   },
+  update: (key: string, updater: (value: unknown) => unknown) => {
+    idbStore.set(key, updater(idbStore.get(key)));
+    return Promise.resolve();
+  },
   del: (key: string) => {
     idbStore.delete(key);
     return Promise.resolve();
   },
 }));
+// The queue also checks that an `indexedDB` global exists before it writes. Only that check reads it here:
+// every read and write goes to the in-memory store above, so the marker is an empty object.
+vi.stubGlobal('indexedDB', {});
 const { createOfflineMutationQueue } = await import('@arki/offline/mutations');
 
 const tag = (table: string): TableTag => ({ schema: 'public', table });

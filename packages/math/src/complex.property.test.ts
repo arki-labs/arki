@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import type { Complex } from './complex.js';
@@ -31,8 +31,8 @@ const complexArb = fc.tuple(partArb, partArb).map(([re, im]) => complex(re, im))
 const nonZeroArb = complexArb.filter(z => z.abs() > 1e-6);
 
 describe('Complex properties: field laws within float tolerance', () => {
-  it('plus and times are commutative; times distributes over plus', () => {
-    fc.assert(
+  it('plus and times are commutative; times distributes over plus', async () => {
+    await fc.assert(
       fc.property(complexArb, complexArb, complexArb, (a, b, c) => {
         expect(a.plus(b).eq(b.plus(a))).toBe(true);
         expect(a.times(b).eq(b.times(a))).toBe(true);
@@ -45,8 +45,8 @@ describe('Complex properties: field laws within float tolerance', () => {
     );
   });
 
-  it('z · z⁻¹ ≈ 1 and (a / b) · b ≈ a', () => {
-    fc.assert(
+  it('z · z⁻¹ ≈ 1 and (a / b) · b ≈ a', async () => {
+    await fc.assert(
       fc.property(complexArb, nonZeroArb, (a, b) => {
         expectClose(b.times(b.inverse()), complex(1, 0));
         expectClose(a.dividedBy(b).times(b), a);
@@ -55,8 +55,8 @@ describe('Complex properties: field laws within float tolerance', () => {
     );
   });
 
-  it('conjugation: conj(a + b) = conj a + conj b, conj(a · b) = conj a · conj b, z · conj z = |z|²', () => {
-    fc.assert(
+  it('conjugation: conj(a + b) = conj a + conj b, conj(a · b) = conj a · conj b, z · conj z = |z|²', async () => {
+    await fc.assert(
       fc.property(complexArb, complexArb, (a, b) => {
         expect(a.plus(b).conjugate().eq(a.conjugate().plus(b.conjugate()))).toBe(true);
         expectClose(a.times(b).conjugate(), a.conjugate().times(b.conjugate()), a.abs() * b.abs());
@@ -69,8 +69,8 @@ describe('Complex properties: field laws within float tolerance', () => {
     );
   });
 
-  it('sqrt is the principal root: re ≥ 0 and sqrt(z)² ≈ z', () => {
-    fc.assert(
+  it('sqrt is the principal root: re ≥ 0 and sqrt(z)² ≈ z', async () => {
+    await fc.assert(
       fc.property(complexArb, z => {
         const root = z.sqrt();
         expect(root.re >= 0).toBe(true);
@@ -131,8 +131,8 @@ describe('Complex properties: trigonometric and hyperbolic functions', () => {
     'atanh',
   ] as const;
 
-  it('f(conj z) = conj f(z) exactly, everywhere off the branch cuts', () => {
-    fc.assert(
+  it('f(conj z) = conj f(z) exactly, everywhere off the branch cuts', async () => {
+    await fc.assert(
       fc.property(complexArb, z => {
         // The cuts lie on the axes; away from both, the identity has no exceptions.
         fc.pre(z.re !== 0 && z.im !== 0);
@@ -151,8 +151,8 @@ describe('Complex properties: trigonometric and hyperbolic functions', () => {
     );
   });
 
-  it('sin² z + cos² z = 1 and tan z = sin z / cos z', () => {
-    fc.assert(
+  it('sin² z + cos² z = 1 and tan z = sin z / cos z', async () => {
+    await fc.assert(
       fc.property(moderateComplexArb, z => {
         const s = z.sin();
         const c = z.cos();
@@ -169,9 +169,9 @@ describe('Complex properties: trigonometric and hyperbolic functions', () => {
     );
   });
 
-  it('each inverse undoes its function on the principal strip', () => {
+  it('each inverse undoes its function on the principal strip', async () => {
     // Away from the strip edges, where the inverse is ill-conditioned (cos z ≈ 0 for asin).
-    fc.assert(
+    await fc.assert(
       fc.property(stripArb(1.5), z => {
         expectClose(z.sin().asin(), z);
         expectClose(complex(z.im, z.re).sinh().asinh(), complex(z.im, z.re));
@@ -184,7 +184,7 @@ describe('Complex properties: trigonometric and hyperbolic functions', () => {
       }),
       config,
     );
-    fc.assert(
+    await fc.assert(
       fc.property(stripArb(1.5), z => {
         const w = complex(z.re + Math.PI / 2, z.im); // re in (0.07, 3.07): inside acos's (0, π)
         expectClose(w.cos().acos(), w);
@@ -195,8 +195,8 @@ describe('Complex properties: trigonometric and hyperbolic functions', () => {
     );
   });
 
-  it('each function undoes its inverse everywhere', () => {
-    fc.assert(
+  it('each function undoes its inverse everywhere', async () => {
+    await fc.assert(
       fc.property(complexArb, z => {
         fc.pre(z.abs() < 1e3);
         expectClose(z.asin().sin(), z);

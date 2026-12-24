@@ -12,7 +12,7 @@ const query = (id: string) => ({ id, text: id, slices: [] });
 describe('ranking metrics', () => {
   it('nDCG uses the grade as the gain and discounts by rank, as BEIR does', () => {
     // DCG = 2/log2(3) + 1/log2(4); ideal = 2/log2(2) + 1/log2(3).
-    expect(ndcgAt(['a', 'b', 'c'], judged({ b: 2, c: 1 }), 10)).toBeCloseTo(0.669_67, 4);
+    expect(ndcgAt(['a', 'b', 'c'], judged({ b: 2, c: 1 }), 10)).toBeCloseTo(0.66967, 4);
     // The better passage first is a perfect ranking, so a swap is visible in the number.
     expect(ndcgAt(['b', 'c', 'a'], judged({ b: 2, c: 1 }), 10)).toBe(1);
   });

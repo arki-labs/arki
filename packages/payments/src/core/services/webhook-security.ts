@@ -26,7 +26,7 @@ const sourceIpSchema = z.union([z.ipv4(), z.ipv6()]);
  * A `Stripe-Signature` value an HTTP header can carry: printable ASCII. Stripe writes only that, and
  * `new Headers` throws on a line break or a character past U+00FF.
  */
-const signatureHeaderSchema = z.string().regex(/^[\u0020-\u007E]*$/);
+const signatureHeaderSchema = z.string().regex(/^[\u{20}-\u{7E}]*$/u);
 
 /**
  * The verifier's settings. `allowedIps` holds addresses and CIDR ranges (`'203.0.113.10'`,

@@ -47,7 +47,7 @@ function splitText(text: string): Pieces {
 }
 
 /** The line terminators `.` does not match. */
-const LINE_BREAKS = '\n\r\u2028\u2029';
+const LINE_BREAKS = '\n\r\u{2028}\u{2029}';
 
 /**
  * The zone part of the time text: from its first `Z`, `+` or `-` after the last line break to the end, or

@@ -31,11 +31,11 @@ import { InvalidArgumentError, NumericRangeError } from './errors.js';
 
 describe('special functions', () => {
   it('erf and erfc', () => {
-    expect(erf(0.5)).toBeCloseTo(0.520_499_877_813_046_5, 14);
+    expect(erf(0.5)).toBeCloseTo(0.5204998778130465, 14);
     expect(erf(0)).toBe(0);
-    expect(erf(-0.5)).toBeCloseTo(-0.520_499_877_813_046_5, 14);
+    expect(erf(-0.5)).toBeCloseTo(-0.5204998778130465, 14);
     expect(erf(10)).toBe(1);
-    expect(Math.abs(erfc(3) / 2.209_049_699_858_544e-5 - 1)).toBeLessThan(1e-12);
+    expect(Math.abs(erfc(3) / 2.209049699858544e-5 - 1)).toBeLessThan(1e-12);
     expect(erfc(-1)).toBeCloseTo(2 - erfc(1), 15);
     expect(erfc(0)).toBe(1);
   });
@@ -45,14 +45,14 @@ describe('special functions', () => {
     expect(erfInv(0)).toBe(0);
     expect(erfInv(1)).toBe(Infinity);
     expect(erfInv(-1)).toBe(-Infinity);
-    expect(erf(erfInv(0.999_999))).toBeCloseTo(0.999_999, 14);
+    expect(erf(erfInv(0.999999))).toBeCloseTo(0.999999, 14);
   });
 
   it('gammaLn', () => {
     expect(gammaLn(0.5)).toBeCloseTo(Math.log(Math.sqrt(Math.PI)), 12);
     expect(gammaLn(10)).toBeCloseTo(Math.log(362_880), 10);
     expect(gammaLn(1)).toBeCloseTo(0, 14);
-    expect(gammaLn(0.1)).toBeCloseTo(2.252_712_651_734_206, 12);
+    expect(gammaLn(0.1)).toBeCloseTo(2.252712651734206, 12);
   });
 
   it('regularizedGammaP and regularizedBeta', () => {
@@ -74,12 +74,12 @@ describe('gamma and beta', () => {
     expect(gamma(1)).toBe(1);
     expect(rel(gamma(-0.5), -2 * Math.sqrt(Math.PI))).toBeLessThan(1e-14);
     expect(rel(gamma(1.5), Math.sqrt(Math.PI) / 2)).toBeLessThan(1e-14);
-    expect(rel(gamma(171), 7.257_415_615_307_994e306)).toBeLessThan(1e-14);
-    expect(rel(gamma(171.5), 9.483_367_566_824_795e307)).toBeLessThan(1e-12);
+    expect(rel(gamma(171), 7.257415615307994e306)).toBeLessThan(1e-14);
+    expect(rel(gamma(171.5), 9.483367566824795e307)).toBeLessThan(1e-12);
   });
   it('gives the float factorial as gamma(n + 1)', () => {
     expect(rel(gamma(21), 2_432_902_008_176_640_000)).toBeLessThan(1e-14);
-    expect(rel(gamma(171), 7.257_415_615_307_994e306)).toBeLessThan(1e-14);
+    expect(rel(gamma(171), 7.257415615307994e306)).toBeLessThan(1e-14);
   });
   it('satisfies the recurrence Γ(x + 1) = xΓ(x)', () => {
     for (const x of [0.1, 0.7, 2.3, 10.9, 55.5, -1.5, -7.25]) {
@@ -105,11 +105,11 @@ describe('gamma and beta', () => {
 
 describe('normal', () => {
   it('matches known values', () => {
-    expect(normal().cdf(1.96)).toBeCloseTo(0.975_002_104_851_779_5, 12);
-    expect(normal().quantile(0.975)).toBeCloseTo(1.959_963_984_540_054, 10);
+    expect(normal().cdf(1.96)).toBeCloseTo(0.9750021048517795, 12);
+    expect(normal().quantile(0.975)).toBeCloseTo(1.959963984540054, 10);
     expect(normal().quantile(0.5)).toBe(0);
-    expect(normal(100, 15).quantile(0.9)).toBeCloseTo(119.223_27, 4);
-    expect(normal().pdf(0)).toBeCloseTo(0.398_942_280_401_432_7, 12);
+    expect(normal(100, 15).quantile(0.9)).toBeCloseTo(119.22327, 4);
+    expect(normal().pdf(0)).toBeCloseTo(0.3989422804014327, 12);
     expect(normal(5, 2).mean).toBe(5);
     expect(normal(5, 2).variance).toBe(4);
   });
@@ -119,7 +119,7 @@ describe('normal', () => {
   });
 
   it('resolves far tails', () => {
-    expect(normal().quantile(1e-12)).toBeCloseTo(-7.034_483_825_301_131, 8);
+    expect(normal().quantile(1e-12)).toBeCloseTo(-7.034483825301131, 8);
     expect(normal().quantile(0)).toBe(-Infinity);
     expect(normal().quantile(1)).toBe(Infinity);
     expect(normal().cdf(Infinity)).toBe(1);
@@ -129,10 +129,10 @@ describe('normal', () => {
 
 describe('studentT', () => {
   it('matches known values', () => {
-    expect(studentT(10).quantile(0.975)).toBeCloseTo(2.228_138_851_986_274_4, 9);
-    expect(studentT(10).cdf(2.228_138_851_986_274_4)).toBeCloseTo(0.975, 10);
+    expect(studentT(10).quantile(0.975)).toBeCloseTo(2.2281388519862744, 9);
+    expect(studentT(10).cdf(2.2281388519862744)).toBeCloseTo(0.975, 10);
     expect(studentT(1).cdf(1)).toBeCloseTo(0.75, 12);
-    expect(studentT(1e6).quantile(0.975)).toBeCloseTo(1.959_964, 5);
+    expect(studentT(1e6).quantile(0.975)).toBeCloseTo(1.959964, 5);
     expect(studentT(5).cdf(0)).toBe(0.5);
     expect(studentT(1).pdf(0)).toBeCloseTo(1 / Math.PI, 12);
   });
@@ -147,9 +147,9 @@ describe('studentT', () => {
 
 describe('chiSquare', () => {
   it('matches known values', () => {
-    expect(chiSquare(1).quantile(0.95)).toBeCloseTo(3.841_458_820_694_124, 9);
+    expect(chiSquare(1).quantile(0.95)).toBeCloseTo(3.841458820694124, 9);
     for (const x of [0.5, 1, 3]) expect(chiSquare(2).cdf(x)).toBeCloseTo(1 - Math.exp(-x / 2), 12);
-    expect(chiSquare(10).quantile(0.5)).toBeCloseTo(9.341_818, 5);
+    expect(chiSquare(10).quantile(0.5)).toBeCloseTo(9.341818, 5);
     expect(chiSquare(2).pdf(0)).toBe(0.5);
     expect(chiSquare(1).pdf(0)).toBe(Infinity);
     expect(chiSquare(4).pdf(-1)).toBe(0);
@@ -160,9 +160,9 @@ describe('chiSquare', () => {
 
 describe('fisherF', () => {
   it('matches known values', () => {
-    expect(fisherF(3, 10).quantile(0.95)).toBeCloseTo(3.708_265, 5);
+    expect(fisherF(3, 10).quantile(0.95)).toBeCloseTo(3.708265, 5);
     expect(fisherF(3, 10).cdf(fisherF(3, 10).quantile(0.95))).toBeCloseTo(0.95, 8);
-    expect(fisherF(5, 2).quantile(0.9)).toBeCloseTo(9.292_626, 4);
+    expect(fisherF(5, 2).quantile(0.9)).toBeCloseTo(9.292626, 4);
     expect(fisherF(2, 5).pdf(0)).toBe(1);
     expect(fisherF(3, 10).mean).toBeCloseTo(1.25, 14);
     expect(fisherF(3, 3).variance).toBe(Infinity);
@@ -175,7 +175,7 @@ describe('noncentralT', () => {
   // confirmed by direct numerical integration of E[Phi(t*sqrt(V/df) - ncp)]
   // over V ~ chi2(df), and by jstat (0.80761156268).
   it('cdf(2) for df=10, ncp=1', () => {
-    expect(noncentralT(10, 1).cdf(2)).toBeCloseTo(0.807_611_562_5, 9);
+    expect(noncentralT(10, 1).cdf(2)).toBeCloseTo(0.8076115625, 9);
   });
 
   it('reduces to the central t when ncp = 0', () => {
@@ -251,14 +251,14 @@ describe('exponential and uniform', () => {
 
 describe('binomial', () => {
   it('matches known values', () => {
-    expect(binomial(10, 0.5).pmf(5)).toBeCloseTo(0.246_093_75, 12);
-    expect(binomial(10, 0.5).cdf(5)).toBeCloseTo(0.623_046_875, 12);
-    expect(binomial(10_000, 0.3).pmf(3000)).toBeCloseTo(0.008_703, 5);
+    expect(binomial(10, 0.5).pmf(5)).toBeCloseTo(0.24609375, 12);
+    expect(binomial(10, 0.5).cdf(5)).toBeCloseTo(0.623046875, 12);
+    expect(binomial(10_000, 0.3).pmf(3000)).toBeCloseTo(0.008703, 5);
     expect(binomial(10, 0.5).pmf(2.5)).toBe(0);
     expect(binomial(10, 0.5).pmf(11)).toBe(0);
     expect(binomial(10, 0.5).cdf(-1)).toBe(0);
     expect(binomial(10, 0.5).cdf(10)).toBe(1);
-    expect(binomial(10, 0.5).cdf(5.9)).toBeCloseTo(0.623_046_875, 12);
+    expect(binomial(10, 0.5).cdf(5.9)).toBeCloseTo(0.623046875, 12);
     expect(binomial(10, 0.3).mean).toBeCloseTo(3, 14);
     expect(binomial(10, 0.3).variance).toBeCloseTo(2.1, 14);
   });
@@ -289,7 +289,7 @@ describe('binomial', () => {
     expect(d.quantile(0.6231)).toBe(6);
     for (let k = 0; k < 10; k++) expect(d.quantile(d.cdf(k))).toBe(k);
     // A p just above cdf(0) = 0.5 must not be rounded down to it.
-    expect(binomial(1, 0.5).quantile(0.500_000_000_000_1)).toBe(1);
+    expect(binomial(1, 0.5).quantile(0.5000000000001)).toBe(1);
     expect(d.quantile(0.6231)).toBe(d.quantile(0.6231));
     expect(d.quantile(0)).toBe(0);
     expect(d.quantile(1)).toBe(10);
@@ -298,8 +298,8 @@ describe('binomial', () => {
 
 describe('poisson', () => {
   it('matches known values', () => {
-    expect(poisson(3).pmf(2)).toBeCloseTo(0.224_041_807_655_387_75, 12);
-    expect(poisson(3).cdf(2)).toBeCloseTo(0.423_190_081_126_843_53, 12);
+    expect(poisson(3).pmf(2)).toBeCloseTo(0.22404180765538775, 12);
+    expect(poisson(3).cdf(2)).toBeCloseTo(0.42319008112684353, 12);
     expect(poisson(3).cdf(-1)).toBe(0);
     expect(poisson(3).pmf(-1)).toBe(0);
     expect(poisson(3).pmf(1.5)).toBe(0);
@@ -309,7 +309,7 @@ describe('poisson', () => {
   });
 
   it('inv returns the smallest k with cdf(k) >= p', () => {
-    expect(poisson(3).quantile(0.423_190_081_126_843_53)).toBe(2);
+    expect(poisson(3).quantile(0.42319008112684353)).toBe(2);
     expect(poisson(3).quantile(poisson(3).cdf(2))).toBe(2);
     expect(poisson(3).quantile(poisson(3).cdf(2) + 1e-15)).toBe(3);
     expect(poisson(3).quantile(0.4232)).toBe(3);
@@ -380,12 +380,12 @@ describe('quantile convergence is judged in probability, not x', () => {
   // chiSquare(1).quantile(1e-100) returned 5.9e-39 (true value 1.6e-200). The
   // tail being solved must match to 1e-12 of itself. References: mpmath, 50 digits.
   it.each([
-    ['studentT(100)', studentT(100), 1 - 1e-12, 8.025_830_060_218_645],
-    ['studentT(3)', studentT(3), 1e-64, -2.225_769_823_822_442_1e21],
-    ['chiSquare(1)', chiSquare(1), 1e-100, 1.570_796_326_794_896_6e-200],
-    ['chiSquare(200)', chiSquare(200), 1e-100, 7.901_597_617_080_129],
-    ['fisherF(1, 1)', fisherF(1, 1), 1e-60, 2.467_401_100_272_339_4e-120],
-    ['normal()', normal(), 0.499_999_999_999_999_94, -1.391_458_212_335_883_6e-16],
+    ['studentT(100)', studentT(100), 1 - 1e-12, 8.025830060218645],
+    ['studentT(3)', studentT(3), 1e-64, -2.2257698238224421e21],
+    ['chiSquare(1)', chiSquare(1), 1e-100, 1.5707963267948966e-200],
+    ['chiSquare(200)', chiSquare(200), 1e-100, 7.901597617080129],
+    ['fisherF(1, 1)', fisherF(1, 1), 1e-60, 2.4674011002723394e-120],
+    ['normal()', normal(), 0.49999999999999994, -1.3914582123358836e-16],
   ] as const)('%s.quantile(%s) keeps its relative accuracy in the tail', (_name, d, p, want) => {
     expect(Math.abs(d.quantile(p) - want) / Math.abs(want)).toBeLessThan(1e-11);
   });
@@ -395,7 +395,7 @@ describe('noncentralT density near 0 and in the tails', () => {
   const d = noncentralT(10, 1);
 
   it('is continuous at 0 (no cancellation in a cdf difference over a tiny x)', () => {
-    expect(d.pdf(0)).toBeCloseTo(0.236_006_164_826_634_5, 12);
+    expect(d.pdf(0)).toBeCloseTo(0.2360061648266345, 12);
     expect(Math.abs(d.pdf(1e-15) - d.pdf(0))).toBeLessThan(1e-9);
     expect(Math.abs(d.pdf(-1e-15) - d.pdf(0))).toBeLessThan(1e-9);
   });
@@ -417,8 +417,8 @@ describe('noncentralT density near 0 and in the tails', () => {
 
   it('keeps relative accuracy where the density is tiny', () => {
     // Reference: 400 000-point Simpson integration of φ(x·√(v/df) − ncp)·√(v/df) over v ~ χ²(df).
-    expect(Math.abs(noncentralT(50, 30).pdf(5) / 6.715_022_238_089_095e-104 - 1)).toBeLessThan(1e-9);
-    expect(Math.abs(noncentralT(10, 8).pdf(0.3) / 6.281_062_435_708_11e-14 - 1)).toBeLessThan(1e-9);
+    expect(Math.abs(noncentralT(50, 30).pdf(5) / 6.715022238089095e-104 - 1)).toBeLessThan(1e-9);
+    expect(Math.abs(noncentralT(10, 8).pdf(0.3) / 6.28106243570811e-14 - 1)).toBeLessThan(1e-9);
   });
 
   it('cdf reaches its limits for huge |x|', () => {
@@ -434,7 +434,7 @@ describe('survival function', () => {
   it('keeps the far upper tail that 1 - cdf rounds away', () => {
     expect(1 - normal().cdf(9)).toBe(0);
     expect(normal().sf(9)).toBeGreaterThan(0);
-    expect(normal().sf(9) / 1.128_588_405_953_84e-19 - 1).toBeLessThan(1e-12);
+    expect(normal().sf(9) / 1.12858840595384e-19 - 1).toBeLessThan(1e-12);
     expect(1 - chiSquare(3).cdf(200)).toBe(0);
     expect(chiSquare(3).sf(200)).toBeGreaterThan(4.2e-43);
     expect(exponential(1).sf(50)).toBe(Math.exp(-50));
@@ -622,13 +622,13 @@ describe.skipIf(!jstat)('differential vs jstat', () => {
 describe('erf and erfc across the approximation ranges', () => {
   // Reference values (20-digit tables), rounded to the nearest double.
   const erfcTable: readonly (readonly [number, number])[] = [
-    [0.1, 0.887_537_083_981_715],
-    [1, 0.157_299_207_050_285_13],
-    [2, 0.004_677_734_981_047_266],
-    [4, 1.541_725_790_028_002e-8],
-    [5, 1.537_459_794_428_034_7e-12],
-    [10, 2.088_487_583_762_544_6e-45],
-    [20, 5.395_865_611_607_901e-176],
+    [0.1, 0.887537083981715],
+    [1, 0.15729920705028513],
+    [2, 0.004677734981047266],
+    [4, 1.541725790028002e-8],
+    [5, 1.5374597944280347e-12],
+    [10, 2.0884875837625446e-45],
+    [20, 5.395865611607901e-176],
   ];
 
   it('erfc is accurate to about 1e-15 relative, far tail included', () => {
@@ -640,13 +640,13 @@ describe('erf and erfc across the approximation ranges', () => {
   });
 
   it('erf is odd and continuous where the approximation switches range', () => {
-    for (const edge of [0.468_75, 4]) {
+    for (const edge of [0.46875, 4]) {
       const below = erf(edge - 1e-12);
       const above = erf(edge + 1e-12);
       expect(Math.abs(above - below)).toBeLessThan(1e-11);
       expect(erf(-edge)).toBe(-erf(edge));
     }
-    expect(erf(1e-20)).toBeCloseTo(1.128_379_167_095_512_7e-20, 34);
+    expect(erf(1e-20)).toBeCloseTo(1.1283791670955127e-20, 34);
   });
 });
 
@@ -669,10 +669,10 @@ describe("gamma, beta, log-normal, Weibull, hypergeometric and negative binomial
   it('GAMMA.DIST and GAMMA.INV', () => {
     // https://support.microsoft.com/en-us/office/gamma-dist-function-9b6f1538-d11c-4d5f-8966-21f6a2201def
     const d = gammaDistribution(9, 2);
-    expect(d.pdf(10.000_011_31).toFixed(6)).toBe('0.032639');
-    expect(d.cdf(10.000_011_31).toFixed(6)).toBe('0.068094');
+    expect(d.pdf(10.00001131).toFixed(6)).toBe('0.032639');
+    expect(d.cdf(10.00001131).toFixed(6)).toBe('0.068094');
     // https://support.microsoft.com/en-us/office/gamma-inv-function-74991443-c2b0-4be5-aaab-1aa4d71fbb18
-    expect(d.quantile(0.068_094).toFixed(7)).toBe('10.0000112');
+    expect(d.quantile(0.068094).toFixed(7)).toBe('10.0000112');
   });
 
   it('BETA.DIST and BETA.INV with bounds A = 1, B = 3', () => {
@@ -681,7 +681,7 @@ describe("gamma, beta, log-normal, Weibull, hypergeometric and negative binomial
     expect(d.cdf(2).toFixed(7)).toBe('0.6854706');
     expect(d.pdf(2).toFixed(7)).toBe('1.4837646');
     // https://support.microsoft.com/en-us/office/beta-inv-function-e84cb8aa-8df0-4cf6-9892-83a341d252eb
-    expect(d.quantile(0.685_470_581).toFixed(7)).toBe('2.0000000');
+    expect(d.quantile(0.685470581).toFixed(7)).toBe('2.0000000');
   });
 
   it('LOGNORM.DIST and LOGNORM.INV', () => {
@@ -690,7 +690,7 @@ describe("gamma, beta, log-normal, Weibull, hypergeometric and negative binomial
     expect(d.cdf(4).toFixed(7)).toBe('0.0390836');
     expect(d.pdf(4).toFixed(7)).toBe('0.0176176');
     // https://support.microsoft.com/en-us/office/lognorm-inv-function-fe79751a-f1f2-4af8-a0a1-e151b2d4f600
-    expect(d.quantile(0.039_084).toFixed(7)).toBe('4.0000252');
+    expect(d.quantile(0.039084).toFixed(7)).toBe('4.0000252');
   });
 
   it('WEIBULL.DIST', () => {
@@ -851,7 +851,7 @@ describe('hypergeometric', () => {
 
   it('stays accurate for a population in the billions, where ln Γ differences lose digits', () => {
     // P(X = 400) for 1000 draws from 1e9 items, 4e8 marked: mpmath gives 0.02574483167390156448.
-    expect(relative(hypergeometric(1e9, 4e8, 1000).pmf(400), 0.025_744_831_673_901_56)).toBeLessThan(1e-13);
+    expect(relative(hypergeometric(1e9, 4e8, 1000).pmf(400), 0.02574483167390156)).toBeLessThan(1e-13);
   });
 });
 

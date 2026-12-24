@@ -39,7 +39,7 @@ describe.skipIf(process.env['COHERE_LIVE'] !== '1')('./cohere live', () => {
     const float = await embed(floats, text, { purpose: 'document' });
     const packed = await embed(bits, text, { purpose: 'document' });
     if (isFailure(float) || isFailure(packed)) throw new Error('embed failed');
-    if (!(float.vector instanceof Float32Array) || !(packed.vector instanceof Uint8Array)) throw new Error('dtypes');
+    if (!(float.vector instanceof Float32Array) || !(packed.vector instanceof Uint8Array)) throw new TypeError('dtypes');
     const ours = quantize(float.vector, 'binary');
     if (isFailure(ours)) throw new Error(ours.message);
     expect(hamming(ours, packed.vector)).toBeLessThanOrEqual(1536 * 0.02);

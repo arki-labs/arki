@@ -5,7 +5,7 @@
  * 2. the cofactors A·C/g and B·C/g have gcd 1, so no larger divisor exists;
  * 3. g is monic, as documented for one generator.
  */
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import { gcd, polynomialIn } from './test-support.js';
@@ -20,8 +20,8 @@ function divides(q: string, p: string): boolean {
 }
 
 describe('gcd properties', () => {
-  it('gcd(A·C, B·C) divides both, is divisible by C, leaves coprime cofactors and is monic', () => {
-    fc.assert(
+  it('gcd(A·C, B·C) divides both, is divisible by C, leaves coprime cofactors and is monic', async () => {
+    await fc.assert(
       fc.property(polynomial, polynomial, polynomial, (a, b, c) => {
         const [ac, bc] = [`(${a}) * (${c})`, `(${b}) * (${c})`];
         const g = gcd(ac, bc).result.source;

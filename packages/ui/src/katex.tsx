@@ -25,7 +25,7 @@ const createMathComponent = (
   const MathComponent = ({ children, errorColor, math, renderError }: MathComponentProps) => {
     const formula = (math ?? children ?? '') as string;
 
-    const { html, error } = useMemo<{ html?: string; error?: Error }>(() => {
+    const { html = '', error } = useMemo<{ html?: string; error?: Error }>(() => {
       try {
         const rendered = KaTeX.renderToString(formula, {
           displayMode,
@@ -45,7 +45,7 @@ const createMathComponent = (
       return renderError ? <>{renderError(error)}</> : <Component html={error.message} />;
     }
 
-    return <Component html={html ?? ''} />;
+    return <Component html={html} />;
   };
 
   return MathComponent;

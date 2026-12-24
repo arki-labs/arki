@@ -724,7 +724,7 @@ export default defineSuite({
       title: 'Gamma distribution cdf',
       contract: { id: 'math-gamma-cdf/v1', description: 'P(X ≤ x) for Gamma(shape, scale), to 9 significant digits' },
       inputs: [
-        { x: 10.000_011_31, shape: 9, scale: 2 },
+        { x: 10.00001131, shape: 9, scale: 2 },
         { x: 0.5, shape: 0.5, scale: 1 },
         { x: 150, shape: 100, scale: 1 },
         { x: 0.001, shape: 2, scale: 3 },
@@ -754,7 +754,7 @@ export default defineSuite({
         description: 'the x with P(X ≤ x) = p for Gamma(shape, scale), to 9 significant digits',
       },
       inputs: [
-        { p: 0.068_094, shape: 9, scale: 2 },
+        { p: 0.068094, shape: 9, scale: 2 },
         { p: 0.001, shape: 9, scale: 2 },
         { p: 0.5, shape: 0.5, scale: 1 },
         { p: 0.999, shape: 100, scale: 1 },
@@ -804,7 +804,7 @@ export default defineSuite({
       id: 'beta-quantile',
       title: 'Beta distribution quantile',
       inputs: [
-        { p: 0.685_470_581, a: 8, b: 10 },
+        { p: 0.685470581, a: 8, b: 10 },
         { p: 0.01, a: 8, b: 10 },
         { p: 0.5, a: 2, b: 5 },
         { p: 0.99, a: 2, b: 5 },

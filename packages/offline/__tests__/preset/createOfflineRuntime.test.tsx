@@ -63,8 +63,8 @@ function RestoredMarker() {
 }
 
 function Item({ queryFn }: { queryFn: () => Promise<string> }) {
-  const { data } = useQuery({ queryKey: ['item'], queryFn });
-  return <p>{data ?? 'none'}</p>;
+  const { data = 'none' } = useQuery({ queryKey: ['item'], queryFn });
+  return <p>{data}</p>;
 }
 
 describe('createOfflineRuntime Provider: restored data', () => {

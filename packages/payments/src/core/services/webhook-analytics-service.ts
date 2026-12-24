@@ -334,10 +334,9 @@ export class WebhookAnalyticsService {
     data: Record<string, unknown> = {},
   ): void {
     // Avoid duplicate alerts of the same type
-    const existingAlert = [...this.alerts.values()]
-      .find(alert => alert.type === type && !alert.resolved);
+    const hasExistingAlert = [...this.alerts.values()].some(alert => alert.type === type && !alert.resolved);
 
-    if (existingAlert) {
+    if (hasExistingAlert) {
       return; // Don't create duplicate
     }
 

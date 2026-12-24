@@ -6,7 +6,7 @@ describe('lines', () => {
   it('handles every line terminator and keeps trailing empties', () => {
     expect(lines('a\r\nb\rc\n')).toEqual(['a', 'b', 'c', '']);
     expect(lines('')).toEqual(['']);
-    expect(lines('x\u2028y\u0085z')).toEqual(['x', 'y', 'z']);
+    expect(lines('x\u{2028}y\u{85}z')).toEqual(['x', 'y', 'z']);
   });
 });
 

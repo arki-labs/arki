@@ -5,7 +5,7 @@
  * documented rule; a TRUE typed outside braces still counts as 1.
  */
 import { isFailure } from '@arki/failure';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import { evaluate as evaluateDecimal } from '../decimal.js';
@@ -71,8 +71,8 @@ describe('the list functions', () => {
     expect(LISTS.toSorted()).toEqual(expected.toSorted());
   });
 
-  it.each(LISTS)('%s reads an array constant as its values, row by row, in every domain', name => {
-    fc.assert(
+  it.each(LISTS)('%s reads an array constant as its values, row by row, in every domain', async name => {
+    await fc.assert(
       fc.property(fc.array(value, { minLength: 5, maxLength: 5 }), ([a, b, c, d, e]) => {
         const typed = everyDomain(name, call(name, `${a}, ${b}, ${c}, ${d}, ${e}`));
         // One row, mixed with typed values and a column, and two dimensions: the same five values.
@@ -176,7 +176,7 @@ describe('Microsoft’s examples, with the values as an array constant', () => {
 
   it('STDEV.P / STDEV.S sample (https://support.microsoft.com/en-us/office/stdev-s-function-7d69cf97-0c1f-4acf-be27-f3e83904cc23)', () => {
     // The ten breaking strengths of Microsoft's STDEV.S example.
-    expect(cell('STDEV.S({1345,1301,1368,1322,1310,1370,1318,1350,1303,1299})')).toBeCloseTo(27.463_915_72, 8);
+    expect(cell('STDEV.S({1345,1301,1368,1322,1310,1370,1318,1350,1303,1299})')).toBeCloseTo(27.46391572, 8);
   });
 });
 

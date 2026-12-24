@@ -11,9 +11,9 @@ import { FullWindowOverlay as RNFullWindowOverlay } from 'react-native-screens';
 
 type Option = SelectPrimitive.Option;
 
-const Select = SelectPrimitive.Root;
+const Select: typeof SelectPrimitive.Root = SelectPrimitive.Root;
 
-const SelectGroup = SelectPrimitive.Group;
+const SelectGroup: typeof SelectPrimitive.Group = SelectPrimitive.Group;
 
 function SelectValue({
   ref,

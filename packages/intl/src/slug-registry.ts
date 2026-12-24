@@ -63,7 +63,7 @@ export class SlugRegistry {
     return `/${targetLocale}/${segments.join('/')}/`;
   }
 
-  private key(locale: string, slug: string, scope?: string): string {
-    return `${locale}:${scope ?? ''}:${slug}`;
+  private key(locale: string, slug: string, scope = ''): string {
+    return `${locale}:${scope}:${slug}`;
   }
 }

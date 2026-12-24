@@ -5,7 +5,7 @@
  * exactly 0. For π/e coefficients, π and e are replaced by random rationals
  * first: an identity in free generators holds for every substitution.
  */
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import type { Node } from '@arki/expr';
@@ -175,11 +175,11 @@ describe('exactRoots over ℚ', () => {
     expect(() => form.kind === 'polynomial' && exactRoots(form)).toThrow(InvalidArgumentError);
   });
 
-  it('property: every root of a random rational quadratic substitutes to exactly 0', () => {
+  it('property: every root of a random rational quadratic substitutes to exactly 0', async () => {
     const rational = fc
       .tuple(fc.integer({ min: -30, max: 30 }), fc.integer({ min: 1, max: 6 }))
       .map(([n, d]) => `${n}/${d}`);
-    fc.assert(
+    await fc.assert(
       fc.property(rational, rational, rational, (a, b, c) => {
         fc.pre(!R(a).isZero());
         const { form, result } = rootsOf(`(${a})*x^2 + (${b})*x + (${c})`);
@@ -204,11 +204,11 @@ describe('exactRoots over ℚ(π, e) (decision 6)', () => {
     expect(rootsOf('x^2 - pi^2').result.roots.map(r => r.value.source)).toEqual(['-pi', 'pi']);
   });
 
-  it('property: roots substitute to exactly 0 with π, e replaced by random rationals, and real ⇔ Δ > 0 at 200 digits', () => {
+  it('property: roots substitute to exactly 0 with π, e replaced by random rationals, and real ⇔ Δ > 0 at 200 digits', async () => {
     const small = fc.integer({ min: -4, max: 4 });
     const pi200 = Rational.from(PI(200));
     const e200 = Rational.from(E(200));
-    fc.assert(
+    await fc.assert(
       fc.property(small, small, small, small, small, small, (a1, a2, b1, b2, c1, c2) => {
         fc.pre(a1 !== 0 || a2 !== 0);
         fc.pre(b2 !== 0 || c2 !== 0 || a2 !== 0);

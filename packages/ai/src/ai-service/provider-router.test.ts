@@ -346,7 +346,7 @@ describe('streamWithFallback: text is never repeated', () => {
     });
     const onError = vi.fn();
 
-    const items = await collect(router.streamText('hi', { onError }));
+    const items = await collect(router.streamText('hi', { onError, maxRetries: 0 }));
 
     expect(onError).toHaveBeenCalledTimes(1);
     expect(onError.mock.calls[0]?.[0]).toBe(items.at(-1));

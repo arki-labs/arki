@@ -210,7 +210,7 @@ function isThenable<T extends object>(result: T | PromiseLike<T>): result is Pro
 
 /** Marks a rejection as handled; the first failure in job order is the one that is thrown. */
 function ignoreRejection(): void {
-  return undefined;
+  return;
 }
 
 /**

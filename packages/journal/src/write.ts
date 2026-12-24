@@ -65,7 +65,7 @@ function dueAt(
   if (effect.schedule.runAt !== undefined) {
     const at = effect.schedule.runAt(event);
     if (!(at instanceof Date) || Number.isNaN(at.getTime()))
-      throw new Error(`journal: effect "${effect.name}": runAt must return a valid Date, got ${String(at)}`);
+      throw new TypeError(`journal: effect "${effect.name}": runAt must return a valid Date, got ${String(at)}`);
     return { availableAt: at };
   }
   if (delaySeconds !== undefined && delaySeconds > 0)

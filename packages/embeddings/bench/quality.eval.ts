@@ -141,7 +141,7 @@ async function vectors(
   if (isEmbedFailure(batch)) throw new Error(`${what}: ${batch.code} ${batch.message}`);
   progress(`  ${what}: ${texts.length} in ${((performance.now() - started) / 1000).toFixed(1)} s`);
   return batch.vectors.map(vector => {
-    if (!(vector instanceof Float32Array)) throw new Error(`${what}: expected float32 vectors`);
+    if (!(vector instanceof Float32Array)) throw new TypeError(`${what}: expected float32 vectors`);
     return l2Normalize(vector);
   });
 }

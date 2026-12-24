@@ -6,7 +6,7 @@
  * a `cumulative` flag fix it.
  */
 import { isFailure } from '@arki/failure';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
 import { compile as compileDecimal, evaluate as evaluateDecimal } from '../../decimal.js';
@@ -169,8 +169,8 @@ describe('the compatibility names', () => {
 });
 
 describe('each old name equals its modern twin', () => {
-  it.each(TWINS)('%s, on varied arguments, value or error value alike (float)', (old, arity, twin) => {
-    fc.assert(
+  it.each(TWINS)('%s, on varied arguments, value or error value alike (float)', async (old, arity, twin) => {
+    await fc.assert(
       fc.property(argumentsOf(arity), args => {
         const text = args.join(', ');
         expect(cell(`${old}(${text})`)).toBe(cell(twin(text)));
@@ -179,8 +179,8 @@ describe('each old name equals its modern twin', () => {
     );
   });
 
-  it('BETADIST is the cumulative BETA.DIST, with or without the bounds', () => {
-    fc.assert(
+  it('BETADIST is the cumulative BETA.DIST, with or without the bounds', async () => {
+    await fc.assert(
       fc.property(argumentsOf([3, 5]), args => {
         expect(cell(`BETADIST(${args.join(', ')})`)).toBe(cell(betaTwin(args)));
       }),
@@ -188,8 +188,8 @@ describe('each old name equals its modern twin', () => {
     );
   });
 
-  it('TDIST is T.DIST.RT for one tail and T.DIST.2T for two, for x >= 0', () => {
-    fc.assert(
+  it('TDIST is T.DIST.RT for one tail and T.DIST.2T for two, for x >= 0', async () => {
+    await fc.assert(
       fc.property(fc.double({ min: 0, max: 40, noNaN: true }), fc.integer({ min: -1, max: 200 }), (x, df) => {
         expect(cell(`TDIST(${x}, ${df}, 1)`)).toBe(cell(`T.DIST.RT(${x}, ${df})`));
         expect(cell(`TDIST(${x}, ${df}, 2)`)).toBe(cell(`T.DIST.2T(${x}, ${df})`));
@@ -208,9 +208,9 @@ describe('each old name equals its modern twin', () => {
     expect(excelDomains('BETADIST')).toEqual(['float']);
   });
 
-  it('gives the same Decimal and Rational value as its twin, error values included', () => {
+  it('gives the same Decimal and Rational value as its twin, error values included', async () => {
     const value = fc.oneof(fc.integer({ min: -50, max: 50 }), fc.constantFrom(0.5, 1.25, -2.75, 3.1));
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(value, { minLength: 1, maxLength: 6 }), values => {
         const text = values.join(', ');
         for (const [old, twin] of [
@@ -250,8 +250,8 @@ const listArguments = fc
   .map(args => args.join(', '));
 
 describe('each list name equals its modern twin on array constants', () => {
-  it.each(LIST_TWINS)('%s is %s on arrays and typed values, errors alike, in every domain', (old, twin) => {
-    fc.assert(
+  it.each(LIST_TWINS)('%s is %s on arrays and typed values, errors alike, in every domain', async (old, twin) => {
+    await fc.assert(
       fc.property(listArguments, text => {
         expect(cell(`${old}(${text})`)).toBe(cell(`${twin}(${text})`));
         expect(decimalCell(`${old}(${text})`)).toBe(decimalCell(`${twin}(${text})`));
@@ -261,8 +261,8 @@ describe('each list name equals its modern twin on array constants', () => {
     );
   });
 
-  it.each(LIST_TWINS)('%s: every error it shows on arrays names it, never %s', (old, twin) => {
-    fc.assert(
+  it.each(LIST_TWINS)('%s: every error it shows on arrays names it, never %s', async (old, twin) => {
+    await fc.assert(
       fc.property(listArguments, text => {
         const result = evaluate(`${old}(${text})`, { language: excelFloat });
         if (typeof result === 'number' || excelError(result) === undefined) return;
@@ -275,8 +275,8 @@ describe('each list name equals its modern twin on array constants', () => {
 });
 
 describe('each array name equals its modern twin', () => {
-  it.each(ARRAY_TWINS)('%s is %s on varied arrays, value or error value alike, in every domain', (old, twin) => {
-    fc.assert(
+  it.each(ARRAY_TWINS)('%s is %s on varied arrays, value or error value alike, in every domain', async (old, twin) => {
+    await fc.assert(
       fc.property(arrayArguments(old), text => {
         expect(cell(`${old}(${text})`)).toBe(cell(`${twin}(${text})`));
         expect(decimalCell(`${old}(${text})`)).toBe(decimalCell(`${twin}(${text})`));
@@ -286,8 +286,8 @@ describe('each array name equals its modern twin', () => {
     );
   });
 
-  it.each(ARRAY_TWINS)('%s: every error it shows names it, never %s', (old, twin) => {
-    fc.assert(
+  it.each(ARRAY_TWINS)('%s: every error it shows names it, never %s', async (old, twin) => {
+    await fc.assert(
       fc.property(arrayArguments(old), text => {
         const result = evaluate(`${old}(${text})`, { language: excelFloat });
         if (typeof result === 'number' || excelError(result) === undefined) return;
@@ -331,7 +331,7 @@ describe('where the old name differs from its twin', () => {
   it('TDIST rejects a negative x (#NUM!), which T.DIST.RT accepts', () => {
     expect(cell('TDIST(-1, 5, 1)')).toBe('#NUM!');
     expect(cell('TDIST(-1, 5, 2)')).toBe('#NUM!');
-    expect(cell('T.DIST.RT(-1, 5)')).toBeCloseTo(0.818_391_266_1, 9);
+    expect(cell('T.DIST.RT(-1, 5)')).toBeCloseTo(0.8183912661, 9);
   });
 
   it('TDIST truncates tails; any count but 1 or 2 is #NUM!', () => {
@@ -419,9 +419,9 @@ describe('an error names the old function the formula called, never the twin', (
     );
   });
 
-  it.each(TWINS)('%s: every error it shows names it, on varied arguments', (old, arity, twin) => {
+  it.each(TWINS)('%s: every error it shows names it, on varied arguments', async (old, arity, twin) => {
     const twinName = twin('').replace(/\(.*$/, '');
-    fc.assert(
+    await fc.assert(
       fc.property(argumentsOf(arity), args => {
         const result = evaluate(`${old}(${args.join(', ')})`, { language: excelFloat });
         if (typeof result === 'number' || excelError(result) === undefined) return;

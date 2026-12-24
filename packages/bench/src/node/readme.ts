@@ -124,8 +124,8 @@ export type ReadmeTarget = Pick<BenchResult, 'schema'> & { suite: Pick<BenchResu
  * section's meta line with the result's schema, suite id and spec hash.
  */
 export function checkReadme(path: string, result: ReadmeTarget): { upToDate: boolean; reason?: string } {
-  const { meta, problem } = readReadmeMeta(path);
-  if (!meta) return { upToDate: false, reason: problem ?? 'no benchmark section' };
+  const { meta, problem = 'no benchmark section' } = readReadmeMeta(path);
+  if (!meta) return { upToDate: false, reason: problem };
   if (meta.schema !== result.schema) {
     return {
       upToDate: false,

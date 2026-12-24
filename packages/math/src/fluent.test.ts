@@ -10,7 +10,7 @@ describe('num() chaining', () => {
 
   it('chains arithmetic and shaping', () => {
     expect(num(2).plus(3).times(4).minus(1).dividedBy(19).value()).toBe(1);
-    expect(num(-3.141_59).abs().round(2).value()).toBe(3.14);
+    expect(num(-3.14159).abs().round(2).value()).toBe(3.14);
     expect(num(5).negated().value()).toBe(-5);
     expect(num(0).lerp(10, 0.25).value()).toBe(2.5);
     expect(num(5).remap(0, 10, 0, 100).value()).toBe(50);

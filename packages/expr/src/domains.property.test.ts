@@ -13,7 +13,7 @@
  * float's error class. Why: a calculator that switches to the complex domain
  * to show `sqrt(-2)` must not change any real answer it showed before.
  */
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import type { Decimal } from '@arki/math/decimal';
@@ -70,10 +70,10 @@ function classOf(value: unknown): unknown {
 }
 
 describe('Decimal against Rational', () => {
-  it('whenever detailed().exact is true, Decimal equals Rational exactly', () => {
+  it('whenever detailed().exact is true, Decimal equals Rational exactly', async () => {
     let exact = 0;
     let runs = 0;
-    fc.assert(
+    await fc.assert(
       fc.property(trees, root => {
         runs++;
         const reference = rational(root);
@@ -95,8 +95,8 @@ describe('Decimal against Rational', () => {
     expect(exact / runs).toBeGreaterThan(0.3);
   });
 
-  it('under the default rounding, Decimal equals Rational, throws the same error, or throws RoundingNecessaryError', () => {
-    fc.assert(
+  it('under the default rounding, Decimal equals Rational, throws the same error, or throws RoundingNecessaryError', async () => {
+    await fc.assert(
       fc.property(trees, root => {
         const reference = rational(root);
         const actual: Outcome<Decimal> = outcome(() => compileDecimal(expr(root))());
@@ -114,9 +114,9 @@ describe('Decimal against Rational', () => {
 });
 
 describe('Complex against float', () => {
-  it("Complex's real part is float's value, its imaginary part 0, and the errors are float's", () => {
+  it("Complex's real part is float's value, its imaginary part 0, and the errors are float's", async () => {
     let failures = 0;
-    fc.assert(
+    await fc.assert(
       fc.property(trees, root => {
         const reference = outcome(() => compileFloat(expr(root))());
         const actual = outcome(() => compileComplex(expr(root))());

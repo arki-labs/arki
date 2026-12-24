@@ -306,7 +306,7 @@ describe('what the caller sends that the payments table cannot hold is a typed f
 });
 
 describe('a lone surrogate, which the jsonb event data refuses (22P02), is a typed failure and writes nothing', () => {
-  const lone = 'a\uD800';
+  const lone = 'a\u{D800}';
 
   it.each([
     ['the description', { description: lone }],
@@ -357,8 +357,8 @@ describe('a lone surrogate, which the jsonb event data refuses (22P02), is a typ
   it('keeps a real surrogate pair (an emoji) in event text', async () => {
     const paymentId = await seed();
 
-    expect(await journal.run(db, commands.failPayment, { paymentId, failureReason: 'declined \uD83D\uDE00' }, meta)).toMatchObject({
-      row: { failureReason: 'declined \uD83D\uDE00' },
+    expect(await journal.run(db, commands.failPayment, { paymentId, failureReason: 'declined \u{1F600}' }, meta)).toMatchObject({
+      row: { failureReason: 'declined \u{1F600}' },
     });
   });
 });

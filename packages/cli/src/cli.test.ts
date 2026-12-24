@@ -16,7 +16,7 @@ const Unavailable = defineFailure('app.unavailable', { message: 'unavailable' })
 
 /** Stdin in two chunks, a string and bytes, the way a pipe may deliver it. */
 async function* chunks(): AsyncGenerator<string | Uint8Array> {
-  yield await Promise.resolve('{"maxBatches":');
+  yield '{"maxBatches":';
   yield new TextEncoder().encode('2}');
 }
 

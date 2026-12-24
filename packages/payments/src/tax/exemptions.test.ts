@@ -142,7 +142,7 @@ describe('an enum or text value a column cannot hold', () => {
 
   // Each used to reach Postgres as a raw 22021, 22001 or 22P02; now the row schema refuses it and nothing is written
   it('is refused as schema.invalid_input by the create methods of configurations, jurisdictions and exemptions', async () => {
-    for (const hostile of [nul, '\uD800', long, 'nope']) {
+    for (const hostile of [nul, '\u{D800}', long, 'nope']) {
       // @ts-expect-error a hostile calculation mode: the type only lets three modes in
       expect(await repos.configurations.createConfiguration({ name: 'cfg', calculationMode: hostile })).toMatchObject({ code: InvalidInput.code });
       // @ts-expect-error a hostile business type: the type only lets five types in

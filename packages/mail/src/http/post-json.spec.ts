@@ -136,7 +136,7 @@ describe('a key no HTTP header can carry fails when the transport is built (audi
     'ses sessionToken': (key: string) =>
       ses({ region: 'eu-west-1', credentials: { accessKeyId: 'AKID', secretAccessKey: 's', sessionToken: key } }),
   };
-  const bad = ['re_x\n', 're_\rx', 're_\u0000x', 're_🙂', 're_\u0100', 're_\uD800'];
+  const bad = ['re_x\n', 're_\rx', 're_\u0000x', 're_🙂', 're_\u{100}', 're_\u{D800}'];
   it.each(Object.entries(builders).flatMap(([name, build]) => bad.map(key => [name, key, build] as const)))(
     '%s with key %j throws MailError ARKI_MAIL_E001 without echoing the key',
     (_name, key, build) => {
@@ -183,7 +183,7 @@ describe('other transport settings no request can use fail when the transport is
     },
   );
 
-  it.each(['', '  ', 'acc\uD800'])('cloudflare accountId %j throws ARKI_MAIL_E001', accountId => {
+  it.each(['', '  ', 'acc\u{D800}'])('cloudflare accountId %j throws ARKI_MAIL_E001', accountId => {
     expect(() => cloudflare({ accountId, apiToken: 'tok' })).toThrow(invalidConfig);
   });
 

@@ -160,7 +160,7 @@ describe('conversion', () => {
     expect(int.fraction.isZero()).toBe(true);
   });
   it('toNumber', () => {
-    expect(ratio(1, 3).toNumber()).toBeCloseTo(0.333_333_333_333_333_3, 15);
+    expect(ratio(1, 3).toNumber()).toBeCloseTo(0.3333333333333333, 15);
     expect(ratio(1, 3).toNumber()).toBe(1 / 3);
     expect(ratio(1n, 10n ** 50n).toNumber()).toBe(1e-50);
     expect(ratio(-7, 2).toNumber()).toBe(-3.5);

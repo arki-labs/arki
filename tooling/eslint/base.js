@@ -13,6 +13,7 @@ import turboPlugin from 'eslint-plugin-turbo';
 import unicornPlugin from 'eslint-plugin-unicorn';
 import unusedImportsPlugin from 'eslint-plugin-unused-imports';
 import tseslint from 'typescript-eslint';
+import { unicornRulesAddedAfter62 } from './unicorn-rules-added-after-62.js';
 
 let ignoreFilePath = import.meta.dirname ? path.join(import.meta.dirname, '../../.gitignore') : undefined;
 
@@ -86,6 +87,7 @@ export default tseslint.config(
       ...drizzlePlugin.configs.recommended.rules,
       ...regexpPlugin.configs.recommended.rules,
       ...unicornPlugin.configs.recommended.rules,
+      ...Object.fromEntries(unicornRulesAddedAfter62.map((rule) => [rule, 'off'])),
       ...turboPlugin.configs.recommended.rules,
       // Only check Drizzle handles: without a name list the rule also flags Set/Map/storage `.delete()`.
       'drizzle/enforce-delete-with-where': [
@@ -125,7 +127,7 @@ export default tseslint.config(
       '@typescript-eslint/no-non-null-assertion': 'warn',
       '@typescript-eslint/consistent-type-definitions': ['error', 'type'],
       'import/consistent-type-specifier-style': ['error', 'prefer-top-level'],
-      'unicorn/prevent-abbreviations': 'off',
+      'unicorn/name-replacements': 'off',
       'unicorn/filename-case': 'off',
       'unicorn/prefer-string-raw': 'off', // This causes issues with Next.js
       'unicorn/no-null': 'off',

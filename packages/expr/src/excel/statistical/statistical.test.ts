@@ -6,7 +6,7 @@
  */
 import { isFailure, orThrow } from '@arki/failure';
 import { RoundingNecessaryError } from '@arki/math/errors';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
 import { compile as compileDecimal, evaluate as evaluateDecimal } from '../../decimal.js';
@@ -305,10 +305,10 @@ describe('the exact domains', () => {
     expect(Object.keys(statisticalRational).every(name => name in statisticalDecimal)).toBe(true);
   });
 
-  it('Decimal equals Rational on every function both implement', () => {
+  it('Decimal equals Rational on every function both implement', async () => {
     const shared = Object.keys(statisticalRational).filter(name => name !== 'PERMUT' && name !== 'PERMUTATIONA');
     const values = fc.array(fc.integer({ min: -500, max: 500 }), { minLength: 2, maxLength: 8 });
-    fc.assert(
+    await fc.assert(
       fc.property(values, fc.constantFrom(...shared), (ints, name) => {
         const args = ints.map(n => (n / 4).toString());
         const formula =
@@ -329,7 +329,7 @@ describe('the exact domains', () => {
 /** x = INV(p, …) and DIST(x, …) gives p back. */
 function roundTrip(inverse: string, dist: (x: number) => string): void {
   const x = cell(inverse);
-  if (typeof x !== 'number') throw new Error(`${inverse} gave ${String(x)}`);
+  if (typeof x !== 'number') throw new TypeError(`${inverse} gave ${String(x)}`);
   expect(cell(dist(x))).toBeCloseTo(Number(/\(([^,)]+)/.exec(inverse)?.[1]), 9);
 }
 
@@ -338,8 +338,8 @@ describe('every inverse undoes its distribution', () => {
   const df = fc.integer({ min: 1, max: 60 });
   const shape = fc.double({ min: 0.5, max: 20, noNaN: true });
 
-  it('NORM, LOGNORM and T', () => {
-    fc.assert(
+  it('NORM, LOGNORM and T', async () => {
+    await fc.assert(
       fc.property(p, df, (q, n) => {
         roundTrip(`NORM.INV(${q}, 3, 2)`, x => `NORM.DIST(${x}, 3, 2, TRUE)`);
         roundTrip(`NORM.S.INV(${q})`, x => `NORM.S.DIST(${x}, TRUE)`);
@@ -351,8 +351,8 @@ describe('every inverse undoes its distribution', () => {
     );
   });
 
-  it('CHISQ, F, GAMMA and BETA, both tails', () => {
-    fc.assert(
+  it('CHISQ, F, GAMMA and BETA, both tails', async () => {
+    await fc.assert(
       fc.property(p, df, df, shape, shape, (q, n, m, a, b) => {
         roundTrip(`CHISQ.INV(${q}, ${n})`, x => `CHISQ.DIST(${x}, ${n}, TRUE)`);
         roundTrip(`CHISQ.INV.RT(${q}, ${n})`, x => `CHISQ.DIST.RT(${x}, ${n})`);
@@ -365,19 +365,19 @@ describe('every inverse undoes its distribution', () => {
     );
   });
 
-  it('FISHERINV undoes FISHER', () => {
-    fc.assert(
+  it('FISHERINV undoes FISHER', async () => {
+    await fc.assert(
       fc.property(fc.double({ min: -0.99, max: 0.99, noNaN: true }), x => {
         expect(cell(`FISHERINV(FISHER(${x}))`)).toBeCloseTo(x, 12);
       }),
     );
   });
 
-  it('BINOM.INV is the smallest count whose cumulative probability reaches alpha', () => {
-    fc.assert(
+  it('BINOM.INV is the smallest count whose cumulative probability reaches alpha', async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 1, max: 80 }), p, p, (n, chance, alpha) => {
         const k = cell(`BINOM.INV(${n}, ${chance}, ${alpha})`);
-        if (typeof k !== 'number') throw new Error(`BINOM.INV gave ${String(k)}`);
+        if (typeof k !== 'number') throw new TypeError(`BINOM.INV gave ${String(k)}`);
         expect(Number(cell(`BINOM.DIST(${k}, ${n}, ${chance}, TRUE)`))).toBeGreaterThanOrEqual(alpha);
         if (k > 0) expect(Number(cell(`BINOM.DIST(${k - 1}, ${n}, ${chance}, TRUE)`))).toBeLessThan(alpha);
       }),

@@ -71,7 +71,7 @@ export function setupMswServer(options: SetupMswServerOptions = {}): SetupServer
   const server = setupServer(...(options.handlers ?? []));
 
   beforeAll(() => {
-    server.listen({ onUnhandledRequest: options.onUnhandledRequest ?? 'error' });
+    server.listen({ onUnhandledFrame: options.onUnhandledRequest ?? 'error' });
   });
 
   afterEach(() => {

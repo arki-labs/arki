@@ -9,7 +9,7 @@
 import type { Decimal } from '@arki/math/decimal';
 import type { Rational } from '@arki/math/rational';
 import { isFailure, orThrow } from '@arki/failure';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
 import type { ExcelFunction } from '../index.js';
@@ -76,8 +76,8 @@ describe('ROUND, ROUNDUP and ROUNDDOWN round the 15-digit value, half away from 
     expect(cell('ROUND(626.3, -5000)')).toBe(0);
   });
 
-  it('is symmetric: ROUND(-x, d) = -ROUND(x, d)', () => {
-    fc.assert(
+  it('is symmetric: ROUND(-x, d) = -ROUND(x, d)', async () => {
+    await fc.assert(
       fc.property(fc.double({ min: -1e9, max: 1e9, noNaN: true }), fc.integer({ min: -6, max: 6 }), (x, digits) => {
         const positive = cell(`ROUND(${x}, ${digits})`);
         const negative = cell(`ROUND(-(${x}), ${digits})`);
@@ -105,8 +105,8 @@ describe('INT floors, TRUNC goes toward zero', () => {
 });
 
 describe('MOD is n - d·INT(n/d)', () => {
-  it('takes the sign of the divisor and adds back up to n, in every domain', () => {
-    fc.assert(
+  it('takes the sign of the divisor and adds back up to n, in every domain', async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: -1e6, max: 1e6 }), fc.integer({ min: -1000, max: 1000 }), (n, d) => {
         fc.pre(d !== 0);
         const mod = cell(`MOD(${n}, ${d})`);
@@ -156,7 +156,7 @@ describe('integer arguments are truncated; negative counts are #NUM!', () => {
   });
 
   it('a result past the largest double is #NUM!, also when only the bigint is large', () => {
-    expect(cell('FACT(170)')).toBeCloseTo(7.257_415_615_307_994e306, -292);
+    expect(cell('FACT(170)')).toBeCloseTo(7.257415615307994e306, -292);
     for (const formula of ['FACT(171)', 'FACTDOUBLE(400)', 'COMBIN(1030, 515)']) {
       expect(cell(formula), formula).toBe('#NUM!');
     }
@@ -403,9 +403,9 @@ describe('MDETERM', () => {
     expect(cell('MDETERM({0,1;1,0})')).toBe(-1);
   });
 
-  it('of a product is the product of the determinants, exactly in Rational', () => {
+  it('of a product is the product of the determinants, exactly in Rational', async () => {
     const matrix = fc.array(fc.integer({ min: -3, max: 3 }), { minLength: 9, maxLength: 9 });
-    fc.assert(
+    await fc.assert(
       fc.property(matrix, matrix, (a, b) => {
         const product = Array.from({ length: 9 }, (_, index) => {
           const row = Math.trunc(index / 3);
@@ -436,8 +436,8 @@ describe('the sums of squares and SUMPRODUCT', () => {
     { minLength: 1, maxLength: 9 },
   );
 
-  it('SUMXMY2 = SUMX2PY2 − 2·SUMPRODUCT and SUMX2MY2 = SUMPRODUCT(x, x) − SUMPRODUCT(y, y), exactly', () => {
-    fc.assert(
+  it('SUMXMY2 = SUMX2PY2 − 2·SUMPRODUCT and SUMX2MY2 = SUMPRODUCT(x, x) − SUMPRODUCT(y, y), exactly', async () => {
+    await fc.assert(
       fc.property(values, values, (x, y) => {
         const n = Math.min(x.length, y.length);
         const a = arrayText(x.slice(0, n), n);
@@ -455,12 +455,12 @@ describe('the sums of squares and SUMPRODUCT', () => {
     );
   });
 
-  it('Decimal and Rational agree on every array function', () => {
+  it('Decimal and Rational agree on every array function', async () => {
     const nine = fc.array(
       fc.integer({ min: -100_000, max: 100_000 }).map(n => (n / 1000).toString()),
       { minLength: 9, maxLength: 9 },
     );
-    fc.assert(
+    await fc.assert(
       fc.property(nine, nine, (x, y) => {
         const a = arrayText(x, 3);
         const b = arrayText(y, 3);
@@ -509,7 +509,7 @@ describe('domains', () => {
     expect(isFailure(result) ? result.cause : result).toMatchObject({ code: 'not-in-domain' });
   });
 
-  it('Decimal and Rational agree on every exact function', () => {
+  it('Decimal and Rational agree on every exact function', async () => {
     const formulas = [
       'ROUND(x, 1)',
       'ROUNDUP(x, -1)',
@@ -532,7 +532,7 @@ describe('domains', () => {
       'SUM(x, 1.5) + PRODUCT(x, 2) + SUMSQ(x)',
     ];
     const value = fc.integer({ min: -1e6, max: 1e6 }).map(n => (n / 1000).toString());
-    fc.assert(
+    await fc.assert(
       fc.property(value, fc.constantFrom(...formulas), (x, formula) => {
         const text = formula.replaceAll('x', `(${x})`);
         const viaDecimal = evaluateDecimal(text, { language: excelDecimal });

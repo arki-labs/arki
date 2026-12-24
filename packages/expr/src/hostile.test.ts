@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import { isFailure } from '@arki/failure';
@@ -151,8 +151,8 @@ function survives(text: string, limits: Limits | undefined): void {
 const SEEDS = ['2x^2 + sin(x)', '||x|-|y||', 'log(0.5, 2) / 3!', '-(a + b)^-2', '√(x)(y)', '1/2x', '2e+1'];
 
 describe('parser fuzz', () => {
-  it('random strings: nothing escapes parse, failures are returned, each in < 50 ms', () => {
-    fc.assert(
+  it('random strings: nothing escapes parse, failures are returned, each in < 50 ms', async () => {
+    await fc.assert(
       fc.property(fc.array(fc.constantFrom(...ALPHABET), { maxLength: 120 }), fc.boolean(), (parts, budgets) => {
         survives(parts.join(''), budgets ? tight : undefined);
       }),
@@ -160,7 +160,7 @@ describe('parser fuzz', () => {
     );
   });
 
-  it('grammar-aware mutations of valid input: delete, insert, duplicate, swap', () => {
+  it('grammar-aware mutations of valid input: delete, insert, duplicate, swap', async () => {
     const mutation = fc.record({
       seed: fc.constantFrom(...SEEDS),
       edits: fc.array(
@@ -174,7 +174,7 @@ describe('parser fuzz', () => {
       ),
       repeat: fc.integer({ min: 1, max: 40 }),
     });
-    fc.assert(
+    await fc.assert(
       fc.property(mutation, fc.boolean(), ({ seed, edits, repeat }, budgets) => {
         let text = seed.repeat(repeat);
         for (const { kind, at, length, token } of edits) {

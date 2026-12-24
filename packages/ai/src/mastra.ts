@@ -88,11 +88,11 @@ function toMastraTool(
 
 /** `onFailure` hears each tool call that returned a failure from `@arki/failure`. */
 export function toMastraTools(
-  tools: readonly AgentTool[] | undefined,
+  tools: readonly AgentTool[] = [],
   onFailure?: (toolCallId: string, failure: ToolFailure) => void,
 ): Record<string, ReturnType<typeof createTool>> {
   const out: Record<string, ReturnType<typeof createTool>> = {};
-  for (const agentTool of tools ?? []) out[agentTool.name] = toMastraTool(agentTool, onFailure);
+  for (const agentTool of tools) out[agentTool.name] = toMastraTool(agentTool, onFailure);
   return out;
 }
 

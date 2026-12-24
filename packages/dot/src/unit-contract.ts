@@ -1231,11 +1231,11 @@ function fromFeaturesBinder<TRole extends 'infra' | 'entrypoint'>(
  */
 function bindFromFeatures(def: AnyFromFeaturesDefinition, features: readonly AnyDefinedFeature[]): AnyUnit {
   const added: FeaturesContext<unknown> = { $features: features, $state: def.state?.() };
-  const { actions, provides, configure, boot, start, stop, dispose } = def;
+  const { actions, provides = {}, configure, boot, start, stop, dispose } = def;
   // Erasure seam (each `as never` below): the kernel builds every context as a
   // plain record; adding this app's keys to it is what the overloads typed.
   const factories: Record<string, (ctx: object) => unknown> = {};
-  for (const [key, factory] of Object.entries(provides ?? {}))
+  for (const [key, factory] of Object.entries(provides))
     factories[key] = ctx => factory({ ...ctx, ...added } as never);
   return createUnit({
     name: def.name,
@@ -1356,8 +1356,8 @@ export function createUnit<
 function factoriesOf<Values>(factories: { readonly [Key in keyof Values]: (ctx: never) => Values[Key] } | undefined): {
   readonly [Key in keyof Values]: (ctx: never) => Values[Key];
 };
-function factoriesOf(factories: AnyFactories | undefined): AnyFactories {
-  return factories ?? {};
+function factoriesOf(factories: AnyFactories = {}): AnyFactories {
+  return factories;
 }
 
 /** Preserve callback identity while projecting the exhaustive undefined-or-failure authoring domain. */

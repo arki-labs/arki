@@ -7,7 +7,7 @@
  */
 import { attempt, orThrow } from '@arki/failure';
 import { futureValue, netPresentValue, payment, presentValue } from '@arki/math/finance/float';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import { compile as compileDecimal, evaluate as evaluateDecimal } from '../../decimal.js';
@@ -25,7 +25,7 @@ function formula<const V extends string>(text: string, variables: readonly V[]) 
 
 function value(text: string): number {
   const result = evaluate(text, { language: excelFloat });
-  if (typeof result !== 'number') throw new Error(`${text} failed: ${String(result.cause)}`);
+  if (typeof result !== 'number') throw new TypeError(`${text} failed: ${String(result.cause)}`);
   return result;
 }
 
@@ -51,8 +51,8 @@ describe('the payment equation round-trips', () => {
     'type',
   ]);
 
-  it('PV(PMT(pv)) is pv and FV(PMT(fv)) is fv', () => {
-    fc.assert(
+  it('PV(PMT(pv)) is pv and FV(PMT(fv)) is fv', async () => {
+    await fc.assert(
       fc.property(rate, nper, money, money, type, (r, n, presentAmount, futureAmount, t) => {
         const scope = { rate: r, nper: n, pv: presentAmount, fv: futureAmount, type: t };
         // The terms grow with (1 + rate)^nper, so the round trip holds relative to them.
@@ -63,8 +63,8 @@ describe('the payment equation round-trips', () => {
     );
   });
 
-  it('NPER(PMT(nper)) is nper, for a loan paid off with a positive rate', () => {
-    fc.assert(
+  it('NPER(PMT(nper)) is nper, for a loan paid off with a positive rate', async () => {
+    await fc.assert(
       fc.property(
         fc.double({ min: 0.0001, max: 0.3, noNaN: true }),
         nper,
@@ -81,9 +81,9 @@ describe('the payment equation round-trips', () => {
     );
   });
 
-  it('RATE(PMT(rate)) is rate', () => {
+  it('RATE(PMT(rate)) is rate', async () => {
     const solved = formula('RATE(nper, PMT(rate, nper, pv, 0, type), pv, 0, type)', ['rate', 'nper', 'pv', 'type']);
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.double({ min: 0.001, max: 0.2, noNaN: true }),
         fc.integer({ min: 2, max: 360 }),
@@ -96,9 +96,9 @@ describe('the payment equation round-trips', () => {
     );
   });
 
-  it('EFFECT and NOMINAL undo each other', () => {
+  it('EFFECT and NOMINAL undo each other', async () => {
     const back = formula('NOMINAL(EFFECT(rate, n), n)', ['rate', 'n']);
-    fc.assert(
+    await fc.assert(
       fc.property(fc.double({ min: 0.0001, max: 1, noNaN: true }), fc.integer({ min: 1, max: 365 }), (r, n) => {
         near(back({ rate: r, n }), r, r, 12);
       }),
@@ -119,8 +119,8 @@ describe('the cumulative functions are sums of the per-period ones', () => {
       .map(([a, b]) => ({ ...terms, start: Math.min(a, b), end: Math.max(a, b) })),
   );
 
-  it('CUMPRINC is the sum of PPMT and CUMIPMT the sum of IPMT over the same periods', () => {
-    fc.assert(
+  it('CUMPRINC is the sum of PPMT and CUMIPMT the sum of IPMT over the same periods', async () => {
+    await fc.assert(
       fc.property(span, ({ rate: r, nper: n, pv, type: t, start, end }) => {
         let principal = 0;
         let interest = 0;
@@ -137,8 +137,8 @@ describe('the cumulative functions are sums of the per-period ones', () => {
     );
   });
 
-  it('over the whole loan the principal repaid is the loan', () => {
-    fc.assert(
+  it('over the whole loan the principal repaid is the loan', async () => {
+    await fc.assert(
       fc.property(loan, ({ rate: r, nper: n, pv, type: t }) => {
         // pv + pmt/rate is about -pv/(1+rate)^nper: its last-digit error grows with (1+rate)^nper.
         near(value(`CUMPRINC(${r}, ${n}, ${pv}, 1, ${n}, ${t})`), -pv, pv * (1 + r) ** n, 12);
@@ -148,11 +148,11 @@ describe('the cumulative functions are sums of the per-period ones', () => {
 });
 
 describe('float agrees with @arki/math’s finance functions (Excel’s sign rule negated)', () => {
-  it('FV, PV, PMT and NPV', () => {
+  it('FV, PV, PMT and NPV', async () => {
     const excelFv = formula('FV(rate, nper, pmt, pv, type)', ['rate', 'nper', 'pmt', 'pv', 'type']);
     const excelPv = formula('PV(rate, nper, pmt, 0, type)', ['rate', 'nper', 'pmt', 'type']);
     const excelPmt = formula('PMT(rate, nper, pv, 0, type)', ['rate', 'nper', 'pv', 'type']);
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.double({ min: -0.2, max: 0.2, noNaN: true }).filter(r => Math.abs(r) > 1e-6),
         fc.integer({ min: 1, max: 240 }),
@@ -172,7 +172,7 @@ describe('float agrees with @arki/math’s finance functions (Excel’s sign rul
         },
       ),
     );
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.double({ min: -0.5, max: 1, noNaN: true }),
         fc.array(money, { minLength: 1, maxLength: 20 }),
@@ -207,8 +207,8 @@ describe('Decimal agrees with float', () => {
     };
   });
 
-  it('on the time-value-of-money functions, to float precision', () => {
-    fc.assert(
+  it('on the time-value-of-money functions, to float precision', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 1, max: 2000 }).map(basis => basis / 10_000),
         fc.integer({ min: 1, max: 360 }),
@@ -245,7 +245,7 @@ describe('Decimal agrees with float', () => {
     );
   });
 
-  it('on MIRR, whose (n − 1)th root Decimal rounds to its scale', () => {
+  it('on MIRR, whose (n − 1)th root Decimal rounds to its scale', async () => {
     const flows = fc
       .tuple(
         fc.integer({ min: -100_000, max: -1 }),
@@ -253,7 +253,7 @@ describe('Decimal agrees with float', () => {
       )
       .filter(([, rest]) => rest.some(flow => flow > 0));
     const rate = fc.integer({ min: -5000, max: 5000 }).map(basis => basis / 10_000);
-    fc.assert(
+    await fc.assert(
       fc.property(flows, rate, rate, ([first, rest], finance, reinvest) => {
         const text = `MIRR({${[first, ...rest].join(', ')}}, ${finance}, ${reinvest})`;
         const expected = value(text);
@@ -266,10 +266,10 @@ describe('Decimal agrees with float', () => {
     );
   });
 
-  it('on the cumulative functions, from the first period or a later one', () => {
+  it('on the cumulative functions, from the first period or a later one', async () => {
     const texts = ['CUMPRINC(rate, nper, pv, first, last, type)', 'CUMIPMT(rate, nper, pv, first, last, type)'];
     const variables = ['rate', 'nper', 'pv', 'first', 'last', 'type'] as const;
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.integer({ min: 1, max: 2000 }).map(basis => basis / 10_000),
         fc.integer({ min: 1, max: 120 }),
@@ -295,10 +295,10 @@ describe('Decimal agrees with float', () => {
     );
   });
 
-  it('on depreciation', () => {
+  it('on depreciation', async () => {
     const texts = ['DB(cost, salvage, life, period)', 'DDB(cost, salvage, life, period)', 'VDB(cost, salvage, life, 0, period)'];
     const variables = ['cost', 'salvage', 'life', 'period'] as const;
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.integer({ min: 1000, max: 1_000_000 }),
         fc.integer({ min: 0, max: 99 }),
@@ -326,8 +326,8 @@ describe('Decimal agrees with float', () => {
 });
 
 describe('fractional prices', () => {
-  it('DOLLARFR undoes DOLLARDE exactly in Rational', () => {
-    fc.assert(
+  it('DOLLARFR undoes DOLLARDE exactly in Rational', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: -10_000, max: 10_000 }),
         fc.integer({ min: 1, max: 1000 }),

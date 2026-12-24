@@ -235,9 +235,9 @@ export function defineEnv<
  * raw error escape and report an async one with its own error (leaving a rejection unhandled). Here both
  * fail as `UnexpectedFailure` (canonical validator defect with its private cause, or async mismatch), and bad values still reach t3 as issues.
  */
-function syncSchemas(schemas: Record<string, StandardSchemaV1> | undefined): Record<string, StandardSchemaV1> {
+function syncSchemas(schemas: Record<string, StandardSchemaV1> = {}): Record<string, StandardSchemaV1> {
   const wrapped: Record<string, StandardSchemaV1> = {};
-  for (const [key, schema] of Object.entries(schemas ?? {})) wrapped[key] = syncSchema(schema);
+  for (const [key, schema] of Object.entries(schemas)) wrapped[key] = syncSchema(schema);
   return wrapped;
 }
 

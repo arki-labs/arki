@@ -388,7 +388,7 @@ describe('linspace', () => {
 describe('roundToSignificant', () => {
   it('keeps the leading digits whatever the magnitude', () => {
     expect(roundToSignificant(123_456, 2)).toBe(120_000);
-    expect(roundToSignificant(0.012_345, 3)).toBe(0.0123);
+    expect(roundToSignificant(0.012345, 3)).toBe(0.0123);
     expect(roundToSignificant(-9876.5, 3)).toBe(-9880);
     expect(roundToSignificant(1e-7 * 1.5555, 2)).toBe(1.6e-7);
   });
@@ -422,11 +422,11 @@ describe('roundToSignificant', () => {
 
   it('works on any finite double, not only safe integers', () => {
     // Past 2^53 the digits are still the shortest text you typed: 6.02214076e23 keeps "602214076".
-    expect(roundToSignificant(6.022_140_76e23, 3)).toBe(6.02e23);
-    expect(roundToSignificant(-6.022_140_76e23, 4)).toBe(-6.022e23);
+    expect(roundToSignificant(6.02214076e23, 3)).toBe(6.02e23);
+    expect(roundToSignificant(-6.02214076e23, 4)).toBe(-6.022e23);
     expect(roundToSignificant(2 ** 60, 2)).toBe(1.2e18);
     expect(roundToSignificant(1e300, 2)).toBe(1e300);
-    expect(roundToSignificant(1.234_567e300, 3)).toBe(1.23e300);
+    expect(roundToSignificant(1.234567e300, 3)).toBe(1.23e300);
     expect(roundToSignificant(1.5e-300, 1)).toBe(2e-300);
     expect(roundToSignificant(1.5e-300, 2)).toBe(1.5e-300);
     expect(roundToSignificant(Number.MIN_VALUE, 1)).toBe(Number.MIN_VALUE);
@@ -443,7 +443,7 @@ describe('roundToSignificant', () => {
   });
 
   it('refuses to round past the largest double', () => {
-    expect(roundToSignificant(Number.MAX_VALUE, 16, 'down')).toBe(1.797_693_134_862_315e308);
+    expect(roundToSignificant(Number.MAX_VALUE, 16, 'down')).toBe(1.797693134862315e308);
     expect(() => roundToSignificant(Number.MAX_VALUE, 1)).toThrow(NumericRangeError);
   });
 
@@ -457,7 +457,7 @@ describe('roundToSignificant', () => {
   it('matches Decimal#roundToSignificant', () => {
     for (const [x, d] of [
       [123_456, 2],
-      [0.012_345, 3],
+      [0.012345, 3],
       [-9876.5, 3],
       [999.9, 3],
     ] as const) {

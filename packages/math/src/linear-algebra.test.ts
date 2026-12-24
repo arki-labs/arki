@@ -341,7 +341,7 @@ describe('determinant', () => {
       ]),
     ).toBe(0);
     // NumPy/LAPACK np.linalg.det([[1,2,3],[4,5,6],[7,8,9]]) = 6.661338147750939e-16, the same LU rounding.
-    expect(determinant(SINGULAR)).toBe(6.661_338_147_750_939e-16);
+    expect(determinant(SINGULAR)).toBe(6.661338147750939e-16);
   });
 
   it('matches the exact Hilbert determinants to the precision their conditioning allows', () => {
@@ -1222,7 +1222,7 @@ describe('singularValues / singularValueDecompose', () => {
     ).toEqual([3, 2]);
     // NumPy: svd([[1,2,3],[4,5,6],[7,8,9]]) → 16.8481033526142, 1.06836951455471, ~0.
     const values = orThrow(singularValues(SINGULAR));
-    expectClose(values.slice(0, 2), [16.848_103_352_614_2, 1.068_369_514_554_71], 1e-12);
+    expectClose(values.slice(0, 2), [16.8481033526142, 1.06836951455471], 1e-12);
     expect(values[2]).toBeLessThan(1e-14);
   });
 
@@ -1247,7 +1247,7 @@ describe('singularValues / singularValueDecompose', () => {
     const [first, second] = orThrow(singularValues(WILKINSON_21));
     expect(first! - second!).toBeGreaterThan(0);
     expect(first! - second!).toBeLessThan(1e-12);
-    expect(first).toBeCloseTo(10.746_194_182_903_39, 12);
+    expect(first).toBeCloseTo(10.74619418290339, 12);
   });
 
   it('reconstructs A = U·Σ·Vᵀ with orthonormal U and V, for every shape', () => {
@@ -1324,7 +1324,7 @@ describe('conditionNumber', () => {
       ),
     ).toBeCloseTo(1e10, 0);
     // NumPy: np.linalg.cond(scipy.linalg.hilbert(5)) = 476607.25024259...
-    expect(orThrow(conditionNumber(hilbert(5))) / 476_607.250_242_59).toBeCloseTo(1, 9);
+    expect(orThrow(conditionNumber(hilbert(5))) / 476_607.25024259).toBeCloseTo(1, 9);
     expect(orThrow(conditionNumber(hilbert(12)))).toBeGreaterThan(1e15);
   });
 

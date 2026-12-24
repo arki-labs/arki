@@ -217,7 +217,7 @@ describe('createKey', () => {
     ['513-byte name', 'ns', 'y'.repeat(513)],
     ['513-byte namespace', 'y'.repeat(513), 'name'],
     ['257 two-byte characters', 'ns', 'é'.repeat(257)],
-    ['lone surrogate', 'ns', '\uD800'],
+    ['lone surrogate', 'ns', '\u{D800}'],
   ])('rejects %s with a config error', (_label, ns, name) => {
     expect(() => createKey(ns, name)).toThrow(LockError);
     try {
@@ -291,7 +291,7 @@ describe('inline UTF-8', () => {
 
   it('words a refusal exactly as the schema does', () => {
     expect(() => createKey('ns', '')).toThrow('lock name must not be empty');
-    expect(() => createKey('ns', '\uD800')).toThrow('lock name must not contain lone surrogates');
+    expect(() => createKey('ns', '\u{D800}')).toThrow('lock name must not contain lone surrogates');
     expect(() => createKey('y'.repeat(513), 'n')).toThrow('lock namespace must be at most 512 bytes');
   });
 });

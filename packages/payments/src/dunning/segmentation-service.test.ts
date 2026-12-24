@@ -433,7 +433,7 @@ describe('spend ranges are read as money doors, never thrown on (audit 4)', () =
     const segments = createCustomerSegmentRepository(db, tables);
     const created = [
       await segments.create({ ...base, name: 'Repo fine range', criteria: fine, createdBy: 'usr_admin' }),
-      await segments.create({ ...base, name: 'Repo lone', criteria: { customAttributes: { note: 'x\uD800' } }, createdBy: 'usr_admin' }),
+      await segments.create({ ...base, name: 'Repo lone', criteria: { customAttributes: { note: 'x\u{D800}' } }, createdBy: 'usr_admin' }),
       await segments.create({ ...base, name: '', criteria: {}, createdBy: 'usr_admin' }),
     ];
 
@@ -475,8 +475,8 @@ describe('the segmentation doors answer an id holding U+0000 as unknown (audit 4
     expect(await profiles.upsert({ ...fields, customerId: `cust${NUL}` })).toMatchObject(customerNotFound);
     // The segment id is compared as jsonb, where a lone surrogate is refused too (SQLSTATE 22P02 / 22P05)
     expect(await profiles.findBySegmentId(`cs${NUL}`)).toEqual([]);
-    expect(await profiles.findBySegmentId('cs\uD800')).toEqual([]);
-    expect(await profiles.updateSegments(buyer.id, ['cs\uD800'])).toMatchObject({ code: 'schema.invalid_input' });
+    expect(await profiles.findBySegmentId('cs\u{D800}')).toEqual([]);
+    expect(await profiles.updateSegments(buyer.id, ['cs\u{D800}'])).toMatchObject({ code: 'schema.invalid_input' });
 
     // The real customer's profile is untouched
     expect(await service.getCustomerRiskProfile(buyer.id)).toEqual(profile);

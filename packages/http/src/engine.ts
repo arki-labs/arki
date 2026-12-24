@@ -12,6 +12,7 @@
  */
 
 import { Hono } from 'hono';
+import { mount as honoMount } from 'hono/mount';
 
 import type { IdGenerationFailure } from '@arki/contracts';
 import type { Failure } from '@arki/failure';
@@ -133,6 +134,11 @@ export function buildHonoEngine(bundles: readonly RouteBundle[], options?: Engin
   };
 }
 
+/** Hono 5 moved `app.mount()` to the `hono/mount` middleware; `/x/*` also matches `/x`. */
+function mountPattern(path: string): string {
+  return `${path.replace(/\/$/, '')}/*`;
+}
+
 function registerMount(app: Hono, claimed: Map<string, string>, mount: MountBinding): void {
   const key = `MOUNT ${mount.path}`;
   const prior = claimed.get(key);
@@ -144,7 +150,7 @@ function registerMount(app: Hono, claimed: Map<string, string>, mount: MountBind
     });
   }
   claimed.set(key, mount.id);
-  app.mount(mount.path, mount.handler);
+  app.all(mountPattern(mount.path), honoMount(mount.handler));
 }
 
 function registerRpc(
@@ -170,7 +176,10 @@ function registerRpc(
   // request. oRPC/tRPC fetch adapters take the mount path as their own
   // `prefix`/`endpoint` option, and steps/`context` read `req.url`;
   // Hono's default mount rewrite (prefix-stripped URL) breaks both.
-  app.mount(rpc.path, req => executeRpc(bundle, rpc, req, scope), { replaceRequest: false });
+  app.all(
+    mountPattern(rpc.path),
+    honoMount(req => executeRpc(bundle, rpc, req, scope), { replaceRequest: false }),
+  );
 }
 
 /** The request context; `url` is parsed on first read, so a route that never reads it never pays for it. */

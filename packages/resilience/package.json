@@ -83,7 +83,7 @@
     "@opentelemetry/sdk-trace-base": "catalog:opentelemetry",
     "@types/node": "catalog:node",
     "opossum": "^10.0.0",
-    "p-retry": "^8.0.1",
+    "p-retry": "^9.0.0",
     "typescript": "catalog:",
     "vitest": "catalog:"
   },

@@ -85,7 +85,7 @@ describe('generator preconditions', () => {
   it('generateDate with a fractional span still returns a valid Date inside it', () => {
     const tester = offlineTester();
     const before = Date.now();
-    const value = tester.generateDate({ past: { days: 0.000_000_1 } });
+    const value = tester.generateDate({ past: { days: 0.0000001 } });
     expect(Number.isNaN(value.getTime())).toBe(false);
     expect(value.getTime()).toBeLessThanOrEqual(Date.now());
     // 1e-7 days is 8.64 ms, drawn as a whole number of milliseconds (9).

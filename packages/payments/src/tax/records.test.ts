@@ -407,15 +407,15 @@ describe('text Stripe would refuse (a lone surrogate)', () => {
   it('is refused as schema.invalid_input by the four calculation methods and createTaxTransaction, and Stripe is not asked', async () => {
     const before = requests.length;
     const input = { customerId, lineItems, currency: 'EUR' };
-    const badLine = lineItems.map(item => ({ ...item, reference: '\uD800' }));
-    const badDetails = { address: { city: '\uD800' } };
+    const badLine = lineItems.map(item => ({ ...item, reference: '\u{D800}' }));
+    const badDetails = { address: { city: '\u{D800}' } };
 
     expect(await service.calculateTax({ ...input, lineItems: badLine })).toMatchObject({ code: InvalidInput.code });
     expect(await service.calculateTax({ ...input, customerDetails: badDetails })).toMatchObject({ code: InvalidInput.code });
-    expect(await service.calculateTax({ ...input, customerDetails: { taxIds: [{ type: 'eu_vat', value: '\uD800' }] } })).toMatchObject({ code: InvalidInput.code });
-    expect(await service.calculateSubscriptionTax({ customerId, planAmount: money('10', 'EUR'), planInterval: 'monthly', taxCode: '\uD800' })).toMatchObject({ code: InvalidInput.code });
+    expect(await service.calculateTax({ ...input, customerDetails: { taxIds: [{ type: 'eu_vat', value: '\u{D800}' }] } })).toMatchObject({ code: InvalidInput.code });
+    expect(await service.calculateSubscriptionTax({ customerId, planAmount: money('10', 'EUR'), planInterval: 'monthly', taxCode: '\u{D800}' })).toMatchObject({ code: InvalidInput.code });
     // @ts-expect-error a hostile interval: the type only lets four intervals in
-    expect(await service.calculateSubscriptionTax({ customerId, planAmount: money('10', 'EUR'), planInterval: '\uD800' })).toMatchObject({ code: InvalidInput.code });
+    expect(await service.calculateSubscriptionTax({ customerId, planAmount: money('10', 'EUR'), planInterval: '\u{D800}' })).toMatchObject({ code: InvalidInput.code });
     expect(await service.calculateOneTimeTax({ customerId, amount: money('10', 'EUR'), description: 'Tip', customerDetails: badDetails })).toMatchObject({ code: InvalidInput.code });
     expect(
       await service.createTaxTransaction({ type: 'sale', customerId, lineItems: badLine, currency: 'EUR', reference: 'pay_surrogate', breakdown: [germany] }),

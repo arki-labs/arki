@@ -12,7 +12,7 @@
  * 3. `simplify` is idempotent, and every result round-trips through print and
  *    parse.
  */
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import type { Expr, Node } from '@arki/expr';
@@ -168,8 +168,8 @@ describe('simplify preserves values exactly where the input is defined', () => {
   it.each([
     ['rational functions over ℚ[π, e]', algebraic],
     ['abs, sqrt of squares and abs(u)/u', kernels],
-  ])('%s', (_, inputs) => {
-    fc.assert(
+  ])('%s', async (_, inputs) => {
+    await fc.assert(
       fc.property(inputs, point, (text, p) => {
         const input = orThrow(parse(text));
         const before = exactAt(input, p);
@@ -188,12 +188,12 @@ describe('simplify preserves values exactly where the input is defined', () => {
 });
 
 describe('kernel rules preserve values in floating point', () => {
-  it('exp, ln, sin, cos, sqrt and abs: within 1e-9 where the input is defined', () => {
+  it('exp, ln, sin, cos, sqrt and abs: within 1e-9 where the input is defined', async () => {
     // Small points: nested exp grows fast, and sin of a huge argument amplifies rounding beyond any fixed tolerance.
     const xs = fc
       .tuple(fc.integer({ min: -8, max: 8 }), fc.integer({ min: -8, max: 8 }))
       .map(([a, b]) => [a / 8, b / 8] as const);
-    fc.assert(
+    await fc.assert(
       fc.property(transcendental, xs, (text, [x, y]) => {
         const input = orThrow(parse(text));
         const before = floatAt(input, x, y);
@@ -251,8 +251,8 @@ describe('idempotence and round trip', () => {
     ['rational functions', algebraic],
     ['algebraic kernels', kernels],
     ['transcendental kernels', transcendental],
-  ])('%s: simplify(simplify(e)) == simplify(e), and the result prints back to itself', (_, inputs) => {
-    fc.assert(
+  ])('%s: simplify(simplify(e)) == simplify(e), and the result prints back to itself', async (_, inputs) => {
+    await fc.assert(
       fc.property(inputs, text => {
         const r = attempt(text);
         if (r === undefined) return;

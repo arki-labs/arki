@@ -5,7 +5,7 @@ import { LockError } from './errors.js';
 import { defaultScheduler } from './scheduler.js';
 import { backoffDelay, parseDuration, raceSignal, withStoreTimeout } from './wait.js';
 
-const TOP = () => 0.999_999;
+const TOP = () => 0.999999;
 
 function noop(): void {
   // Intentionally empty.

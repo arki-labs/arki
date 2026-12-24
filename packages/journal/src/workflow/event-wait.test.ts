@@ -502,8 +502,8 @@ describe('when an event counts', () => {
       .orderBy(asc(tables.events.seq));
     expect(taken).toHaveLength(2);
     expect(await stateOf(h, 'run_loop')).toMatchObject({ state: 'parked' });
-    const [first, second] = taken.map(row => z.object({ seq: z.int() }).parse(row.data).seq);
-    expect(first).toBeLessThan(second ?? 0);
+    const [first, second = 0] = taken.map(row => z.object({ seq: z.int() }).parse(row.data).seq);
+    expect(first).toBeLessThan(second);
     await replyTo(h, id, 'three');
     orThrow(await h.drain());
     expect(await waitRows(h, 'run_loop')).toHaveLength(1);

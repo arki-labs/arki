@@ -126,7 +126,7 @@ describe('schedule builder guards', () => {
     // Plain JS: the types are gone, the definition-time throw remains.
     const untyped: Record<string, unknown> = q.schedule.everyMinutes(5).use(q.middleware(({ next }) => next()));
     const job = untyped['job'];
-    if (typeof job !== 'function') throw new Error('Expected the runtime builder to still carry .job()');
+    if (typeof job !== 'function') throw new TypeError('Expected the runtime builder to still carry .job()');
     expectCode(
       thrown(() => Reflect.apply(job, untyped, [stepJob])),
       QUEUE_DEFINITION_ERROR_CODES.scheduleMiddlewareWithJob,

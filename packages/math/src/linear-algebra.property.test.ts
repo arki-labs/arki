@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import { orThrow } from '@arki/failure';
@@ -50,8 +50,8 @@ const vectorFor = (n: number): fc.Arbitrary<number[]> =>
   fc.array(fc.double({ min: -100, max: 100, noNaN: true }), { minLength: n, maxLength: n });
 
 describe('linear-algebra properties', () => {
-  it('solve(A, A·x) ≈ x for well-conditioned A', () => {
-    fc.assert(
+  it('solve(A, A·x) ≈ x for well-conditioned A', async () => {
+    await fc.assert(
       fc.property(
         wellConditionedArb.chain(a => fc.tuple(fc.constant(a), vectorFor(a.length))),
         ([a, x]) => {
@@ -64,8 +64,8 @@ describe('linear-algebra properties', () => {
     );
   });
 
-  it('det(A·B) ≈ det(A) · det(B)', () => {
-    fc.assert(
+  it('det(A·B) ≈ det(A) · det(B)', async () => {
+    await fc.assert(
       fc.property(
         sizeArb.chain(n => fc.tuple(squareArb(n), squareArb(n))),
         ([a, b]) => {
@@ -81,8 +81,8 @@ describe('linear-algebra properties', () => {
     );
   });
 
-  it('inverse(inverse(A)) ≈ A and A · A⁻¹ ≈ I for well-conditioned A', () => {
-    fc.assert(
+  it('inverse(inverse(A)) ≈ A and A · A⁻¹ ≈ I for well-conditioned A', async () => {
+    await fc.assert(
       fc.property(wellConditionedArb, a => {
         const back = inverse(inverse(a));
         expect(maxAbs(back.flat().map((value, k) => value - (a.flat()[k] ?? 0)))).toBeLessThanOrEqual(1e-12 * size(a));
@@ -94,8 +94,8 @@ describe('linear-algebra properties', () => {
     );
   });
 
-  it('symmetric eigenpairs: A·v ≈ λv, with orthonormal vectors', () => {
-    fc.assert(
+  it('symmetric eigenpairs: A·v ≈ λv, with orthonormal vectors', async () => {
+    await fc.assert(
       fc.property(
         sizeArb.chain(squareArb).map(m => plus(m, transpose(m))),
         a => {
@@ -189,8 +189,8 @@ describe('linear-algebra properties', () => {
    */
   const bound = (a: Matrix): number => 16 * a.length * Number.EPSILON * Math.max(1, size(a));
 
-  it('general eigenpairs: A·v ≈ λv (complex), unit vectors, for separated eigenvalues', () => {
-    fc.assert(
+  it('general eigenpairs: A·v ≈ λv (complex), unit vectors, for separated eigenvalues', async () => {
+    await fc.assert(
       fc.property(diagonalizableArb, a => {
         expect(worstResidual(a)).toBeLessThanOrEqual(bound(a));
       }),
@@ -214,7 +214,7 @@ describe('linear-algebra properties', () => {
     const a = [
       [6, 5e-324, 9e-323],
       [0, -9, 0],
-      [0, -0.677_419_354_838_709_6, -30],
+      [0, -0.6774193548387096, -30],
     ];
     expect(worstResidual(a)).toBeLessThanOrEqual(bound(a));
   });
@@ -222,11 +222,11 @@ describe('linear-algebra properties', () => {
   it('regression: a small entry costs eigenDecompose no accuracy', () => {
     const a = [
       [-3, 0, 0, 0, 0, 0],
-      [-3.600_000_000_000_396e-11, 9, 0, 0, 0, 0],
-      [0.196_721_311_475_409_86, 0, -15, 0, 0, 0],
+      [-3.600000000000396e-11, 9, 0, 0, 0, 0],
+      [0.19672131147540986, 0, -15, 0, 0, 0],
       [0, 0, 0, 3, 0, 0],
       [0, 0, 0, 0, 0, 0],
-      [0, 1.327_868_852_459_016_3, 0, 0, 0, 36],
+      [0, 1.3278688524590163, 0, 0, 0, 36],
     ];
     expect(worstResidual(a)).toBeLessThanOrEqual(bound(a));
   });
@@ -245,10 +245,10 @@ describe('linear-algebra properties', () => {
     // The roots of λ³ − λ² − 1e-12 (mpmath, 50 digits), plus the 0 that column 4 isolates.
     const { values } = orThrow(eigenDecompose(a));
     const exact = [
-      Complex.fromParts(-4.999_999_999_99e-13, -9.999_999_999_993_75e-7),
-      Complex.fromParts(-4.999_999_999_99e-13, 9.999_999_999_993_75e-7),
+      Complex.fromParts(-4.99999999999e-13, -9.99999999999375e-7),
+      Complex.fromParts(-4.99999999999e-13, 9.99999999999375e-7),
       Complex.from(0),
-      Complex.from(1.000_000_000_001),
+      Complex.from(1.000000000001),
     ];
     for (const [k, value] of values.entries()) {
       expect(value.minus(exact[k]!).abs()).toBeLessThanOrEqual(1e-18 + Number.EPSILON * exact[k]!.abs());
@@ -260,9 +260,9 @@ describe('linear-algebra properties', () => {
   it('regression: subnormal columns and pivots give finite eigenvectors', () => {
     for (const a of [
       [
-        [30, 0.387_096_774_193_548_4, 1.636_363_636_363_635_8],
-        [0, 21, 4.227_272_727_272_727_5],
-        [9e-323, -2.129_032_258_064_516, 21],
+        [30, 0.3870967741935484, 1.6363636363636358],
+        [0, 21, 4.2272727272727275],
+        [9e-323, -2.129032258064516, 21],
       ],
       [
         [4e-323, 0],

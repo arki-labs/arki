@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import Fraction from 'fraction.js';
 import { describe, expect, it } from 'vitest';
 
@@ -37,8 +37,8 @@ const anyRational = fc
 const nonZeroRational = anyRational.filter(r => !r.isZero());
 
 describe('Rational properties: reduced form', () => {
-  it('construction and every operation return lowest terms with a positive denominator', () => {
-    fc.assert(
+  it('construction and every operation return lowest terms with a positive denominator', async () => {
+    await fc.assert(
       fc.property(anyRational, nonZeroRational, fc.integer({ min: -4, max: 4 }), (a, b, exponent) => {
         for (const value of [
           a,
@@ -59,8 +59,8 @@ describe('Rational properties: reduced form', () => {
     );
   });
 
-  it('ratio(n, d) equals n/d reduced by the gcd', () => {
-    fc.assert(
+  it('ratio(n, d) equals n/d reduced by the gcd', async () => {
+    await fc.assert(
       fc.property(
         integerArb,
         integerArb.filter(d => d !== 0n),
@@ -76,8 +76,8 @@ describe('Rational properties: reduced form', () => {
     );
   });
 
-  it('toString parses back to the same value', () => {
-    fc.assert(
+  it('toString parses back to the same value', async () => {
+    await fc.assert(
       fc.property(anyRational, value => {
         expect(ratio(value.toString()).eq(value)).toBe(true);
       }),
@@ -87,8 +87,8 @@ describe('Rational properties: reduced form', () => {
 });
 
 describe('Rational properties: field laws (exact)', () => {
-  it('plus and times are commutative and associative', () => {
-    fc.assert(
+  it('plus and times are commutative and associative', async () => {
+    await fc.assert(
       fc.property(anyRational, anyRational, anyRational, (a, b, c) => {
         expect(a.plus(b).eq(b.plus(a))).toBe(true);
         expect(a.times(b).eq(b.times(a))).toBe(true);
@@ -109,8 +109,8 @@ describe('Rational properties: field laws (exact)', () => {
     );
   });
 
-  it('times distributes over plus', () => {
-    fc.assert(
+  it('times distributes over plus', async () => {
+    await fc.assert(
       fc.property(anyRational, anyRational, anyRational, (a, b, c) => {
         expect(a.times(b.plus(c)).eq(a.times(b).plus(a.times(c)))).toBe(true);
       }),
@@ -118,8 +118,8 @@ describe('Rational properties: field laws (exact)', () => {
     );
   });
 
-  it('identities and inverses: a + 0 = a, a · 1 = a, a + (−a) = 0, a · a⁻¹ = 1, (a / b) · b = a', () => {
-    fc.assert(
+  it('identities and inverses: a + 0 = a, a · 1 = a, a + (−a) = 0, a · a⁻¹ = 1, (a / b) · b = a', async () => {
+    await fc.assert(
       fc.property(anyRational, nonZeroRational, (a, b) => {
         expect(a.plus(0).eq(a)).toBe(true);
         expect(a.times(1).eq(a)).toBe(true);
@@ -132,8 +132,8 @@ describe('Rational properties: field laws (exact)', () => {
     );
   });
 
-  it('compareTo agrees with the sign of the difference', () => {
-    fc.assert(
+  it('compareTo agrees with the sign of the difference', async () => {
+    await fc.assert(
       fc.property(anyRational, anyRational, (a, b) => {
         const order = a.compareTo(b);
         expect(order).toBe(a.minus(b).sign());
@@ -153,8 +153,8 @@ describe('Rational properties: differential against fraction.js', () => {
     expect(ours.denominator).toBe(theirs.d);
   }
 
-  it('plus, minus, times, dividedBy and compare', () => {
-    fc.assert(
+  it('plus, minus, times, dividedBy and compare', async () => {
+    await fc.assert(
       fc.property(anyRational, nonZeroRational, (a, b) => {
         const fa = new Fraction(a.numerator, a.denominator);
         const fb = new Fraction(b.numerator, b.denominator);

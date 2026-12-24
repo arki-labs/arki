@@ -228,11 +228,11 @@
     "bignumber.js": "catalog:",
     "complex.js": "^2.4.3",
     "decimal.js": "catalog:",
-    "fast-check": "^4.10.2",
+    "fast-check": "^5.0.1",
     "fraction.js": "^5.3.4",
     "jstat": "catalog:",
     "mathjs": "catalog:",
-    "ml-matrix": "^6.15.0",
+    "ml-matrix": "^6.15.1",
     "regression": "^2.0.1",
     "simple-statistics": "catalog:",
     "vitest": "catalog:"

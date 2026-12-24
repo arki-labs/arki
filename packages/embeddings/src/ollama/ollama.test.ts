@@ -129,7 +129,7 @@ describe('./ollama', () => {
     const batch = await embedMany(ollama(stub.fetch).embedder, ['hello', 'world']);
     if (isFailure(batch)) throw new Error(batch.message);
     expect(batch.usage.tokens).toEqual({ basis: 'reported', count: 4 });
-    expect(batch.usage.loadMs).toBeCloseTo(2066.199_417);
+    expect(batch.usage.loadMs).toBeCloseTo(2066.199417);
   });
 
   // The digest pins the exact weights; an index must record it, but resolving must not fetch it.

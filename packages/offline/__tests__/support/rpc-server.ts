@@ -111,7 +111,8 @@ export async function startRpcServer() {
       .handle(request, response, { prefix: '/rpc', context: { headers, session: userId ? { user: { id: userId } } : null } })
       .then(({ matched }) => {
         if (!matched) {
-          notRpcRequests += 1;
+          // The browser's CORS preflight (OPTIONS) asks permission first; only the real request is a send the queue made.
+          if (request.method !== 'OPTIONS') notRpcRequests += 1;
           response.setHeader('Access-Control-Allow-Origin', '*');
           response.setHeader('Access-Control-Allow-Methods', '*');
           response.setHeader('Access-Control-Allow-Headers', '*');

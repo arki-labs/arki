@@ -100,6 +100,7 @@ import {
   SingularMatrixError,
 } from './errors.js';
 import { applyQTranspose, backSubstitute, householderQr } from './internal/householder.js';
+import { swap } from './internal/swap.js';
 import { assertFinite } from './number.js';
 
 /** A vector: a non-empty array of finite numbers. */
@@ -487,8 +488,8 @@ function factor(a: Matrix): Factored {
       }
     }
     if (pivotRow !== k) {
-      [lu[k], lu[pivotRow]] = [lu[pivotRow]!, lu[k]!];
-      [permutation[k], permutation[pivotRow]] = [permutation[pivotRow]!, permutation[k]!];
+      swap(lu, k, pivotRow);
+      swap(permutation, k, pivotRow);
       sign = sign === 1 ? -1 : 1;
     }
     // An all-zero column below the diagonal needs no elimination (and has no pivot to divide by).
@@ -688,7 +689,7 @@ function eliminationRank(a: Matrix, rows: number, columns: number, options: Tole
       }
     }
     if (largest <= tolerance) continue;
-    [work[r], work[pivotRow]] = [work[pivotRow]!, work[r]!];
+    swap(work, r, pivotRow);
     const pivot = work[r]!;
     for (let i = r + 1; i < rows; i++) {
       const row = work[i]!;
@@ -2415,8 +2416,8 @@ function golubKahan(
           s[k] = s[k + 1]!;
           s[k + 1] = t;
           if (vectors) {
-            [v[k], v[k + 1]] = [v[k + 1]!, v[k]!];
-            [u[k], u[k + 1]] = [u[k + 1]!, u[k]!];
+            swap(v, k, k + 1);
+            swap(u, k, k + 1);
           }
           k++;
         }

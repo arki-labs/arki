@@ -141,7 +141,7 @@ it('fluent codecs preserve canonical failures and require narrowing before chain
   expectTypeOf<ReturnType<StringValue['fromBase64']>>().toEqualTypeOf<
     StringValue | ReturnType<typeof InvalidUtf8> | ReturnType<typeof InvalidBase64>
   >();
-  expect(InvalidUtf8.is(str('\uD800').toBase64())).toBe(true);
+  expect(InvalidUtf8.is(str('\u{D800}').toBase64())).toBe(true);
   expect(InvalidBase64.is(str('bad!').fromBase64())).toBe(true);
   expect(InvalidUtf8.is(str('/w==').fromBase64())).toBe(true);
   const value = str('aGk=').fromBase64();

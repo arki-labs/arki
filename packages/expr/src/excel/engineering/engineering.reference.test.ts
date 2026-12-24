@@ -11,7 +11,7 @@ import { orThrow } from '@arki/failure';
 import { isDecimal } from '@arki/math/decimal';
 import { isRational } from '@arki/math/rational';
 import { besselI, besselJ, besselK, besselY, MAX_BESSEL_ORDER } from '@arki/math/special';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
 import type { ExcelFunction } from '../index.js';
@@ -52,13 +52,13 @@ function everyDomain(formula: string): readonly (string | undefined)[] {
 describe('BESSELI, BESSELJ, BESSELK, BESSELY', () => {
   const cases = [
     // https://support.microsoft.com/en-us/office/besseli-function-8d33855c-9a8d-444b-98e0-852267b1c0df
-    ['BESSELI(1.5, 1)', besselI(1, 1.5), 0.981_666_428_577_907_6, 0.981_666_428],
+    ['BESSELI(1.5, 1)', besselI(1, 1.5), 0.9816664285779076, 0.981666428],
     // https://support.microsoft.com/en-us/office/besselj-function-839cb181-48de-408b-9d80-bd02982d94f7
-    ['BESSELJ(1.9, 2)', besselJ(2, 1.9), 0.329_925_727_692_387_2, 0.329_925_829],
+    ['BESSELJ(1.9, 2)', besselJ(2, 1.9), 0.3299257276923872, 0.329925829],
     // https://support.microsoft.com/en-us/office/besselk-function-606d11bc-06d3-4d53-9ecb-2803e2b90b70
-    ['BESSELK(1.5, 1)', besselK(1, 1.5), 0.277_387_800_456_843_8, 0.277_387_804],
+    ['BESSELK(1.5, 1)', besselK(1, 1.5), 0.2773878004568438, 0.277387804],
     // https://support.microsoft.com/en-us/office/bessely-function-f3a356b3-da89-42c3-8974-2da54d6353a2
-    ['BESSELY(2.5, 1)', besselY(1, 2.5), 0.145_918_137_966_785_8, 0.145_918_138],
+    ['BESSELY(2.5, 1)', besselY(1, 2.5), 0.1459181379667858, 0.145918138],
   ] as const;
 
   it.each(cases)('%s: the point comes first, the order second', (formula, library, exact, documented) => {
@@ -122,21 +122,21 @@ describe('BESSELI, BESSELJ, BESSELK, BESSELY', () => {
 describe('ERF, ERF.PRECISE, ERFC, ERFC.PRECISE', () => {
   it('matches Microsoft’s examples at the digits shown', () => {
     // https://support.microsoft.com/en-us/excel/functions/erf-function
-    expect(cell('ERF(0.745)')).toBeCloseTo(0.707_928_92, 8);
-    expect(cell('ERF(1)')).toBeCloseTo(0.842_700_79, 8);
+    expect(cell('ERF(0.745)')).toBeCloseTo(0.70792892, 8);
+    expect(cell('ERF(1)')).toBeCloseTo(0.84270079, 8);
     // https://support.microsoft.com/en-us/excel/functions/erf-precise-function
-    expect(cell('ERF.PRECISE(0.745)')).toBeCloseTo(0.707_928_92, 8);
-    expect(cell('ERF.PRECISE(1)')).toBeCloseTo(0.842_700_79, 8);
+    expect(cell('ERF.PRECISE(0.745)')).toBeCloseTo(0.70792892, 8);
+    expect(cell('ERF.PRECISE(1)')).toBeCloseTo(0.84270079, 8);
     // https://support.microsoft.com/en-us/excel/functions/erfc-function
-    expect(cell('ERFC(1)')).toBeCloseTo(0.157_299_21, 8);
+    expect(cell('ERFC(1)')).toBeCloseTo(0.15729921, 8);
     // https://support.microsoft.com/en-us/excel/functions/erfc-precise-function
-    expect(cell('ERFC.PRECISE(1)')).toBeCloseTo(0.157_299_21, 8);
+    expect(cell('ERFC.PRECISE(1)')).toBeCloseTo(0.15729921, 8);
   });
 
   it('matches the true values to 1e-15 relative', () => {
     // The doubles nearest erf(1) = 0.842700792949714869… and erfc(2) = 0.004677734981047265837….
-    expect(Math.abs(Number(cell('ERF(1)')) / 0.842_700_792_949_714_9 - 1)).toBeLessThan(1e-15);
-    expect(Math.abs(Number(cell('erfc.precise(2)')) / 0.004_677_734_981_047_266 - 1)).toBeLessThan(1e-15);
+    expect(Math.abs(Number(cell('ERF(1)')) / 0.8427007929497149 - 1)).toBeLessThan(1e-15);
+    expect(Math.abs(Number(cell('erfc.precise(2)')) / 0.004677734981047266 - 1)).toBeLessThan(1e-15);
   });
 
   it('ERF with an upper limit integrates from lower to upper: erf(upper) − erf(lower)', () => {
@@ -148,7 +148,7 @@ describe('ERF, ERF.PRECISE, ERFC, ERFC.PRECISE', () => {
 
   it('takes negative values (Excel 2010 and later)', () => {
     expect(cell('ERF(-1)')).toBe(-Number(cell('ERF(1)')));
-    expect(cell('ERFC(-1)')).toBeCloseTo(1.842_700_79, 8);
+    expect(cell('ERFC(-1)')).toBeCloseTo(1.84270079, 8);
   });
 });
 
@@ -232,9 +232,9 @@ describe('BITAND, BITOR, BITXOR, BITLSHIFT, BITRSHIFT', () => {
     expect(everyDomain('BITRSHIFT(1, -48)')).toEqual(['#NUM!', '#NUM!', '#NUM!']);
   });
 
-  it('BITOR + BITAND = a + b and BITXOR = BITOR − BITAND, for any 48-bit pair', () => {
+  it('BITOR + BITAND = a + b and BITXOR = BITOR − BITAND, for any 48-bit pair', async () => {
     const bits = fc.integer({ min: 0, max: 2 ** 48 - 1 });
-    fc.assert(
+    await fc.assert(
       fc.property(bits, bits, (a, b) => {
         const and = Number(cell(`BITAND(${a}, ${b})`));
         const or = Number(cell(`BITOR(${a}, ${b})`));
@@ -244,8 +244,8 @@ describe('BITAND, BITOR, BITXOR, BITLSHIFT, BITRSHIFT', () => {
     );
   });
 
-  it('shifting left then right gives the number back while it stays below 2^48', () => {
-    fc.assert(
+  it('shifting left then right gives the number back while it stays below 2^48', async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 0, max: 2 ** 20 - 1 }), fc.integer({ min: 0, max: 28 }), (value, places) => {
         const left = cell(`BITLSHIFT(${value}, ${places})`);
         expect(left).toBe(value * 2 ** places);

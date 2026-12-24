@@ -436,7 +436,7 @@ export class GeocodingService {
 
   /** Notes on the lookup span whether the cache answered: `hit`, `miss`, or `off` when there is no cache. */
   private noteCache(note: NoteAttributes, cached: GeocodeResult | undefined): void {
-    const state = !this.cacheEnabled || !this.kv ? 'off' : cached ? 'hit' : 'miss';
+    const state = this.cacheEnabled && this.kv ? cached ? 'hit' : 'miss' : 'off';
     note({ 'geo.cache': state });
   }
 

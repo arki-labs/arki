@@ -162,7 +162,7 @@ export function parseCoordinates(str: string): Coordinates | InvalidCoordinates 
 export function coordinatesEqual(
   coords1: Coordinates,
   coords2: Coordinates,
-  epsilon = 0.000_001,
+  epsilon = 0.000001,
 ): boolean {
   return (
     Math.abs(coords1.lat - coords2.lat) < epsilon &&

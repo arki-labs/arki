@@ -1,5 +1,5 @@
 import { Decimal as DecimalJs } from 'decimal.js';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import type { RoundingMode } from './rounding.js';
@@ -95,8 +95,8 @@ const modeArb = fc.constantFrom(...DIRECTED_MODES);
 // ---------------------------------------------------------------------------
 
 describe('Decimal properties: text', () => {
-  it('parses plain text into exactly its coefficient and scale, and prints it back unchanged', () => {
-    fc.assert(
+  it('parses plain text into exactly its coefficient and scale, and prints it back unchanged', async () => {
+    await fc.assert(
       fc.property(coefficientArb(60), fc.integer({ min: 0, max: 60 }), (coefficient, scale) => {
         const text = textOf(coefficient, scale);
         const value = decimal(text);
@@ -109,8 +109,8 @@ describe('Decimal properties: text', () => {
     );
   });
 
-  it('reads exponent notation as the same value', () => {
-    fc.assert(
+  it('reads exponent notation as the same value', async () => {
+    await fc.assert(
       fc.property(coefficientArb(40), fc.integer({ min: -30, max: 30 }), (coefficient, exponent) => {
         const value = decimal(`${coefficient}e${exponent}`);
         const expected =
@@ -123,8 +123,8 @@ describe('Decimal properties: text', () => {
 });
 
 describe('Decimal properties: exact arithmetic laws', () => {
-  it('minus undoes plus, exactly, at the larger scale', () => {
-    fc.assert(
+  it('minus undoes plus, exactly, at the larger scale', async () => {
+    await fc.assert(
       fc.property(anyDecimal, anyDecimal, (a, b) => {
         const back = a.plus(b).minus(b);
         expect(back.eq(a)).toBe(true);
@@ -134,8 +134,8 @@ describe('Decimal properties: exact arithmetic laws', () => {
     );
   });
 
-  it('plus and times are commutative (same digits and scale)', () => {
-    fc.assert(
+  it('plus and times are commutative (same digits and scale)', async () => {
+    await fc.assert(
       fc.property(anyDecimal, anyDecimal, (a, b) => {
         expect(a.plus(b).toString()).toBe(b.plus(a).toString());
         expect(a.times(b).toString()).toBe(b.times(a).toString());
@@ -144,8 +144,8 @@ describe('Decimal properties: exact arithmetic laws', () => {
     );
   });
 
-  it('plus and times are associative (same digits and scale)', () => {
-    fc.assert(
+  it('plus and times are associative (same digits and scale)', async () => {
+    await fc.assert(
       fc.property(anyDecimal, anyDecimal, anyDecimal, (a, b, c) => {
         expect(a.plus(b).plus(c).toString()).toBe(a.plus(b.plus(c)).toString());
         expect(a.times(b).times(c).toString()).toBe(a.times(b.times(c)).toString());
@@ -154,8 +154,8 @@ describe('Decimal properties: exact arithmetic laws', () => {
     );
   });
 
-  it('times distributes over plus', () => {
-    fc.assert(
+  it('times distributes over plus', async () => {
+    await fc.assert(
       fc.property(anyDecimal, anyDecimal, anyDecimal, (a, b, c) => {
         expect(a.times(b.plus(c)).eq(a.times(b).plus(a.times(c)))).toBe(true);
       }),
@@ -163,8 +163,8 @@ describe('Decimal properties: exact arithmetic laws', () => {
     );
   });
 
-  it('an exact dividedBy times the divisor gives back the dividend; otherwise it throws RoundingNecessaryError', () => {
-    fc.assert(
+  it('an exact dividedBy times the divisor gives back the dividend; otherwise it throws RoundingNecessaryError', async () => {
+    await fc.assert(
       fc.property(anyDecimal, nonZeroDecimal, (a, b) => {
         // a / b = (ca · 10^sb) / (cb · 10^sa): terminating iff the reduced denominator is 2^i · 5^j.
         const numerator = a.coefficient * pow10(b.scale);
@@ -188,8 +188,8 @@ describe('Decimal properties: exact arithmetic laws', () => {
 });
 
 describe('Decimal properties: rounding against a BigInt oracle', () => {
-  it('dividedBy with { scale, rounding } rounds the exact quotient like the oracle, in every mode', () => {
-    fc.assert(
+  it('dividedBy with { scale, rounding } rounds the exact quotient like the oracle, in every mode', async () => {
+    await fc.assert(
       fc.property(anyDecimal, nonZeroDecimal, fc.integer({ min: 0, max: 40 }), modeArb, (a, b, scale, rounding) => {
         const result = a.dividedBy(b, { scale, rounding });
         const expected = oracleDivide(a.coefficient * pow10(b.scale + scale), b.coefficient * pow10(a.scale), rounding);
@@ -200,8 +200,8 @@ describe('Decimal properties: rounding against a BigInt oracle', () => {
     );
   });
 
-  it("dividedBy with rounding 'unnecessary' throws exactly when digits would be lost", () => {
-    fc.assert(
+  it("dividedBy with rounding 'unnecessary' throws exactly when digits would be lost", async () => {
+    await fc.assert(
       fc.property(anyDecimal, nonZeroDecimal, fc.integer({ min: 0, max: 40 }), (a, b, scale) => {
         const numerator = a.coefficient * pow10(b.scale + scale);
         const denominator = b.coefficient * pow10(a.scale);
@@ -215,8 +215,8 @@ describe('Decimal properties: rounding against a BigInt oracle', () => {
     );
   });
 
-  it('round and toScale match the oracle; padding never changes the value', () => {
-    fc.assert(
+  it('round and toScale match the oracle; padding never changes the value', async () => {
+    await fc.assert(
       fc.property(anyDecimal, fc.integer({ min: 0, max: 40 }), modeArb, (value, places, rounding) => {
         const rounded = value.round(places, rounding);
         expect(rounded.scale).toBe(places);
@@ -233,8 +233,8 @@ describe('Decimal properties: rounding against a BigInt oracle', () => {
 });
 
 describe('Decimal properties: comparison', () => {
-  it('compareTo agrees with the sign of the difference, and eq/lt/gt with compareTo', () => {
-    fc.assert(
+  it('compareTo agrees with the sign of the difference, and eq/lt/gt with compareTo', async () => {
+    await fc.assert(
       fc.property(anyDecimal, anyDecimal, (a, b) => {
         const order = a.compareTo(b);
         expect(order).toBe(a.minus(b).sign());
@@ -292,8 +292,8 @@ function leadingExponent(truncated: Decimal): number {
 }
 
 describe('Decimal properties: differential against decimal.js at 60 significant digits', () => {
-  it('plus and times', () => {
-    fc.assert(
+  it('plus and times', async () => {
+    await fc.assert(
       fc.property(anyDecimal, anyDecimal, modeArb, (a, b, mode) => {
         const D = decimalJs(mode);
         const sum = a.plus(b);
@@ -311,8 +311,8 @@ describe('Decimal properties: differential against decimal.js at 60 significant 
   // 60 significant digits always need a non-negative scale.
   const divisionOperand = decimalArb(25, 20);
 
-  it('dividedBy, in every rounding mode', () => {
-    fc.assert(
+  it('dividedBy, in every rounding mode', async () => {
+    await fc.assert(
       fc.property(
         divisionOperand.filter(d => !d.isZero()),
         divisionOperand.filter(d => !d.isZero()),
@@ -328,8 +328,8 @@ describe('Decimal properties: differential against decimal.js at 60 significant 
     );
   });
 
-  it('sqrt, in every rounding mode', () => {
-    fc.assert(
+  it('sqrt, in every rounding mode', async () => {
+    await fc.assert(
       fc.property(
         anyDecimal.filter(d => d.isPositive()),
         modeArb,
@@ -346,12 +346,12 @@ describe('Decimal properties: differential against decimal.js at 60 significant 
 });
 
 describe('Decimal properties: round trip at the digit cap', () => {
-  it('parses every Decimal back from its own toString(), up to 10 000 digits and scale 10 000', () => {
+  it('parses every Decimal back from its own toString(), up to 10 000 digits and scale 10 000', async () => {
     const LIMIT = 10_000;
     const coefficient = fc
       .integer({ min: 1, max: LIMIT })
       .chain(digits => fc.bigInt({ min: 1n - pow10(digits), max: pow10(digits) - 1n }));
-    fc.assert(
+    await fc.assert(
       fc.property(coefficient, fc.integer({ min: 0, max: LIMIT }), (c, scale) => {
         const value = decimal(c).times(`1e-${scale}`);
         const back = decimal(value.toString());

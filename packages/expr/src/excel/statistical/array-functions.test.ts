@@ -7,7 +7,7 @@
  */
 import { isFailure } from '@arki/failure';
 import type { RoundingMode } from '@arki/math/rounding';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import { compile as compileDecimal, evaluate as evaluateDecimal } from '../../decimal.js';
@@ -99,8 +99,8 @@ describe('LARGE and SMALL', () => {
     }
   });
 
-  it('LARGE(a, 1) is MAX and SMALL(a, 1) is MIN; LARGE(a, k) is SMALL(a, n + 1 - k)', () => {
-    fc.assert(
+  it('LARGE(a, 1) is MAX and SMALL(a, 1) is MIN; LARGE(a, k) is SMALL(a, n + 1 - k)', async () => {
+    await fc.assert(
       fc.property(data, fc.integer({ min: 1, max: 9 }), (values, k) => {
         const text = array(values);
         expect(cell(`LARGE(${text}, 1)`)).toBe(Math.max(...values));
@@ -145,8 +145,8 @@ describe('percentiles and quartiles', () => {
     expect(rationalCell('QUARTILE.EXC({1,2,3,4,5,6,7}, 3.99)')).toBe('6');
   });
 
-  it('QUARTILE.INC 0, 2 and 4 are MIN, MEDIAN and MAX', () => {
-    fc.assert(
+  it('QUARTILE.INC 0, 2 and 4 are MIN, MEDIAN and MAX', async () => {
+    await fc.assert(
       fc.property(data, values => {
         const text = array(values);
         expect(cell(`QUARTILE.INC(${text}, 0)`)).toBe(cell(`MIN(${values.join(',')})`));
@@ -162,7 +162,7 @@ describe('PERCENTRANK', () => {
     // 5/9 = 0.5555…
     expect(cell('PERCENTRANK.INC({1,2,3,4,5,6,7,8,9,10}, 6)')).toBe(0.555);
     expect(cell('PERCENTRANK.INC({1,2,3,4,5,6,7,8,9,10}, 6, 1)')).toBe(0.5);
-    expect(cell('PERCENTRANK.INC({1,2,3,4,5,6,7,8,9,10}, 6, 5)')).toBe(0.555_55);
+    expect(cell('PERCENTRANK.INC({1,2,3,4,5,6,7,8,9,10}, 6, 5)')).toBe(0.55555);
     expect(rationalCell('PERCENTRANK.INC({1,2,3,4,5,6,7,8,9,10}, 6, 5)')).toBe('11111/20000');
   });
 
@@ -199,8 +199,8 @@ describe('PERCENTRANK', () => {
     expect(result).toMatchObject({ code: 'expr.over_budget' });
   });
 
-  it('undoes PERCENTILE.INC on distinct data: the rank of the k-th value is k/(n - 1), cut', () => {
-    fc.assert(
+  it('undoes PERCENTILE.INC on distinct data: the rank of the k-th value is k/(n - 1), cut', async () => {
+    await fc.assert(
       fc.property(fc.uniqueArray(quarter, { minLength: 2, maxLength: 9 }), fc.nat(8), (values, pick) => {
         const sorted = values.toSorted((a, b) => a - b);
         const index = pick % sorted.length;
@@ -293,8 +293,8 @@ describe('paired data: CORREL, PEARSON, RSQ, SLOPE, INTERCEPT, STEYX, COVARIANCE
     expect(cell('STEYX({1,2,3}, {2,4,6})')).toBe(0);
   });
 
-  it('RSQ is PEARSON², CORREL is PEARSON, and both are symmetric', () => {
-    fc.assert(
+  it('RSQ is PEARSON², CORREL is PEARSON, and both are symmetric', async () => {
+    await fc.assert(
       fc.property(pairs, ([first, second]) => {
         const [a, b] = [array(first), array(second)];
         const r = cell(`PEARSON(${a}, ${b})`);
@@ -305,8 +305,8 @@ describe('paired data: CORREL, PEARSON, RSQ, SLOPE, INTERCEPT, STEYX, COVARIANCE
     );
   });
 
-  it('FORECAST is INTERCEPT + SLOPE × x, and the line passes through the means', () => {
-    fc.assert(
+  it('FORECAST is INTERCEPT + SLOPE × x, and the line passes through the means', async () => {
+    await fc.assert(
       fc.property(pairs, quarter, ([ys, xs], x) => {
         const [y, known] = [array(ys), array(xs)];
         const value = cell(`FORECAST(${x}, ${y}, ${known})`);
@@ -348,8 +348,8 @@ describe('the tests: T.TEST, F.TEST, CHISQ.TEST, Z.TEST', () => {
     expect(cell('T.TEST({1,2,3,4}, {2,3,5}, 2, 1)')).toBe('#N/A');
     // Equal variance: t = 0.78471, 5 degrees of freedom. Welch: t = 0.76249, Satterthwaite's 3.95931 degrees.
     // Both p-values checked by integrating the t density numerically.
-    expect(cell('T.TEST({1,2,3,4}, {2,3,5}, 2, 2)')).toBeCloseTo(0.468_156_840_83, 10);
-    expect(cell('T.TEST({1,2,3,4}, {2,3,5}, 2, 3)')).toBeCloseTo(0.488_660_202_79, 10);
+    expect(cell('T.TEST({1,2,3,4}, {2,3,5}, 2, 2)')).toBeCloseTo(0.46815684083, 10);
+    expect(cell('T.TEST({1,2,3,4}, {2,3,5}, 2, 3)')).toBeCloseTo(0.48866020279, 10);
   });
 
   it('a sample below 2 values or with no spread is #DIV/0!', () => {
@@ -361,8 +361,8 @@ describe('the tests: T.TEST, F.TEST, CHISQ.TEST, Z.TEST', () => {
     expect(cell('Z.TEST({4}, 3)')).toBe('#DIV/0!');
   });
 
-  it('F.TEST is two-tailed, so the order of the arrays does not matter', () => {
-    fc.assert(
+  it('F.TEST is two-tailed, so the order of the arrays does not matter', async () => {
+    await fc.assert(
       fc.property(pairs, ([first, second]) => {
         const forward = cell(`F.TEST(${array(first)}, ${array(second)})`);
         const backward = cell(`F.TEST(${array(second)}, ${array(first)})`);
@@ -478,8 +478,8 @@ describe('the exact domains', () => {
     'FORECAST.LINEAR(1.5, A, B)',
   ];
 
-  it('Decimal equals Rational on every array function both implement, error values included', () => {
-    fc.assert(
+  it('Decimal equals Rational on every array function both implement, error values included', async () => {
+    await fc.assert(
       fc.property(pairs, fc.constantFrom(...exactSet), ([first, second], template) => {
         const formula = template.replace('A', array(first)).replace('B', array(second));
         const exact = evaluateRational(formula, { language: excelRational });
@@ -494,8 +494,8 @@ describe('the exact domains', () => {
     );
   });
 
-  it('float agrees with the exact value to 1e-9', () => {
-    fc.assert(
+  it('float agrees with the exact value to 1e-9', async () => {
+    await fc.assert(
       fc.property(pairs, fc.constantFrom(...exactSet), ([first, second], template) => {
         const formula = template.replace('A', array(first)).replace('B', array(second));
         const float = cell(formula);
@@ -532,8 +532,8 @@ describe('the exact domains', () => {
     expect(compiled('CORREL({1,2,3}, {1,2,4})').detailed()).toEqual({ value: expect.anything(), exact: false });
   });
 
-  it('Decimal CORREL squared is RSQ, to the rounding of the root', () => {
-    fc.assert(
+  it('Decimal CORREL squared is RSQ, to the rounding of the root', async () => {
+    await fc.assert(
       fc.property(pairs, ([first, second]) => {
         const [a, b] = [array(first), array(second)];
         const r = evaluateDecimal(`CORREL(${a}, ${b})`, { language: excelDecimal, scale: 30, rounding: 'halfEven' });

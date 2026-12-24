@@ -1,5 +1,5 @@
 /** Identity-scoped custom OpenTelemetry instrumentation for Dot unit and feature authors. */
-import type { Attributes, MetricOptions, SpanOptions } from '@opentelemetry/api';
+import type { MetricOptions, SpanOptions } from '@opentelemetry/api';
 import { context, isSpanContextValid, metrics, trace } from '@opentelemetry/api';
 
 import type { Fields, LevelInput } from '@arki/log';
@@ -7,6 +7,14 @@ import packageMetadata from '@arki/dot/package.json' with { type: 'json' };
 import { getLogger } from '@arki/log';
 
 import { observe, withOutcomeSpan, withSpanContext } from './kernel/otel.js';
+
+/**
+ * What a custom event or metric may carry: flat scalars or arrays of scalars.
+ * OpenTelemetry's own `Attributes` accepts any value since API 1.10, so Dot
+ * keeps the narrow shape backends can actually store; nested user payloads stay a type error.
+ */
+type TelemetryAttributes = Readonly<Record<string, AttributeScalar | readonly AttributeScalar[] | undefined>>;
+type AttributeScalar = string | number | boolean;
 
 /**
  * Scope custom instrumentation from an existing unit, feature or hook context.
@@ -32,14 +40,14 @@ export function telemetryFor(owner: { readonly name: string } | { readonly $unit
       return withOutcomeSpan(span, () => withSpanContext(span, run));
     },
     /** Annotate the active operation without adding a span. Explicit attributes only. */
-    event(name: string, attributes?: Attributes): void {
+    event(name: string, attributes?: TelemetryAttributes): void {
       observe(() => trace.getActiveSpan()?.addEvent(name, { ...attributes, ...identity }));
     },
     /** Create a counter. Keep explicit dimensions bounded; do not include user IDs or payloads. */
     counter(name: string, options?: MetricOptions) {
       const counter = observe(() => metrics.getMeter(scope, packageMetadata.version).createCounter(name, options));
       return {
-        add(value: number, attributes?: Attributes): void {
+        add(value: number, attributes?: TelemetryAttributes): void {
           observe(() => counter?.add(value, { ...attributes, ...identity }, context.active()));
         },
       };
@@ -48,7 +56,7 @@ export function telemetryFor(owner: { readonly name: string } | { readonly $unit
     histogram(name: string, options?: MetricOptions) {
       const histogram = observe(() => metrics.getMeter(scope, packageMetadata.version).createHistogram(name, options));
       return {
-        record(value: number, attributes?: Attributes): void {
+        record(value: number, attributes?: TelemetryAttributes): void {
           observe(() => histogram?.record(value, { ...attributes, ...identity }, context.active()));
         },
       };

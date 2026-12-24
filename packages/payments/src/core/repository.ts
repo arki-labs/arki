@@ -610,7 +610,7 @@ export class PaymentRepository {
     limit?: number;
     offset?: number;
   }) {
-    const { where, orderBy = [], limit, offset } = options;
+    const { where, orderBy = [], limit, offset = 0 } = options;
     const query = this.db
       .select({ subscription: this.subscriptions, plan: this.plans, customer: this.customers })
       .from(this.subscriptions)
@@ -619,7 +619,7 @@ export class PaymentRepository {
       .where(where)
       .orderBy(...orderBy)
       .$dynamic();
-    const rows = await (limit === undefined ? query : query.limit(limit).offset(offset ?? 0));
+    const rows = await (limit === undefined ? query : query.limit(limit).offset(offset));
 
     return rows.map(({ subscription, plan, customer }) => ({ ...subscription, plan, customer }));
   }
@@ -634,7 +634,7 @@ export class PaymentRepository {
     limit?: number;
     offset?: number;
   }) {
-    const { where, orderBy = [], limit, offset } = options;
+    const { where, orderBy = [], limit, offset = 0 } = options;
     const query = this.db
       .select({
         payment: this.payments,
@@ -649,7 +649,7 @@ export class PaymentRepository {
       .where(where)
       .orderBy(...orderBy)
       .$dynamic();
-    const rows = await (limit === undefined ? query : query.limit(limit).offset(offset ?? 0));
+    const rows = await (limit === undefined ? query : query.limit(limit).offset(offset));
 
     return rows.map(({ payment, subscription, plan, customer }) => ({
       ...payment,

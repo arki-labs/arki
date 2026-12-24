@@ -738,7 +738,7 @@ describe('caller input refused before any request', () => {
   };
   // A line break or a character past U+00FF makes Stripe's HTTP client throw before sending, which
   // came back as a retryable `unavailable`; an empty or over-long key Stripe refuses.
-  const unsendableKeys = ['k\r\nX-Injected: 1', 'k\u0000', 'k\uD800', 'ключ', '', ' k', 'k'.repeat(256)];
+  const unsendableKeys = ['k\r\nX-Injected: 1', 'k\u0000', 'k\u{D800}', 'ключ', '', ' k', 'k'.repeat(256)];
 
   it.each(Object.entries(keyCalls))('%s returns schema.invalid_input for a key a header cannot carry, before any request', async (_name, call) => {
     const { stripe, requests } = provider(() => ({ body: {} }));
@@ -752,21 +752,21 @@ describe('caller input refused before any request', () => {
   it('metadata holding a lone surrogate is schema.invalid_input before any request: the row keeps it in jsonb (22P02)', async () => {
     const { stripe, requests } = provider(() => ({ body: {} }));
 
-    expect(await stripe.updateSubscription(subscriptionRow.id, { metadata: { note: 'a\uD800b' } })).toMatchObject({
+    expect(await stripe.updateSubscription(subscriptionRow.id, { metadata: { note: 'a\u{D800}b' } })).toMatchObject({
       code: 'schema.invalid_input',
     });
-    expect(await stripe.updateCustomer(customer.id, { metadata: { ['k\uDC00']: 'v' } })).toMatchObject({ code: 'schema.invalid_input' });
+    expect(await stripe.updateCustomer(customer.id, { metadata: { ['k\u{DC00}']: 'v' } })).toMatchObject({ code: 'schema.invalid_input' });
     expect(requests).toHaveLength(0);
   });
 
   it('text with a lone surrogate, which the Stripe form encoding cannot take, is schema.invalid_input before any request', async () => {
     const { stripe, requests } = provider(() => ({ body: {} }));
 
-    expect(await stripe.detachPaymentMethod('pm_\uD800')).toMatchObject({ code: 'schema.invalid_input' });
+    expect(await stripe.detachPaymentMethod('pm_\u{D800}')).toMatchObject({ code: 'schema.invalid_input' });
     expect(
-      await stripe.createCustomer({ userId: 'usr_alice', email: 'a@example.com', name: 'A\uDC00' }),
+      await stripe.createCustomer({ userId: 'usr_alice', email: 'a@example.com', name: 'A\u{DC00}' }),
     ).toMatchObject({ code: 'schema.invalid_input' });
-    expect(await stripe.createCustomerPortalSession('cus_1', 'https://app.test/\uD800')).toMatchObject({
+    expect(await stripe.createCustomerPortalSession('cus_1', 'https://app.test/\u{D800}')).toMatchObject({
       code: 'schema.invalid_input',
     });
     expect(
@@ -774,7 +774,7 @@ describe('caller input refused before any request', () => {
         subscriptionId: subscriptionRow.id,
         planId: proPlan.id,
         // @ts-expect-error a value outside the declared type, as a hostile caller sends it
-        prorationBehavior: 'bad\uD800',
+        prorationBehavior: 'bad\u{D800}',
       }),
     ).toMatchObject({ code: 'schema.invalid_input' });
     expect(requests).toHaveLength(0);

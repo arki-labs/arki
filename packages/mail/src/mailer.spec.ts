@@ -123,7 +123,7 @@ describe('an unsent mail is a returned failure; misuse throws', () => {
 // Why (audit-3 #10): Resend sends the key as an `Idempotency-Key` header, and `fetch` refuses a line break or a
 // character above U+00FF before sending, so such a key read as an uncertain send although nothing went out.
 describe('an idempotencyKey no HTTP header can carry is an invalid message', () => {
-  it.each(['retry\nkey', 'nul\u0000key', 'emoji-🙂', 'accent-\u0101'])(
+  it.each(['retry\nkey', 'nul\u0000key', 'emoji-🙂', 'accent-\u{101}'])(
     'sendRaw with idempotencyKey %j returns MailInvalidMessage and never calls fetch',
     async idempotencyKey => {
       let calls = 0;

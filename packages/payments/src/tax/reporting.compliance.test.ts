@@ -108,7 +108,7 @@ describe('compliance report and export from stored data', () => {
   beforeAll(async () => {
     taxed = await payment({ customer: customerId, amount: '119', description: 'He said "hi", ok\nsecond line' });
     await payment({ customer: otherCustomerId, amount: '50', description: '=HYPERLINK("http://evil")' });
-    await payment({ customer: customerId, amount: '10', description: 'Fish & <chips>\u0007' });
+    await payment({ customer: customerId, amount: '10', description: 'Fish & <chips>\u{7}' });
     orThrow(await repos.records.recordMany([
       { reference: 'o1', type: 'sale', jurisdiction: 'Germany', rate: '19', taxAmountMinor: 1900, currency: 'EUR', customerId, paymentId: taxed },
     ]));
@@ -184,7 +184,7 @@ describe('compliance report and export from stored data', () => {
     const { data } = orThrow(await reporting.exportTaxData({ format: 'xml', period: thisYearPeriod() }));
 
     expect(data).toContain('<description>Fish &amp; &lt;chips&gt;</description>');
-    expect(data).not.toContain('\u0007');
+    expect(data).not.toContain('\u{7}');
     expect(data).toContain('<description>He said &quot;hi&quot;, ok\nsecond line</description>');
     expect(data).not.toContain('<exemptions>');
     expect(data.startsWith('<?xml version="1.0" encoding="UTF-8"?>')).toBe(true);
@@ -296,7 +296,7 @@ describe('compliance status and deadlines', () => {
 
 describe('an export format outside csv, json and xml', () => {
   it('is refused as schema.invalid_input before any query', async () => {
-    for (const format of ['a\u0000b', '\uD800', 'x'.repeat(300), 'pdf']) {
+    for (const format of ['a\u0000b', '\u{D800}', 'x'.repeat(300), 'pdf']) {
       // @ts-expect-error a hostile format: the type only lets the three formats in
       expect(await reporting.exportTaxData({ format, period })).toMatchObject({ code: InvalidInput.code });
     }
@@ -335,7 +335,7 @@ describe('audit entries the table cannot store', () => {
     expect(await reporting.createAuditEntry({ ...entry, details: { reason: 'a\u0000b' } })).toMatchObject({ code: InvalidInput.code });
     expect(await reporting.createAuditEntry({ ...entry, details: { metadata: { count: 1n } } })).toMatchObject({ code: InvalidInput.code });
     // A lone surrogate is refused by the jsonb column (raw 22P02)
-    expect(await reporting.createAuditEntry({ ...entry, details: { reason: 'a\uD800' } })).toMatchObject({ code: InvalidInput.code });
+    expect(await reporting.createAuditEntry({ ...entry, details: { reason: 'a\u{D800}' } })).toMatchObject({ code: InvalidInput.code });
     expect(await repos.audit.record({ ...entry, id: 'txa_a\u0000b' })).toMatchObject({ code: InvalidInput.code });
     // An action or entity outside the lists (or over the column's 20 characters) used to reach Postgres as a raw 22001, 22021 or 22P02
     for (const hostile of ['a\u0000b', 'x'.repeat(300), 'nope']) {

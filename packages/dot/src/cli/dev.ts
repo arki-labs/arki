@@ -682,7 +682,7 @@ async function superviseUntilQuit(
       stopKeys = readKeys(session.stdin ?? process.stdin, key => {
         switch (key) {
           case 'q':
-          case '\u0003': {
+          case '\u{3}': {
             // Ctrl-C: raw mode turns it into a key instead of SIGINT.
             sessionAbort.abort();
             break;

@@ -197,6 +197,7 @@ export class PromptInjectionDetector {
    */
   public hasInjection(input: string): boolean {
     // `search` always starts at 0 and ignores `lastIndex`.
+    // eslint-disable-next-line unicorn/prefer-regexp-test -- `search` ignores `lastIndex` on global scans; `test` would not
     return this.scans.some(({ scan }) => input.search(scan) !== -1);
   }
 

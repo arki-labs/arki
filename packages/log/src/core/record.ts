@@ -148,9 +148,9 @@ export type RecordChanges = {
  */
 export function updateRecord(record: LogRecord, changes: RecordChanges): LogRecord {
   const trace: TraceContext | undefined =
-    record.traceId !== undefined && record.spanId !== undefined
-      ? { traceId: record.traceId, spanId: record.spanId, traceFlags: record.traceFlags }
-      : undefined;
+    record.traceId === undefined || record.spanId === undefined
+      ? undefined
+      : { traceId: record.traceId, spanId: record.spanId, traceFlags: record.traceFlags };
   return new LogEntry(
     changes.time ?? record.time,
     changes.level ?? record.level,

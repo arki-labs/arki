@@ -303,6 +303,7 @@ describe('bounded waits', () => {
     expect(await pgTransaction(tx).acquire(key, { token: lockTokenSchema.parse('t1'), waitMs: 30 })).toBeUndefined();
     const slices = statements
       .filter(statement => statement.sql.includes("set_config('lock_timeout'"))
+      // eslint-disable-next-line unicorn/prefer-math-trunc -- the param is a string like "30ms"; `Number` would give NaN where `parseInt` reads the 30
       .map(statement => Number.parseInt(String(statement.params[0]), 10));
     expect(slices.length).toBeGreaterThan(0);
     expect(Math.max(...slices)).toBeLessThanOrEqual(30);
