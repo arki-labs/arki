@@ -1,5 +1,21 @@
 # @arki/log
 
+## 0.5.0
+
+### Minor Changes
+
+- 4864038: `@opentelemetry/api-logs` is a peer dependency for the OpenTelemetry sink. Its range is now `^0.223.0`. In this line the `Logger` interface has a required `enabled()` method. Upgrade steps: `docs/upgrades/0.4.1-to-0.5.0.md`.
+
+  no docs impact: the upgrade guide is the docs change.
+  no demo impact: demos pick up the new versions from the catalog.
+
+### Patch Changes
+
+- 4864038: Dependencies move to their latest versions (December 2026 upgrade). Lint fixes from the newer lint rules change no behaviour.
+
+  no docs impact: the upgrade guide covers it; the package docs name no dependency versions.
+  no demo impact: demos pick up the new versions from the catalog.
+
 ## 0.4.1
 
 ### Patch Changes
@@ -52,28 +68,28 @@
   **Apps must now switch logging on.** Until an app calls `configure()` (or mounts `log()` in a Dot app), only the first 64 records at `warn` and above are kept, and nothing else is written.
 
   ```ts
-  import { configure } from '@arki/log';
-  import { asyncContext, fromEnv, stdout } from '@arki/log/node';
+  import { configure } from "@arki/log";
+  import { asyncContext, fromEnv, stdout } from "@arki/log/node";
 
   configure({
     ...fromEnv(), // LOG_LEVEL, DEBUG=arki:kv:*
     context: asyncContext(),
     channels: { stdout: stdout() },
-    default: { level: 'info', channels: ['stdout'] },
+    default: { level: "info", channels: ["stdout"] },
   });
   ```
 
   A Dot app does the same as its first `.use(...)`:
 
   ```ts
-  import { log } from '@arki/dot/log';
+  import { log } from "@arki/dot/log";
 
-  defineApp('checkout').use(
+  defineApp("checkout").use(
     log(() => ({
       ...fromEnv(),
       context: asyncContext(),
       channels: { stdout: stdout() },
-      default: { level: 'info', channels: ['stdout'] },
+      default: { level: "info", channels: ["stdout"] },
     })),
   );
   ```

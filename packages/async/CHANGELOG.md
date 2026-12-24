@@ -1,5 +1,19 @@
 # @arki/async
 
+## 0.3.3
+
+### Patch Changes
+
+- 4864038: Dependencies move to their latest versions (December 2026 upgrade). Lint fixes from the newer lint rules change no behaviour.
+
+  no docs impact: the upgrade guide covers it; the package docs name no dependency versions.
+  no demo impact: demos pick up the new versions from the catalog.
+
+- Updated dependencies [4864038]
+  - @arki/failure@0.4.3
+  - @arki/clock@0.2.4
+  - @arki/schema@0.3.4
+
 ## 0.3.2
 
 ### Patch Changes

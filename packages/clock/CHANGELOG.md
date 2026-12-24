@@ -1,5 +1,12 @@
 # @arki/clock
 
+## 0.2.4
+
+### Patch Changes
+
+- Updated dependencies [4864038]
+  - @arki/failure@0.4.3
+
 ## 0.2.3
 
 ### Patch Changes
