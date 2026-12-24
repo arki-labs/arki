@@ -65,7 +65,8 @@ import { clock, greeting } from './units';
 export const app = defineApp('extensionless').infra(clock).infra(greeting);
 `;
 
-describe('dot under Node: bundler-style relative imports', () => {
+// Each test boots a written app in a Node child process: 1 to 1.3 s here.
+describe('dot under Node: bundler-style relative imports', { timeout: 30_000 }, () => {
   it('boots an app whose imports have no extension, name a folder, or name the .js of a .ts file', async () => {
     await writeApp({
       'src/app.ts': APP_SOURCE,

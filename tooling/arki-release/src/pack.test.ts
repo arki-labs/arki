@@ -462,7 +462,8 @@ describe('map-sources-shipped rule', () => {
     );
   });
 
-  it('audits the maps a real npm pack would ship, read from the package folder', async () => {
+  // Runs the real npm pack: 1.3 s here, past 5 s on a busy CI runner.
+  it('audits the maps a real npm pack would ship, read from the package folder', { timeout: 30_000 }, async () => {
     // Why: the source-mode scorecard must read the same map bytes npm would publish.
     const dir = mkdtempSync(path.join(tmpdir(), 'arki-pack-maps-'));
     try {

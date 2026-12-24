@@ -12,7 +12,8 @@ describe('sidebar import without env permission', () => {
     vi.resetModules();
   });
 
-  it('loads when reading DEBUG throws', async () => {
+  // After resetModules the whole sidebar module graph is transformed and loaded again: 2 s here.
+  it('loads when reading DEBUG throws', { timeout: 30_000 }, async () => {
     const guardedEnv = new Proxy(process.env, {
       get(target, key, receiver) {
         if (key === 'DEBUG') throw new Error('NotCapable: Requires env access to "DEBUG"');

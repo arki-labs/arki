@@ -104,7 +104,8 @@ describe('phosphorPerIcon in `vite build`', () => {
  * (reading 'useMemoCache')". Avocabo hit this on 2026-11-30.
  */
 describe('phosphorPerIcon in `vite dev`', () => {
-  it('serving a module with an icon discovers no new dependency', async () => {
+  // Starts a real Vite dev server and its dependency scan: 1.1 s here, past 5 s on a busy CI runner.
+  it('serving a module with an icon discovers no new dependency', { timeout: 30_000 }, async () => {
     const cacheDir = await mkdtemp(path.join(tmpdir(), 'arki-icons-vite-'));
     const server = await createServer({
       root: fixtures,

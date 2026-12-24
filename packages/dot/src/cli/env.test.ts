@@ -220,7 +220,8 @@ describe('dot env encrypt --from --all', () => {
   });
 });
 
-describe('dot env run', () => {
+// Each test spawns the dot CLI on Bun and a Node child under it.
+describe('dot env run', { timeout: 30_000 }, () => {
   beforeEach(async () => {
     await dot('env', 'init');
     await dot('env', 'set', 'TOKEN', SECRET);
