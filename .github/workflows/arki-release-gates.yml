@@ -74,6 +74,11 @@ jobs:
       - name: Install workspace dependencies
         run: bun install --frozen-lockfile
 
+      # Workspace packages resolve each other through dist/ (types and code), so build
+      # them before the release tool is typechecked and tested.
+      - name: Build every package
+        run: bun run build
+
       - name: Typecheck arki-release tooling
         run: bun --filter '@arki/arki-release' typecheck
 
@@ -223,6 +228,11 @@ jobs:
 
       - name: Install workspace dependencies
         run: bun install --frozen-lockfile
+
+      # library-check --all reads every package's built types. Unbuilt, it skips those
+      # checks, and then every baseline entry for them reports as stale.
+      - name: Build every package
+        run: bun run build
 
       - name: Library check
         run: bun run library-check

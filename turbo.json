@@ -194,11 +194,6 @@
     }
   },
   "tasks": {
-    "topo": {
-      "dependsOn": [
-        "^topo"
-      ]
-    },
     "build": {
       "dependsOn": [
         "^build"
@@ -230,7 +225,7 @@
     },
     "lint": {
       "dependsOn": [
-        "^topo",
+        "^build",
         "//#layers",
         "//#library-check",
         "@arki/failure#build"
@@ -253,7 +248,7 @@
     },
     "typecheck": {
       "dependsOn": [
-        "^topo"
+        "^build"
       ],
       "outputs": []
     },
