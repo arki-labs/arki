@@ -23,6 +23,7 @@
 - [Generate text or structured data](docs/agent-guide.md#generate-structured-data)
 - [Embed and search](docs/agent-guide.md#embed-and-search)
 - [Run a tool loop](docs/agent-guide.md#run-a-tool-loop)
+- [Route between a local and a hosted model](docs/agent-guide.md#route-between-a-local-and-a-hosted-model)
 - [Handle a rate limit](docs/agent-guide.md#handle-a-rate-limit)
 
 ## Rules that bite

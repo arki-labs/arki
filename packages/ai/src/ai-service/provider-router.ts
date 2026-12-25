@@ -57,7 +57,7 @@ export type ProviderRouterStreamOptions = Omit<StreamOptions, 'onError'> & {
  * the request, not the provider, so it is returned as is (sending a refused prompt to the next
  * provider would shop it around).
  */
-const PROVIDER_OUTAGES = [RateLimited, ProviderFailed, ProviderUnauthorized] as const;
+export const PROVIDER_OUTAGES = [RateLimited, ProviderFailed, ProviderUnauthorized] as const;
 
 /** One provider a fallback call tried, and how it failed. */
 type ProviderAttempt = { provider: string; failure: ProviderFailure };

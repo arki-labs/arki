@@ -187,6 +187,12 @@ export {
   probeLLMProvider,
   type ProbeOptions,
   type ReadyProvider,
+  // One model over several routes: local first, fallback on outage, region filter, spend hooks
+  createModelRouter,
+  type ModelRoute,
+  type ModelRouterOptions,
+  type PlannedModelCall,
+  type SpentModelCall,
 } from './ai-service/index.js';
 
 // Environment configuration

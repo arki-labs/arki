@@ -69,6 +69,27 @@ Make vectors with `@arki/embeddings`. Build the index from `embedder.space`. See
 
 See [The tool loop](reference.md#the-tool-loop). Define tools with `defineAgentTool`. Return a failure from `execute` for an expected outcome, and let a thrown error mean a bug.
 
+### Route between a local and a hosted model
+
+```ts skip="needs a running model"
+import { z } from 'zod';
+
+import { createLLMProvider, createModelRouter } from '@arki/ai';
+import { isFailure } from '@arki/failure';
+
+const llm = createModelRouter({
+  routes: [
+    { llm: createLLMProvider({ provider: 'ollama', model: 'qwen3:8b' }), region: 'eu' },
+    { llm: createLLMProvider({ provider: 'openai', model: 'gpt-4o-mini' }), region: 'us' },
+  ],
+  regions: ['eu'], // the `us` route is never called
+  afterCall: call => console.log(call.provider, call.price.usd),
+});
+if (!isFailure(llm)) await llm.generateStructuredData('Name one planet.', z.object({ planet: z.string() }));
+```
+
+The router is an `LLMProviderWithUsage`, so code that takes a model takes it unchanged. The next route answers only when the one before is out (`RateLimited`, `ProviderFailed`, `ProviderUnauthorized`); any other failure is returned at once. `regions` filters routes when the router is built: none left returns `NoProviderConfigured`. `beforeCall` runs before each attempt and may throw to stop it (a spend allowance); `afterCall` gets the usage and `priceOf` of each answer. Message and stream calls report no usage, so `afterCall` does not run for them.
+
 ### Handle a rate limit
 
 ```ts skip="needs a running model"

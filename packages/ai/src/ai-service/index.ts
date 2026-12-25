@@ -33,3 +33,12 @@ export { DEFAULT_PROBE_TIMEOUT_MS, probeLLMProvider, type ProbeOptions, type Rea
 // Utilities
 export * from './structured-generation.js';
 export * from './prompts.js';
+
+// One model over several routes: local first, fallback on outage, region filter, spend hooks
+export {
+  createModelRouter,
+  type ModelRoute,
+  type ModelRouterOptions,
+  type PlannedModelCall,
+  type SpentModelCall,
+} from './model-router.js';
