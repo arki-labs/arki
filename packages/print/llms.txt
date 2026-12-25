@@ -1,0 +1,31 @@
+# @arki/print
+
+> Print-on-demand photo books: one client per partner (Gelato, Lulu) with the same methods for products, page rules, cover sizes, quotes, orders and webhooks, and one shared order status list.
+
+## Import paths
+
+<!-- llms:start -->
+- `@arki/print`: print-on-demand books. `PrintOrderNotFound`, `PrintPageCountUnsupported`, `PrintRejected`, `PrintUncertain`, `PrintUnexpectedAnswer`, `PrintWebhookUnverified`, `bookBindings`, `bookSizes`, `printOrderStatuses`, `printPartners`; types `BookBinding`, `BookSize`; and 22 more.
+- `@arki/print/gelato`: Gelato API client (order API v4, product API v3; https://dashboard.gelato.com/docs/). `gelato`; types `GelatoClient`, `GelatoOptions`.
+- `@arki/print/lulu`: Lulu Print API client (https://api.lulu.com/docs/). `lulu`; types `LuluClient`, `LuluOptions`.
+- `@arki/print/zod`: Zod schemas for every input a print client takes. `createOrderInputSchema`, `printAddressSchema`, `printFilesSchema`, `printProductSchema`, `quoteInputSchema`.
+<!-- llms:end -->
+
+## Start here
+
+- [Agent guide](docs/agent-guide.md): read first.
+- [Verify](docs/agent-guide.md#verify): the commands to run after a change.
+- [README](README.md): the long overview, sizes and fallback notes.
+
+## By task
+
+- [Price a book](docs/agent-guide.md#price-a-book)
+- [Render the files](docs/agent-guide.md#render-the-files)
+- [Place and follow an order](docs/agent-guide.md#place-and-follow-an-order)
+
+## Rules that bite
+
+- Pass the raw webhook body to `verifyWebhook`.
+- Gelato prints from one PDF; Lulu from a cover PDF and an interior PDF (`PrintProduct.fileLayout`).
+- Never fall back to another partner after `print.uncertain`.
+- An unknown partner status is `print.unexpected_answer`, never guessed.

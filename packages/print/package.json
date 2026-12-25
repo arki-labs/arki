@@ -1,0 +1,96 @@
+{
+  "name": "@arki/print",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Print-on-demand books for ARKI apps: one client per print partner (Gelato, Lulu) with the same methods for products, page rules, cover sizes, quotes, orders and webhooks.",
+  "keywords": [
+    "arki",
+    "typescript",
+    "print-on-demand",
+    "gelato",
+    "lulu",
+    "photo-book"
+  ],
+  "homepage": "https://arki.dev",
+  "bugs": {
+    "url": "https://github.com/arki-labs/arki/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/arki-labs/arki.git",
+    "directory": "packages/print"
+  },
+  "license": "MIT",
+  "sideEffects": false,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./gelato": {
+      "types": "./dist/gelato.d.ts",
+      "import": "./dist/gelato.js",
+      "default": "./dist/gelato.js"
+    },
+    "./lulu": {
+      "types": "./dist/lulu.d.ts",
+      "import": "./dist/lulu.js",
+      "default": "./dist/lulu.js"
+    },
+    "./zod": {
+      "types": "./dist/zod.d.ts",
+      "import": "./dist/zod.js",
+      "default": "./dist/zod.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist/**",
+    "src/**",
+    "!src/**/*.test.*",
+    "!src/**/*.spec.*",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md",
+    "llms.txt",
+    "docs/agent-guide.md",
+    "package.json"
+  ],
+  "arki": {
+    "runtimes": [
+      "node",
+      "bun",
+      "deno"
+    ]
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "clean": "git clean -xdf .cache .turbo dist node_modules",
+    "dev": "tsc -p tsconfig.build.json --watch",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:runtimes": "arki-runtimes",
+    "typecheck": "tsc --noEmit"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "@arki/failure": "workspace:*",
+    "@arki/log": "workspace:*",
+    "@arki/money": "workspace:*",
+    "@arki/schema": "workspace:*",
+    "@opentelemetry/api": "catalog:opentelemetry",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@arki/eslint-config": "workspace:*",
+    "@arki/library-tooling": "workspace:*",
+    "@arki/tsconfig": "workspace:*",
+    "@types/node": "catalog:node",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
