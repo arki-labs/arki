@@ -6,6 +6,7 @@
  * scripted, never generated: a test that needs the model to reason passes or fails for the
  * wrong reason with this fake.
  */
+import type { LanguageModelV4StreamPart } from '@ai-sdk/provider';
 import { simulateReadableStream } from 'ai';
 import { MockLanguageModelV4 } from 'ai/test';
 
@@ -20,10 +21,28 @@ export type FakeCall = {
   readonly prompt: string;
   /** The JSON Schema a structured call showed the model, or `undefined` for a text call. */
   readonly jsonSchema: unknown;
+  /** The names of the tools the model was offered, in the order given. Empty for a call without tools. */
+  readonly tools: readonly string[];
+  /** What each tool the model called before this step returned, oldest first. */
+  readonly toolResults: readonly { readonly toolName: string; readonly output: unknown }[];
 };
 
-/** A scripted answer: a string is sent as is, anything else as its JSON text. */
-export type FakeAnswer = string | Readonly<Record<string, unknown>> | readonly unknown[];
+const TOOL_CALL = Symbol('fakeToolCall');
+
+/** A scripted step where the model calls a tool instead of answering. Build it with `fakeToolCall`. */
+export type FakeToolCall = { readonly [TOOL_CALL]: { readonly toolName: string; readonly input: unknown } };
+
+/**
+ * A scripted answer that calls the tool `toolName` with `input`. The tool runs for real (its input
+ * schema parses `input`), its result goes back to the fake, and the next scripted answer is the
+ * next step. Script the final answer after the tool calls.
+ */
+export function fakeToolCall(toolName: string, input: unknown): FakeToolCall {
+  return { [TOOL_CALL]: { toolName, input } };
+}
+
+/** A scripted answer: a string is sent as is, a `fakeToolCall` calls a tool, anything else is sent as its JSON text. */
+export type FakeAnswer = string | FakeToolCall | Readonly<Record<string, unknown>> | readonly unknown[];
 
 export type FakeLLMProviderOptions = {
   /**
@@ -55,9 +74,16 @@ function callOf(options: CallOptions): FakeCall {
     )
     .join('\n');
   const format = options.responseFormat;
+  const toolResults = options.prompt.flatMap(message =>
+    message.role === 'tool'
+      ? message.content.flatMap(part => (part.type === 'tool-result' ? [{ toolName: part.toolName, output: part.output }] : []))
+      : [],
+  );
   return {
     system: system?.content,
     prompt,
+    tools: (options.tools ?? []).map(tool => tool.name),
+    toolResults,
     jsonSchema: format?.type === 'json' ? format.schema : undefined,
   };
 }
@@ -86,8 +112,10 @@ export function createFakeLLMProvider(options: FakeLLMProviderOptions): FakeLLMP
     outputTokens: { total: outputTokens, text: outputTokens, reasoning: 0 },
   };
   const finishReason = { unified: 'stop', raw: 'stop' } as const;
+  const toolCallsFinish = { unified: 'tool-calls', raw: 'tool_calls' } as const;
 
-  const answer = (callOptions: CallOptions): string => {
+  /** The next scripted step: answer text, or a tool call with its id. */
+  const step = (callOptions: CallOptions) => {
     const call = callOf(callOptions);
     calls.push(call);
     const { answers } = options;
@@ -99,28 +127,43 @@ export function createFakeLLMProvider(options: FakeLLMProviderOptions): FakeLLMP
         throw new Error(`createFakeLLMProvider: call ${calls.length} has no scripted answer (${answers.length} given)`);
       }
     }
-    return typeof scripted === 'string' ? scripted : JSON.stringify(scripted);
+    if (typeof scripted === 'string') return { text: scripted };
+    if (TOOL_CALL in scripted) {
+      const { toolName, input } = scripted[TOOL_CALL];
+      return { toolCall: { toolCallId: `fake-call-${calls.length}`, toolName, input: JSON.stringify(input) } };
+    }
+    return { text: JSON.stringify(scripted) };
   };
 
   const languageModel = new MockLanguageModelV4({
     provider,
     modelId: model,
-    doGenerate: callOptions =>
-      Promise.resolve({ content: [{ type: 'text', text: answer(callOptions) }], finishReason, usage, warnings: [] }),
-    doStream: callOptions =>
-      Promise.resolve({
-        stream: simulateReadableStream({
-          initialDelayInMs: null,
-          chunkDelayInMs: null,
-          chunks: [
-            { type: 'stream-start', warnings: [] },
-            { type: 'text-start', id: 'fake' },
-            { type: 'text-delta', id: 'fake', delta: answer(callOptions) },
-            { type: 'text-end', id: 'fake' },
-            { type: 'finish', finishReason, usage },
-          ],
-        }),
-      }),
+    doGenerate: callOptions => {
+      const next = step(callOptions);
+      return Promise.resolve(
+        next.toolCall === undefined
+          ? { content: [{ type: 'text', text: next.text }], finishReason, usage, warnings: [] }
+          : { content: [{ type: 'tool-call', ...next.toolCall }], finishReason: toolCallsFinish, usage, warnings: [] },
+      );
+    },
+    doStream: callOptions => {
+      const next = step(callOptions);
+      const chunks: LanguageModelV4StreamPart[] =
+        next.toolCall === undefined
+          ? [
+              { type: 'stream-start', warnings: [] },
+              { type: 'text-start', id: 'fake' },
+              { type: 'text-delta', id: 'fake', delta: next.text },
+              { type: 'text-end', id: 'fake' },
+              { type: 'finish', finishReason, usage },
+            ]
+          : [
+              { type: 'stream-start', warnings: [] },
+              { type: 'tool-call', ...next.toolCall },
+              { type: 'finish', finishReason: toolCallsFinish, usage },
+            ];
+      return Promise.resolve({ stream: simulateReadableStream({ initialDelayInMs: null, chunkDelayInMs: null, chunks }) });
+    },
   });
 
   const adapted = adaptLanguageModel(languageModel, {

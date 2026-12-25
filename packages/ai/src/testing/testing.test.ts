@@ -9,7 +9,8 @@ import { z } from '@arki/contracts';
 import { UnexpectedDefect } from '@arki/failure';
 
 import { InvalidOutput } from '../failures';
-import { createFakeLLMProvider } from './index';
+import { defineAgentTool } from '../runtime/tool';
+import { createFakeLLMProvider, fakeToolCall } from './index';
 
 const planet = z.object({ planet: z.string() });
 
@@ -85,5 +86,28 @@ describe('createFakeLLMProvider', () => {
 
     expect(text).toBe('Hello there');
     expect(llm.calls[0]?.prompt).toBe('Hi');
+  });
+
+  it('scripts a tool call: the real tool runs, its result reaches the next step, then the answer', async () => {
+    // WHY: an app's agent test must show which tool the model chose and what happened when it ran
+    // (a refusal, a held approval) without a real model; the tool itself and its schema run for real.
+    const asked: number[] = [];
+    const double = defineAgentTool({
+      name: 'double',
+      description: 'Doubles a number.',
+      inputSchema: z.object({ n: z.int() }),
+      execute: ({ n }) => {
+        asked.push(n);
+        return { doubled: n * 2 };
+      },
+    });
+    const llm = createFakeLLMProvider({ answers: [fakeToolCall('double', { n: 21 }), { planet: 'Mars' }] });
+
+    const answer = await llm.generateStructuredResult('Double 21, then name a planet.', planet, { tools: [double] });
+
+    expect(answer).toMatchObject({ value: { planet: 'Mars' } });
+    expect(asked).toEqual([21]);
+    expect(llm.calls.map(call => call.tools)).toEqual([['double'], ['double']]);
+    expect(llm.calls[1]?.toolResults).toEqual([{ toolName: 'double', output: { type: 'json', value: { doubled: 42 } } }]);
   });
 });
