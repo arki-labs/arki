@@ -6,12 +6,14 @@
  * scripted, never generated: a test that needs the model to reason passes or fails for the
  * wrong reason with this fake.
  */
-import type { LanguageModelV4StreamPart } from '@ai-sdk/provider';
 import { simulateReadableStream } from 'ai';
 import { MockLanguageModelV4 } from 'ai/test';
 
 import type { LLMProviderWithUsage } from '../ai-service/types.js';
 import { adaptLanguageModel } from '../ai-service/factory.js';
+
+/** One part of a model stream, read from the mock model so `@ai-sdk/provider` stays a dev-only dependency. */
+type StreamPart = Awaited<ReturnType<MockLanguageModelV4['doStream']>>['stream'] extends ReadableStream<infer Part> ? Part : never;
 
 /** What the fake model was asked, in the order it was asked. */
 export type FakeCall = {
@@ -148,7 +150,7 @@ export function createFakeLLMProvider(options: FakeLLMProviderOptions): FakeLLMP
     },
     doStream: callOptions => {
       const next = step(callOptions);
-      const chunks: LanguageModelV4StreamPart[] =
+      const chunks: StreamPart[] =
         next.toolCall === undefined
           ? [
               { type: 'stream-start', warnings: [] },
