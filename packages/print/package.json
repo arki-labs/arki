@@ -1,7 +1,6 @@
 {
   "name": "@arki/print",
   "version": "0.0.0",
-  "private": true,
   "description": "Print-on-demand books for ARKI apps: one client per print partner (Gelato, Lulu) with the same methods for products, page rules, cover sizes, quotes, orders and webhooks.",
   "keywords": [
     "arki",
@@ -71,6 +70,7 @@
     "dev": "tsc -p tsconfig.build.json --watch",
     "lint": "eslint .",
     "test": "vitest run",
+    "test:docs": "arki-doc-examples",
     "test:runtimes": "arki-runtimes",
     "typecheck": "tsc --noEmit"
   },

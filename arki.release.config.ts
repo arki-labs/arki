@@ -134,7 +134,9 @@ export const config: ReleaseConfig = {
       // come from `@arki/contracts`).
       // `@arki/expr` and `@arki/cas` joined 2026-10-15 (formula parsing and
       // evaluation on `@arki/math`, and the bounded CAS on top of expr).
-      packages: ['@arki/math', '@arki/money', '@arki/bench', '@arki/payments', '@arki/expr', '@arki/cas'],
+      // `@arki/print` joined 2026-12-25 (founder): print-on-demand books for
+      // Storyjamas (Gelato and Lulu clients on `@arki/money`).
+      packages: ['@arki/math', '@arki/money', '@arki/print', '@arki/bench', '@arki/payments', '@arki/expr', '@arki/cas'],
     },
     {
       id: 'ai',
