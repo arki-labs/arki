@@ -119,6 +119,12 @@ export type StorageAdapter = {
   get(key: string, options?: StorageCallOptions): Promise<Buffer | null | StorageReadFailure>;
 
   /**
+   * Retrieve bytes `start` to `end` (both inclusive, from 0) of a file, so a big file can be read in pieces.
+   * An `end` past the last byte is cut to the last byte; a `start` past it answers an empty buffer.
+   */
+  getRange(key: string, range: { start: number; end: number }, options?: StorageCallOptions): Promise<Buffer | null | StorageReadFailure>;
+
+  /**
    * Delete a file
    */
   delete(key: string, options?: StorageCallOptions): Promise<void | StorageWriteFailure>;

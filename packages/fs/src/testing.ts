@@ -64,6 +64,11 @@ export function memoryUploadAdapter() {
       return Promise.resolve(object ? Buffer.from(object.bytes) : null);
     },
 
+    getRange(key: string, range: { start: number; end: number }): Promise<Buffer | null> {
+      const object = objects.get(key);
+      return Promise.resolve(object ? Buffer.from(object.bytes.subarray(range.start, range.end + 1)) : null);
+    },
+
     delete(key: string): Promise<void> {
       objects.delete(key);
       return Promise.resolve();

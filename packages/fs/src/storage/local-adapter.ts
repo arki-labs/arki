@@ -131,6 +131,28 @@ export class LocalStorageAdapter implements StorageAdapter {
     });
   }
 
+  getRange(key: string, range: { start: number; end: number }, options?: StorageCallOptions) {
+    return observeFs('fs.local.get_range', async () => {
+      if (options?.signal?.aborted) return StorageCancelled({ cause: options.signal.reason });
+      try {
+        const file = await this.filePath(key);
+        if (isFailure(file)) return file;
+        const handle = await fs.open(file, constants.O_RDONLY | constants.O_NOFOLLOW);
+        try {
+          const wanted = Math.max(0, range.end - range.start + 1);
+          const buffer = Buffer.alloc(wanted);
+          const { bytesRead } = await handle.read(buffer, 0, wanted, range.start);
+          return bytesRead === wanted ? buffer : buffer.subarray(0, bytesRead);
+        } finally {
+          await handle.close();
+        }
+      } catch (error) {
+        if (storageErrorFacts(error)?.code === 'ENOENT') return null;
+        return storageReadFailure(error, options?.signal);
+      }
+    });
+  }
+
   delete(key: string, options?: StorageCallOptions) {
     return observeFs('fs.local.delete', async () => {
       if (options?.signal?.aborted) return StorageCancelled({ cause: options.signal.reason });

@@ -107,6 +107,24 @@ export class S3StorageAdapter implements SignedUploadAdapter {
     });
   }
 
+  getRange(key: string, range: { start: number; end: number }, options?: StorageCallOptions) {
+    return observeFs('fs.s3.get_range', async () => {
+      if (options?.signal?.aborted) return StorageCancelled({ cause: options.signal.reason });
+      try {
+        const response = await this.client.send(
+          new GetObjectCommand({ Bucket: this.config.bucket, Key: this.getFullKey(key), Range: `bytes=${range.start}-${range.end}` }),
+          { abortSignal: options?.signal },
+        );
+        if (!response.Body) return UnexpectedDefect({ cause: new Error('GET returned no body') });
+        return Buffer.from(await response.Body.transformToByteArray());
+      } catch (error) {
+        // A start past the last byte is S3's "416 Range Not Satisfiable": an empty read, like the local adapter.
+        if (storageErrorFacts(error)?.$metadata?.httpStatusCode === 416) return Buffer.alloc(0);
+        return missing(error) ? null : storageReadFailure(error, options?.signal);
+      }
+    });
+  }
+
   delete(key: string, options?: StorageCallOptions) {
     return observeFs('fs.s3.delete', async () => {
       if (options?.signal?.aborted) return StorageCancelled({ cause: options.signal.reason });
