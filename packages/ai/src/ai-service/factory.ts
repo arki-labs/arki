@@ -23,7 +23,7 @@ import { google } from '@ai-sdk/google';
 import { groq } from '@ai-sdk/groq';
 import { mistral } from '@ai-sdk/mistral';
 import { createOpenAI, openai } from '@ai-sdk/openai';
-import { generateText, Output, streamText } from 'ai';
+import { generateText, isStepCount, Output, streamText } from 'ai';
 import { createOllama } from 'ai-sdk-ollama';
 
 import type { SchemaOutput, StandardSchemaV1 } from '@arki/schema';
@@ -31,10 +31,18 @@ import { isFailure } from '@arki/failure';
 
 import type { ProviderFailure } from '../failures.js';
 import type { LLMProviderName } from './provider-names.js';
-import type { GenerateOptions, Generation, LLMProviderWithUsage, Message, StreamOptions } from './types.js';
+import type {
+  GenerateOptions,
+  Generation,
+  LLMProviderWithUsage,
+  Message,
+  StreamOptions,
+  StructuredResultOptions,
+} from './types.js';
 import { DEFAULT_LLM_PROVIDER, DEFAULT_OLLAMA_BASE_URL, env } from '../env.js';
 import { modelSchema } from './model-schema.js';
 import { finishFailure, providerFailure, readTextParts } from './provider-failure.js';
+import { toAiSdkToolSet } from '../runtime/ai-sdk-runtime.js';
 import { aiTelemetry } from './telemetry.js';
 
 // ── Per-provider model defaults ───────────────────────────────
@@ -50,6 +58,9 @@ const PROVIDER_DEFAULT_MODELS: Record<LLMProviderName, string> = {
   google: 'gemini-2.0-flash',
   mistral: 'mistral-small-latest',
 };
+
+/** The step cap of a structured call with tools when the caller sets no `maxSteps`, as the tool-loop runtime uses. */
+const DEFAULT_TOOL_STEPS = 8;
 
 // ── Config type ────────────────────────────────────────────────
 
@@ -239,13 +250,15 @@ class LanguageModelAdapter implements LLMProviderWithUsage {
   async generateStructuredResult<S extends StandardSchemaV1>(
     prompt: string,
     schema: S,
-    options: GenerateOptions = {},
+    options: StructuredResultOptions = {},
   ): Promise<Generation<SchemaOutput<S>> | ProviderFailure> {
+    const tools = toAiSdkToolSet(options.tools);
     try {
       const result = await generateText({
         ...this.callOptions(options, 'generateStructuredData'),
         prompt,
         output: Output.object({ schema: modelSchema(schema, `${this.provider} structured generation`) }),
+        ...(tools && { tools, stopWhen: isStepCount(options.maxSteps ?? DEFAULT_TOOL_STEPS) }),
       });
       return finishFailure(result.finishReason, this.call(options)) ?? this.generation(result.output, result.totalUsage);
     } catch (error) {

@@ -181,6 +181,7 @@ export {
   type LLMProviderName,
   type LLMProviderWithUsage,
   type StructuredLLMProvider,
+  type StructuredResultOptions,
   // Provider check
   DEFAULT_PROBE_TIMEOUT_MS,
   probeLLMProvider,

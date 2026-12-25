@@ -1,9 +1,11 @@
+import { MockLanguageModelV4 } from 'ai/test';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { z } from '@arki/contracts';
 
 import { Cancelled } from '../failures';
-import { createLLMProvider, DEFAULT_ANTHROPIC_MODEL, resolveLlmModel } from './factory';
+import { defineAgentTool } from '../runtime/tool';
+import { adaptLanguageModel, createLLMProvider, DEFAULT_ANTHROPIC_MODEL, resolveLlmModel } from './factory';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -128,4 +130,59 @@ test('anthropic defaults to claude-sonnet-5-5 and LLM_MODEL-style override wins'
   expect(resolveLlmModel({ provider: 'anthropic' })).toBe('claude-sonnet-5-5');
   expect(DEFAULT_ANTHROPIC_MODEL).toBe('claude-sonnet-5-5');
   expect(resolveLlmModel({ provider: 'anthropic', model: 'claude-opus-x' })).toBe('claude-opus-x');
+});
+
+test('a structured call with tools lets the model look things up first and reports the usage of every step', async () => {
+  // WHY: an agent that answers from looked-up facts must be billed for the lookups too. If the
+  // tools were dropped, or the usage covered only the last step, its cost cap would be wrong.
+  const usage = {
+    inputTokens: { total: 100, noCache: 100, cacheRead: 0, cacheWrite: 0 },
+    outputTokens: { total: 20, text: 20, reasoning: 0 },
+  };
+  const steps = [
+    {
+      content: [{ type: 'tool-call' as const, toolCallId: 'call-1', toolName: 'lookupCity', input: '{"city":"Cluj"}' }],
+      finishReason: { unified: 'tool-calls' as const, raw: 'tool_use' },
+    },
+    {
+      content: [{ type: 'text' as const, text: '{"summary":"Cluj has 400000 people"}' }],
+      finishReason: { unified: 'stop' as const, raw: 'end_turn' },
+    },
+  ];
+  let step = 0;
+  const model = new MockLanguageModelV4({
+    doGenerate: () => {
+      const next = steps[step];
+      step += 1;
+      if (!next) throw new Error('the model was called more often than the test scripted');
+      return Promise.resolve({ ...next, usage, warnings: [] });
+    },
+  });
+  const lookups: string[] = [];
+  const lookupCity = defineAgentTool({
+    name: 'lookupCity',
+    description: 'Population of a city',
+    inputSchema: z.object({ city: z.string() }),
+    execute: ({ city }) => {
+      lookups.push(city);
+      return { population: 400_000 };
+    },
+  });
+  const provider = adaptLanguageModel(model, {
+    provider: 'anthropic',
+    model: 'claude-haiku-5-5',
+    temperature: 0,
+    maxRetries: 0,
+    deterministicSeed: undefined,
+  });
+
+  const answer = await provider.generateStructuredResult('How big is Cluj?', schema, { tools: [lookupCity], maxSteps: 3 });
+
+  expect(lookups).toEqual(['Cluj']);
+  expect(answer).toEqual({
+    value: { summary: 'Cluj has 400000 people' },
+    usage: { inputTokens: 200, outputTokens: 40 },
+    provider: 'anthropic',
+    model: 'claude-haiku-5-5',
+  });
 });

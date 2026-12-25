@@ -10,6 +10,7 @@ import type { LanguageModelUsage, TelemetryOptions } from 'ai';
 import type { SchemaOutput, StandardSchemaV1 } from '@arki/schema';
 
 import type { ProviderFailure } from '../failures.js';
+import type { AgentTool } from '../runtime/types.js';
 
 /**
  * Message format for conversation-based interactions
@@ -228,6 +229,17 @@ export type StructuredLLMProvider = {
  */
 export type GenerationUsage = Pick<LanguageModelUsage, 'inputTokens' | 'outputTokens'>;
 
+/**
+ * The options of `generateStructuredResult`: the common ones, plus tools the model may call before
+ * it writes the answer. Each tool call is one more model step, so `maxSteps` caps the cost.
+ */
+export type StructuredResultOptions = GenerateOptions & {
+  /** Tools the model may call before it answers. Their results go back to the model, not the caller. */
+  tools?: readonly AgentTool[];
+  /** The most model steps (calls) the answer may take when `tools` is set. Default 8. */
+  maxSteps?: number;
+};
+
 /** What one call produced, with the provider and model that produced it and the tokens it used. */
 export type Generation<T> = {
   readonly value: T;
@@ -255,11 +267,14 @@ export type LLMProviderWithUsage = StructuredLLMProvider & {
   readonly provider: string;
   /** The model id every call uses. */
   readonly model: string;
-  /** `generateStructuredData`, with the token usage of the call next to the value. Fails as it does. */
+  /**
+   * `generateStructuredData`, with the token usage of the call next to the value. Fails as it does.
+   * With `tools`, the model may call them before it answers; the usage then covers every step.
+   */
   generateStructuredResult<S extends StandardSchemaV1>(
     prompt: string,
     schema: S,
-    options?: GenerateOptions,
+    options?: StructuredResultOptions,
   ): Promise<Generation<SchemaOutput<S>> | ProviderFailure>;
   /** `generateText`, with the token usage of the call next to the text. Fails as it does. */
   generateTextResult(prompt: string, options?: GenerateOptions): Promise<Generation<string> | ProviderFailure>;
