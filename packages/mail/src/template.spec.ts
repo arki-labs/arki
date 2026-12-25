@@ -106,3 +106,20 @@ describe('validation', () => {
     expect(ValidatorDefect.is(await renderTemplate(template, { id: 'x' }))).toBe(true);
   });
 });
+
+describe('headers from the input', () => {
+  it('gives each mail its own header, over the template defaults', async () => {
+    const digest = defineTemplate({
+      name: 'digest',
+      input: z.object({ unsubscribeUrl: z.url() }),
+      subject: () => 'Your digest',
+      text: () => 'New items.',
+      headers: data => ({ 'List-Unsubscribe': `<${data.unsubscribeUrl}>` }),
+      defaults: { headers: { 'List-Unsubscribe': '<https://app.dev/default>', 'X-Kind': 'digest' } },
+    });
+    const ada = await renderTemplate(digest, { unsubscribeUrl: 'https://app.dev/u/ada' });
+    const bob = await renderTemplate(digest, { unsubscribeUrl: 'https://app.dev/u/bob' });
+    expect(ada).toMatchObject({ headers: { 'List-Unsubscribe': '<https://app.dev/u/ada>', 'X-Kind': 'digest' } });
+    expect(bob).toMatchObject({ headers: { 'List-Unsubscribe': '<https://app.dev/u/bob>', 'X-Kind': 'digest' } });
+  });
+});

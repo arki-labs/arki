@@ -4,7 +4,7 @@ Read this before changing code that sends mail. The [README](../README.md) is th
 
 ## The model
 
-- A **template** (`defineTemplate`) is a plain object: a `name`, an `input` Standard Schema, and `subject`, `text` and optional `html` and `attachments` renderers. Callers pass the schema's input; renderers get its output.
+- A **template** (`defineTemplate`) is a plain object: a `name`, an `input` Standard Schema, and `subject`, `text` and optional `html`, `attachments` and `headers` renderers. Callers pass the schema's input; renderers get its output. `headers` is for values that change per mail (a per-recipient `List-Unsubscribe`); it is merged over `defaults.headers`.
 - A **transport** sends one mail through one service. It returns the sent mail or a failure value from `@arki/failure`: `MailRejected` (the service refused it, so it surely did not take it; `data.retryable` is true for 429 and 5xx) or `MailUncertain` (no readable answer, so it may have taken it). It throws only `MailError` `E005`, for a field it cannot carry.
 - **`failover([...])`** is a transport made of transports. It skips one over its monthly quota and moves on only after a definite, retryable refusal.
 - A **mailer** (`mailer({ transport, from })`) renders, checks the message (no header injection, a recipient present), sends, and reports events. It returns the `SentMail` itself, or a failure; check with `isFailure` or a definition's `is`.

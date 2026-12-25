@@ -21,6 +21,11 @@ export type MailTemplate<S extends StandardSchemaV1 = StandardSchemaV1, Name ext
   readonly html?: (data: SchemaOutput<S>, context: RenderContext) => Awaitable<string>;
   /** Files sent with the mail, such as an EPUB built from the input. */
   readonly attachments?: (data: SchemaOutput<S>, context: RenderContext) => Awaitable<readonly MailAttachment[]>;
+  /**
+   * Headers that depend on the input, such as a per-recipient `List-Unsubscribe`. Merged over
+   * `defaults.headers`: a name given in both takes this value.
+   */
+  readonly headers?: (data: SchemaOutput<S>, context: RenderContext) => Readonly<Record<string, string>>;
   readonly defaults?: {
     readonly from?: Address;
     readonly replyTo?: Addresses;
@@ -77,7 +82,9 @@ export async function renderTemplate<S extends StandardSchemaV1>(
     text,
     ...(html === undefined ? {} : { html }),
     ...(attachments === undefined ? {} : { attachments }),
-    ...(template.defaults?.headers === undefined ? {} : { headers: template.defaults.headers }),
+    ...(template.defaults?.headers === undefined && template.headers === undefined
+      ? {}
+      : { headers: { ...template.defaults?.headers, ...template.headers?.(data, context) } }),
     ...(template.defaults?.tags === undefined ? {} : { tags: template.defaults.tags }),
   } satisfies MailContent;
 }
