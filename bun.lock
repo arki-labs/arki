@@ -16,7 +16,7 @@
     },
     "packages/admin": {
       "name": "@arki/admin",
-      "version": "0.3.3",
+      "version": "0.3.4",
       "dependencies": {
         "@arki/clock": "workspace:*",
         "@arki/contracts": "workspace:*",
@@ -162,7 +162,7 @@
     },
     "packages/auth": {
       "name": "@arki/auth",
-      "version": "0.8.0",
+      "version": "0.9.0",
       "dependencies": {
         "@arki/contracts": "workspace:*",
         "@arki/db": "workspace:*",
@@ -600,7 +600,7 @@
     },
     "packages/db": {
       "name": "@arki/db",
-      "version": "0.7.1",
+      "version": "0.7.2",
       "dependencies": {
         "@arki/clock": "workspace:*",
         "@arki/contracts": "workspace:*",
@@ -666,7 +666,7 @@
     },
     "packages/dot": {
       "name": "@arki/dot",
-      "version": "0.11.2",
+      "version": "0.11.3",
       "bin": {
         "dot": "./bin/dot.js",
       },
@@ -962,7 +962,7 @@
     },
     "packages/http": {
       "name": "@arki/http",
-      "version": "0.5.2",
+      "version": "0.6.0",
       "dependencies": {
         "@arki/contracts": "workspace:*",
         "@arki/failure": "workspace:*",
@@ -1065,7 +1065,7 @@
     },
     "packages/journal": {
       "name": "@arki/journal",
-      "version": "0.6.0",
+      "version": "0.6.1",
       "dependencies": {
         "@arki/async": "workspace:*",
         "@arki/contracts": "workspace:*",
@@ -1123,7 +1123,7 @@
     },
     "packages/kv": {
       "name": "@arki/kv",
-      "version": "0.6.2",
+      "version": "0.7.0",
       "dependencies": {
         "@arki/contracts": "workspace:*",
         "@arki/env": "workspace:*",
@@ -1162,7 +1162,7 @@
     },
     "packages/live": {
       "name": "@arki/live",
-      "version": "0.3.2",
+      "version": "0.3.3",
       "dependencies": {
         "@arki/failure": "workspace:*",
         "@arki/log": "workspace:*",
@@ -1237,7 +1237,7 @@
     },
     "packages/lock": {
       "name": "@arki/lock",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "dependencies": {
         "@arki/clock": "workspace:*",
         "@arki/contracts": "workspace:*",
@@ -1324,7 +1324,7 @@
     },
     "packages/mail": {
       "name": "@arki/mail",
-      "version": "0.6.2",
+      "version": "0.6.3",
       "dependencies": {
         "@arki/failure": "workspace:*",
         "@arki/log": "workspace:*",
@@ -1752,7 +1752,7 @@
     },
     "packages/resilience": {
       "name": "@arki/resilience",
-      "version": "0.3.5",
+      "version": "0.3.6",
       "dependencies": {
         "@arki/clock": "workspace:*",
         "@arki/failure": "workspace:*",
@@ -1786,7 +1786,7 @@
     },
     "packages/schedule": {
       "name": "@arki/schedule",
-      "version": "0.2.2",
+      "version": "0.2.3",
       "dependencies": {
         "@arki/failure": "workspace:*",
         "@arki/lock": "workspace:*",
@@ -1911,7 +1911,7 @@
     },
     "packages/tanstack-start": {
       "name": "@arki/tanstack-start",
-      "version": "0.6.0",
+      "version": "0.6.1",
       "dependencies": {
         "@arki/contracts": "workspace:*",
         "@arki/failure": "workspace:*",
@@ -1989,7 +1989,7 @@
     },
     "packages/testing": {
       "name": "@arki/testing",
-      "version": "0.5.0",
+      "version": "0.6.0",
       "dependencies": {
         "@arki/date": "workspace:*",
         "@arki/failure": "workspace:*",
@@ -2053,7 +2053,7 @@
     },
     "packages/ui": {
       "name": "@arki/ui",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "dependencies": {
         "@arki/date": "workspace:*",
         "@arki/failure": "workspace:*",
