@@ -113,7 +113,7 @@ A test tool: `@arki/testing/otel` captures other packages' spans and metrics for
 ## Limits
 
 - **`withTransaction` only rolls back its own connection.** Code that opens a second connection or another pool commits for real. Rows it writes stay until you call `clearTables`.
-- **`setupGlobalTestContainers` sets process env.** It sets `NODE_ENV`, `AUTH_SECRET`, `VITE_URL`, `DB_URL`, `REDIS_URL` and `KV_URL`. It does not read `DB_URL` or `REDIS_URL` first, so it cannot point a run at a database you already have.
+- **`setupGlobalTestContainers` sets process env.** It sets `NODE_ENV`, `AUTH_SECRET`, `VITE_URL`, `DB_URL`, `REDIS_URL` and `KV_URL`. It does not read `DB_URL` or `REDIS_URL` first, so it cannot point a run at a database you already have. The shared containers' own addresses go in `ARKI_TEST_POSTGRES_URL` and `ARKI_TEST_REDIS_URL` (exported as `POSTGRES_URL_ENV_KEY` and `REDIS_URL_ENV_KEY` from `@arki/testing/containers`), so test workers find them and an app's dev `DB_URL` is never taken for the test container.
 - **Default images are `postgres:16` and `redis:7-alpine`.** Pass `postgresImage` or `redisImage` to change them.
 - **Without a seed, `faker` output differs on every run.** Call `faker.seed(1)` before a test that compares generated values.
 - **`assertTimestampRecent` allows 10 seconds by default.** A timestamp 11 seconds old fails unless you pass `withinSeconds`.
