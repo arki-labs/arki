@@ -5,6 +5,7 @@
 ### Patch Changes
 
 - 68cba94: A template can take `headers: (data, context) => ({ ... })`: headers built from the input, such as a per-recipient `List-Unsubscribe`. They are merged over `defaults.headers`.
+- The optional peer `@react-email/render` accepts `^2.0.6` again (it was narrowed to `^2.3.2`). `@react-email/components` 1.0.12, which `@daveyplate/better-auth-ui` and so `@arki/auth` install, pins render 2.0.6, and npm refused to install both. `renderReact` passes its test on 2.0.6.
 - Updated dependencies [2bdee2f]
   - @arki/dot@0.11.3
   - @arki/journal@0.6.1

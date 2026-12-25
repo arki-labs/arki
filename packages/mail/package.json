@@ -153,7 +153,7 @@
     "@arki/journal": "workspace:*",
     "@arki/resilience": "workspace:*",
     "@aws-sdk/client-sesv2": "^3",
-    "@react-email/render": "catalog:react-email",
+    "@react-email/render": "^2.0.6",
     "drizzle-orm": "catalog:drizzle",
     "react": "^18 || ^19",
     "react-email": "^6",
