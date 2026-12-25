@@ -96,13 +96,14 @@ export type EngineInput = {
 
 /** The engine's model names mapped to the app's tables. */
 export function engineSchema(tables: AuthTables): Record<string, AuthTable> {
-  const { User, Session, Account, Verification, Passkey, Organization, Member, Invitation, Team, TeamMember } = tables;
+  const { User, Session, Account, Verification, Passkey, TwoFactor, Organization, Member, Invitation, Team, TeamMember } = tables;
   return {
     user: User,
     session: Session,
     account: Account,
     verification: Verification,
     ...(Passkey && { passkey: Passkey }),
+    ...(TwoFactor && { twoFactor: TwoFactor }),
     ...(Organization && { organization: Organization }),
     ...(Member && { member: Member }),
     ...(Invitation && { invitation: Invitation }),

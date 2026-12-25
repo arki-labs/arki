@@ -54,6 +54,8 @@ export type AuthTables = PrincipalTables & {
   readonly Verification: AuthTable;
   /** From `createPasskeyTables`, when the definition lists `passkey`. */
   readonly Passkey?: AuthTable;
+  /** For the engine's `twoFactor` plugin (passed in `plugins`): secret, backup codes and verified flag per user. */
+  readonly TwoFactor?: AuthTable;
   readonly Organization?: AuthTable;
   readonly Member?: AuthTable;
   readonly Invitation?: AuthTable;
