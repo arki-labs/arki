@@ -1,5 +1,19 @@
 # @arki/kv
 
+## 0.7.0
+
+### Minor Changes
+
+- f873b11: `KV` has three Redis stream methods: `streamAdd(key, value, { maxLength })` appends a JSON value and trims the stream to about `maxLength` entries; `streamAfter(key, afterId, schema, { limit })` reads the entries after an id; `streamLatest(key, schema, { limit })` reads the newest entries. Values are checked against the Standard Schema you pass. An entry that does not match is left out and its id is listed in `skipped`, so one bad entry cannot block a catch-up. Each method returns `KvUnavailable` or `KvCancelled` as a value, like the other commands. New types: `StreamAddOptions`, `StreamReadOptions`.
+
+### Patch Changes
+
+- Updated dependencies [6aa6f4e]
+- Updated dependencies [3b124ee]
+- Updated dependencies [2bdee2f]
+  - @arki/http@0.6.0
+  - @arki/dot@0.11.3
+
 ## 0.6.2
 
 ### Patch Changes

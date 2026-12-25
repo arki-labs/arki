@@ -1,5 +1,12 @@
 # @arki/lock
 
+## 0.3.1
+
+### Patch Changes
+
+- Updated dependencies [2bdee2f]
+  - @arki/dot@0.11.3
+
 ## 0.3.0
 
 ### Minor Changes

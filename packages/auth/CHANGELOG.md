@@ -1,5 +1,39 @@
 # @arki/auth
 
+## 0.9.0
+
+### Minor Changes
+
+- 1a7bbea: `createAuth` `on` takes six new observers: `memberAdded`, `memberRoleChanged`, `memberRemoved`, `invitationSent`, `invitationAccepted` and `invitationCancelled`. The engine calls them after it has made the change. A throwing observer is logged and the response stays. The member events carry the member only, because the engine does not say who acted.
+- aeca16c: `AuthTables` takes an optional `TwoFactor` table. When it is set, `engineSchema` maps it to the engine's `twoFactor` model, so an app can pass better-auth's `twoFactor` plugin in `plugins` without the engine failing with "Missing tables twoFactor".
+
+### Patch Changes
+
+- 2ebfd00: The `members` table made by `createWorkspaceTables` now has an index on `(organization_id, user_id)`. Looking up one person's membership in a workspace no longer scans the table. Apps that use these tables get a new index in their next generated migration.
+- 0c15a67: Two new options. `workspaces.lifecycle: 'app'` closes the engine's `/organization/create`, `/organization/update` and `/organization/delete` routes (they answer 404), for an app that creates, renames and deletes workspaces in its own code with its own limits. `runtime().turnstile: { secretKey, paths }` checks a Cloudflare Turnstile token (header `x-captcha-response`) before the named engine routes, such as `/sign-up/email`.
+
+  Docs: README section "App-owned workspaces and a bot check on sign-up", and a task in `docs/agent-guide.md`.
+  no demo impact: no demo uses workspaces with an app-owned lifecycle or a sign-up bot check.
+
+- 0c15a67: `mailBrand` can return a `locale`. The auth mail is sent with it, so a custom template reads it as `context.locale` and writes the magic link, verify and reset mails in the reader's language.
+- Updated dependencies [6aa6f4e]
+- Updated dependencies [3b124ee]
+- Updated dependencies [c07c33e]
+- Updated dependencies [68cba94]
+- Updated dependencies [2bdee2f]
+- Updated dependencies [f4e6c59]
+- Updated dependencies [83ef63c]
+- Updated dependencies [29a3aa4]
+- Updated dependencies [f873b11]
+- Updated dependencies [78643df]
+  - @arki/http@0.6.0
+  - @arki/ui@0.3.1
+  - @arki/mail@0.6.3
+  - @arki/dot@0.11.3
+  - @arki/testing@0.6.0
+  - @arki/kv@0.7.0
+  - @arki/db@0.7.2
+
 ## 0.8.0
 
 ### Minor Changes

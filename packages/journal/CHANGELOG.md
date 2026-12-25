@@ -1,5 +1,18 @@
 # @arki/journal
 
+## 0.6.1
+
+### Patch Changes
+
+- Updated dependencies [6aa6f4e]
+- Updated dependencies [3b124ee]
+- Updated dependencies [2bdee2f]
+  - @arki/http@0.6.0
+  - @arki/dot@0.11.3
+  - @arki/admin@0.3.4
+  - @arki/db@0.7.2
+  - @arki/resilience@0.3.6
+
 ## 0.6.0
 
 ### Minor Changes

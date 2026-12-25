@@ -1,5 +1,17 @@
 # @arki/ui
 
+## 0.3.1
+
+### Patch Changes
+
+- c07c33e: A modal `Sheet` opened from inside another sheet now makes the parent sheet's content `inert` too, not only the page. Before, Tab and a screen reader's cursor could leave the inner sheet for the sheet underneath, because the inner sheet's portal sits inside the parent's portal. Closing either sheet, in either order, frees exactly what it held.
+
+  no docs impact: the sheet's docs already say a modal sheet holds the reader; this makes it true for nested sheets.
+  no demo impact: the demos open no sheet from a sheet.
+
+- 83ef63c: Sidebar: add optional label props so apps can translate the built-in English text. `Sidebar` takes `mobileTitle` and `mobileDescription`, `SidebarTrigger` takes `collapseLabel` and `expandLabel`, `SidebarRail` takes `label`. Defaults are the old English strings. no docs impact: props are optional and self-describing. no demo impact: defaults unchanged.
+- 78643df: A modal `Sheet` now holds the reader. While it is open, the page behind it is `inert` (Tab, a screen reader's cursor and the pointer cannot reach it) and the popup carries `aria-modal="true"`. Closing frees the page before focus returns to the opener; a sheet opened from a sheet keeps the page inert until both close. `modal={false}` and `'trap-focus'` sheets leave the page as it was.
+
 ## 0.3.0
 
 ### Minor Changes

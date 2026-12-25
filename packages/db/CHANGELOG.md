@@ -1,5 +1,13 @@
 # @arki/db
 
+## 0.7.2
+
+### Patch Changes
+
+- Updated dependencies [2bdee2f]
+  - @arki/dot@0.11.3
+  - @arki/resilience@0.3.6
+
 ## 0.7.1
 
 ### Patch Changes

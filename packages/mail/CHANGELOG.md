@@ -1,5 +1,15 @@
 # @arki/emails
 
+## 0.6.3
+
+### Patch Changes
+
+- 68cba94: A template can take `headers: (data, context) => ({ ... })`: headers built from the input, such as a per-recipient `List-Unsubscribe`. They are merged over `defaults.headers`.
+- Updated dependencies [2bdee2f]
+  - @arki/dot@0.11.3
+  - @arki/journal@0.6.1
+  - @arki/resilience@0.3.6
+
 ## 0.6.2
 
 ### Patch Changes

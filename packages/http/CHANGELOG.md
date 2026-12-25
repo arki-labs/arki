@@ -1,5 +1,25 @@
 # @arki/http
 
+## 0.6.0
+
+### Minor Changes
+
+- 6aa6f4e: `safeFetchBytes` takes `userAgent`. It is sent on every hop, also after a redirect to another origin, where the other headers (such as `Authorization`) are still dropped. A server that fetches publishers' feeds and audio can now name itself on the whole redirect chain.
+
+  docs: `README.md` names the option.
+  no demo impact: no demo calls `safeFetchBytes` with a `User-Agent`.
+
+### Patch Changes
+
+- 3b124ee: `safeFetchBytes` and `publicFetch` try a host's other checked addresses when a connection never opens. IPv4 and IPv6 take turns, up to four tries. Before, only the first address was tried, so a host that lists IPv6 first failed on a machine without working IPv6. A request that reached a server is never sent again.
+
+  no docs impact: the guard's rules and options are unchanged.
+  no demo impact: no demo fetches from a host with an unreachable address.
+
+- Updated dependencies [2bdee2f]
+  - @arki/dot@0.11.3
+  - @arki/resilience@0.3.6
+
 ## 0.5.2
 
 ### Patch Changes

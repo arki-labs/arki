@@ -1,5 +1,13 @@
 # @arki/schedule
 
+## 0.2.3
+
+### Patch Changes
+
+- Updated dependencies [2bdee2f]
+  - @arki/dot@0.11.3
+  - @arki/lock@0.3.1
+
 ## 0.2.2
 
 ### Patch Changes

@@ -1,5 +1,22 @@
 # @arki/tanstack-start
 
+## 0.6.1
+
+### Patch Changes
+
+- 4e5561e: The PWA build no longer fails with `ENOENT … copyfile service-worker.js.map` on the current TanStack Start and Nitro. Their Nitro build now uses `.output/public` as its output folder, so the built service worker is already where it is served. The sync step now leaves it in place instead of copying the file onto itself.
+
+  no docs impact: the README does not describe the build output folders, and the plugin options do not change.
+  no demo impact: the demos do not build a PWA.
+
+- Updated dependencies [c07c33e]
+- Updated dependencies [2bdee2f]
+- Updated dependencies [83ef63c]
+- Updated dependencies [78643df]
+  - @arki/ui@0.3.1
+  - @arki/dot@0.11.3
+  - @arki/schedule@0.2.3
+
 ## 0.6.0
 
 ### Minor Changes
