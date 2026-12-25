@@ -1,4 +1,4 @@
-import type { fetch as undiciFetch } from 'undici/index.js';
+import type { Agent as UndiciAgent, fetch as undiciFetch } from 'undici/index.js';
 import ipaddr from 'ipaddr.js';
 
 import { isFailure } from '@arki/failure';
@@ -169,6 +169,49 @@ export type PublicFetchFailure =
   | ReturnType<typeof RequestTimeout>
   | ReturnType<typeof RequestCancelled>;
 
+type ResolvedAddress = Awaited<ReturnType<PublicFetchTransport['lookup']>>[number];
+
+/** The most addresses of one host a hop tries before it gives up. */
+const maximumConnectAttempts = 4;
+
+/**
+ * The order to try a host's checked addresses in: the families take turns, starting with the resolver's
+ * first choice (RFC 8305), so a machine without working IPv6 reaches the host on its second try.
+ */
+function connectOrder(addresses: readonly ResolvedAddress[]): readonly ResolvedAddress[] {
+  const first = addresses.filter(address => address.family === addresses[0]?.family);
+  const other = addresses.filter(address => address.family !== addresses[0]?.family);
+  const turns = first.flatMap((address, index) => [address, ...other.slice(index, index + 1)]);
+  return [...turns, ...other.slice(first.length)].slice(0, maximumConnectAttempts);
+}
+
+/** An undici agent that can only connect to this one checked address. */
+function pinnedAgent(Agent: typeof UndiciAgent, address: ResolvedAddress | undefined): UndiciAgent {
+  if (address === undefined) throw new Error('A pinned connection needs an address.');
+  return new Agent({
+    connect: {
+      autoSelectFamily: false,
+      lookup: (_hostname, _options, callback) => callback(null, address.address, address.family),
+    },
+  });
+}
+
+/** Error codes of a TCP connection that was never opened. */
+const connectErrorCodes: ReadonlySet<string> = new Set([
+  'EADDRNOTAVAIL',
+  'ECONNREFUSED',
+  'EHOSTUNREACH',
+  'ENETUNREACH',
+  'UND_ERR_CONNECT_TIMEOUT',
+]);
+
+/** Whether a fetch error, or a cause of it, says the connection never opened. */
+function neverConnected(error: unknown): boolean {
+  for (let cause = error; cause instanceof Error; cause = cause.cause)
+    if ('code' in cause && typeof cause.code === 'string' && connectErrorCodes.has(cause.code)) return true;
+  return false;
+}
+
 async function fetchPinnedHops(request: PinnedRequest): Promise<PublicFetchResult | PublicFetchFailure> {
   const { transport, signal, maxBytes } = request;
   const { userAgent } = request;
@@ -180,27 +223,37 @@ async function fetchPinnedHops(request: PinnedRequest): Promise<PublicFetchResul
     const addresses = await (signal === undefined
       ? transport.lookup(host)
       : Promise.race([transport.lookup(host), untilAborted(signal)]));
-    const [address] = addresses;
-    if (address === undefined || (!addresses.every(a => isPublicAddress(a.address)) && !isAllowedHost(url)))
+    if (addresses.length === 0 || (!addresses.every(a => isPublicAddress(a.address)) && !isAllowedHost(url)))
       return UnsafeUrl({ reason: 'private_address' });
     // Resolve once and pin the connection; a second DNS answer must never select a private address.
+    const candidates = connectOrder(addresses);
+    let attempt = 0;
     // Closed gracefully once its body is read to the end; destroyed when the body is abandoned.
     let drained = false;
-    const agent = new Agent({
-      connect: {
-        autoSelectFamily: false,
-        lookup: (_hostname, _options, callback) => callback(null, address.address, address.family),
-      },
-    });
+    let agent = pinnedAgent(Agent, candidates[attempt]);
     try {
-      const response = await transport.fetch(url, {
-        dispatcher: agent,
-        method,
-        body,
-        headers: userAgent === undefined ? headers : { ...headers, 'user-agent': userAgent },
-        redirect: 'manual',
-        signal,
-      });
+      const send = () =>
+        transport.fetch(url, {
+          dispatcher: agent,
+          method,
+          body,
+          headers: userAgent === undefined ? headers : { ...headers, 'user-agent': userAgent },
+          redirect: 'manual',
+          signal,
+        });
+      const connect = async (): ReturnType<typeof send> => {
+        try {
+          return await send();
+        } catch (error) {
+          // Only a connection that never opened moves on: nothing was sent, so a POST is not repeated.
+          if (attempt + 1 >= candidates.length || signal?.aborted === true || !neverConnected(error)) throw error;
+          await agent.destroy();
+          attempt++;
+          agent = pinnedAgent(Agent, candidates[attempt]);
+          return connect();
+        }
+      };
+      const response = await connect();
       if ([301, 302, 303, 307, 308].includes(response.status)) {
         await response.body?.cancel();
         const location = response.headers.get('location');
