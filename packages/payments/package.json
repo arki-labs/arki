@@ -398,6 +398,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:docs": "arki-doc-examples",
+    "test:live": "vitest run --config vitest.live.config.ts",
     "test:runtimes": "arki-runtimes",
     "typecheck": "tsc --noEmit"
   },

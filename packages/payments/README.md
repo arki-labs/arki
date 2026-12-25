@@ -166,6 +166,8 @@ Not instrumented: repositories and journal commands (the app's database driver a
 - A refund in another currency than the payment returns `RefundCurrencyMismatch` (`payments.refund_currency_mismatch`, 422). Nothing is written.
 - Amounts are decimal text in the payment's currency, such as `'12.50'`.
 - A repeated `idempotencyKey` with different parameters returns `IdempotencyConflict`.
+- A one-time Checkout Session (`createPaymentCheckoutSession`) takes 1 to 100 line items, 1 to 5 shipping options and 1 to 300 allowed countries of two capital letters, and metadata of at most 50 keys (key up to 40, value up to 500 characters). More is `schema.invalid_input` before any request. Every amount is in one currency; a second currency throws an invariant failure.
+- A one-time Checkout payment writes no `payments` row. `WebhookHandler` answers its `charge.refunded` with `payments.webhook_target_not_found`; track such orders in the app and handle the refund event there.
 - Provider faults are thrown, not returned: `rate_limited` and `unavailable` can pass on retry; `authentication` and `invalid_request` cannot.
 - Tables, repositories and journal commands need Postgres through Drizzle. There is no other store.
 - The dunning contracts refuse what Postgres refuses, as `schema.invalid_input`: text holding U+0000 (also inside stored JSON), text longer than its `varchar` column, `stepNumber`, `updateFrequency` or `paymentFailureCount` above 2^31 - 1, a subscription status or plan tier the enum has not, and a time outside the years 1 to 9999. A day, month or hour span (`cooldownPeriod`, `delayHours` and their sum over a campaign's steps, the trigger and segment day and month counts) is at most 100 years (`MAX_DUNNING_DAYS`, `MAX_DUNNING_HOURS`).

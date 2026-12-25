@@ -25,11 +25,13 @@ import { createWebhookSecurityService } from '../core/security/webhook-security.
 import { createWebhookAnalyticsService, WebhookAnalyticsService } from '../core/services/webhook-analytics-service.js';
 import {
   parseStripeCharge,
+  parseStripeCheckoutSession,
   parseStripeDispute,
   parseStripePaymentIntent,
   parseStripeRefund,
   parseStripeSubscription,
 } from '../core/services/webhook-event-payloads.js';
+import { paidCheckoutSession } from '../core/providers/stripe-test-support.js';
 import { WebhookRejected } from '../core/services/webhook-failures.js';
 import { createWebhookHandler, isWebhookFailure, WebhookHandler } from '../core/services/webhook-handler.js';
 import { WebhookSecurityService } from '../core/services/webhook-security.js';
@@ -514,6 +516,12 @@ export const coreWebhooksArea = area<Ctx>({
           amountRefunded: 500,
           refunds: [{ providerRefundId: 're_hostile', refundId: 'rfd_hostile' }],
         }),
+    }),
+    op('core/services/webhook-event-payloads.ts::parseStripeCheckoutSession', {
+      arrange: () => args({ id: 'evt_hostile', type: 'checkout.session.completed', data: { object: paidCheckoutSession() } }),
+      call: (_ctx, event) => parseStripeCheckoutSession(event),
+      valid: result =>
+        expect(result).toMatchObject({ sessionId: 'cs_book', paymentStatus: 'paid', paymentIntentId: 'pi_book' }),
     }),
     op('core/services/webhook-event-payloads.ts::parseStripeRefund', {
       arrange: () => args(refundEvent()),

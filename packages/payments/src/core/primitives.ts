@@ -87,6 +87,7 @@ export const webhookEventTypeValues = [
   'invoice.finalized',
   'invoice.paid',
   'invoice.payment_failed',
+  'checkout.completed',
 ] as const;
 
 export type WebhookEventType = (typeof webhookEventTypeValues)[number];

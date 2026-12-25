@@ -21,7 +21,7 @@ import {
 } from '../core/providers/provider-error.js';
 import { mapStripeEventType } from '../core/providers/stripe-event-types.js';
 import { StripeProvider } from '../core/providers/stripe-provider.js';
-import { createFakeStripeHttp, stripeProviderOf } from '../core/providers/stripe-test-support.js';
+import { createFakeStripeHttp, paidCheckoutSession, stripeProviderOf } from '../core/providers/stripe-test-support.js';
 import { PaymentRepository } from '../core/repository.js';
 import { projectRevenueCatEvent, verifyRevenueCatAuth } from '../presets/revenuecat.js';
 import { createSubscriptionBilling, getEntitlement, projectStripeSubscription } from '../presets/subscription.js';
@@ -246,6 +246,7 @@ function stripeAnswers(world: World) {
       };
     }
     if (resource === 'checkout') {
+      if (method === 'GET') return { body: paidCheckoutSession({ id: parts[2] ?? 'cs_book' }) };
       return { body: { id: 'cs_new', object: 'checkout.session', url: 'https://checkout.stripe.test/cs_new' } };
     }
     if (resource === 'tax') {
@@ -788,6 +789,52 @@ export const stripeArea = area<Ctx>({
         }),
       call: (ctx, params) => ctx.stripe.createCheckoutSession(params),
       valid: result => expect(result).toEqual({ url: 'https://checkout.stripe.test/cs_new', sessionId: 'cs_new' }),
+    }),
+    op('core/providers/stripe-provider.ts::StripeProvider.createPaymentCheckoutSession', {
+      arrange: () =>
+        args({
+          lineItems: [
+            {
+              name: 'Printed book',
+              amount: money('49.00', 'EUR'),
+              quantity: 1,
+              description: 'Hardcover',
+              imageUrl: 'https://img.test/cover.jpg',
+              taxCode: 'txcd_35010000',
+            },
+          ],
+          successUrl: 'https://app.test/ok',
+          cancelUrl: 'https://app.test/cancel',
+          shipping: {
+            allowedCountries: ['RO', 'DE'],
+            options: [{ name: 'Standard', amount: money('0.00', 'EUR'), deliveryDays: { minimum: 5, maximum: 9 } }],
+          },
+          automaticTax: { taxBehavior: 'inclusive' as const },
+          collectPhone: true,
+          customerEmail: 'buyer@example.com',
+          clientReferenceId: 'ord_hostile',
+          metadata: { orderId: 'ord_hostile' },
+          locale: 'ro' as const,
+          idempotencyKey: `checkout-${nextNumber()}`,
+        }),
+      call: (ctx, params) => ctx.stripe.createPaymentCheckoutSession(params),
+      valid: result => expect(result).toEqual({ url: 'https://checkout.stripe.test/cs_new', sessionId: 'cs_new' }),
+    }),
+    op('core/providers/stripe-provider.ts::StripeProvider.getCheckoutSession', {
+      arrange: () => args('cs_book'),
+      call: (ctx, sessionId) => ctx.stripe.getCheckoutSession(sessionId),
+      valid: result => expect(result).toMatchObject({ sessionId: 'cs_book', paymentStatus: 'paid' }),
+    }),
+    op('core/providers/stripe-provider.ts::StripeProvider.refundPaymentIntent', {
+      arrange: () =>
+        args('pi_book', {
+          idempotencyKey: `refund-intent-${nextNumber()}`,
+          amount: money('15.00', 'USD'),
+          reason: 'customer_request',
+          metadata: { orderId: 'ord_hostile' },
+        }),
+      call: (ctx, paymentIntentId, params) => ctx.stripe.refundPaymentIntent(paymentIntentId, params),
+      valid: result => expect(result).toMatchObject({ providerRefundId: 're_new', status: 'succeeded' }),
     }),
     op('core/providers/stripe-provider.ts::StripeProvider.calculateTax', {
       arrange: ctx =>

@@ -56,6 +56,9 @@ import {
   ReferenceNotFound,
   TaxAddressIncomplete,
 } from './provider-error.js';
+import { toPaymentCheckout } from './stripe-checkout.js';
+
+export type { PaymentCheckout } from './stripe-checkout.js';
 import { mapStripeEventType } from './stripe-event-types.js';
 
 const logger = getLogger('arki:payments:stripe');
@@ -162,6 +165,75 @@ const stripeTextsSchema = z.record(
  */
 function checkStripeTexts(texts: Record<string, string | undefined>) {
   return parse(stripeTextsSchema, texts);
+}
+
+/** Text Stripe's form encoder can take, as one schema: no lone surrogate. */
+const stripeTextSchema = z
+  .string()
+  .refine(value => !holdsLoneSurrogate(value), 'Text cannot contain a lone surrogate (such as U+D800 alone)');
+
+/**
+ * The lists and limits of a one-time Checkout Session, checked before any request against Stripe's
+ * documented limits: 1 to 100 line items, 1 to 5 shipping options, allowed countries of two capital
+ * letters, and metadata of at most 50 keys of 40 characters with values of 500.
+ */
+const paymentCheckoutListsSchema = z.object({
+  lineItems: z.array(z.unknown()).min(1).max(100),
+  options: z.array(z.unknown()).min(1).max(5).optional(),
+  allowedCountries: z
+    .array(z.string().regex(/^[A-Z]{2}$/, 'must be an ISO 3166-1 alpha-2 code such as RO'))
+    .min(1)
+    .max(300)
+    .optional(),
+  taxBehavior: z.enum(['inclusive', 'exclusive']).optional(),
+  metadata: z
+    .record(stripeTextSchema.max(40), stripeTextSchema.max(500))
+    .refine(metadata => Object.keys(metadata).length <= 50, 'Stripe takes at most 50 metadata keys')
+    .optional(),
+});
+
+/** Every free-text field of a one-time Checkout Session, keyed by its path, for `checkStripeTexts`. */
+function paymentCheckoutTextsOf(params: {
+  lineItems: { name: string; description?: string; imageUrl?: string; taxCode?: string }[];
+  successUrl: string;
+  cancelUrl: string;
+  shipping?: { options: { name: string; taxCode?: string }[] };
+  providerCustomerId?: string;
+  customerEmail?: string;
+  clientReferenceId?: string;
+  locale?: string;
+}) {
+  const texts: Record<string, string | undefined> = {
+    successUrl: params.successUrl,
+    cancelUrl: params.cancelUrl,
+    providerCustomerId: params.providerCustomerId,
+    customerEmail: params.customerEmail,
+    clientReferenceId: params.clientReferenceId,
+    locale: params.locale,
+  };
+  for (const [index, item] of params.lineItems.entries()) {
+    texts[`lineItems.${index}.name`] = item.name;
+    texts[`lineItems.${index}.description`] = item.description;
+    texts[`lineItems.${index}.imageUrl`] = item.imageUrl;
+    texts[`lineItems.${index}.taxCode`] = item.taxCode;
+  }
+  for (const [index, option] of (params.shipping?.options ?? []).entries()) {
+    texts[`shipping.options.${index}.name`] = option.name;
+    texts[`shipping.options.${index}.taxCode`] = option.taxCode;
+  }
+  return texts;
+}
+
+/**
+ * The precondition of one Checkout Session: every amount is in the currency of the first line item
+ * (Stripe charges one currency per session). Another currency throws an invariant failure.
+ */
+function sameCurrency(amount: Money, currency: Currency): Money {
+  invariant(
+    amount.currency.code === currency.code,
+    () => `[@arki/payments] every checkout amount must be in ${currency.code}, the currency of the first line item`,
+  );
+  return amount;
 }
 
 /** The proration choices Stripe takes; any other text is returned as `InvalidInput` before any request. */
@@ -1633,6 +1705,237 @@ export class StripeProvider extends BasePaymentProvider {
       throw new PaymentProviderError('unknown', `Stripe Checkout session ${session.id} came back without a URL`);
     }
     return { url: session.url, sessionId: session.id };
+  }
+
+  /**
+   * Create a Stripe Checkout Session for a one-time payment: a physical order such as a printed book.
+   *
+   * Every line item carries its own name, picture and price, so no Stripe Product or Price is saved first.
+   * With `shipping`, Checkout asks for a shipping address in one of `allowedCountries` and offers the
+   * `options` with their prices; the address and the recipient's name come back in `getCheckoutSession`
+   * and in the `checkout.session.completed` webhook. With `automaticTax`, Stripe Tax adds or includes the
+   * tax of the buyer's address (EU VAT); the account must have Stripe Tax set up.
+   *
+   * `metadata` is put on the session and on its PaymentIntent, so a `charge.refunded` event can be traced too.
+   *
+   * Preconditions (an invariant failure, thrown before any request): every line item and shipping option
+   * is in one currency, and a `quantity` is a whole number from 1 to 999,999. Returned before any request:
+   * 1 to 100 line items, 1 to 5 shipping options, 1 to 300 allowed countries of two capital letters, text
+   * Stripe cannot take, `metadata` Stripe refuses (more than 50 keys, a key past 40 or a value past 500
+   * characters) or an `idempotencyKey` a header cannot carry are `InvalidInput` (`schema.invalid_input`);
+   * an amount Stripe cannot take is `ProviderAmount` or `AmountOutOfRange`. A key reused with other
+   * parameters returns `IdempotencyConflict`.
+   */
+  async createPaymentCheckoutSession(params: {
+    lineItems: {
+      name: string;
+      /** The price of one item. */
+      amount: Money;
+      quantity?: number;
+      description?: string;
+      /** A public `https:` picture of the item, shown on the Checkout page. */
+      imageUrl?: string;
+      /** A Stripe Tax product code, such as `txcd_35010000` for printed books. Stripe's default code when left out. */
+      taxCode?: string;
+    }[];
+    successUrl: string;
+    cancelUrl: string;
+    shipping?: {
+      /** ISO 3166-1 alpha-2 codes, such as `RO` or `DE`. */
+      allowedCountries: string[];
+      options: {
+        name: string;
+        amount: Money;
+        /** Business days to delivery, shown on the Checkout page. */
+        deliveryDays?: { minimum: number; maximum: number };
+        taxCode?: string;
+      }[];
+    };
+    /**
+     * Turn on Stripe Tax. `inclusive`: the amounts already hold the tax (EU consumer prices);
+     * `exclusive`: Stripe adds the tax on top.
+     */
+    automaticTax?: { taxBehavior: 'inclusive' | 'exclusive' };
+    /** Ask for a phone number: some print partners need one for the courier. */
+    collectPhone?: boolean;
+    providerCustomerId?: string;
+    /** Used only without `providerCustomerId`: fills the email field on the Checkout page. */
+    customerEmail?: string;
+    /** Our own id for the order, echoed on the session as `client_reference_id`. */
+    clientReferenceId?: string;
+    metadata?: Record<string, string>;
+    /** A Checkout page language, such as `ro` or `auto`. Stripe's default (`auto`) when left out. */
+    locale?: Stripe.Checkout.SessionCreateParams.Locale;
+    idempotencyKey?: string;
+  }) {
+    const lists = parse(paymentCheckoutListsSchema, {
+      lineItems: params.lineItems,
+      options: params.shipping?.options,
+      allowedCountries: params.shipping?.allowedCountries,
+      taxBehavior: params.automaticTax?.taxBehavior,
+      metadata: params.metadata,
+    });
+    if (isFailure(lists)) return lists;
+    const first = params.lineItems[0];
+    invariant(first !== undefined, '[@arki/payments] a payment checkout needs at least one line item');
+    const currency = first.amount.currency;
+    const texts = checkStripeTexts(paymentCheckoutTextsOf(params));
+    if (isFailure(texts)) return texts;
+    const requestOptions = requestOptionsOf(params.idempotencyKey);
+    if (isFailure(requestOptions)) return requestOptions;
+    const taxBehavior = params.automaticTax?.taxBehavior;
+
+    const lineItems: Stripe.Checkout.SessionCreateParams.LineItem[] = [];
+    for (const item of params.lineItems) {
+      invariant(
+        item.quantity === undefined ||
+          (Number.isSafeInteger(item.quantity) && item.quantity >= 1 && item.quantity <= 999_999),
+        '[@arki/payments] a checkout line item quantity must be a whole number from 1 to 999,999',
+      );
+      const unitAmount = stripeAmountOf(sameCurrency(item.amount, currency));
+      if (isFailure(unitAmount)) return unitAmount;
+      lineItems.push({
+        quantity: item.quantity ?? 1,
+        price_data: {
+          currency: currency.code.toLowerCase(),
+          // Stripe's own units: JPY is sent as yen, not yen x 100
+          unit_amount: unitAmount,
+          tax_behavior: taxBehavior,
+          product_data: {
+            name: item.name,
+            description: item.description,
+            images: item.imageUrl === undefined ? undefined : [item.imageUrl],
+            tax_code: item.taxCode,
+          },
+        },
+      });
+    }
+
+    const shippingOptions: Stripe.Checkout.SessionCreateParams.ShippingOption[] = [];
+    for (const option of params.shipping?.options ?? []) {
+      const days = option.deliveryDays;
+      invariant(
+        days === undefined ||
+          (Number.isSafeInteger(days.minimum) && Number.isSafeInteger(days.maximum) && days.minimum >= 1 && days.minimum <= days.maximum),
+        '[@arki/payments] shipping deliveryDays must be whole days, minimum 1 and at most maximum',
+      );
+      const amount = stripeAmountOf(sameCurrency(option.amount, currency));
+      if (isFailure(amount)) return amount;
+      shippingOptions.push({
+        shipping_rate_data: {
+          type: 'fixed_amount',
+          display_name: option.name,
+          fixed_amount: { amount, currency: currency.code.toLowerCase() },
+          tax_behavior: taxBehavior,
+          tax_code: option.taxCode,
+          delivery_estimate:
+            days === undefined
+              ? undefined
+              : {
+                  minimum: { unit: 'business_day', value: days.minimum },
+                  maximum: { unit: 'business_day', value: days.maximum },
+                },
+        },
+      });
+    }
+
+    const session = await this.call(
+      'stripe.checkout.sessions.create',
+      () =>
+        this.stripe.checkout.sessions.create(
+          {
+            mode: 'payment',
+            line_items: lineItems,
+            // `customer` and `customer_email` are mutually exclusive in Checkout
+            customer: params.providerCustomerId,
+            customer_email: params.providerCustomerId ? undefined : params.customerEmail,
+            client_reference_id: params.clientReferenceId,
+            success_url: params.successUrl,
+            cancel_url: params.cancelUrl,
+            locale: params.locale,
+            ...(params.shipping
+              ? {
+                  shipping_address_collection: { allowed_countries: params.shipping.allowedCountries },
+                  shipping_options: shippingOptions,
+                }
+              : {}),
+            ...(params.collectPhone ? { phone_number_collection: { enabled: true } } : {}),
+            ...(taxBehavior ? { automatic_tax: { enabled: true } } : {}),
+            metadata: params.metadata,
+            payment_intent_data: params.metadata ? { metadata: params.metadata } : undefined,
+          },
+          requestOptions,
+        ),
+      idempotencyConflictOf,
+    );
+    if (isFailure(session)) return session;
+
+    if (!session.url) {
+      throw new PaymentProviderError('unknown', `Stripe Checkout session ${session.id} came back without a URL`);
+    }
+    return { url: session.url, sessionId: session.id };
+  }
+
+  /**
+   * A Checkout Session as it stands now: status, what was paid (total, tax, shipping), the buyer, the
+   * shipping address with the recipient's name, and the PaymentIntent holding the money. Null when Stripe
+   * has no session with this id. Reads both payment and subscription sessions.
+   *
+   * Returns `InvalidInput` for an id Stripe cannot take or a session body the schema refuses, and the
+   * `@arki/money` failure of an amount Stripe sent that is not a valid `Money`.
+   */
+  async getCheckoutSession(sessionId: string) {
+    const texts = checkStripeTexts({ sessionId });
+    if (isFailure(texts)) return texts;
+    // An id Stripe never made answers 404: that is "no such session", not a fault
+    const session = await this.call(
+      'stripe.checkout.sessions.retrieve',
+      () => this.stripe.checkout.sessions.retrieve(sessionId),
+      error => (error instanceof Stripe.errors.StripeInvalidRequestError && error.statusCode === 404 ? null : undefined),
+    );
+    if (session === null) return null;
+    return toPaymentCheckout(session);
+  }
+
+  /**
+   * Refund a Stripe PaymentIntent we hold no `payments` row for, such as a one-time Checkout payment
+   * (`paymentIntentId` from `getCheckoutSession` or the webhook). With no `amount`, the whole rest of the
+   * payment is refunded. For a payment with a row, use `refundPayment` or `RefundService`.
+   *
+   * The answer holds the Stripe refund id, its status and Stripe's `failure_reason`. A key reused with
+   * other parameters returns `IdempotencyConflict`. Text Stripe cannot take, `metadata` holding a `bigint`
+   * or U+0000, or an `idempotencyKey` a header cannot carry is `InvalidInput` before any request; an
+   * amount Stripe cannot take is `ProviderAmount` or `AmountOutOfRange`.
+   */
+  async refundPaymentIntent(
+    paymentIntentId: string,
+    params: { idempotencyKey: string; amount?: Money; reason?: string; metadata?: Record<string, unknown> },
+  ) {
+    const texts = checkStripeTexts({ paymentIntentId });
+    if (isFailure(texts)) return texts;
+    const metadata = checkMetadata(params.metadata);
+    if (isFailure(metadata)) return metadata;
+    const idempotencyKey = parse(idempotencyKeySchema, params.idempotencyKey);
+    if (isFailure(idempotencyKey)) return idempotencyKey;
+    const amount = params.amount === undefined ? undefined : stripeAmountOf(params.amount);
+    if (isFailure(amount)) return amount;
+
+    const refund = await this.call(
+      'stripe.refunds.create',
+      () =>
+        this.stripe.refunds.create(
+          {
+            payment_intent: paymentIntentId,
+            amount,
+            reason: this.mapRefundReasonToStripe(params.reason),
+            metadata: toStripeMetadata(params.metadata),
+          },
+          { idempotencyKey },
+        ),
+      idempotencyConflictOf,
+    );
+    if (isFailure(refund)) return refund;
+    return this.toRefundResult(refund);
   }
 
   // Tax-related methods

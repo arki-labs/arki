@@ -23,6 +23,7 @@ import { createWebhookId, webhookEventTypeValues } from '../primitives.js';
 import { observePayments } from '../telemetry.js';
 import {
   parseStripeCharge,
+  parseStripeCheckoutSession,
   parseStripeDispute,
   parseStripePaymentIntent,
   parseStripeRefund,
@@ -564,6 +565,9 @@ export class WebhookHandler extends EventEmitter {
         this.emit('invoice:payment_failed', { invoiceData: data.data, webhookId });
         return;
       }
+      case 'checkout.completed': {
+        return this.handleCheckoutCompleted(data);
+      }
     }
   }
 
@@ -718,6 +722,28 @@ export class WebhookHandler extends EventEmitter {
     const refund = parseStripeRefund(data.data);
     if (isFailure(refund)) return refund;
     return this.reconcileRefunds([refund], data.webhookId);
+  }
+
+  /**
+   * A one-time Checkout payment finished. No row is written: the app owns the order the session pays for.
+   * The parsed session is emitted as `checkout:completed` with `{ checkout, webhookId }`; an app that must
+   * not lose it replaces this with `registerEventHandler('checkout.completed', ...)` and reads the body with
+   * `parseStripeCheckoutSession`. A subscription or setup session is left to the `customer.subscription.*`
+   * events. A body the schema refuses is returned, and the event is given up on (every resend is the same).
+   */
+  private handleCheckoutCompleted(data: WebhookEventData) {
+    const checkout = parseStripeCheckoutSession(data.data);
+    if (isFailure(checkout)) return checkout;
+    if (checkout.mode !== 'payment') {
+      logger.debug('Checkout {sessionId} is a {mode} session; webhook {webhookId} changes nothing', {
+        sessionId: checkout.sessionId,
+        mode: checkout.mode,
+        webhookId: data.webhookId,
+      });
+      return;
+    }
+    this.emit('checkout:completed', { checkout, webhookId: data.webhookId });
+    return;
   }
 
   private async handlePaymentDisputeCreated(data: WebhookEventData) {

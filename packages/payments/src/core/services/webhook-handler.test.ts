@@ -46,6 +46,7 @@ import {
   userId,
 } from '../../test-support.js';
 import { createWebhookId } from '../primitives.js';
+import { paidCheckoutSession } from '../providers/stripe-test-support.js';
 import { PaymentRepository } from '../repository.js';
 import { claimWebhookEvent, reclaimWebhookEvent } from '../webhook-claims.js';
 import {
@@ -640,6 +641,43 @@ describe('WebhookHandler: webhooks change subscriptions and payments', () => {
 
     expect(result).toMatchObject(ran);
     expect(await countEvents(db)).toBe(eventsBefore);
+  });
+
+  it('checkout.completed for a paid one-time session emits the parsed order facts and writes no row', async () => {
+    const eventsBefore = await countEvents(db);
+    const handler = stateHandler('checkout.completed', paidCheckoutSession());
+    const emitted: unknown[] = [];
+    handler.on('checkout:completed', event => emitted.push(event));
+
+    const result = await deliver(handler, freshEventId());
+
+    assert(!isFailure(result) && result.status === 'processed', 'the paid checkout is processed');
+    expect(await countEvents(db)).toBe(eventsBefore);
+    expect(emitted).toHaveLength(1);
+    expect(emitted[0]).toMatchObject({
+      webhookId: result.webhookId,
+      checkout: {
+        sessionId: 'cs_book',
+        paymentStatus: 'paid',
+        paymentIntentId: 'pi_book',
+        shipping: { name: 'Maria Ionescu', address: { country: 'RO' } },
+      },
+    });
+  });
+
+  it('checkout.completed for a subscription session is acknowledged and emits nothing: subscription events carry it', async () => {
+    const handler = stateHandler('checkout.completed', paidCheckoutSession({ mode: 'subscription' }));
+    const emitted: unknown[] = [];
+    handler.on('checkout:completed', event => emitted.push(event));
+
+    expect(await deliver(handler, freshEventId())).toMatchObject(ran);
+    expect(emitted).toEqual([]);
+  });
+
+  it('checkout.completed with a body the schema refuses is given up on, since every resend carries it', async () => {
+    const handler = stateHandler('checkout.completed', paidCheckoutSession({ payment_status: 'maybe' }));
+    const result = await deliver(handler, freshEventId());
+    expect(result).toMatchObject({ code: 'payments.webhook_payload_invalid', data: { retryable: false } });
   });
 
   /**

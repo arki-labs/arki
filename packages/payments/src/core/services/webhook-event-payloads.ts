@@ -21,6 +21,7 @@ import { parse } from '@arki/schema';
 import type { SubscriptionStatus } from '../types.js';
 import { pgVarcharSchema } from '../pg-values.js';
 import { subscriptionStatusValues } from '../primitives.js';
+import { toPaymentCheckout } from '../providers/stripe-checkout.js';
 
 /** A Stripe object id as the `provider_*_id` columns hold it: 1 to 255 characters, no U+0000. */
 const stripeIdSchema = pgVarcharSchema(255).min(1);
@@ -227,4 +228,18 @@ export function parseStripeDispute(event: Record<string, unknown>) {
     status: dispute.status,
     reason: dispute.reason ?? null,
   } satisfies StripeDisputeSnapshot;
+}
+
+const stripeCheckoutSessionEvent = z.object({ data: z.object({ object: z.unknown() }) });
+
+/**
+ * The Checkout Session a `checkout.session.completed` or `checkout.session.async_payment_succeeded` event
+ * carries, read as `StripeProvider.getCheckoutSession` reads one: status, what was paid (total, tax,
+ * shipping), the buyer, the shipping address with the recipient's name, and the PaymentIntent.
+ * `paymentStatus` is `paid` once the money is collected; a delayed method completes as `unpaid` first.
+ */
+export function parseStripeCheckoutSession(event: Record<string, unknown>) {
+  const result = parse(stripeCheckoutSessionEvent, event);
+  if (isFailure(result)) return result;
+  return toPaymentCheckout(result.data.object);
 }

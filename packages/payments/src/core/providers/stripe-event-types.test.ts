@@ -10,6 +10,12 @@ describe('mapStripeEventType', () => {
     expect(mapStripeEventType('refund.updated')).toBe('refund.updated');
   });
 
+  it('maps a finished Checkout Session, paid at once or later by a delayed method, to checkout.completed', () => {
+    expect(mapStripeEventType('checkout.session.completed')).toBe('checkout.completed');
+    expect(mapStripeEventType('checkout.session.async_payment_succeeded')).toBe('checkout.completed');
+    expect(mapStripeEventType('checkout.session.expired')).toBeNull();
+  });
+
   it('still ignores an event type it does not model', () => {
     expect(mapStripeEventType('charge.captured')).toBeNull();
     expect(mapStripeEventType('constructor')).toBeNull();

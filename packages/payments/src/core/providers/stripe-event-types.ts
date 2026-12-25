@@ -21,6 +21,9 @@ const STRIPE_EVENT_TYPES: Readonly<Record<string, WebhookEventType>> = {
   'invoice.finalized': 'invoice.finalized',
   'invoice.payment_succeeded': 'invoice.paid',
   'invoice.payment_failed': 'invoice.payment_failed',
+  // A one-time Checkout payment: paid at once by card, or later for a delayed method (bank debit)
+  'checkout.session.completed': 'checkout.completed',
+  'checkout.session.async_payment_succeeded': 'checkout.completed',
 };
 
 /** Our internal event name for a Stripe event type, or `null` when we do not model it. */

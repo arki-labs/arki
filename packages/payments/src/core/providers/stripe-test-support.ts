@@ -90,3 +90,33 @@ export const STRIPE_STORED_AMOUNT_CASES = [
     Number.MAX_SAFE_INTEGER,
   ],
 ] as const;
+
+/** A paid one-time session as Stripe sends it (API 2026-12), for a gift shipped to a grandmother. */
+export function paidCheckoutSession(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 'cs_book',
+    object: 'checkout.session',
+    mode: 'payment',
+    status: 'complete',
+    payment_status: 'paid',
+    payment_intent: 'pi_book',
+    client_reference_id: 'ord_1',
+    metadata: { orderId: 'ord_1' },
+    currency: 'eur',
+    amount_subtotal: 4900,
+    amount_total: 6150,
+    total_details: { amount_discount: 0, amount_shipping: 1250, amount_tax: 1146 },
+    customer_email: null,
+    customer_details: { email: 'parent@example.com', name: 'Ana Pop', phone: '+40700000000', address: null },
+    collected_information: {
+      business_name: null,
+      individual_name: null,
+      shipping_details: {
+        name: 'Maria Ionescu',
+        address: { line1: 'Str. Lunga 1', line2: null, city: 'Brasov', state: null, postal_code: '500001', country: 'RO' },
+      },
+    },
+    url: null,
+    ...overrides,
+  };
+}

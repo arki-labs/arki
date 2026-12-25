@@ -23,6 +23,7 @@
 ## By task
 - [Charge or check a card](docs/agent-guide.md#charge-or-check-a-card)
 - [Request and decide a refund](docs/agent-guide.md#request-and-decide-a-refund)
+- [Take a one-time payment with Stripe Checkout](docs/agent-guide.md#take-a-one-time-payment-with-stripe-checkout)
 - [Wire the package into an app](docs/agent-guide.md#wire-the-package-into-an-app)
 
 ## Rules that bite

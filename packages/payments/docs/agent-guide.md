@@ -37,6 +37,30 @@ A refund under the auto-approve limit is approved at once.
 
 Only `TransactionRejected` with SQLSTATE `23505` for the pending-refund index becomes `DuplicatePendingRefund`, retaining the transaction failure as its private cause. Other transaction failures pass through unchanged. A failed request command stops the service before any provider request. For `TransactionCommitUncertain`, reconcile the stored refund before retrying: the write may already be durable.
 
+### Take a one-time payment with Stripe Checkout
+
+For a physical order such as a printed book: no `payments` row and no saved Stripe Price.
+
+1. Call `createPaymentCheckoutSession` with inline line items (`name`, `amount` as `Money`, `imageUrl`), `shipping` (`allowedCountries`, `options` with prices), `automaticTax` and the order id in `clientReferenceId` and `metadata`. Pass an `idempotencyKey`. Send the buyer to the returned `url`.
+2. On `checkout.session.completed` (or `checkout.session.async_payment_succeeded`), read the session with `parseStripeCheckoutSession(event)` or `getCheckoutSession(sessionId)`. Act when `paymentStatus` is `paid`. Keep `paymentIntentId`.
+3. With `WebhookHandler`, the event type is `checkout.completed`. It emits `checkout:completed` with `{ checkout, webhookId }` and writes no row. For an order you must not lose, use `registerEventHandler('checkout.completed', ...)`: a throw there makes the provider resend.
+4. To give the money back, call `refundPaymentIntent(paymentIntentId, { idempotencyKey })`. `charge.refunded` events name the same PaymentIntent (`parseStripeCharge`).
+
+```ts
+import { money } from '@arki/money';
+
+export const bookOrder = {
+  lineItems: [{ name: 'Printed book (hardcover)', amount: money('49.00', 'EUR'), taxCode: 'txcd_35010000' }],
+  successUrl: 'https://app.example/orders/ord_1',
+  cancelUrl: 'https://app.example/studio',
+  shipping: { allowedCountries: ['RO', 'DE'], options: [{ name: 'Standard', amount: money('0.00', 'EUR') }] },
+  automaticTax: { taxBehavior: 'inclusive' as const },
+  clientReferenceId: 'ord_1',
+  metadata: { orderId: 'ord_1' },
+  idempotencyKey: 'checkout-ord_1',
+};
+```
+
 ### Wire the package into an app
 
 1. Call `createCoreTables` and the other table factories with the app's `pgSchema`.
@@ -51,6 +75,8 @@ Only `TransactionRejected` with SQLSTATE `23505` for the pending-refund index be
 - `rate_limited` and `unavailable` provider faults can pass on retry. `authentication` cannot.
 - The webhook handler throws a refused write on purpose. The provider's resend retries it. Stripe signature validation narrows canonical HTTP verification results; unavailable or defective crypto remains invalid and does not mark the event processed.
 - A journal command's `detail` is the message. Show it to the user.
+- A one-time Checkout payment has no `payments` row. The built-in `charge.refunded` handling answers `payments.webhook_target_not_found` for its PaymentIntent, so an app that tracks orders elsewhere handles `payment.refunded` itself (`registerEventHandler` or its own route with `parseStripeCharge`).
+- Every amount of one Checkout Session is in one currency. A second currency throws an invariant failure before any request.
 
 ## Errors
 
@@ -75,4 +101,7 @@ A thrown `PaymentProviderError` carries `code`, `providerCode` and `retryable`.
 ```sh
 bun run test
 bun run test:docs
+STRIPE_TEST_SECRET_KEY=sk_test_... bun run test:live
 ```
+
+`test:live` runs one-time Checkout and refunds against Stripe test mode. It fails, never skips, without `STRIPE_TEST_SECRET_KEY`.
