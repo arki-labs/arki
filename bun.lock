@@ -1428,6 +1428,12 @@
         "typescript": "catalog:",
         "vitest": "catalog:",
       },
+      "peerDependencies": {
+        "@orpc/server": "catalog:backend",
+      },
+      "optionalPeers": [
+        "@orpc/server",
+      ],
     },
     "packages/money": {
       "name": "@arki/money",

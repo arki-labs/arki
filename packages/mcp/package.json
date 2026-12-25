@@ -96,5 +96,13 @@
     "@types/node": "catalog:node",
     "typescript": "catalog:",
     "vitest": "catalog:"
+  },
+  "peerDependencies": {
+    "@orpc/server": "catalog:backend"
+  },
+  "peerDependenciesMeta": {
+    "@orpc/server": {
+      "optional": true
+    }
   }
 }

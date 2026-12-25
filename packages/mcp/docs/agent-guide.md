@@ -7,9 +7,10 @@ Read `llms.txt` first for the map. This guide is the detail. When this guide and
 1. `asTool(procedure, mcp)` from `@arki/mcp/contract` copies an oRPC contract procedure and adds `meta.mcp`: a description, an `access`, an `effect` and optional name, budget, idempotence, remediation and `hidden`.
 2. `fromRpc({ feature, contract, router }, { client })` from `@arki/mcp/orpc` builds one `McpTool` for each annotated leaf. The tool name is `<feature>_<procedure in snake case>`, or the `name` in the metadata.
 3. A tool has `run` and `invoke`. `run(input, call)` returns the output or a failure value. `invoke(input, call)` returns the SDK `CallToolResult`.
-4. `client(call)` returns the app gateway's native `ContractRouterClient`. Its root middleware and procedure guards stay in charge.
-5. `ToolCall` is trusted host context: the principal, `signal`, result `budget`, delegated `scopes` and an optional `approve` hook.
-6. The package does not serve MCP. It supplies the tools and the envelopes. The host owns the server, the tool list, JSON Schema conversion and OAuth.
+4. `fromRouter({ feature, router }, { context })` does the same for a router-first app with no contract. It reads `meta.mcp` (or what `policy(meta, path)` returns), names a tool `<feature>_<whole path in snake case>`, and runs the procedure through `call` from `@orpc/server` with the context `context(call)` builds. Its tools carry `path` and `procedure`.
+5. `client(call)` returns the app gateway's native `ContractRouterClient`. Its root middleware and procedure guards stay in charge.
+6. `ToolCall` is trusted host context: the principal, `signal`, result `budget`, delegated `scopes` and an optional `approve` hook.
+7. The package does not serve MCP. It supplies the tools and the envelopes. The host owns the server, the tool list, JSON Schema conversion and OAuth.
 
 ## Task map
 
@@ -25,6 +26,31 @@ Read `llms.txt` first for the map. This guide is the detail. When this guide and
 2. Build a `ToolCall` from the real request: principal, `signal`, `budget: { maxChars }`.
 3. `await tools.pizzeria_order_status.run(input, call)` gives the output or a failure. Check it with `isFailure` from `@arki/failure`.
 4. `await tools.pizzeria_order_status.invoke(input, call)` gives the `CallToolResult` for the SDK.
+
+### Serve a router-first router
+
+```ts
+import { os } from '@orpc/server';
+
+import { fromRouter } from '@arki/mcp/orpc';
+
+const router = {
+  orders: {
+    getStatus: os
+      .$context<{ owner: string }>()
+      .meta({ mcp: { description: 'Read the status of one pizza order.', access: 'public', effect: 'read' } })
+      .handler(({ context }) => ({ status: 'baking', owner: context.owner })),
+  },
+};
+
+// Build the context from the trusted call, as the HTTP handler builds it from a request.
+const tools = fromRouter({ feature: 'pizzeria', router }, { context: call => ({ owner: call.principal?.user.id ?? 'guest' }) });
+export const names = Object.keys(tools); // ['pizzeria_orders_get_status']
+```
+
+1. Pass `policy: (meta, path) => McpMeta | undefined` when the app keeps its tool policy under another meta key.
+2. Inputs and outputs are `unknown`: the policy picks the tools at boot. Use `fromRpc` when you want typed tools.
+3. A lazy router throws; resolve it with `unlazyRouter` from `@orpc/server` first.
 
 ### Ask for approval
 
@@ -59,8 +85,9 @@ Read `llms.txt` first for the map. This guide is the detail. When this guide and
 | `mcp.cancelled`         | The `signal` was aborted.                                  | Start a new call if the result is still needed.     |
 | `mcp.result_too_large`  | The text plus the structured content is over `maxChars`.   | Ask for a smaller page.                             |
 | `mcp.internal`          | The result is not JSON.                                    | Return serializable output from the procedure.      |
+| `mcp.refused`           | `fromRouter`: the procedure threw an undeclared 4xx.       | Read `data.code` and `data.message`; change the call. |
 
-An error the contract does not declare becomes a scrubbed `UnexpectedDefect`.
+With `fromRpc`, an error the contract does not declare becomes a scrubbed `UnexpectedDefect`. With `fromRouter`, only a 5xx or a plain throw does.
 
 ## Verify
 

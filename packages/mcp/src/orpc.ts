@@ -1,13 +1,18 @@
+import type { AnyProcedure, AnyRouter, InferRouterInitialContext } from '@orpc/server';
 import type {
   AnyContractRouter,
+  AnySchema,
   ContractProcedure,
   ContractRouterClient,
   ErrorMap,
   InferSchemaInput,
   InferSchemaOutput,
+  Meta,
 } from '@orpc/contract';
 import { ORPCError } from '@orpc/client';
 import { getEventIteratorSchemaDetails, isContractProcedure } from '@orpc/contract';
+import { call as callProcedure, isLazy, isProcedure } from '@orpc/server';
+import { z } from 'zod';
 
 import type { Failure, RevivalFailure } from '@arki/failure';
 import { defineFailure, isFailure, UnexpectedDefect } from '@arki/failure';
@@ -43,6 +48,19 @@ export const Cancelled = defineFailure('mcp.cancelled', {
   status: 499,
   message: 'The tool call was cancelled.',
   remediation: 'Start a new call if the result is still needed.',
+});
+/**
+ * A router-first procedure refused the call with a 4xx `ORPCError` its error map does not declare, such as
+ * `NOT_FOUND` or `CONFLICT`. Only `fromRouter` returns it: a contract declares its errors, so `fromRpc` treats an
+ * undeclared one as a defect. `data.data` keeps the error's own data for the host.
+ * @fix Read `data.code` and `data.message`, then change the arguments or ask the person.
+ * @verify bun run test -- src/orpc.test.ts
+ */
+export const Refused = defineFailure('mcp.refused', {
+  status: 422,
+  data: z.object({ code: z.string(), message: z.string(), data: z.unknown() }),
+  message: data => `${data.code}: ${data.message}`,
+  remediation: 'Change the arguments or ask the person, then retry.',
 });
 /** Enable with `DEBUG=arki:mcp`. */
 const debugMcp = getLogger('arki:mcp');
@@ -182,20 +200,12 @@ export function fromRpc(
       }
       if (getEventIteratorSchemaDetails(def.outputSchema))
         throw new TypeError('Streaming MCP tools are not supported.');
-      const name = policy.name ?? `${prefix}_${key.replaceAll(/[A-Z]/g, letter => `_${letter.toLowerCase()}`)}`;
+      const name = policy.name ?? `${prefix}_${snakeCase(key)}`;
       if (Object.hasOwn(tools, name)) throw new TypeError(`Duplicate MCP tool: ${name}`);
       const run = async (input: unknown, call: ToolCall) => {
         try {
-          if (!allowed(policy, call)) return denied(name, Forbidden());
-          if (cancelled(call)) return denied(name, Cancelled());
-          if (
-            policy.effect === 'destructive' &&
-            policy.confirm === 'elicit' &&
-            (call.approve === undefined ||
-              !(await call.approve({ name, input, principal: call.principal, signal: call.signal })))
-          ) {
-            return denied(name, ApprovalRequired());
-          }
+          const refused = await refusedBefore(policy, name, input, call);
+          if (refused !== undefined) return refused;
           // The typed gateway client owns validation, transforms and authorization.
           if (cancelled(call)) return Cancelled();
           let client: unknown = options.client(call);
@@ -226,33 +236,147 @@ export function fromRpc(
           return UnexpectedDefect({ cause: error });
         }
       };
-      Object.defineProperty(tools, name, {
-        enumerable: true,
-        value: {
-          name,
-          description: policy.description,
-          meta: policy,
-          input: def.inputSchema,
-          output: def.outputSchema,
-          errorMap: def.errorMap,
-          annotations: {
-            readOnlyHint: policy.effect === 'read',
-            destructiveHint: policy.effect === 'destructive',
-            idempotentHint: policy.idempotent ?? false,
-            openWorldHint: policy.openWorld ?? false,
-          },
-          run,
-          invoke: async (input: unknown, call: ToolCall) =>
-            toolResult(
-              await run(input, call),
-              Math.min(policy.budget?.maxChars ?? call.budget.maxChars, call.budget.maxChars),
-            ),
-        },
-      });
+      Object.defineProperty(tools, name, { enumerable: true, value: toolOf(name, policy, def, run) });
     }
   };
   visit(entry.contract, []);
   return tools;
+}
+
+/** One procedure of a router-first oRPC router, served as a tool. `path` and `procedure` let the host read its own meta. */
+export type RouterTool = McpTool<unknown, unknown, Failure> & {
+  /** Where the procedure sits in the router: the `path` its middleware sees. */
+  readonly path: readonly string[];
+  readonly procedure: AnyProcedure;
+};
+
+type RouterOptions<R extends AnyRouter> = {
+  /** Builds the router's initial context for one call from the trusted `ToolCall`, as the HTTP handler does for a request. */
+  readonly context: (call: ToolCall) => InferRouterInitialContext<R> | Promise<InferRouterInitialContext<R>>;
+  /** The tool name prefix. Defaults to the feature. */
+  readonly prefix?: string;
+  /** Reads a procedure's MCP policy from its meta. Defaults to `meta.mcp`; `undefined` keeps the procedure off MCP. */
+  readonly policy?: (meta: Meta, path: readonly string[]) => McpMeta | undefined;
+  /** Child router mounts are owned by the child's adapter. */
+  readonly mountedPaths?: readonly (readonly string[])[];
+};
+
+/**
+ * Serves the procedures of a router-first oRPC router (no contract) as MCP tools. Each call runs the procedure
+ * through `call` from `@orpc/server` with the context `options.context` builds, so every middleware applies as for an
+ * HTTP request. A tool is named `<prefix>_<path in snake case>`, the whole path joined by `_`. Inputs and outputs are
+ * `unknown` because the policy decides at boot which procedures are tools; use `fromRpc` for typed tools.
+ */
+export function fromRouter<R extends AnyRouter>(
+  entry: { readonly feature: string; readonly router: R },
+  options: RouterOptions<NoInfer<R>>,
+): Readonly<Record<string, RouterTool>> {
+  const tools: Record<string, RouterTool> = {};
+  const prefix = (options.prefix ?? entry.feature).replaceAll('.', '_').replaceAll('#', '_').toLowerCase();
+  const policyOf = options.policy ?? ((meta: Meta): unknown => meta.mcp);
+  const visit = (router: object, path: readonly string[]) => {
+    for (const [key, value] of Object.entries(router)) {
+      const here = [...path, key];
+      if (options.mountedPaths?.some(mount => mount.every((part, index) => here[index] === part))) continue;
+      if (isLazy(value)) throw new TypeError(`MCP: the router at ${here.join('.')} is lazy; resolve it with unlazyRouter first.`);
+      if (!isProcedure(value)) {
+        if (typeof value === 'object' && value !== null) visit(value, here);
+        continue;
+      }
+      const procedure: AnyProcedure = value;
+      const def = procedure['~orpc'];
+      const declared = policyOf(def.meta, here);
+      if (declared === undefined) continue;
+      // A wrong policy is a declaration bug, found while the tools are built (boot), never per call.
+      const policy = parse(mcpPolicySchema, declared);
+      if (isFailure(policy)) throw new TypeError(`Invalid MCP policy at ${here.join('.')}`);
+      if (policy.hidden) continue;
+      if (getEventIteratorSchemaDetails(def.outputSchema)) throw new TypeError('Streaming MCP tools are not supported.');
+      const name = policy.name ?? `${prefix}_${here.map(part => snakeCase(part)).join('_')}`;
+      if (Object.hasOwn(tools, name)) throw new TypeError(`Duplicate MCP tool: ${name}`);
+      const run = async (input: unknown, call: ToolCall): Promise<unknown> => {
+        try {
+          const refused = await refusedBefore(policy, name, input, call);
+          if (refused !== undefined) return refused;
+          const context = await options.context(call);
+          if (cancelled(call)) return Cancelled();
+          // The procedure owns validation, transforms and authorization, exactly as over HTTP.
+          return await callProcedure(procedure, input, { context, path: here, signal: call.signal });
+        } catch (error) {
+          return routerFailure(error, call, def.errorMap);
+        }
+      };
+      Object.defineProperty(tools, name, {
+        enumerable: true,
+        value: { ...toolOf(name, policy, def, run), path: here, procedure },
+      });
+    }
+  };
+  visit(entry.router, []);
+  return tools;
+}
+
+/**
+ * The failure a thrown router error stands for. A declared canonical error is revived; an undeclared 4xx `ORPCError`
+ * is the procedure's answer to the caller, so it becomes `Refused` with its code and message; anything else is a defect.
+ */
+function routerFailure(error: unknown, call: ToolCall, errorMap: AnyProcedure['~orpc']['errorMap']): Failure {
+  if (cancelled(call)) return Cancelled();
+  if (!(error instanceof ORPCError)) return UnexpectedDefect({ cause: error });
+  // Only a code the map declares with a canonical failure is revived; a plain `{ status, message }` entry is not one.
+  const declared = errorMap[error.code];
+  if (declared !== undefined && RPC_FAILURE_DEFINITION in declared) {
+    const definitions = rpcFailureDefinitions(errorMap).filter(definition => definition.code === error.code);
+    const revived = reviveRpcError(error, definitions);
+    if (revived !== undefined) return revived;
+  }
+  if (error.code === 'FORBIDDEN' || error.code === 'UNAUTHORIZED') return Forbidden();
+  if (error.code === 'BAD_REQUEST') return InvalidInput();
+  if (error.status < 500) return Refused({ code: error.code, message: error.message, data: error.data });
+  return UnexpectedDefect({ cause: error });
+}
+
+/** Access, cancellation and elicited confirmation, checked before the procedure runs. `undefined` lets the call through. */
+async function refusedBefore(policy: McpMeta, name: string, input: unknown, call: ToolCall): Promise<Failure | undefined> {
+  if (!allowed(policy, call)) return denied(name, Forbidden());
+  if (cancelled(call)) return denied(name, Cancelled());
+  if (
+    policy.effect === 'destructive' &&
+    policy.confirm === 'elicit' &&
+    (call.approve === undefined || !(await call.approve({ name, input, principal: call.principal, signal: call.signal })))
+  ) {
+    return denied(name, ApprovalRequired());
+  }
+  return undefined;
+}
+
+function toolOf(
+  name: string,
+  policy: McpMeta,
+  def: { readonly inputSchema?: AnySchema; readonly outputSchema?: AnySchema; readonly errorMap: ErrorMap },
+  run: (input: unknown, call: ToolCall) => Promise<unknown>,
+): McpTool<unknown, unknown, Failure> {
+  return {
+    name,
+    description: policy.description,
+    meta: policy,
+    input: def.inputSchema,
+    output: def.outputSchema,
+    errorMap: def.errorMap,
+    annotations: {
+      readOnlyHint: policy.effect === 'read',
+      destructiveHint: policy.effect === 'destructive',
+      idempotentHint: policy.idempotent ?? false,
+      openWorldHint: policy.openWorld ?? false,
+    },
+    run,
+    invoke: async (input: unknown, call: ToolCall) =>
+      toolResult(await run(input, call), Math.min(policy.budget?.maxChars ?? call.budget.maxChars, call.budget.maxChars)),
+  };
+}
+
+function snakeCase(key: string): string {
+  return key.replaceAll(/[A-Z]/g, letter => `_${letter.toLowerCase()}`);
 }
 
 function allowed(policy: McpMeta, call: ToolCall): boolean {

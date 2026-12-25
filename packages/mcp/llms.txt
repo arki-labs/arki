@@ -7,7 +7,7 @@
 <!-- llms:start -->
 - `@arki/mcp`: types `Access`, `Effect`, `McpTool`, `ToolCall`, `ToolName`.
 - `@arki/mcp/contract`: `asTool`; types `McpMeta`.
-- `@arki/mcp/orpc`: `ADAPTER_FAILURES`, `ApprovalRequired`, `Cancelled`, `Forbidden`, `InvalidInput`, `InvalidResult`, `ResultTooLarge`, `fromRpc`; types `RpcTools`, `Snake`.
+- `@arki/mcp/orpc`: `ADAPTER_FAILURES`, `ApprovalRequired`, `Cancelled`, `Forbidden`, `InvalidInput`, `InvalidResult`, `Refused`, `ResultTooLarge`, `fromRouter`, `fromRpc`; types `RouterTool`, `RpcTools`; and 1 more.
 <!-- llms:end -->
 
 ## Start here
@@ -19,7 +19,8 @@
 ## By task
 - Types for tools and calls: `McpTool`, `ToolCall`, `Access`, `Effect` from `@arki/mcp`.
 - Mark a contract procedure as a tool: `asTool` from `@arki/mcp/contract`.
-- Expose an oRPC router as MCP tools: `fromRpc` from `@arki/mcp/orpc`. It returns its failures as values (`Forbidden`, `ApprovalRequired`, `InvalidInput`, `ResultTooLarge`).
+- Expose a router-first oRPC router (no contract) as MCP tools: `fromRouter` from `@arki/mcp/orpc`. An undeclared 4xx comes back as `Refused` (`mcp.refused`).
+- Expose an oRPC contract as MCP tools: `fromRpc` from `@arki/mcp/orpc`. It returns its failures as values (`Forbidden`, `ApprovalRequired`, `InvalidInput`, `ResultTooLarge`).
 
 ## Rules that bite
 - `access` and `hidden` describe listing only. The procedure middleware must still authorize each call.

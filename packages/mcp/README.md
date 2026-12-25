@@ -50,7 +50,7 @@ export const result = await tools.pizzeria_order_status.invoke({ id: 'ord_42' },
 ## When not to use this
 
 - You need the MCP server itself: the transport, a principal-filtered tool list, JSON Schema conversion or the Dot plugin. This package gives callable tools and `CallToolResult` envelopes. The host wires the server.
-- Your API is not an oRPC contract. `fromRpc` reads contracts and routers.
+- Your API is not oRPC. `fromRpc` reads contracts; `fromRouter` reads router-first routers.
 - You want a tool to be the security boundary. `access` and `hidden` describe listing. The procedure middleware must still authorize each call.
 
 ## Runtime support
@@ -97,7 +97,7 @@ Slice 5 generates the Drizzle tables from the installed package, not from this t
 | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `@arki/mcp`           | Types only: `Access`, `Effect`, `McpTool`, `ToolCall`, `ToolName`.                                                                                             |
 | `@arki/mcp/contract`  | `asTool`, which adds `meta.mcp` to a contract procedure. Browser-safe. Type `McpMeta`.                                                                         |
-| `@arki/mcp/orpc`      | `fromRpc`, the failure constructors and `ADAPTER_FAILURES`. Types `RpcTools`, `Snake`.                                                                         |
+| `@arki/mcp/orpc`      | `fromRpc` (contract-first), `fromRouter` (router-first, needs `@orpc/server`), the failure constructors and `ADAPTER_FAILURES`. Types `RpcTools`, `RouterTool`, `Snake`. |
 
 ## Failure behaviour
 
@@ -111,8 +111,9 @@ Slice 5 generates the Drizzle tables from the installed package, not from this t
 | `mcp.cancelled`          | `Cancelled`        | The call was cancelled through its `signal`.                           |
 | `mcp.result_too_large`   | `ResultTooLarge`   | The text plus the structured content is longer than `maxChars`.        |
 | `mcp.internal`           | `InvalidResult`    | The result is not JSON.                                                |
+| `mcp.refused`            | `Refused`          | `fromRouter` only: the procedure threw a 4xx `ORPCError` it does not declare, such as `NOT_FOUND`. The data keeps its code, message and data. |
 
-A declared contract error comes back as its own canonical failure. An unknown error becomes a scrubbed `UnexpectedDefect`. `fromRpc` throws a `TypeError` while it builds the tools when a policy is invalid, a tool name repeats, an output streams, or a declared error has no canonical definition.
+A declared contract error comes back as its own canonical failure. An unknown error becomes a scrubbed `UnexpectedDefect`. A contract declares its errors, so `fromRpc` treats any other error as a defect. A router-first app throws `ORPCError` by code without declaring it, so `fromRouter` returns an undeclared 4xx as `Refused` and only a 5xx or a plain throw as a defect. `fromRpc` and `fromRouter` throw a `TypeError` while it builds the tools when a policy is invalid, a tool name repeats or an output streams. `fromRpc` also throws when a declared error has no canonical definition; `fromRouter` also throws on a lazy router.
 
 ## Limits
 
