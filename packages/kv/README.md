@@ -107,6 +107,24 @@ Creating a `KV` opens no connection. Both Redis clients connect on first use. Th
 
 When the rate-limiter Redis client is not ready, the limiter falls back to an in-memory implementation, so your code keeps working. The fallback is not silent: a warning is logged and the id is listed in `kv.degradedRateLimiters`. Once Redis is ready, the next `getRateLimiter` call for that id returns a Redis-backed limiter.
 
+## Redis streams
+
+A stream keeps a short, ordered log that a late reader can catch up from. Each entry holds one JSON value; the stream id (`<ms>-<seq>`) sorts in order.
+
+```ts
+import { z } from '@arki/contracts';
+import { createKV } from '@arki/kv';
+
+const kv = createKV();
+const alert = z.object({ level: z.string() });
+
+const id = await kv.streamAdd('app:alerts', { level: 'high' }, { maxLength: 1000 });
+const missed = await kv.streamAfter('app:alerts', '0-0', alert, { limit: 200 });
+const newest = await kv.streamLatest('app:alerts', alert, { limit: 50 });
+```
+
+`streamAdd` trims with `MAXLEN ~`, so the length can run a little over `maxLength`. `streamAfter` and `streamLatest` return `{ entries, skipped }`: an entry that is not JSON or does not match the schema is left out and its id is in `skipped`. All three return `KvUnavailable` or `KvCancelled` as values. The key is used as given, with no namespace. Needs Redis 6.2 or newer. There is no blocking read.
+
 ## Idempotency response cache (Redis)
 
 `@arki/kv/redis/idempotency` stores replayable HTTP responses for the `idempotent()` middleware of `@arki/http/idempotency`. It uses the `ioredis` client you already have.
@@ -171,6 +189,7 @@ Not instrumented: the rate limiter's `consume` — `getRateLimiter()` returns `r
 - A missing URL: `createKV` throws. `createKVInstance` returns `null` in development and throws a `KVInitializationError` in production. Match on `error.code` (`KV_INIT_E001` to `KV_INIT_E003`).
 - The Dot unit fails boot with `ARKI_KV_PLUGIN_E001` (no URL) or `ARKI_KV_PLUGIN_E002` (the probe failed).
 - If the rate-limiter Redis client is not ready, the limiter uses memory instead of throwing. Your code keeps working. Persistence is briefly lost.
+- Stream methods return `KvUnavailable` or `KvCancelled` as values; an unreadable entry lands in `skipped`.
 - `get` returns `undefined` for a missing or expired key. It does not throw.
 
 Never match on the message.

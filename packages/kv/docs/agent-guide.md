@@ -33,6 +33,13 @@ Read `llms.txt` first for the map. This guide is the detail. When this guide and
 3. Pending reservations never expire. Replay TTL starts at confirmed `finish`. Release only after reconciliation proves repetition safe.
 4. Stop old writers and drain/reconcile legacy pending keys before upgrading; preserve unresolved keys with `PERSIST`. Mixed writer versions are unsafe. See README for failure outcomes and store-loss limits.
 
+### Keep a short event log with a Redis stream
+
+1. `const id = await kv.streamAdd('app:events', event, { maxLength: 1000 })`. The stream keeps about `maxLength` entries; the key is used as given, with no namespace.
+2. `await kv.streamAfter('app:events', lastId, schema, { limit: 200 })` returns `{ entries, skipped }`, oldest first, after `lastId`. Use `'0-0'` to read from the start.
+3. `await kv.streamLatest('app:events', schema, { limit: 200 })` returns the newest entries, oldest first.
+4. Entries that do not match `schema` are listed in `skipped`. Log them; do not treat them as an error.
+
 ### Run an app without Redis in dev
 
 1. Use `kv.optional(() => ({ url: env.KV_URL }))` from `@arki/kv/dot`. The handle type is `KV | null`.
@@ -51,6 +58,7 @@ Read `llms.txt` first for the map. This guide is the detail. When this guide and
 - Match on `error.code`, never on the message.
 - Use `rediss://` for TLS. The server certificate is verified. For a self-signed certificate you trust, pass `{ allowUnverifiedTls: true }` as the fourth argument of `new KV` (or set `KV_ALLOW_UNVERIFIED_TLS=true`, or the `allowUnverifiedTls` Dot option).
 - `close()` returns a `kv.close_failed` failure when a disconnect fails, and `undefined` when both connections closed. Check it.
+- Stream methods use the key as given, without the `KV` namespace. They need Redis 6.2 or newer. There is no blocking read; poll `streamAfter` or pair the stream with pub/sub.
 - `setIfNotExists` and `set` write the same key and format, so `get` reads either.
 - `@arki/kv/instance` builds nothing at import. Call `createKVInstance()` once in your app and export the result.
 

@@ -34,6 +34,40 @@ export type KvCallOptions = {
   readonly signal?: AbortSignal;
 };
 
+/** Options for {@link KV.streamAdd}. */
+export type StreamAddOptions = KvCallOptions & {
+  /** About how many entries the stream keeps. Older entries are trimmed on each append. */
+  readonly maxLength: number;
+};
+
+/** Options for {@link KV.streamAfter} and {@link KV.streamLatest}. */
+export type StreamReadOptions = KvCallOptions & {
+  /** The most entries one read returns. */
+  readonly limit: number;
+};
+
+/** The one field each stream entry holds: the JSON of the value. */
+const STREAM_FIELD = 'data';
+
+/** Turn raw Redis stream rows into checked entries. A bad row is skipped and its id reported. */
+function readStreamRows<Schema extends StandardSchemaV1>(rows: readonly [string, string[]][], schema: Schema) {
+  const entries: { readonly id: string; readonly value: SchemaOutput<Schema> }[] = [];
+  const skipped: string[] = [];
+  for (const [id, fields] of rows) {
+    const raw = fields[fields.indexOf(STREAM_FIELD) + 1];
+    let json: unknown;
+    try {
+      json = raw === undefined ? undefined : JSON.parse(raw);
+    } catch {
+      json = undefined;
+    }
+    const parsed = json === undefined ? undefined : parse(schema, json);
+    if (parsed === undefined || isFailure(parsed)) skipped.push(id);
+    else entries.push({ id, value: parsed });
+  }
+  return { entries, skipped } as const;
+}
+
 export class KV {
   readonly #keyv: Keyv;
   readonly #store: KeyvRedis<unknown>;
@@ -367,6 +401,58 @@ export class KV {
       debugKV.debug('[kv] Publish result for channel {channel}: {result} subscriber(s)', { channel, result });
       return result;
     });
+  }
+
+  // --- Redis Stream Methods ---
+
+  /**
+   * Append `value` (anything JSON can hold) to the stream at `key` and return the new entry id. The
+   * stream is trimmed to about `maxLength` entries (`MAXLEN ~`: Redis trims in whole blocks, so the
+   * length can run a little over). The key is used as given, with no namespace, like {@link KV.publish}.
+   */
+  async streamAdd(key: string, value: unknown, options: StreamAddOptions) {
+    return await this.#run('streamAdd', options, async () => {
+      debugKV.debug('[kv] Appending to stream: {key}', { key });
+      await this.#whenRedisReady();
+      const id = await this.#redisClient.xadd(
+        key,
+        'MAXLEN',
+        '~',
+        String(options.maxLength),
+        '*',
+        STREAM_FIELD,
+        JSON.stringify(value),
+      );
+      if (id === null) throw new Error('Redis XADD returned no id');
+      return id;
+    });
+  }
+
+  /**
+   * Read up to `limit` entries with an id after `afterId`, oldest first. An entry whose value is not
+   * JSON or does not match `schema` is left out and its id is listed in `skipped`, so one bad entry
+   * cannot block a catch-up.
+   */
+  async streamAfter<Schema extends StandardSchemaV1>(
+    key: string,
+    afterId: string,
+    schema: Schema,
+    options: StreamReadOptions,
+  ) {
+    const rows = await this.#run('streamAfter', options, async () => {
+      await this.#whenRedisReady();
+      return await this.#redisClient.xrange(key, `(${afterId}`, '+', 'COUNT', options.limit);
+    });
+    return isFailure(rows) ? rows : readStreamRows(rows, schema);
+  }
+
+  /** Read the newest `limit` entries, oldest first. Entries that do not match `schema` are listed in `skipped`. */
+  async streamLatest<Schema extends StandardSchemaV1>(key: string, schema: Schema, options: StreamReadOptions) {
+    const rows = await this.#run('streamLatest', options, async () => {
+      await this.#whenRedisReady();
+      return await this.#redisClient.xrevrange(key, '+', '-', 'COUNT', options.limit);
+    });
+    return isFailure(rows) ? rows : readStreamRows(rows.toReversed(), schema);
   }
 
   // --- Rate Limiting Methods (using rate-limiter-flexible) ---
