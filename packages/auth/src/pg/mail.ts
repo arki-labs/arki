@@ -96,7 +96,7 @@ export function authMail(options: {
           expiresInMinutes: LINK_MINUTES[kind],
           ...(brand.appUrl !== undefined && { appUrl: brand.appUrl }),
         },
-        { to, ...(brand.from !== undefined && { from: brand.from }) },
+        { to, ...(brand.from !== undefined && { from: brand.from }), ...(brand.locale !== undefined && { locale: brand.locale }) },
       );
       if (ValidatorDefect.is(sent)) {
         orThrow(sent);

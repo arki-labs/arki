@@ -7,7 +7,7 @@ import { expo } from '@better-auth/expo';
 import { passkey } from '@better-auth/passkey';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
-import { bearer, magicLink, oAuthProxy, organization } from 'better-auth/plugins';
+import { bearer, captcha, magicLink, oAuthProxy, organization } from 'better-auth/plugins';
 
 import type { Dialect } from '@arki/db/dialect';
 import type { Failure } from '@arki/failure';
@@ -38,6 +38,8 @@ export type EngineRuntime = {
   readonly clientIpHeader: string;
   /** `sealTokens.publicKey`, checked at boot. Set: provider tokens are sealed before they are stored. */
   readonly sealPublicKey: string | undefined;
+  /** `runtime().turnstile`: the Turnstile secret and the engine routes that need a passed check. */
+  readonly turnstile: { readonly secretKey: string; readonly paths: readonly string[] } | undefined;
 };
 
 export type EngineCallbacks = {
@@ -304,6 +306,16 @@ export function engineOptions(input: EngineInput): BetterAuthOptions {
           }),
         ]),
     ...(sessions.bearer ? [bearer()] : []),
+    // Bots stop at the routes the app names (sign-up, say): the engine's own Turnstile check runs before them.
+    ...(runtime.turnstile === undefined
+      ? []
+      : [
+          captcha({
+            provider: 'cloudflare-turnstile',
+            secretKey: runtime.turnstile.secretKey,
+            endpoints: [...runtime.turnstile.paths],
+          }),
+        ]),
     ...input.plugins,
   ];
 

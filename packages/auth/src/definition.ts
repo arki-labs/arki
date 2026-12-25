@@ -48,8 +48,16 @@ export type VerifyEmailMode = 'none' | 'send' | 'require';
  */
 export type PasskeyOptions = { readonly rpName: string };
 
-/** Organizations (workspaces). `teams: true` adds teams inside each workspace. */
-export type WorkspacesOption = { readonly teams: boolean };
+/**
+ * Organizations (workspaces). `teams: true` adds teams inside each workspace.
+ *
+ * `lifecycle` says who creates, renames and deletes a workspace:
+ * - `'engine'` (default): any signed-in person creates one through `/organization/create`, and an owner or admin
+ *   renames or deletes it through `/organization/update` and `/organization/delete`.
+ * - `'app'`: the app does it in its own code, with its own rules (a limit per person, a trial, an erase job before a
+ *   delete). Those three engine routes answer 404. Members, invitations, roles and `set-active` stay open.
+ */
+export type WorkspacesOption = { readonly teams: boolean; readonly lifecycle?: 'engine' | 'app' };
 
 /**
  * Account self-service. Each switch is off unless set to `true`.

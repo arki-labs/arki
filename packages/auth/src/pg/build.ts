@@ -331,6 +331,12 @@ function closedAccountPaths(account: ResolvedDefinition['account']): ReadonlySet
  */
 const SEALED_TOKEN_PATHS = ['/get-access-token', '/refresh-token', '/account-info'] as const;
 
+/**
+ * The engine routes that create, rename and delete a workspace. With `workspaces.lifecycle: 'app'` the app does
+ * those itself (its own limits and erase job), so they answer 404 and nobody can go around the app's rules.
+ */
+const APP_WORKSPACE_PATHS = ['/organization/create', '/organization/update', '/organization/delete'] as const;
+
 const AUTH_ERROR_CODE_NAMES: ReadonlySet<string> = new Set(Object.values(AUTH_ERROR_CODES));
 const isAuthErrorCode = (value: unknown): value is AuthErrorCode =>
   typeof value === 'string' && AUTH_ERROR_CODE_NAMES.has(value);
@@ -490,6 +496,7 @@ export function buildAuth<D extends AuthDefinition, T extends AuthTables>(
   const closedPaths: ReadonlySet<string> = new Set([
     ...closedAccountPaths(resolved.account),
     ...(sealTokens === undefined ? [] : SEALED_TOKEN_PATHS),
+    ...(resolved.workspaces?.lifecycle === 'app' ? APP_WORKSPACE_PATHS : []),
   ]);
 
   /** Links `signInLink` is waiting for, by its mint id: empty until the engine hands the url over. */
@@ -507,6 +514,7 @@ export function buildAuth<D extends AuthDefinition, T extends AuthTables>(
         passkeyOrigins,
         clientIpHeader,
         sealPublicKey: sealTokens?.publicKey,
+        turnstile: runtime.turnstile,
       },
       db: bindings.db,
       provider: dialectOf(bindings.db) ?? invalid('`db` is neither a Drizzle Postgres nor a Drizzle SQLite database.'),

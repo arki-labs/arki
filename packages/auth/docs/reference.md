@@ -35,7 +35,7 @@ Link lifetimes are fixed: magic link 5 minutes, password reset 15 minutes, email
 | `runtime()`         | Read once at boot: `url`, `productionUrl`, `secret`, `production`, `trustedOrigins`, `providers`, `clientIp`.                                                                                                                |
 | `mail`              | A mailer from `@arki/mail`. Required when `password` or `magicLink` is on. The Dot unit takes it from the graph.                                                                                                             |
 | `templates`         | Replace the default `magicLink`, `verifyEmail` or `resetPassword` mail.                                                                                                                                                      |
-| `mailBrand(e)`      | Picks `appName` and `from` for each auth mail from `e.request`. Default: the app's name and the mailer's sender. See [Several brands on one backend](#several-brands-on-one-backend).                                        |
+| `mailBrand(e)`      | Picks `appName`, `from` and `locale` for each auth mail from `e.request`. Default: the app's name and the mailer's sender. See [Several brands on one backend](#several-brands-on-one-backend).                                        |
 | `rateLimit`         | Required in production. `{ store: kv }`: one budget shared by every replica. `{ store: 'memory' }`: the engine's own limiter, one budget per process, with a warning at boot. `false` turns it off, outside production only. |
 | `roles(user)`       | The principal's roles. A throwing resolver fails the request.                                                                                                                                                                |
 | `on`                | Event observers and the session hooks (below).                                                                                                                                                                               |
@@ -265,6 +265,7 @@ export const brandOfHost: AuthMailBrandPicker = ({ request }) => {
 - With no request, or an unknown host, return `{}` to keep the default.
 - A picker that throws fails the mail with E006. Nothing is sent under a wrong brand.
 - Custom `templates` get the picked `appName` too.
+- `locale` is the reader's language. The mailer passes it to the template's renderers as `context.locale`, so a custom template can write the mail in that language. The default `@arki/mail` templates are English and ignore it.
 - `appUrl` is the brand's own site. Only a custom template that declares `input: authLinkInput` (from `@arki/auth/pg`) receives it, as `data.appUrl`. The default `@arki/mail` templates take no site and ignore it. It must be an absolute http(s) URL, or the mail fails with E006.
 
 ```ts

@@ -232,6 +232,11 @@ For a backend's own repositories and role callers on a real Postgres and Redis, 
 
 While `sealTokens` is set, `/get-access-token`, `/refresh-token` and `/account-info` answer 404. Open and refresh tokens in your own worker code.
 
+### Let the app own workspaces, and check sign-ups for bots
+
+1. Set `workspaces: { teams: false, lifecycle: 'app' }` when the app creates, renames and deletes workspaces itself. `/organization/create`, `/organization/update` and `/organization/delete` answer 404; members, invitations, roles and `set-active` stay open.
+2. Set `runtime().turnstile: { secretKey, paths: ['/sign-up/email'] }` and send the widget's token in the `x-captcha-response` header. No token: 400. Refused token: 403. In tests use Cloudflare's test secrets (`1x…AA` passes, `2x…AA` fails).
+
 ### Move an app from the old API
 
 Follow [the migration guide](migration.md). It maps every old name to the new one and lists the per-app steps.

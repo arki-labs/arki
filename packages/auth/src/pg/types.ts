@@ -159,6 +159,13 @@ export type AuthRuntime<D> = {
    * `/refresh-token`, `/account-info`) answer 404: they would hand out sealed text.
    */
   readonly sealTokens?: { readonly publicKey: string; readonly privateKey?: string };
+  /**
+   * A Cloudflare Turnstile check on the engine routes in `paths` (for example `['/sign-up/email']`). The browser
+   * sends the widget's token in the `x-captcha-response` header; the engine checks it with Cloudflare before the
+   * route runs. A missing token answers 400, a refused one 403. Unset: no check. Cloudflare's test secrets
+   * (`1x0000000000000000000000000000000AA` passes, `2x0000000000000000000000000000000AA` fails) work in tests.
+   */
+  readonly turnstile?: { readonly secretKey: string; readonly paths: readonly string[] };
 } & ProvidersFor<D>;
 
 /** The input of an auth link mail: the `@arki/mail/templates/auth` link input, plus the brand's site. */
@@ -215,7 +222,13 @@ export type RateLimitBinding = { readonly store: RateLimitStore | 'memory' };
  * The brand on one auth mail. A field left out keeps the default: the app's name, the mailer's sender.
  * `appUrl`, the brand's site, reaches only custom `templates` that declare `input: authLinkInput`.
  */
-export type AuthMailBrand = { readonly appName?: string; readonly from?: string; readonly appUrl?: string };
+export type AuthMailBrand = {
+  readonly appName?: string;
+  readonly from?: string;
+  readonly appUrl?: string;
+  /** The reader's language (`ro`, `pt-BR`), passed to the mailer as the send's `locale`: templates read it as `context.locale`. */
+  readonly locale?: string;
+};
 
 /**
  * Picks the brand of each auth mail from the request that asked for it, so one backend can send
@@ -410,7 +423,7 @@ export type AuthBindings<
   readonly mail?: Pick<Mailer, 'send'>;
   /** Replace the default `@arki/mail/templates/auth` mails. */
   readonly templates?: Partial<AuthTemplates>;
-  /** The brand (`appName`, `from`) of each auth mail, picked per request. Default: the app's name and the mailer's sender. */
+  /** The brand (`appName`, `from`, `locale`) of each auth mail, picked per request. Default: the app's name, the mailer's sender, no locale. */
   readonly mailBrand?: AuthMailBrandPicker;
   /**
    * Required in production: `{ store: kv }` (shared by every replica) or `{ store: 'memory' }`

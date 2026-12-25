@@ -150,6 +150,33 @@ describe('mailBrand', () => {
     }
   });
 
+  it('writes each mail in the language the picker read from the request', async () => {
+    const GREETINGS: Readonly<Record<string, string>> = { en: 'Sign in', ro: 'Intră în cont' };
+    const localized = (base: AuthLinkTemplate): AuthLinkTemplate =>
+      defineTemplate({
+        name: base.name,
+        input: authLinkInput,
+        subject: (data, context) => `${GREETINGS[context.locale ?? 'en'] ?? 'Sign in'}: ${data.appName}`,
+        text: (data, context) => `${GREETINGS[context.locale ?? 'en'] ?? 'Sign in'} ${data.url}`,
+      });
+    const { auth, mail, dispose } = await testAuth(definition, {
+      tables: authTables,
+      mailBrand: ({ request }) => {
+        const locale = request?.headers.get('accept-language')?.slice(0, 2);
+        return locale === undefined ? {} : { locale };
+      },
+      templates: { magicLink: localized(magicLink), verifyEmail: localized(verifyEmail), resetPassword: localized(resetPassword) },
+    });
+    try {
+      await post(auth, '/sign-in/magic-link', { email: 'ana@notes.test' }, { 'accept-language': 'ro-RO' });
+      await post(auth, '/sign-in/magic-link', { email: 'ada@notes.test' }, { 'accept-language': 'en-GB' });
+      expect(mail.sentTo('ana@notes.test')[0]?.message.subject).toBe('Intră în cont: Kapodopera');
+      expect(mail.sentTo('ada@notes.test')[0]?.message.subject).toBe('Sign in: Kapodopera');
+    } finally {
+      await dispose();
+    }
+  });
+
   it('gets no request when the engine sends without one, and the default brand applies', async () => {
     const sink = mailSink();
     const requests: (Request | undefined)[] = [];
