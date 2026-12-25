@@ -83,6 +83,17 @@ export type LLMProviderConfig = {
    * Defaults to `AI_DETERMINISTIC_SEED`; meant for tests on a real local model.
    */
   deterministicSeed?: number;
+  /**
+   * Ollama only: whether a thinking model (qwen, gemma) reasons before it answers. `false` skips the hidden
+   * reasoning, which on extraction and classification costs minutes per call and adds nothing to the answer.
+   * Unset: the model's own default. Like `OllamaService`'s `think`.
+   */
+  think?: boolean;
+  /**
+   * Ollama only: the context window in tokens, sent as `num_ctx`. Unset: the daemon's choice (it picks one from
+   * free memory, so a long prompt can be cut without notice). Like `OllamaService`'s `contextLength`.
+   */
+  contextLength?: number;
 };
 
 // ── Factory ───────────────────────────────────────────────────
@@ -119,6 +130,8 @@ export function createLLMProvider(config: LLMProviderConfig = {}): LLMProviderWi
 
   if (config.baseURL && !['openai', 'ollama'].includes(providerName))
     throw new Error('baseURL requires openai or ollama provider');
+  if ((config.think !== undefined || config.contextLength !== undefined) && providerName !== 'ollama')
+    throw new Error('think and contextLength are Ollama settings: use them with the ollama provider');
   let languageModel: LanguageModel | ((signal?: AbortSignal) => LanguageModel);
 
   switch (providerName) {
@@ -129,7 +142,10 @@ export function createLLMProvider(config: LLMProviderConfig = {}): LLMProviderWi
         createOllama({
           baseURL: resolveOllamaBaseUrl(config),
           fetch: (input, init) => fetch(input, { ...init, signal }),
-        })(model);
+        })(model, {
+          ...(config.think === undefined ? {} : { think: config.think }),
+          ...(config.contextLength === undefined ? {} : { options: { num_ctx: config.contextLength } }),
+        });
       break;
     }
     case 'anthropic': {

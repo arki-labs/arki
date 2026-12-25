@@ -43,6 +43,23 @@ test('native Ollama uses /api/chat and constrained schema decoding', async () =>
   expect(fetch).toHaveBeenCalledOnce();
 });
 
+test('native Ollama sends think and the context window when asked, and other providers refuse them', async () => {
+  const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+    const body = JSON.parse(typeof init?.body === 'string' ? init.body : '');
+    // A thinking model told not to think answers at once; num_ctx stops the daemon from cutting a long prompt.
+    expect(body.think).toBe(false);
+    expect(body.options.num_ctx).toBe(16_384);
+    return Response.json(
+      { model: 'test', created_at: new Date().toISOString(), message: { role: 'assistant', content: '{"summary":"source"}' }, done: true, done_reason: 'stop', prompt_eval_count: 4, eval_count: 4 },
+      { headers: { 'Content-Type': 'application/json' } },
+    );
+  });
+  const provider = createLLMProvider({ provider: 'ollama', model: 'test', maxRetries: 0, think: false, contextLength: 16_384 });
+  expect(await provider.generateStructuredData('input', schema)).toEqual({ summary: 'source' });
+  expect(fetch).toHaveBeenCalledOnce();
+  expect(() => createLLMProvider({ provider: 'openai', model: 'gpt-4o-mini', think: false })).toThrow(/Ollama settings/);
+});
+
 test('explicit OpenAI-compatible endpoint uses chat completions and token limit', async () => {
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     expect(input instanceof Request ? input.url : input.toString()).toBe('https://compatible.test/v1/chat/completions');
