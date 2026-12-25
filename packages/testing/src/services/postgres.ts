@@ -16,6 +16,11 @@ export type PostgresOptions = {
   readonly image?: string;
   /** Builds the app's schema in the template. `url` points at the template; it runs once per run. */
   readonly buildSchema: (url: string) => Promise<void>;
+  /**
+   * How long to wait for the container's health check, in milliseconds. Testcontainers' default is
+   * 120 000; a loaded machine can need longer to start Postgres.
+   */
+  readonly startupTimeoutMs?: number;
 };
 
 function withDatabase(adminUrl: string, database: string): string {
@@ -54,6 +59,7 @@ export const postgres = (options: PostgresOptions) =>
       const container = await new PostgreSqlContainer(options.image ?? 'postgres:17-alpine')
         .withDatabase('postgres')
         .withLabels({ [RUN_LABEL]: ctx.runId })
+        .withStartupTimeout(options.startupTimeoutMs ?? 120_000)
         .start();
       const stop = once(() => container.stop());
       try {
