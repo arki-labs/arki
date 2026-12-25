@@ -110,3 +110,11 @@ export function createEmitter<P, U>(on: AuthEvents<P, U> | undefined) {
     signOut: (event: EventOf<P, U, 'signOut'>) => runObserver('signOut', () => on?.signOut?.(event)),
   };
 }
+
+/** Wraps an optional observer so a throw is logged and never reaches the response. Absent stays absent. */
+export function observed<E>(
+  name: string,
+  observer: ((event: E) => void | Promise<void>) | undefined,
+): ((event: E) => Promise<void>) | undefined {
+  return observer === undefined ? undefined : event => runObserver(name, () => observer(event));
+}

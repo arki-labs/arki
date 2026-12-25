@@ -46,6 +46,7 @@ import {
   failureOf,
   idTokenMethodOf,
   methodOfSource,
+  observed,
   requestIdOf,
   runObserver,
   signInMethodOf,
@@ -584,6 +585,12 @@ export function buildAuth<D extends AuthDefinition, T extends AuthTables>(
         beforeTeamDelete: bindings.on?.beforeTeamDelete,
         beforeInvitationCreate: bindings.on?.beforeInvitationCreate,
         beforeInvitationAccept: bindings.on?.beforeInvitationAccept,
+        memberAdded: observed('memberAdded', bindings.on?.memberAdded),
+        memberRoleChanged: observed('memberRoleChanged', bindings.on?.memberRoleChanged),
+        memberRemoved: observed('memberRemoved', bindings.on?.memberRemoved),
+        invitationSent: observed('invitationSent', bindings.on?.invitationSent),
+        invitationAccepted: observed('invitationAccepted', bindings.on?.invitationAccepted),
+        invitationCancelled: observed('invitationCancelled', bindings.on?.invitationCancelled),
         sessionCreated: async session => {
           if (onSessionCreated === undefined) return;
           await runObserver('sessionCreated', () => {

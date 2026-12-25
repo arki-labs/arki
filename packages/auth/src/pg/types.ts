@@ -312,6 +312,43 @@ export type AuthEvents<P, U> = {
     readonly invitationId: string;
     readonly userId: string;
   }) => void | Failure | Promise<void | Failure>;
+  /**
+   * Observers of workspace changes, called after the engine has made them. They never change the response; a
+   * throwing observer is logged. The engine does not say who acted on a member, so the member events carry the
+   * member only. The ids are the engine's, as in `beforeWorkspaceDelete`.
+   */
+  readonly memberAdded?: (event: {
+    readonly organizationId: string;
+    readonly userId: string;
+    readonly role: string;
+  }) => void | Promise<void>;
+  readonly memberRoleChanged?: (event: {
+    readonly organizationId: string;
+    readonly userId: string;
+    readonly role: string;
+    readonly previousRole: string;
+  }) => void | Promise<void>;
+  readonly memberRemoved?: (event: {
+    readonly organizationId: string;
+    readonly userId: string;
+  }) => void | Promise<void>;
+  readonly invitationSent?: (event: {
+    readonly organizationId: string;
+    readonly invitationId: string;
+    readonly inviterId: string;
+    readonly role: string;
+  }) => void | Promise<void>;
+  readonly invitationAccepted?: (event: {
+    readonly organizationId: string;
+    readonly invitationId: string;
+    readonly userId: string;
+    readonly role: string;
+  }) => void | Promise<void>;
+  readonly invitationCancelled?: (event: {
+    readonly organizationId: string;
+    readonly invitationId: string;
+    readonly cancelledById: string;
+  }) => void | Promise<void>;
   readonly beforeUserCreate?: (event: {
     readonly email: string;
     readonly method: AuthMethod;

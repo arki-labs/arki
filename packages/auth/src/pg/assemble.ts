@@ -64,6 +64,13 @@ export type EngineCallbacks = {
   /** The app's `beforeInvitationCreate` and `beforeInvitationAccept`. A returned failure refuses. */
   readonly beforeInvitationCreate?: AuthEvents<unknown, unknown>['beforeInvitationCreate'];
   readonly beforeInvitationAccept?: AuthEvents<unknown, unknown>['beforeInvitationAccept'];
+  /** The app's observers of member and invitation changes, called after the engine made them. */
+  readonly memberAdded?: AuthEvents<unknown, unknown>['memberAdded'];
+  readonly memberRoleChanged?: AuthEvents<unknown, unknown>['memberRoleChanged'];
+  readonly memberRemoved?: AuthEvents<unknown, unknown>['memberRemoved'];
+  readonly invitationSent?: AuthEvents<unknown, unknown>['invitationSent'];
+  readonly invitationAccepted?: AuthEvents<unknown, unknown>['invitationAccepted'];
+  readonly invitationCancelled?: AuthEvents<unknown, unknown>['invitationCancelled'];
 };
 
 export type EngineInput = {
@@ -145,6 +152,12 @@ export function engineOptions(input: EngineInput): BetterAuthOptions {
     beforeTeamDelete,
     beforeInvitationCreate,
     beforeInvitationAccept,
+    memberAdded,
+    memberRoleChanged,
+    memberRemoved,
+    invitationSent,
+    invitationAccepted,
+    invitationCancelled,
   } = callbacks;
   const password = methods.includes('password');
   const verifiesSignUp = password && verifyEmail !== 'none';
@@ -193,6 +206,55 @@ export function engineOptions(input: EngineInput): BetterAuthOptions {
             teams: { enabled: workspaces.teams, defaultTeam: { enabled: false }, allowRemovingAllTeams: true },
             // The app erases what it keeps in a workspace or team first; a throw stops the engine's delete.
             organizationHooks: {
+              ...(memberAdded !== undefined && {
+                afterAddMember: async ({ member, organization }) => {
+                  await memberAdded({ organizationId: organization.id, userId: member.userId, role: member.role });
+                },
+              }),
+              ...(memberRoleChanged !== undefined && {
+                afterUpdateMemberRole: async ({ member, previousRole, organization }) => {
+                  await memberRoleChanged({
+                    organizationId: organization.id,
+                    userId: member.userId,
+                    role: member.role,
+                    previousRole,
+                  });
+                },
+              }),
+              ...(memberRemoved !== undefined && {
+                afterRemoveMember: async ({ member, organization }) => {
+                  await memberRemoved({ organizationId: organization.id, userId: member.userId });
+                },
+              }),
+              ...(invitationSent !== undefined && {
+                afterCreateInvitation: async ({ invitation, inviter, organization }) => {
+                  await invitationSent({
+                    organizationId: organization.id,
+                    invitationId: invitation.id,
+                    inviterId: inviter.id,
+                    role: invitation.role,
+                  });
+                },
+              }),
+              ...(invitationAccepted !== undefined && {
+                afterAcceptInvitation: async ({ invitation, user, organization }) => {
+                  await invitationAccepted({
+                    organizationId: organization.id,
+                    invitationId: invitation.id,
+                    userId: user.id,
+                    role: invitation.role,
+                  });
+                },
+              }),
+              ...(invitationCancelled !== undefined && {
+                afterCancelInvitation: async ({ invitation, cancelledBy, organization }) => {
+                  await invitationCancelled({
+                    organizationId: organization.id,
+                    invitationId: invitation.id,
+                    cancelledById: cancelledBy.id,
+                  });
+                },
+              }),
               ...(beforeWorkspaceDelete !== undefined && {
                 beforeDeleteOrganization: async ({ organization }) => {
                   await beforeWorkspaceDelete({ organizationId: organization.id });
