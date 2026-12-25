@@ -1,11 +1,15 @@
 /** S3 provider boundary. Missing objects are values; outages and unconfirmed writes are failures. */
 import {
+  AbortMultipartUploadCommand,
+  CompleteMultipartUploadCommand,
+  CreateMultipartUploadCommand,
   DeleteObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
   ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
+  UploadPartCommand,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl as presign } from '@aws-sdk/s3-request-presigner';
 
@@ -22,6 +26,9 @@ import type {
 import { env } from '../env.js';
 import { StorageCancelled } from './failures.js';
 import { observeFs, storageErrorFacts, storageReadFailure, storageWriteFailure } from './operation.js';
+
+/** The size of one part of a streamed upload. S3 needs 5 MiB at least; 10 000 parts of 8 MiB allow 80 GB. */
+export const STREAM_PART_BYTES = 8 * 1024 * 1024;
 
 const missing = (error: unknown) => {
   const facts = storageErrorFacts(error);
@@ -87,6 +94,74 @@ export class S3StorageAdapter implements SignedUploadAdapter {
         } satisfies StoredFile;
       } catch (error) {
         return storageWriteFailure(error);
+      }
+    });
+  }
+
+  putStream(key: string, body: AsyncIterable<Uint8Array>, options?: StoreOptions) {
+    return observeFs('fs.s3.put_stream', async () => {
+      if (options?.signal?.aborted) return StorageCancelled({ cause: options.signal.reason });
+      const target = {
+        Bucket: this.config.bucket,
+        Key: this.getFullKey(key),
+      };
+      const describe = {
+        ContentType: options?.contentType,
+        Metadata: options?.metadata,
+        CacheControl: options?.cacheControl,
+        ACL: options?.visibility === 'public' ? ('public-read' as const) : options?.visibility === 'private' ? ('private' as const) : undefined,
+      };
+      const send = { abortSignal: options?.signal };
+      let uploadId: string | undefined;
+      const parts: { ETag: string | undefined; PartNumber: number }[] = [];
+      let pending: Uint8Array[] = [];
+      let pendingBytes = 0;
+      let size = 0;
+      // Once a final write (one PUT, or the completion) is sent, a lost answer means we cannot know if it landed.
+      let finalWriteSent = false;
+      const flushPart = async () => {
+        if (uploadId === undefined) {
+          const created = await this.client.send(new CreateMultipartUploadCommand({ ...target, ...describe }), send);
+          if (created.UploadId === undefined) throw new Error('CreateMultipartUpload returned no UploadId');
+          uploadId = created.UploadId;
+        }
+        const PartNumber = parts.length + 1;
+        const part = await this.client.send(new UploadPartCommand({ ...target, UploadId: uploadId, PartNumber, Body: Buffer.concat(pending) }), send);
+        parts.push({ ETag: part.ETag, PartNumber });
+        pending = [];
+        pendingBytes = 0;
+      };
+      try {
+        for await (const chunk of body) {
+          options?.signal?.throwIfAborted();
+          pending.push(chunk);
+          pendingBytes += chunk.byteLength;
+          size += chunk.byteLength;
+          if (pendingBytes >= STREAM_PART_BYTES) await flushPart();
+        }
+        options?.signal?.throwIfAborted();
+        if (uploadId === undefined) {
+          // Smaller than one part: one plain PUT.
+          finalWriteSent = true;
+          const response = await this.client.send(new PutObjectCommand({ ...target, ...describe, Body: Buffer.concat(pending) }), send);
+          return { key, size, url: this.getUrl(key), contentType: options?.contentType, etag: response.ETag } satisfies StoredFile;
+        }
+        if (pendingBytes > 0) await flushPart();
+        finalWriteSent = true;
+        const completed = await this.client.send(
+          new CompleteMultipartUploadCommand({ ...target, UploadId: uploadId, MultipartUpload: { Parts: parts } }),
+          send,
+        );
+        return { key, size, url: this.getUrl(key), contentType: options?.contentType, etag: completed.ETag } satisfies StoredFile;
+      } catch (error) {
+        if (finalWriteSent) return storageWriteFailure(error);
+        if (uploadId !== undefined) {
+          // Parts never completed are not an object, but the bucket keeps (and bills) them until the upload is aborted.
+          await this.client.send(new AbortMultipartUploadCommand({ ...target, UploadId: uploadId })).catch(() => {
+            /* A bucket lifecycle rule removes what this best-effort abort misses; the write error is the one to report. */
+          });
+        }
+        return storageReadFailure(error, options?.signal);
       }
     });
   }

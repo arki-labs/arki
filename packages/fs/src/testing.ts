@@ -59,6 +59,19 @@ export function memoryUploadAdapter() {
       });
     },
 
+    async putStream(key: string, body: AsyncIterable<Uint8Array>, options?: StoreOptions): Promise<StoredFile> {
+      const chunks: Uint8Array[] = [];
+      for await (const chunk of body) chunks.push(chunk);
+      const object = store(key, Buffer.concat(chunks), options?.contentType ?? 'application/octet-stream');
+      return {
+        key,
+        size: object.bytes.byteLength,
+        url: getUrl(key),
+        contentType: object.contentType,
+        etag: object.etag,
+      };
+    },
+
     get(key: string): Promise<Buffer | null> {
       const object = objects.get(key);
       return Promise.resolve(object ? Buffer.from(object.bytes) : null);

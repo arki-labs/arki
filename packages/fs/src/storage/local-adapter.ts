@@ -112,6 +112,53 @@ export class LocalStorageAdapter implements StorageAdapter {
     });
   }
 
+  putStream(key: string, body: AsyncIterable<Uint8Array>, options?: StoreOptions) {
+    return observeFs('fs.local.put_stream', async () => {
+      if (options?.signal?.aborted) return StorageCancelled({ cause: options.signal.reason });
+      try {
+        const file = await this.filePath(key, true);
+        if (isFailure(file)) return file;
+        await fs.mkdir(path.dirname(file), { recursive: true });
+        const checked = await this.filePath(key);
+        if (isFailure(checked)) return checked;
+        // Same temp-then-rename as `put`: until the rename, a failed or cancelled stream leaves the old bytes untouched.
+        const temporary = `${checked}.${randomUUID()}.tmp`;
+        let size = 0;
+        try {
+          const handle = await fs.open(
+            temporary,
+            constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW,
+          );
+          try {
+            for await (const chunk of body) {
+              options?.signal?.throwIfAborted();
+              await handle.write(chunk);
+              size += chunk.byteLength;
+            }
+          } finally {
+            await handle.close();
+          }
+          options?.signal?.throwIfAborted();
+          await fs.rename(temporary, checked);
+        } catch (error) {
+          await fs.rm(temporary, { force: true }).catch(() => {
+            /* The original write error is the one to report. */
+          });
+          throw error;
+        }
+        return {
+          key,
+          size,
+          url: this.getUrl(key),
+          contentType: options?.contentType,
+        } satisfies StoredFile;
+      } catch (error) {
+        // Nothing was renamed into place, so the outcome is certain: no object was written.
+        return storageReadFailure(error, options?.signal);
+      }
+    });
+  }
+
   get(key: string, options?: StorageCallOptions) {
     return observeFs('fs.local.get', async () => {
       if (options?.signal?.aborted) return StorageCancelled({ cause: options.signal.reason });

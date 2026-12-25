@@ -114,6 +114,14 @@ export type StorageAdapter = {
   put(key: string, data: Buffer, options?: StoreOptions): Promise<StoredFile | StorageWriteFailure>;
 
   /**
+   * Store a file from a stream of bytes (a Node `Readable` or any async iterable), so a file of many GB never sits
+   * whole in memory. `StoredFile.size` is the number of bytes written. A body that throws, or a cancelled call,
+   * leaves no object behind: the local adapter writes beside the target and renames at the end, the S3 adapter
+   * uploads in parts and aborts the upload on failure.
+   */
+  putStream(key: string, body: AsyncIterable<Uint8Array>, options?: StoreOptions): Promise<StoredFile | StorageWriteFailure>;
+
+  /**
    * Retrieve a file
    */
   get(key: string, options?: StorageCallOptions): Promise<Buffer | null | StorageReadFailure>;
