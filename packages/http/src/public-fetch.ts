@@ -112,6 +112,8 @@ type PinnedRequest = {
   readonly url: URL;
   readonly method: string;
   readonly headers: Record<string, string>;
+  /** Sent on every hop, also after a redirect to another origin drops `headers`. */
+  readonly userAgent: string | undefined;
   readonly body: string | Uint8Array<ArrayBuffer> | undefined;
   readonly signal: AbortSignal | undefined;
   readonly maxBytes: number;
@@ -169,6 +171,7 @@ export type PublicFetchFailure =
 
 async function fetchPinnedHops(request: PinnedRequest): Promise<PublicFetchResult | PublicFetchFailure> {
   const { transport, signal, maxBytes } = request;
+  const { userAgent } = request;
   let { url, method, headers, body } = request;
   // Explicit package entry avoids Bun's undici shim, which drops dispatcher options.
   const { Agent } = await import('undici/index.js');
@@ -194,7 +197,7 @@ async function fetchPinnedHops(request: PinnedRequest): Promise<PublicFetchResul
         dispatcher: agent,
         method,
         body,
-        headers,
+        headers: userAgent === undefined ? headers : { ...headers, 'user-agent': userAgent },
         redirect: 'manual',
         signal,
       });
@@ -261,6 +264,8 @@ export async function safeFetchBytes(
     body?: string;
     /** Accept `user:pass@` in `value`; it is stripped from the request URL and sent as a Basic `Authorization` header. */
     allowCredentials?: boolean;
+    /** The `User-Agent` of every hop. Unlike `headers`, it is kept on a redirect to another origin: it names the caller, it is no secret. */
+    userAgent?: string;
     transport?: PublicFetchTransport;
   } = {},
 ) {
@@ -279,6 +284,7 @@ export async function safeFetchBytes(
     url,
     method: options.method ?? 'GET',
     headers,
+    userAgent: options.userAgent,
     body: options.body,
     signal: AbortSignal.timeout(options.timeoutMs ?? 30_000),
     maxBytes: options.maxBytes ?? 10_000_000,
@@ -325,6 +331,7 @@ export function publicFetch(options: { maxBytes?: number; timeoutMs?: number; tr
           url,
           method: init.method ?? 'GET',
           headers: Object.fromEntries(new Headers(init.headers)),
+          userAgent: undefined,
           body,
           signal,
           maxBytes: options.maxBytes ?? 10_000_000,

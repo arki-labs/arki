@@ -640,6 +640,9 @@ const partner = createClient(partnerRoutes, {
   `safeFetchBytes`: the system DNS resolver and undici, loaded on first use. A
   test passes its own `{ lookup, fetch }` as `transport`, and every address
   check still runs for real.
+- **`userAgent`** (option of `safeFetchBytes`) is sent on every hop. The other
+  `headers`, `Authorization` included, are still dropped on a redirect to another
+  origin; the agent names the caller and is no secret.
 
 ## Without DOT
 
