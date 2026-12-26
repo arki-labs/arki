@@ -57,3 +57,21 @@ describe('DialogContent overlay', () => {
     expect(overlayIn(document.body)).toBeNull();
   });
 });
+
+// Why: a phone user closes a dialog with a thumb, and a 16 px target is easy to miss (Fitts's law). On phones the
+// Close button stands 44 px square; a negative margin takes its padding back, so the icon stays where it was.
+describe('DialogContent close button', () => {
+  it('is 44 px square on phones, around the same 16 px icon in the same place', async () => {
+    render(
+      <Dialog defaultOpen>
+        <DialogContent>
+          <DialogTitle>Settings</DialogTitle>
+        </DialogContent>
+      </Dialog>,
+    );
+    const close = await screen.findByRole('button', { name: 'Close' });
+    expect(close.className).toContain('top-4 right-4');
+    expect(close.className).toContain('max-md:p-3.5');
+    expect(close.className).toContain('max-md:-m-3.5');
+  });
+});
