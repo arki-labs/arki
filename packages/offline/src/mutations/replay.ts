@@ -71,6 +71,11 @@ function notify(report: () => void): void {
 
 /** A thrown error that carries an HTTP `status`. */
 const httpStatusSchema = z.object({ status: z.number() });
+/** A refusal that says why (an oRPC error carries the server's message). */
+const reasonSchema = z.object({ message: z.string().min(1) });
+
+/** The server refused the write (a 4xx other than 401), with its reason. */
+type Rejected = { rejected: string };
 
 function getHttpStatus(error: unknown): number | null {
   return is(error, httpStatusSchema) ? error.status : null;
@@ -79,7 +84,7 @@ function getHttpStatus(error: unknown): number | null {
 /** What a transient failure tells the retry schedule: a thrown error, which `Backoff` retries by default. */
 const TRANSIENT_FAILURE = new Error('Transient send failure');
 
-function classifyResponse(error: unknown): 'dead-letter' | 'retry' | 'halt' | ReturnType<typeof UnexpectedDefect> {
+function classifyResponse(error: unknown): Rejected | 'retry' | 'halt' | ReturnType<typeof UnexpectedDefect> {
   if (UnexpectedDefect.is(error)) return error;
   if (QueueTransportUnavailable.is(error)) return 'retry';
   const status = getHttpStatus(error);
@@ -89,8 +94,8 @@ function classifyResponse(error: unknown): 'dead-letter' | 'retry' | 'halt' | Re
   }
 
   if (status !== null && status >= 400 && status < 500) {
-    // 4xx non-auth — dead-letter immediately
-    return 'dead-letter';
+    // 4xx non-auth — dead-letter immediately, keeping the server's reason for the person who fixes it.
+    return { rejected: is(error, reasonSchema) ? error.message : `Request failed with status ${status}` };
   }
 
   if (status !== null && status >= 500 && status <= 599) return 'retry';
@@ -121,7 +126,7 @@ export function createReplayLoop(options: ReplayLoopOptions): ReplayLoop {
    */
   async function trySend(
     entry: QueuedMutation,
-  ): Promise<'sent' | 'dead-letter' | 'retry' | 'halt' | ReturnType<typeof UnexpectedDefect>> {
+  ): Promise<'sent' | Rejected | 'retry' | 'halt' | ReturnType<typeof UnexpectedDefect>> {
     try {
       // The server checks Offline-Actor against the session the request really
       // carries; the browser-side check alone cannot see a cookie switch.
@@ -192,9 +197,10 @@ export function createReplayLoop(options: ReplayLoopOptions): ReplayLoop {
         return false;
       }
 
-      if (result === 'dead-letter') {
-        const result = await deadLetter(current, new Error('Request failed with 4xx status'));
-        return isFailure(result) ? result : true;
+      if (typeof result === 'object') {
+        const refused = { ...current, lastError: { code: 'REJECTED' as const, message: result.rejected } };
+        const parked = await deadLetter(refused, new Error(result.rejected));
+        return isFailure(parked) ? parked : true;
       }
 
       // result === 'retry'

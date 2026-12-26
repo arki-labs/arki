@@ -16,7 +16,7 @@ export const queuedMutationSchema = z.object({
   actorId: z.string().nullable(),
   enqueuedAt: z.number().finite(),
   attempts: z.number().int().nonnegative(),
-  lastError: z.object({ code: z.enum(['RETRY', 'MAX_RETRIES', 'ACTOR_MISMATCH']), message: z.string() }).optional(),
+  lastError: z.object({ code: z.enum(['RETRY', 'MAX_RETRIES', 'ACTOR_MISMATCH', 'REJECTED']), message: z.string() }).optional(),
 });
 
 /** An `EnqueueReceipt`. */

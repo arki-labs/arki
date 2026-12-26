@@ -399,7 +399,7 @@ createIdbPersister({ storageKey: 'myapp-query', buster: import.meta.env.VITE_BUI
 
 Check the dead-letter list: `queue.deadLetter.list()`. Dead-lettered mutations are moved here when the `retry` schedule ends (default: exponential from 1 s to 30 s, at most 5 retries; pass any `@arki/resilience` `Backoff` as `retry`). Common causes:
 
-- **4xx errors**: the mutation data is invalid server-side — discard and fix the input.
+- **4xx errors** (`REJECTED`): the server refused the write. `lastError.message` holds the server's reason (an oRPC error's `message`), so show it to the person, who fixes the cause and retries, or discards the write.
 - **401 errors**: the queue halts and emits `'auth-required'` — user must re-authenticate.
 - **`ACTOR_MISMATCH`**: the write was queued under another account. Retry it after that account signs back in, or discard it.
 - **5xx errors**: exponential backoff (max 30s) applies — the queue will keep retrying.

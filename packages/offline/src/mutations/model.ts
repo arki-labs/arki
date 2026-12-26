@@ -5,7 +5,7 @@ import type { MutationIdempotencyKey, QueuedMutationId } from './identity.js';
 // `./mutations` and `./preset` name no Zod type (`TYPES_E001`).
 
 /** Why a queued mutation last failed. */
-export type QueueErrorCode = 'RETRY' | 'MAX_RETRIES' | 'ACTOR_MISMATCH';
+export type QueueErrorCode = 'RETRY' | 'MAX_RETRIES' | 'ACTOR_MISMATCH' | 'REJECTED';
 
 /** One mutation waiting in the queue, as it is stored. */
 export type QueuedMutation = {

@@ -225,6 +225,8 @@ describe('ReplayLoop', () => {
     expect(await parked(dlStore)).toHaveLength(1);
     const [first] = await parked(dlStore);
     expect(first?.id).toBe('id-1');
+    // The server's own reason stays with the write, so the person fixing it knows why it was refused.
+    expect(first?.lastError).toEqual({ code: 'REJECTED', message: 'The server refuses this post' });
 
     // dead-letter event emitted
     expect(events.some((e) => e.type === 'dead-letter')).toBe(true);
