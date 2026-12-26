@@ -13,6 +13,8 @@
  * expect((await auth.principal(headers))?.user.plan).toBe('pro');
  * await dispose();
  */
+import { base32 } from '@better-auth/utils/base32';
+import { createOTP } from '@better-auth/utils/otp';
 import { PGlite } from '@electric-sql/pglite';
 import { pushSchema } from 'drizzle-kit/api-postgres';
 import { defineRelations, is, sql } from 'drizzle-orm';
@@ -23,6 +25,7 @@ import type { MailTemplate } from '@arki/mail';
 import type { MailSink } from '@arki/mail/testing';
 import { mailer } from '@arki/mail';
 import { magicLink } from '@arki/mail/templates/auth';
+import { z } from '@arki/contracts';
 import { mailSink } from '@arki/mail/testing';
 
 import type { AuthDefinition } from '../definition.js';
@@ -188,3 +191,16 @@ export function lastLink(mail: MailSink, template: Pick<MailTemplate, 'name'>, t
 
 /** The link in the latest magic-link mail to `to`. */
 export const lastMagicLink = (mail: MailSink, to: string): URL => lastLink(mail, magicLink, to);
+
+/** The secret a `totpURI` carries, decoded from base32 to the text the engine signs codes with. */
+const totpSecretSchema = z
+  .url()
+  .transform(uri => new URL(uri).searchParams.get('secret'))
+  .pipe(z.string().min(1))
+  .transform(encoded => new TextDecoder().decode(base32.decode(encoded)));
+
+/**
+ * The code an authenticator app shows now for the `totpURI` that `/two-factor/enable` answered with
+ * (`secondFactorPlugins`). Send it to `/two-factor/verify-totp` to finish turning the factor on, or after a sign-in.
+ */
+export const authenticatorCode = (totpURI: string): Promise<string> => createOTP(totpSecretSchema.parse(totpURI)).totp();

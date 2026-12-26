@@ -7,8 +7,6 @@
  * current code. Google's token endpoint is the one thing answered locally (an outside service with
  * no local copy); the engine's OAuth flow runs.
  */
-import { base32 } from '@better-auth/utils/base32';
-import { createOTP } from '@better-auth/utils/otp';
 import { eq } from 'drizzle-orm';
 import { pgSchema } from 'drizzle-orm/pg-core';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -20,7 +18,7 @@ import type { TestAuth } from '../../testing/index.js';
 import { cookiesOf, get, post } from '../../__fixtures__/http.js';
 import { defineAuth } from '../../definition.js';
 import { createAuthTables } from '../../schema/auth-tables.js';
-import { lastMagicLink, testAuth } from '../../testing/index.js';
+import { authenticatorCode, lastMagicLink, testAuth } from '../../testing/index.js';
 import { authIdSources } from '../ids.js';
 import { secondFactorPlugins } from '../second-factor.js';
 
@@ -107,7 +105,8 @@ afterEach(() => {
 });
 
 let setup: TestAuth<typeof definition, typeof tables>;
-let secret = '';
+/** What `/two-factor/enable` answered; `authenticatorCode` turns it into the current code. */
+let enabledUri = '';
 
 /** The cookies of a response, as request headers. */
 const cookieHeaders = (response: Response) => new Headers({ cookie: cookiesOf(response) });
@@ -140,7 +139,7 @@ async function signInWithGoogle(): Promise<Response> {
   });
 }
 
-const currentCode = () => createOTP(secret).totp();
+const currentCode = () => authenticatorCode(enabledUri);
 
 async function factorOn(): Promise<boolean | undefined> {
   const [row] = await setup.db
@@ -168,7 +167,7 @@ describe('secondFactorPlugins', () => {
     const enabled = await post(setup.auth, '/two-factor/enable', {}, session);
     const totpURI = new URL(enabledSchema.parse(await enabled.json()).totpURI);
     expect(totpURI.pathname).toContain('Notes');
-    secret = new TextDecoder().decode(base32.decode(totpURI.searchParams.get('secret') ?? ''));
+    enabledUri = totpURI.href;
     expect(await factorOn()).toBe(false);
 
     const verified = await post(setup.auth, '/two-factor/verify-totp', { code: await currentCode() }, session);
