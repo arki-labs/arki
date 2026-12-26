@@ -203,3 +203,46 @@ test('a structured call with tools lets the model look things up first and repor
     model: 'claude-haiku-5-5',
   });
 });
+
+test('a structured call with tools sends no response format while tools run, then writes the answer bound to the schema', async () => {
+  // WHY (TEN-381): Ollama turns a response format into a decoding grammar, so a request that carries
+  // both tools and a format never calls a tool. The tool steps must go without the format; a model
+  // that then answers in prose gets one more call, bound to the schema, where no tool runs.
+  const usage = {
+    inputTokens: { total: 100, noCache: 100, cacheRead: 0, cacheWrite: 0 },
+    outputTokens: { total: 20, text: 20, reasoning: 0 },
+  };
+  const steps = [
+    {
+      content: [{ type: 'tool-call' as const, toolCallId: 'call-1', toolName: 'lookupCity', input: '{"city":"Cluj"}' }],
+      finishReason: { unified: 'tool-calls' as const, raw: 'tool_calls' },
+    },
+    { content: [{ type: 'text' as const, text: 'Cluj has about 400000 people.' }], finishReason: { unified: 'stop' as const, raw: 'stop' } },
+    { content: [{ type: 'text' as const, text: '{"summary":"Cluj has 400000 people"}' }], finishReason: { unified: 'stop' as const, raw: 'stop' } },
+  ];
+  const requests: { format: string | undefined; tools: number; toolChoice: string | undefined }[] = [];
+  const model = new MockLanguageModelV4({
+    doGenerate: options => {
+      requests.push({ format: options.responseFormat?.type, tools: options.tools?.length ?? 0, toolChoice: options.toolChoice?.type });
+      const next = steps[requests.length - 1];
+      if (!next) throw new Error('the model was called more often than the test scripted');
+      return Promise.resolve({ ...next, usage, warnings: [] });
+    },
+  });
+  const lookupCity = defineAgentTool({
+    name: 'lookupCity',
+    description: 'Population of a city',
+    inputSchema: z.object({ city: z.string() }),
+    execute: () => ({ population: 400_000 }),
+  });
+  const provider = adaptLanguageModel(model, { provider: 'ollama', model: 'qwen4:latest', temperature: 0, maxRetries: 0, deterministicSeed: undefined });
+
+  const answer = await provider.generateStructuredResult('How big is Cluj?', schema, { tools: [lookupCity], maxSteps: 3 });
+
+  expect(requests).toEqual([
+    { format: undefined, tools: 1, toolChoice: 'auto' },
+    { format: undefined, tools: 1, toolChoice: 'auto' },
+    { format: 'json', tools: 1, toolChoice: 'none' },
+  ]);
+  expect(answer).toEqual({ value: { summary: 'Cluj has 400000 people' }, usage: { inputTokens: 300, outputTokens: 60 }, provider: 'ollama', model: 'qwen4:latest' });
+});

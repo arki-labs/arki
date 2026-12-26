@@ -127,6 +127,7 @@ Use `llm(() => config)` from `@arki/ai/dot`. It provides `llm` (an `LLMProviderW
 - Generation spans leave prompts and completions out. Set `AI_TELEMETRY_RECORD_CONTENT=on` only where prompts may reach traces (a debug or bench run). `AI_TELEMETRY=off` turns the spans off.
 - A `registerTelemetry` hook (`@arki/ai/sdk`) sees every `@arki/ai` call, next to the spans. Register it once at boot; it is read at each call.
 - `ToolOutputError` is thrown by the runtime in place of a bad tool result. The model never sees the bad value.
+- `generateStructuredResult` with `tools` sends no response format while the tools run: Ollama turns the format into a grammar that forbids tool calls. When the model then answers in prose, one more call writes the schema's JSON, so a tool call can cost one call more than the steps it took.
 - Do not promise browser support for the server entries.
 
 ## Errors

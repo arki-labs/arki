@@ -28,6 +28,7 @@ import { createOllama } from 'ai-sdk-ollama';
 
 import type { SchemaOutput, StandardSchemaV1 } from '@arki/schema';
 import { isFailure } from '@arki/failure';
+import { parseAsync } from '@arki/schema';
 
 import type { ProviderFailure } from '../failures.js';
 import type { LLMProviderName } from './provider-names.js';
@@ -61,6 +62,24 @@ const PROVIDER_DEFAULT_MODELS: Record<LLMProviderName, string> = {
 
 /** The step cap of a structured call with tools when the caller sets no `maxSteps`, as the tool-loop runtime uses. */
 const DEFAULT_TOOL_STEPS = 8;
+
+/** The token counts of two calls together; a count neither call reported stays unknown. */
+function sumUsage(first: LanguageModelUsage, second: LanguageModelUsage): Pick<LanguageModelUsage, 'inputTokens' | 'outputTokens'> {
+  const add = (a: number | undefined, b: number | undefined) => (a === undefined && b === undefined ? undefined : (a ?? 0) + (b ?? 0));
+  return { inputTokens: add(first.inputTokens, second.inputTokens), outputTokens: add(first.outputTokens, second.outputTokens) };
+}
+
+/** The text as the schema's output when it is already that JSON, else `undefined` (the caller asks again). */
+async function answerIn<S extends StandardSchemaV1>(schema: S, text: string): Promise<{ value: SchemaOutput<S> } | undefined> {
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+  const parsed = await parseAsync(schema, value);
+  return isFailure(parsed) ? undefined : { value: parsed };
+}
 
 // ── Config type ────────────────────────────────────────────────
 
@@ -249,7 +268,7 @@ class LanguageModelAdapter implements LLMProviderWithUsage {
   }
 
   /** The value with the call's total usage (all steps) and this provider's names. */
-  private generation<T>(value: T, usage: LanguageModelUsage): Generation<T> {
+  private generation<T>(value: T, usage: Pick<LanguageModelUsage, 'inputTokens' | 'outputTokens'>): Generation<T> {
     return {
       value,
       usage: { inputTokens: usage.inputTokens, outputTokens: usage.outputTokens },
@@ -269,14 +288,36 @@ class LanguageModelAdapter implements LLMProviderWithUsage {
     options: StructuredResultOptions = {},
   ): Promise<Generation<SchemaOutput<S>> | ProviderFailure> {
     const tools = toAiSdkToolSet(options.tools);
+    const output = Output.object({ schema: modelSchema(schema, `${this.provider} structured generation`) });
     try {
-      const result = await generateText({
-        ...this.callOptions(options, 'generateStructuredData'),
+      if (!tools) {
+        const result = await generateText({ ...this.callOptions(options, 'generateStructuredData'), prompt, output });
+        return finishFailure(result.finishReason, this.call(options)) ?? this.generation(result.output, result.totalUsage);
+      }
+      // A response format and tools cannot share a request: Ollama turns the format into a decoding
+      // grammar, so a model bound to it can never call a tool. The tools run first in plain text.
+      const loop = await generateText({
+        ...this.callOptions(options, 'generateStructuredData.tools'),
         prompt,
-        output: Output.object({ schema: modelSchema(schema, `${this.provider} structured generation`) }),
-        ...(tools && { tools, stopWhen: isStepCount(options.maxSteps ?? DEFAULT_TOOL_STEPS) }),
+        tools,
+        stopWhen: isStepCount(options.maxSteps ?? DEFAULT_TOOL_STEPS),
       });
-      return finishFailure(result.finishReason, this.call(options)) ?? this.generation(result.output, result.totalUsage);
+      // A loop that spent its steps still answers from what it found; any other early end fails.
+      const stopped = loop.finishReason === 'tool-calls' ? undefined : finishFailure(loop.finishReason, this.call(options));
+      if (stopped) return stopped;
+      // A model that already answered in the schema's JSON needs no second call.
+      const answered = loop.finishReason === 'stop' ? await answerIn(schema, loop.text) : undefined;
+      if (answered !== undefined) return this.generation(answered.value, loop.totalUsage);
+      // Otherwise one more call writes the answer from the conversation, bound to the schema. The
+      // tools stay declared, because some providers refuse tool results without them, but none run.
+      const result = await generateText({
+        ...this.callOptions(options, 'generateStructuredData.answer'),
+        messages: [{ role: 'user', content: prompt }, ...loop.response.messages],
+        tools,
+        toolChoice: 'none',
+        output,
+      });
+      return finishFailure(result.finishReason, this.call(options)) ?? this.generation(result.output, sumUsage(loop.totalUsage, result.totalUsage));
     } catch (error) {
       return providerFailure(error, this.call(options));
     }
