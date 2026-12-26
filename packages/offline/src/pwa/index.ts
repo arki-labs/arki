@@ -4,6 +4,7 @@ export type {
   AppShellConfig,
   ApiRouteConfig,
   StaticAssetConfig,
+  DownloadedMediaConfig,
 } from './register-routes.js';
 
 export { createStrategy } from './strategies.js';

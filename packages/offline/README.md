@@ -111,6 +111,14 @@ registerOfflineRoutes({
 });
 ```
 
+Files the reader saves on purpose (offline listening) go through `downloadedMedia`. The app fetches each file and puts the whole response in `cacheName` under the file's URL. The worker then answers audio and video requests for those URLs from that cache, including `Range` requests, and uses the network for any file that is not saved. It is the app's job to delete saved files; the worker never expires them.
+
+```ts skip="fragment: uses the app own service worker"
+registerOfflineRoutes({
+  downloadedMedia: { cacheName: 'myapp-audio-downloads' },
+});
+```
+
 Once the stored cache is restored, `PersistedQueryClientProvider` (and `offline.Provider` from `createOfflineRuntime` in the browser) also:
 
 - refetches what the restore brought back. Restored data keeps the time it was fetched, so within its `staleTime` it would count as fresh and a reload right after a change would show the old data. The stored copy still shows at once, and offline, until the server answers.

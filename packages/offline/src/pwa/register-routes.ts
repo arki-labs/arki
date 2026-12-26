@@ -1,5 +1,6 @@
 /// <reference lib="webworker" />
 import { registerRoute, NavigationRoute, Route } from 'workbox-routing';
+import { createPartialResponse } from 'workbox-range-requests';
 import { createStrategy } from './strategies.js';
 import type { FetchStrategy } from './strategies.js';
 
@@ -22,8 +23,19 @@ export type StaticAssetConfig = {
   cacheName?: string;
 }
 
+/**
+ * Media the app saved on purpose (a download for offline listening). The app puts the full
+ * response in this cache under the file's URL; the service worker then answers any audio or
+ * video request for that URL from the cache, including `Range` requests, and goes to the
+ * network for every file that is not saved.
+ */
+export type DownloadedMediaConfig = {
+  cacheName: string;
+}
+
 export type RegisterOfflineRoutesOptions = {
   appShell?: AppShellConfig;
+  downloadedMedia?: DownloadedMediaConfig;
   apiRoutes?: ApiRouteConfig[];
   staticAssets?: StaticAssetConfig[];
 }
@@ -54,7 +66,24 @@ export type RegisterOfflineRoutesOptions = {
  * ```
  */
 export function registerOfflineRoutes(options: RegisterOfflineRoutesOptions = {}): void {
-  const { appShell, apiRoutes = [], staticAssets = [] } = options;
+  const { appShell, apiRoutes = [], staticAssets = [], downloadedMedia } = options;
+
+  // Downloaded media first: a saved file wins over any other route that would match its URL.
+  if (downloadedMedia) {
+    const { cacheName } = downloadedMedia;
+    registerRoute(
+      new Route(
+        ({ request }) => request.destination === 'audio' || request.destination === 'video',
+        async ({ request }) => {
+          const cache = await caches.open(cacheName);
+          const saved = await cache.match(request.url);
+          if (saved === undefined) return fetch(request);
+          // Media elements ask for byte ranges; a whole saved file answers them.
+          return createPartialResponse(request, saved);
+        },
+      ),
+    );
+  }
 
   // App shell — navigation requests (HTML document fetches)
   if (appShell) {

@@ -104,6 +104,7 @@
     "idb-keyval": "catalog:",
     "superjson": "catalog:utilities",
     "workbox-expiration": "catalog:tanstack/start",
+    "workbox-range-requests": "catalog:tanstack/start",
     "workbox-routing": "catalog:tanstack/start",
     "workbox-strategies": "catalog:tanstack/start",
     "zod": "catalog:"
