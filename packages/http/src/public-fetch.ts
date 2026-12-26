@@ -171,6 +171,9 @@ export type PublicFetchFailure =
 
 type ResolvedAddress = Awaited<ReturnType<PublicFetchTransport['lookup']>>[number];
 
+/** The most redirects a fetch follows. The next one is refused with `RedirectLimit`. Every hop still passes the public-address guard. */
+const maxRedirects = 10;
+
 /** The most addresses of one host a hop tries before it gives up. */
 const maximumConnectAttempts = 4;
 
@@ -218,7 +221,7 @@ async function fetchPinnedHops(request: PinnedRequest): Promise<PublicFetchResul
   let { url, method, headers, body } = request;
   // Explicit package entry avoids Bun's undici shim, which drops dispatcher options.
   const { Agent } = await import('undici/index.js');
-  for (let hop = 0; hop <= 5; hop++) {
+  for (let hop = 0; hop <= maxRedirects; hop++) {
     const host = url.hostname.replaceAll(/^\[|\]$/g, '');
     const addresses = await (signal === undefined
       ? transport.lookup(host)
@@ -257,7 +260,7 @@ async function fetchPinnedHops(request: PinnedRequest): Promise<PublicFetchResul
       if ([301, 302, 303, 307, 308].includes(response.status)) {
         await response.body?.cancel();
         const location = response.headers.get('location');
-        if (!location || hop === 5) return RedirectLimit();
+        if (!location || hop === maxRedirects) return RedirectLimit();
         const next = validatePublicURL(new URL(location, url).href);
         if (isFailure(next)) return next;
         if (next.origin !== url.origin) headers = {};

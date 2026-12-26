@@ -71,12 +71,42 @@ describe('public fetch boundary', () => {
     expect(callback).toHaveBeenCalledWith(null, '8.8.8.8', 4);
   });
 
-  it('stops redirect loops after the configured five hops', async () => {
+  it('stops redirect loops after the tenth redirect: the 11th is refused', async () => {
     mocks.fetch.mockImplementation(() =>
       Promise.resolve(new Response(null, { status: 302, headers: { location: '/again' } })),
     );
     expect(await safeFetchBytes('https://example.com')).toMatchObject({ code: RedirectLimit.code });
-    expect(mocks.fetch).toHaveBeenCalledTimes(6);
+    expect(mocks.fetch).toHaveBeenCalledTimes(11);
+  });
+
+  it('follows ten redirects to the audio, as podcast hosts chain them', async () => {
+    for (let i = 0; i < 10; i++)
+      mocks.fetch.mockResolvedValueOnce(new Response(null, { status: 302, headers: { location: `/hop${i + 1}` } }));
+    mocks.fetch.mockResolvedValueOnce(new Response('audio', { status: 200 }));
+    const result = await safeFetchBytes('https://example.com/start');
+    expect(isFailure(result)).toBe(false);
+    expect(result).toMatchObject({ status: 200, url: 'https://example.com/hop10' });
+    expect(mocks.fetch).toHaveBeenCalledTimes(11);
+  });
+
+  it('checks the address on a late hop: the 9th redirect to a private address is refused', async () => {
+    for (let i = 0; i < 8; i++)
+      mocks.fetch.mockResolvedValueOnce(new Response(null, { status: 302, headers: { location: `/hop${i + 1}` } }));
+    mocks.fetch.mockResolvedValueOnce(
+      new Response(null, { status: 302, headers: { location: 'http://169.254.169.254/latest/meta-data' } }),
+    );
+    expect(await safeFetchBytes('https://example.com/start')).toMatchObject({ code: UnsafeUrl.code });
+    expect(mocks.fetch).toHaveBeenCalledTimes(9);
+  });
+
+  it('checks the DNS answer on a late hop: a host that turns private on the 9th hop is refused', async () => {
+    for (let i = 0; i < 9; i++)
+      mocks.fetch.mockResolvedValueOnce(new Response(null, { status: 302, headers: { location: `https://h${i + 1}.example.com/` } }));
+    mocks.lookup.mockImplementation((host: string) =>
+      Promise.resolve([{ address: host === 'h9.example.com' ? '10.0.0.5' : '8.8.8.8', family: 4 }]),
+    );
+    expect(await safeFetchBytes('https://example.com/start')).toMatchObject({ code: UnsafeUrl.code, data: { reason: 'private_address' } });
+    expect(mocks.fetch).toHaveBeenCalledTimes(9);
   });
 });
 

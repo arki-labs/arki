@@ -164,7 +164,7 @@ export const UnsafeUrl = /* @__PURE__ */ defineFailure('http.unsafe_url', {
   remediation:
     'Use an http(s) URL whose host resolves only to public addresses; private, loopback and link-local targets, and redirects to them, are refused.',
 });
-/** A public fetch followed more redirects than it allows (five).
+/** A public fetch followed more redirects than it allows (ten).
  * @fix Fetch the final URL directly, or fix the redirect loop at the server.
  * @verify bun run test -- src/tests/public-fetch.test.ts
  */
