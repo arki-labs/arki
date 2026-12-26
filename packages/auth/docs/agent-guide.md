@@ -229,6 +229,8 @@ For a backend's own repositories and role callers on a real Postgres and Redis, 
 2. Set `runtime().sealTokens: { publicKey }` in every process that runs the auth. Add `privateKey` only in the process that uses the tokens.
 3. Read a stored token with `unsealToken(stored, privateKey)`. Check with `SealUnopenable.is(result)` first: `auth.seal_unopenable` means the value was changed or sealed for another pair.
 4. A value without the `sealed:` prefix comes back unchanged, so rows from before the switch keep working until their next write seals them.
+5. Bind a value to its row: `sealToken(token, publicKey, { context: 'table:<row id>:<column>' })`, and open it with the same `{ context }`. A copy in another row returns `auth.seal_unopenable`.
+6. Rotate keys: seal with the new public key, open with `unsealToken(stored, [newPrivateKey, oldPrivateKey], { context })`. Compare `sealedKeyId(stored)` with `sealKeyId(newPublicKey)` to find what still needs a re-seal. A `sealed:v1:` value has no key id or context; re-seal it on its next write.
 
 While `sealTokens` is set, `/get-access-token`, `/refresh-token` and `/account-info` answer 404. Open and refresh tokens in your own worker code.
 

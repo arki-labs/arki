@@ -19,6 +19,9 @@ const tampered = await unsealToken(
 );
 const codeOf = result => (typeof result === 'object' && result !== null ? result.code : result);
 const plain = await unsealToken('written-before-sealing', keys.privateKey);
+const bound = await sealToken('ya29.access-token', keys.publicKey, { context: 'row-1' });
+const otherRow = await unsealToken(bound, keys.privateKey, { context: 'row-2' });
+const keyring = await unsealToken(bound, [other.privateKey, keys.privateKey], { context: 'row-1' });
 
 let badKey;
 try {
@@ -30,13 +33,15 @@ try {
 const checks = [
   ['a public key is 43 base64url characters', /^[A-Za-z0-9_-]{43}$/.test(keys.publicKey), true],
   ['a private key is 64 base64url characters', /^[A-Za-z0-9_-]{64}$/.test(keys.privateKey), true],
-  ['a sealed value starts with sealed:v1:', sealed.startsWith('sealed:v1:'), true],
+  ['a sealed value starts with sealed:v2:', sealed.startsWith('sealed:v2:'), true],
   ['isSealed sees a sealed value', isSealed(sealed), true],
   ['the same value seals to a different text each time', sealed === again, false],
   ['the private key opens it', opened, 'ya29.access-token'],
   ['another private key returns the failure', codeOf(wrongKey), 'auth.seal_unopenable'],
   ['a changed value returns the failure', codeOf(tampered), 'auth.seal_unopenable'],
   ['an unsealed value passes through', plain, 'written-before-sealing'],
+  ['a value sealed for one context does not open under another', codeOf(otherRow), 'auth.seal_unopenable'],
+  ['a list of private keys opens with the one the key id names', keyring, 'ya29.access-token'],
   ['a key that does not parse throws E011', isAuthError(badKey) && badKey.code, AUTH_ERROR_CODES.sealKeyInvalid],
 ];
 

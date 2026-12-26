@@ -9,7 +9,7 @@ import { isFailure } from '@arki/failure';
 
 import type { AuthRuntime } from './pg/types.js';
 import { defineAuth } from './definition.js';
-import { createSealKeys, isSealed, sealToken, SealUnopenable, unsealToken } from './seal.js';
+import { createSealKeys, isSealed, sealedKeyId, sealKeyId, sealToken, SealUnopenable, unsealToken } from './seal.js';
 
 const definition = defineAuth({ app: { name: 'Mail', key: 'mail' }, methods: ['google'] });
 
@@ -22,13 +22,20 @@ describe('@arki/auth/seal', () => {
   });
 
   it('sealToken takes text and a key and gives text; isSealed is a boolean test', () => {
-    expectTypeOf(sealToken).parameters.toEqualTypeOf<[value: string, publicKey: string]>();
+    expectTypeOf(sealToken).parameters.toEqualTypeOf<[value: string, publicKey: string, options?: { readonly context?: string }]>();
     expectTypeOf(sealToken).returns.resolves.toEqualTypeOf<string>();
     expectTypeOf(isSealed).toEqualTypeOf<(value: string) => boolean>();
   });
 
+  it('sealKeyId reads a public key, sealedKeyId reads a sealed value', () => {
+    expectTypeOf(sealKeyId).toEqualTypeOf<(publicKey: string) => Promise<string>>();
+    expectTypeOf(sealedKeyId).toEqualTypeOf<(value: string) => string | null>();
+  });
+
   it('unsealToken gives the token or exactly auth.seal_unopenable', async () => {
-    expectTypeOf(unsealToken).parameters.toEqualTypeOf<[value: string, privateKey: string]>();
+    expectTypeOf(unsealToken).parameters.toEqualTypeOf<
+      [value: string, privateKey: string | readonly string[], options?: { readonly context?: string }]
+    >();
     const opened = await unsealToken('sealed:v1:x', 'key');
     if (isFailure(opened)) {
       expectTypeOf(opened.code).toEqualTypeOf<'auth.seal_unopenable'>();
