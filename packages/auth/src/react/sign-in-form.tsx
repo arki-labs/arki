@@ -23,6 +23,9 @@ import { Label } from '@arki/ui/label';
 import type { SocialMethod } from '../definition.js';
 import type { engineClient } from './form-helpers.js';
 import type { SignInFormOptions, SignInHandlers, SignInRefusal } from './use-sign-in-form.js';
+import { is } from '@arki/schema';
+import { z } from 'zod';
+
 import { SignInRefused } from '../boundary-failures.js';
 import { useSignInForm } from './use-sign-in-form.js';
 
@@ -337,8 +340,15 @@ export function SignInForm({ forgotPasswordTo, header, footer, className, ...opt
  */
 type EngineSignInError = Awaited<ReturnType<typeof engineClient.signIn.email<{ throw: false }>>>['error'];
 
-/** The part of a sign-in call result the adapter reads. */
-type AuthClientResult = { readonly error: EngineSignInError };
+/** The part of a sign-in call result the adapter reads. `data` is read only to spot a pending second factor. */
+type AuthClientResult = { readonly error: EngineSignInError; readonly data?: unknown };
+
+/**
+ * The engine's `twoFactor` plugin answers a password sign-in that still needs a code with this
+ * body, and its client plugin opens the code page. Navigating to `redirectTo` as well would race
+ * that and land the user, still signed out, back on the sign-in page.
+ */
+const secondFactorPendingSchema = z.object({ twoFactorRedirect: z.literal(true) });
 
 /**
  * Structural subset of a better-auth client the adapter needs. Methods use
@@ -402,8 +412,9 @@ export function createSignInHandlers(
       return refusalOf(await authClient.signIn.magicLink({ email, callbackURL: redirectTo, ...onError }));
     },
     onPasswordSignIn: async (email, password) => {
-      const refused = refusalOf(await authClient.signIn.email({ email, password, callbackURL: redirectTo }));
-      if (refused === undefined) signedIn();
+      const result = await authClient.signIn.email({ email, password, callbackURL: redirectTo });
+      const refused = refusalOf(result);
+      if (refused === undefined && !is(result.data, secondFactorPendingSchema)) signedIn();
       return refused;
     },
     onSocialSignIn: async provider => {

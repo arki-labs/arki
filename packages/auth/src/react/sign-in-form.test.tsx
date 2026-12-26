@@ -97,6 +97,19 @@ describe('createSignInHandlers', () => {
     expect(signedIn).toHaveBeenCalledTimes(1);
   });
 
+  it('leaves the navigation to the two-factor plugin when the password sign-in still needs a code', async () => {
+    const signedIn = vi.fn();
+    const pending = {
+      signIn: {
+        email: () => Promise.resolve({ error: null, data: { twoFactorRedirect: true } }),
+        social: () => Promise.resolve({ error: null }),
+      },
+    };
+    const handlers = createSignInHandlers(pending, { redirectTo: '/', onSignedIn: signedIn });
+    expect(await handlers.onPasswordSignIn('a@b.test', 'pw')).toBeUndefined();
+    expect(signedIn).not.toHaveBeenCalled();
+  });
+
   it('sends a failed magic link or social sign-in to `errorTo`, and only when it is set', async () => {
     // WHY: an expired or used link must land back on the app's sign-in page with `?error=…`,
     // not on the engine's bare error page. Without `errorTo` the engine default stays.
