@@ -55,9 +55,13 @@
     },
     "./orpc": {
       "types": "./dist/src/orpc/index.d.ts",
-      "node": "./dist/src/orpc/index.js",
-      "browser": "./dist/src/orpc/index.browser.js",
-      "default": "./dist/src/orpc/index.browser.js"
+      "import": "./dist/src/orpc/index.js",
+      "default": "./dist/src/orpc/index.js"
+    },
+    "./server": {
+      "types": "./dist/src/server/index.d.ts",
+      "import": "./dist/src/server/index.js",
+      "default": "./dist/src/server/index.js"
     },
     "./devtools": {
       "types": "./dist/src/devtools/index.d.ts",
@@ -200,6 +204,11 @@
         "bun",
         "deno",
         "browser"
+      ],
+      "./server": [
+        "node",
+        "bun",
+        "deno"
       ],
       "./status": [
         "node",

@@ -11,8 +11,9 @@ import { z } from 'zod';
 import { OPERATION, operations } from '@arki/contracts/orpc';
 
 import { useOfflineMutation } from '../src/mutations/hooks.ts';
-import { IdempotencyRepository, idempotency, idempotencyKeys, offlineSafe } from '../src/orpc/index.ts';
-import type { IdempotentContext } from '../src/orpc/index.ts';
+import { offlineSafe } from '../src/orpc/index.ts';
+import { IdempotencyRepository, idempotency, idempotencyKeys } from '../src/server/index.ts';
+import type { IdempotentContext } from '../src/server/index.ts';
 
 const post = z.object({ id: z.string(), title: z.string() });
 const createPostInput = post.omit({ id: true });

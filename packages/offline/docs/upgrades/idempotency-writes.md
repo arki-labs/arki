@@ -22,7 +22,8 @@ Both default and namespaced tables require an explicit ID for direct inserts:
 
 ```ts skip="fragment: runs inside the app's own insert function, with its db and record"
 import { isFailure } from '@arki/failure';
-import { idempotencyKeyId, idempotencyKeys } from '@arki/offline/orpc';
+import { idempotencyKeyId } from '@arki/offline/orpc';
+import { idempotencyKeys } from '@arki/offline/server';
 
 const id = idempotencyKeyId.create();
 if (isFailure(id)) return id;

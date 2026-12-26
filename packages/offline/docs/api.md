@@ -54,14 +54,19 @@ Every exported value, grouped by import path. Types are not listed. For the desi
 ## @arki/offline/orpc
 
 - `offlineSafe`: marks a contract procedure as safe to queue offline, in the meta type.
+- `idempotencyKeyId`: the stored identity of a cache record, distinct from the client token.
+- `IDEMPOTENCY_STORE_FAILURES`: the failures returned by response cache writes.
+- `IdempotencyStoreUnconfirmed`: the database did not confirm that the response was cached. It may have been saved.
+
+## @arki/offline/server
+
+Server only: node, bun, deno. Not for the browser.
+
 - `idempotency`: oRPC middleware that deduplicates replayed offline mutations. Install it once where the app builds its implementer.
 - `createIdempotencyTable`: builds the idempotency table for any database dialect.
 - `idempotencyKeys`: the idempotency table in the default Postgres schema.
-- `idempotencyKeyId`: the stored identity of a cache record, distinct from the client token.
 - `IdempotencyRepository`: the Postgres repository for the response cache.
 - `SqliteIdempotencyRepository`: the SQLite twin of `IdempotencyRepository`.
-- `IDEMPOTENCY_STORE_FAILURES`: the failures returned by response cache writes.
-- `IdempotencyStoreUnconfirmed`: the database did not confirm that the response was cached. It may have been saved.
 
 ## @arki/offline/devtools
 

@@ -8,7 +8,8 @@ Offline-first toolkit for @arki apps. Modular subpath exports — install what y
 @arki/offline/collections — localStorage & in-memory TanStack DB collections
 @arki/offline/pwa         — Workbox fetch strategy helpers (service worker)
 @arki/offline/status      — online status hooks + headless OfflineBanner
-@arki/offline/orpc        — offline-safe procedure marker + idempotency interceptor
+@arki/offline/orpc        — offline-safe procedure marker, idempotency key id, queue RPC client
+@arki/offline/server      — idempotency middleware + stores (server only)
 @arki/offline/devtools    — floating debug panel (dev-only, zero production cost)
 @arki/offline/preset      — one-liner createOfflineRuntime() that wires everything
 ```
@@ -66,6 +67,7 @@ The Hermes leg sets the globals React Native sets before it imports `./collectio
 - `./preset` runs on node, bun, deno, browser (`scripts/smoke/preset.mjs`).
 - `./pwa` runs on browser, bundled (bundler-only entry) (`scripts/smoke/pwa.mjs`).
 - `./query` runs on node, bun, deno, browser (`scripts/smoke/query.mjs`).
+- `./server` runs on node, bun, deno (`scripts/smoke/server.mjs`).
 - `./status` runs on node, bun, deno, browser (`scripts/smoke/status.mjs`).
 <!-- runtimes:end -->
 
@@ -214,7 +216,7 @@ Install the `idempotency(repo)` middleware **once**, where the app builds its im
 
 ```ts skip="fragment: uses the app own router, database, queue or service worker"
 // core/orpc.ts (server)
-import { IdempotencyRepository, idempotency } from '@arki/offline/orpc';
+import { IdempotencyRepository, idempotency } from '@arki/offline/server';
 
 export const implementer = implement(rpcContract)
   .$context<RequestContext>()
@@ -261,7 +263,7 @@ Add the idempotency table to each app's Drizzle schema:
 
 ```ts
 // src/db/schema/idempotency.ts
-import { idempotencyKeys } from '@arki/offline/orpc';
+import { idempotencyKeys } from '@arki/offline/server';
 export { idempotencyKeys };
 ```
 
@@ -273,7 +275,7 @@ The table is written once. `idempotencyKeys` is the Postgres table in the defaul
 
 ```ts skip="fragment: uses the app own router, database, queue or service worker"
 // Postgres, in a schema
-import { createIdempotencyTable } from '@arki/offline/orpc';
+import { createIdempotencyTable } from '@arki/offline/server';
 import { pgColumns } from '@arki/db/pg';
 
 export const idempotencyKeys = createIdempotencyTable(pgColumns(appSchema));
@@ -281,7 +283,7 @@ export const idempotencyKeys = createIdempotencyTable(pgColumns(appSchema));
 
 ```ts skip="fragment: uses the app own router, database, queue or service worker"
 // SQLite (libSQL)
-import { SqliteIdempotencyRepository, createIdempotencyTable, idempotency } from '@arki/offline/orpc';
+import { SqliteIdempotencyRepository, createIdempotencyTable, idempotency } from '@arki/offline/server';
 import { sqliteColumns } from '@arki/db/sqlite';
 
 export const idempotencyKeys = createIdempotencyTable(sqliteColumns());
@@ -482,7 +484,7 @@ On React Native, use TanStack's own offline stack for the query cache and the wr
 What `@arki/offline` provides on React Native:
 
 - `@arki/offline/collections`: `createMemoryCollection` works once `react-native-get-random-values` is imported. Without a random source TanStack DB refuses to build the collection ("No secure random number generator available"). `createLocalCollection` keeps its rows in the global `localStorage` when one exists, for example after `import 'expo-sqlite/localStorage/install'`, and otherwise in memory only, as on a server. It never listens for cross-tab `storage` events on React Native. The Hermes smoke proves this with a stand-in `localStorage`, not with `expo-sqlite` itself.
-- `@arki/offline/orpc` on the server: `idempotency()` stores the first answer for each `Idempotency-Key`. Send the key TanStack's offline transaction gives your mutation as that header, so a replayed write runs once.
+- `@arki/offline/server`: `idempotency()` stores the first answer for each `Idempotency-Key`. Send the key TanStack's offline transaction gives your mutation as that header, so a replayed write runs once.
 
 ```ts skip="fragment: needs a React Native app with expo-network and AsyncStorage installed"
 // index.js — first line, before anything that builds a TanStack DB collection.
@@ -516,7 +518,8 @@ AppState.addEventListener('change', state => focusManager.setFocused(state === '
 | `@arki/offline/collections` | `createLocalCollection`, `createMemoryCollection`.                                                      |
 | `@arki/offline/pwa`         | Workbox helpers for a service worker: `registerOfflineRoutes`, `createStrategy`.                       |
 | `@arki/offline/status`      | `useOnlineStatus`, `useQueueDepth`, `OfflineBanner`.                                                   |
-| `@arki/offline/orpc`        | `offlineSafe`, the `idempotency()` middleware and the idempotency stores.                              |
+| `@arki/offline/orpc`        | `offlineSafe`, `idempotencyKeyId`, `queueRpcClient` and the store failures. Safe in the browser.        |
+| `@arki/offline/server`      | The `idempotency()` middleware, the idempotency table and its Postgres and SQLite repositories.        |
 | `@arki/offline/devtools`    | `OfflineDevPanel`, for development.                                                                    |
 | `@arki/offline/preset`      | `createOfflineRuntime()`, which wires the other entries.                                               |
 
@@ -545,7 +548,7 @@ Operations return failures as values. Check them with `isFailure` from `@arki/fa
 - A replayed write can run twice. Every queued procedure must be safe to run twice with the same result.
 - The retry schedule defaults to exponential from 1 s to 30 s, at most 5 retries. Then the write moves to the dead-letter list.
 - A queued write replays only under the account that made it. A different account dead-letters it as `ACTOR_MISMATCH`.
-- `./query`, `./mutations`, `./preset`, `./status` and `./devtools` are web-only. On React Native only `./collections` and the server side of `./orpc` apply.
+- `./query`, `./mutations`, `./preset`, `./status` and `./devtools` are web-only. On React Native only `./collections` and `./server` apply.
 - `./pwa` runs in a browser service worker only.
 - On the server, `offline.Provider` makes a fresh unpersisted query client for each request.
 
@@ -561,7 +564,7 @@ Spans (OpenTelemetry API only; nothing is exported until the app configures an S
 | `offline.storage.read`, `offline.storage.write`, `offline.storage.update`, `offline.storage.clear` | each read, write, change or clear of the stored queue | `failure.code` on failure |
 | `offline.actor.read`, `offline.actor.remember`, `offline.actor.forget` | each read or change of the stored actor | `failure.code` on failure |
 | `offline.dead_letter.list`, `offline.dead_letter.add`, `offline.dead_letter.remove` | each dead-letter operation | `failure.code` on failure |
-| `offline.idempotency.store` | each server-side idempotency cache write (`@arki/offline/orpc`) | `failure.code` on failure |
+| `offline.idempotency.store` | each server-side idempotency cache write (`@arki/offline/server`) | `failure.code` on failure |
 
 Each span is a child of the active span. Ids, inputs, actors and causes are never attributes. A reporter fault cannot suppress or repeat a mutation.
 

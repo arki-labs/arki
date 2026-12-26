@@ -10,7 +10,8 @@
 - `@arki/offline/collections`: `createLocalCollection`, `createMemoryCollection`; types `LocalCollectionConfig`, `MemoryCollectionConfig`.
 - `@arki/offline/pwa`: `createStrategy`, `registerOfflineRoutes`; types `ApiRouteConfig`, `AppShellConfig`, `FetchStrategy`, `RegisterOfflineRoutesOptions`, `StaticAssetConfig`, `StrategyConfig`.
 - `@arki/offline/status`: `OfflineBanner`, `useOnlineStatus`, `useQueueDepth`; types `OfflineBannerProps`, `OfflineBannerState`, `OnlineStatus`.
-- `@arki/offline/orpc`: `IDEMPOTENCY_STORE_FAILURES`, `IdempotencyRepository`, `IdempotencyStoreUnconfirmed`, `SqliteIdempotencyRepository`, `createIdempotencyTable`, `idempotency`, `idempotencyKeyId`, `idempotencyKeys`, `offlineSafe`, `queueRpcClient`; types `IdempotencyDatabase`, `IdempotencyKeyId`; and 8 more.
+- `@arki/offline/orpc`: `IDEMPOTENCY_STORE_FAILURES`, `IdempotencyStoreUnconfirmed`, `idempotencyKeyId`, `offlineSafe`, `queueRpcClient`; types `IdempotencyKeyId`, `IdempotencyStoreFailure`, `OfflineSafeMeta`, `QueueCallContext`.
+- `@arki/offline/server`: `IdempotencyRepository`, `SqliteIdempotencyRepository`, `createIdempotencyTable`, `idempotency`, `idempotencyKeys`; types `IdempotencyDatabase`, `IdempotencyKeysTable`, `IdempotencyStore`, `IdempotentContext`, `SqliteIdempotencyDatabase`, `SqliteIdempotencyKeysTable`.
 - `@arki/offline/devtools`: `OfflineDevPanel`.
 - `@arki/offline/preset`: `createOfflineRuntime`; types `CacheOnlyConfig`, `OfflineRuntime`, `OfflineRuntimeConfig`, `QueueConfig`.
 <!-- llms:end -->
@@ -23,7 +24,7 @@
 
 ## By task
 - Keep reads across reloads (Tier 1): `createIdbPersister`, `PersistedQueryClientProvider` from `@arki/offline/query`.
-- Queue writes while offline (Tier 2): `@arki/offline/mutations` and the idempotency marker in `@arki/offline/orpc`.
+- Queue writes while offline (Tier 2): `@arki/offline/mutations` and `offlineSafe` from `@arki/offline/orpc`, and the `idempotency()` middleware from `@arki/offline/server`.
 - Cache the app shell: `registerOfflineRoutes` from `@arki/offline/pwa`.
 - Wire it all: `createOfflineRuntime()` from `@arki/offline/preset`. Its `Provider` refetches restored data, saves after mutations and serves `useForgetOtherUsersQueries`, like `PersistedQueryClientProvider`.
 - Local data: `@arki/offline/collections`. Online state: `@arki/offline/status`. Debug panel: `@arki/offline/devtools`.

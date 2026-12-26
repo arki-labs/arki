@@ -7,10 +7,10 @@ Read `llms.txt` first for the map. This guide is the detail. When this guide and
 1. Tier 1 keeps reads: the TanStack Query cache is persisted to IndexedDB with `createIdbPersister`. No backend change is needed.
 2. Tier 2 keeps writes: a mutation made offline is stored in IndexedDB and replayed in order when the connection returns. Each carries an idempotency key, and the server drops repeats.
 3. `createOfflineRuntime()` from `@arki/offline/preset` wires the tiers, the provider and the dev panel. Its browser `Provider` behaves like `PersistedQueryClientProvider` after the restore; both render the same code.
-4. `offlineSafe(procedure)` from `@arki/offline/orpc` marks a contract procedure as safe to queue. The `idempotency()` middleware stores the first answer for each `Idempotency-Key`.
+4. `offlineSafe(procedure)` from `@arki/offline/orpc` marks a contract procedure as safe to queue. The `idempotency()` middleware from `@arki/offline/server` stores the first answer for each `Idempotency-Key`.
 5. Each queued entry stores the `actorId()` that queued it. A replay under another account is dead-lettered as `ACTOR_MISMATCH`.
 6. Tier 3 (true local-first sync) is not built.
-7. On React Native only `./collections` and the server side of `./orpc` apply. Use TanStack's own offline stack for the cache and the queue there.
+7. On React Native only `./collections` and `./server` apply. Use TanStack's own offline stack for the cache and the queue there.
 
 ## Task map
 
@@ -25,7 +25,7 @@ Read `llms.txt` first for the map. This guide is the detail. When this guide and
 ### Queue writes while offline
 
 1. Mark the contract procedure with `offlineSafe`.
-2. Add the `idempotency()` middleware on the server.
+2. Add the `idempotency()` middleware from `@arki/offline/server` on the server.
 3. `createOfflineRuntime({ tier: 'queue', appId, rpc, actorId })` from `@arki/offline/preset`.
 4. Mount `offline.Provider`. Queue with `useOfflineMutation`. Call `useForgetOtherUsersQueries(userId)` under it.
 5. Check every result with `isFailure`.
