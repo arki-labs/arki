@@ -46,6 +46,8 @@ export type {
 export { assertAuthSecret } from './pg/secret.js';
 export { additionalFieldsFromColumns } from './pg/fields.js';
 export { authLinkInput } from './pg/mail.js';
+export { secondFactorPlugins } from './pg/second-factor.js';
+export type { SecondFactorOptions } from './pg/second-factor.js';
 export {
   authAccountColumns,
   authSessionColumns,

@@ -130,6 +130,14 @@ export const adminOnly = os
 3. In the browser: `authClient.passkey.addPasskey({ name })` (needs a fresh session), `authClient.signIn.passkey()`, `authClient.passkey.listUserPasskeys()`, `authClient.passkey.deletePasskey({ id })`. `authClient.capabilities.passkey` says whether to show them.
 4. Test with the software authenticator in `src/__fixtures__/authenticator.ts`; see `src/pg/flows/passkey.test.ts`. App e2e uses Chromium's virtual authenticator.
 
+### Ask for a second factor on every sign-in
+
+1. Pass `plugins: secondFactorPlugins({ issuer: 'Notes', codePage: '/auth/two-factor', allowPasswordless: true })` to `createAuth` (`src/pg/second-factor.ts`, from `@arki/auth/pg` and `@arki/auth/sqlite`). `allowPasswordless` is for users with no password (magic link or social only).
+2. Add a `TwoFactor` table to `tables` and a `twoFactorEnabled` boolean column (not null, default false) to the user table. Generate a migration.
+3. The engine alone challenges only the password sign-in. The gate also challenges the magic link (`/magic-link/verify`) and OAuth callbacks (`/callback/:id`, `/oauth2/callback/:providerId`): the session is dropped, the pending cookie is set, and the browser goes to `codePage`. Native id-token sign-in (`/sign-in/social` with `idToken`) and passkeys are not gated.
+4. `/two-factor/disable` needs a current TOTP code in `code`: no code is 400, a wrong code is 401.
+5. See `src/pg/flows/second-factor.test.ts`.
+
 ### Authorize with a policy
 
 1. Write the rules in the feature's `model/policies.ts`: `export const orderPolicies = definePolicies<{ order: Order }>()({ order: { view: …, refund: … } })` (`src/policies.ts`). `view` is optional: `false` answers like a missing row (404). The action `false` answers 403.

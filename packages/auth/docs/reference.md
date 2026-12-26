@@ -40,7 +40,7 @@ Link lifetimes are fixed: magic link 5 minutes, password reset 15 minutes, email
 | `roles(user)`       | The principal's roles. A throwing resolver fails the request.                                                                                                                                                                |
 | `on`                | Event observers and the session hooks (below).                                                                                                                                                                               |
 | `sendInvitation(i)` | Tells the invited person about a workspace invitation. See [Workspaces](#workspaces).                                                                                                                                        |
-| `plugins`           | Engine plugins, such as `tanstackStart()`. The escape hatch.                                                                                                                                                                 |
+| `plugins`           | Engine plugins, such as `tanstackStart()` or `secondFactorPlugins(...)`. The escape hatch.                                                                                                                                                                 |
 
 `runtime().clientIp.header` names the one header your ingress sets to the client address, such as `cf-connecting-ip`. The rate limiter reads only that header, so a spoofed `x-forwarded-for` cannot pick a new bucket.
 
