@@ -75,6 +75,20 @@ describe('QdrantVectorProvider — collection setup (R3/R4/C9)', () => {
     );
   });
 
+  it('flags tenant fields is_tenant, so Qdrant stores each tenant together', async () => {
+    const p = new QdrantVectorProvider({ ...config, tenantIndexes: ['orgId'] }, { space });
+    await p.upsertVector('a', [1, 0, 0, 0], { userId: 'u1', kind: 'item', orgId: 'o1' });
+
+    expect(client.createPayloadIndex).toHaveBeenCalledWith(
+      'c',
+      expect.objectContaining({ field_name: 'orgId', field_schema: { type: 'keyword', is_tenant: true } }),
+    );
+    expect(client.createPayloadIndex).toHaveBeenCalledWith(
+      'c',
+      expect.objectContaining({ field_name: 'userId', field_schema: 'keyword' }),
+    );
+  });
+
   it('fails loud when an existing collection has a mismatched vector size (C6)', async () => {
     client.getCollections.mockResolvedValue({ collections: [{ name: 'c' }] });
     client.getCollection.mockResolvedValue({ config: { params: { vectors: { size: 768 } } } });

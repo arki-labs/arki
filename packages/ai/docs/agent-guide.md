@@ -111,7 +111,7 @@ if (RateLimited.is(stream)) {
 
 ### Wire the vector index into a Dot app
 
-Use `vectorIndex({ collection, payloadIndexes })` from `@arki/ai/dot`. It provides `embedder` and `vectorIndex` once, at boot. `vectorIndex.provider` is `null` when nothing is configured.
+Use `vectorIndex({ collection, payloadIndexes, tenantIndexes })` from `@arki/ai/dot`. `tenantIndexes` are the fields that split a shared collection by tenant (an organization, a workspace); they get `is_tenant` indexes. It provides `embedder` and `vectorIndex` once, at boot. `vectorIndex.provider` is `null` when nothing is configured.
 
 ### Wire the model provider into a Dot app
 

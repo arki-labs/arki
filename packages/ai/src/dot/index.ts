@@ -28,6 +28,8 @@ export type VectorIndexPluginOptions<P extends Record<string, unknown>> = {
   readonly collection: string;
   /** Payload fields filtered on (each gets a keyword index). */
   readonly payloadIndexes: readonly (keyof P & string)[];
+  /** Payload fields that split the collection by tenant (each gets a keyword index with `is_tenant: true`). */
+  readonly tenantIndexes?: readonly (keyof P & string)[];
   /**
    * The embedding space every point is in, or an `Embedder` whose `space` is read; `null` = no
    * embedding provider configured (the index provider is `null`). A function is called once, at boot.
@@ -58,7 +60,7 @@ function processEnv(): NodeJS.ProcessEnv {
  * ```
  */
 export function vectorIndex<P extends Record<string, unknown>>(options: VectorIndexPluginOptions<P>) {
-  const { collection, payloadIndexes, env = processEnv, provider, durable = false } = options;
+  const { collection, payloadIndexes, tenantIndexes = [], env = processEnv, provider, durable = false } = options;
 
   return infra({
     name: 'vectorIndex',
@@ -74,7 +76,7 @@ export function vectorIndex<P extends Record<string, unknown>>(options: VectorIn
         if (chosen === null) return { provider: null, durable: false };
         if (provider) return { provider, durable };
         const space = 'space' in chosen ? chosen.space : chosen;
-        return createVectorIndex<P>(space, { collection, payloadIndexes, env: env() });
+        return createVectorIndex<P>(space, { collection, payloadIndexes, tenantIndexes, env: env() });
       },
     },
   });

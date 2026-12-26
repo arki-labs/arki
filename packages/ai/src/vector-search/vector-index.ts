@@ -24,6 +24,8 @@ export type VectorIndexOptions<P extends Record<string, unknown>> = {
   collection: string;
   /** Payload fields filtered on; each gets a keyword index. Keys of `P`, by construction. */
   payloadIndexes: readonly (keyof P & string)[];
+  /** Payload fields that split the collection by tenant; each gets a keyword index with `is_tenant: true`. */
+  tenantIndexes?: readonly (keyof P & string)[];
   /** Reads `QDRANT_URL`, `QDRANT_API_KEY`, `QDRANT_REPLICATION_FACTOR`, `VECTOR_BACKEND`. */
   env: NodeJS.ProcessEnv;
 };
@@ -52,7 +54,7 @@ const qdrantEnvSchema = z.object({
  */
 export function createVectorIndex<P extends Record<string, unknown>>(
   space: EmbeddingSpace,
-  { collection, payloadIndexes, env }: VectorIndexOptions<P>,
+  { collection, payloadIndexes, tenantIndexes = [], env }: VectorIndexOptions<P>,
 ): VectorIndex<P> | ReturnType<typeof InvalidEnvironment> {
   const qdrantUrl = env['QDRANT_URL'];
   if (!qdrantUrl || env['VECTOR_BACKEND'] === 'mock') {
@@ -82,6 +84,7 @@ export function createVectorIndex<P extends Record<string, unknown>>(
         // Single node by default; override for a cluster.
         replicationFactor: qdrantEnv.QDRANT_REPLICATION_FACTOR ?? 1,
         payloadIndexes: [...payloadIndexes],
+        tenantIndexes: [...tenantIndexes],
         createCollectionIfNotExists: true,
       },
       { space },

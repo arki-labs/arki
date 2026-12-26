@@ -82,6 +82,13 @@ export type QdrantConfig = {
    * (e.g. `['userId', 'kind']`). Idempotent — re-asserted on every startup.
    */
   payloadIndexes?: string[];
+  /**
+   * Payload fields that split the collection by tenant (an organization, a workspace). Each gets a
+   * `keyword` index with `is_tenant: true`, so Qdrant keeps each tenant's points together and a
+   * filter on the field reads only that tenant's part. Filter on every one of them in every read.
+   * List a field here or in `payloadIndexes`, not both.
+   */
+  tenantIndexes?: string[];
 };
 
 export type QdrantSearchFilter = {
@@ -114,6 +121,7 @@ export class QdrantVectorProvider<TMetadata = Record<string, unknown>> implement
   private createIfNotExists: boolean;
   private replicationFactor: number;
   private payloadIndexes: string[];
+  private tenantIndexes: string[];
 
   constructor(
     private config: QdrantConfig,
@@ -129,6 +137,7 @@ export class QdrantVectorProvider<TMetadata = Record<string, unknown>> implement
     this.createIfNotExists = config.createCollectionIfNotExists !== false;
     this.replicationFactor = config.replicationFactor ?? 1;
     this.payloadIndexes = config.payloadIndexes ?? [];
+    this.tenantIndexes = config.tenantIndexes ?? [];
 
     debugVector.debug(
       '[Qdrant] Provider initialized (collection: {collection}, vectorSize: {vectorSize}, sparse: {sparse}, autoCreate: {autoCreate}, url: {url})',
@@ -278,25 +287,28 @@ export class QdrantVectorProvider<TMetadata = Record<string, unknown>> implement
     return { indices: [...sparse.indices], values: [...sparse.values] };
   }
 
-  /** Create keyword payload indexes for every configured field. Idempotent. */
+  /** Create keyword payload indexes (tenant ones flagged `is_tenant`) for every configured field. Idempotent. */
   private async ensurePayloadIndexes(): Promise<void> {
-    if (!this.client || this.payloadIndexes.length === 0) return;
-    for (const field of this.payloadIndexes) {
-      try {
-        await this.client.createPayloadIndex(this.collectionName, {
-          field_name: field,
-          field_schema: 'keyword',
-          wait: true,
-        });
-        debugVector.debug('[Qdrant] Payload index ensured: {ensured}.{field}', { ensured: this.collectionName, field });
-      } catch (error) {
-        // Re-asserting an existing index is a no-op we tolerate.
-        if (!/already exists/i.test(getErrorMessage(error))) throw error;
-        debugVector.debug('[Qdrant] Payload index already present: {present}.{field}', {
-          present: this.collectionName,
-          field,
-        });
-      }
+    if (!this.client) return;
+    for (const field of this.payloadIndexes) await this.ensurePayloadIndex(this.client, field, false);
+    for (const field of this.tenantIndexes) await this.ensurePayloadIndex(this.client, field, true);
+  }
+
+  private async ensurePayloadIndex(client: QdrantClient, field: string, isTenant: boolean): Promise<void> {
+    try {
+      await client.createPayloadIndex(this.collectionName, {
+        field_name: field,
+        field_schema: isTenant ? { type: 'keyword', is_tenant: true } : 'keyword',
+        wait: true,
+      });
+      debugVector.debug('[Qdrant] Payload index ensured: {ensured}.{field}', { ensured: this.collectionName, field });
+    } catch (error) {
+      // Re-asserting an existing index is a no-op we tolerate.
+      if (!/already exists/i.test(getErrorMessage(error))) throw error;
+      debugVector.debug('[Qdrant] Payload index already present: {present}.{field}', {
+        present: this.collectionName,
+        field,
+      });
     }
   }
 
