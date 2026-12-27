@@ -1,6 +1,8 @@
 # @arki/ts
 
-TypeScript helper types for object shapes, key casing and dotted paths, plus two tiny runtime helpers (`once`, `lazyObject`) and an import-purity test helper. The types cost the compiler little to resolve (see Benchmarks).
+> TypeScript helper types for object shapes, key casing and dotted paths.
+
+`@arki/ts` is mostly types. It also has two tiny runtime helpers (`once`, `lazyObject`) and a test helper for import purity. Use it when you want a dotted path or a deep-partial type without writing the type yourself.
 
 ## Install
 
@@ -15,23 +17,24 @@ npm install @arki/ts
 Read a setting by its dotted path, and let the compiler know the exact type at that path. A wrong path is a compile error.
 
 ```ts
-import { expectTypeOf } from 'vitest';
-
 import type { DeepPartial, PathValue, RecordToPath } from '@arki/ts';
 
 const defaults = { http: { port: 8080, host: 'localhost' } } as const;
 
 type SettingPath = RecordToPath<typeof defaults>; // 'http' | 'http.port' | 'http.host'
-declare function getSetting<P extends SettingPath>(path: P): PathValue<typeof defaults, P>;
 
-const port = getSetting('http.port'); // type: 8080
-expectTypeOf(port).toEqualTypeOf<8080>();
+function getSetting<P extends SettingPath>(path: P): PathValue<typeof defaults, P> {
+  const [section, key] = path.split('.');
+  const group: Record<string, unknown> = defaults[section as keyof typeof defaults];
+  return (key === undefined ? group : group[key]) as PathValue<typeof defaults, P>;
+}
+
+const port: 8080 = getSetting('http.port'); // the type at that path is exactly 8080
+console.log(port); // 8080
 // getSetting('http.prot'); // compile error: not a path of defaults
 
 type Overrides = DeepPartial<typeof defaults>; // every level optional: { readonly http?: { readonly port?: 8080; ... } }
 ```
-
-`src/types.test-d.ts` holds one `expectTypeOf` assertion for every helper below. The build fails when a promise in this README stops being true.
 
 ## When not to use this
 
@@ -42,36 +45,48 @@ type Overrides = DeepPartial<typeof defaults>; // every level optional: { readon
 
 ## Runtime support
 
-The main entry (`@arki/ts`) and the type-only subpaths (`/prettify`, `/utils`) are portable. The only runtime code is `once` and `lazyObject`, which use `Proxy` and no `node:*` imports, so they run on Node, Bun, Deno, browsers and React Native (Hermes). `@arki/ts/testing` is the one Node-only entry: it spawns a subprocess to check import purity. `bun run test:runtimes` runs a smoke test of the portable entries on each runtime. The Hermes leg needs `HERMES_BIN` and prints `INCOMPLETE` when it is missing.
+The types and runtime helpers run on Node, Bun, Deno, browsers and React Native (Hermes). `@arki/ts/testing` is Node only. Tested versions are in [docs/runtimes.md](./docs/runtimes.md).
 
-<!-- runtimes:start -->
+## Common tasks
 
-| Runtime | Result | Version tested        | Date (UTC) |
-| ------- | ------ | --------------------- | ---------- |
-| node    | pass   | v22.13.1              | 2026-11-05 |
-| bun     | pass   | 1.4.2                 | 2026-11-05 |
-| deno    | pass   | 2.9.8                 | 2026-11-05 |
-| browser | pass   | Chromium 156.0.8078.4 | 2026-11-05 |
-| hermes  | pass   | V1 250829098.0.17     | 2026-11-05 |
+Make every level of a config optional:
 
-<!-- runtimes:end -->
+```ts
+import type { DeepPartial } from '@arki/ts';
 
-## Public imports
+type Config = { http: { port: number; host: string } };
+const override: DeepPartial<Config> = { http: { port: 9000 } }; // host may be left out
+console.log(override.http?.port); // 9000
+```
 
-| Import              | Exports                                               |
-| ------------------- | ----------------------------------------------------- |
-| `@arki/ts`          | everything below except `expectImportPure`            |
-| `@arki/ts/utils`    | the casing, path and shape types (types only)         |
-| `@arki/ts/prettify` | `Prettify` (type only)                                |
-| `@arki/ts/testing`  | `expectImportPure`, `ImportPurityOptions`, `runtimeImportGraph`, `RuntimeImportGraph` (Node only) |
+Convert API keys from snake_case to camelCase:
+
+```ts
+import type { DeepSnakeToCamel } from '@arki/ts';
+
+type Row = { user_id: number; home_address: { zip_code: string } };
+const user: DeepSnakeToCamel<Row> = { userId: 1, homeAddress: { zipCode: '10115' } };
+console.log(user.homeAddress.zipCode); // 10115
+```
+
+Check that a module reads no environment when you import it (Node only). A module is pure when importing it neither reads env vars, throws nor hangs:
+
+```ts
+import { expectImportPure } from '@arki/ts/testing';
+
+await expectImportPure(['./src/config.ts']); // throws with the subprocess output when the import is not pure
+```
+
+## Object shapes and paths
+
 
 ### Object shape helpers
 
 - `Prettify<T>`: flatten an intersection so the IDE shows the resolved shape.
 - `DeepPartial<T>`: recursively mark every property optional.
 - `DeepRequired<T>`: recursively mark every property required.
-- `Nullable<T, K>`: make selected keys nullable.
-- `Without<T, W>`: an `Omit` variant that does not flatten unions.
+- `Nullable<T, K>`: make selected keys nullable. Example: `Nullable<{ a: 1; b: 2 }, 'a'>` is `{ a: 1 | null; b: 2 }`.
+- `Without<T, W>`: an `Omit` variant that does not flatten unions. Example: `Without<{ a: 1 } | { b: 2 }, 'a'>` keeps each union member.
 - `Serializable<T>`: strip function members.
 
 ### Casing
@@ -86,7 +101,7 @@ The main entry (`@arki/ts`) and the type-only subpaths (`/prettify`, `/utils`) a
 
 ### Misc
 
-- `Autocomplete<U, T>`: a union that still autocompletes its literal members.
+- `Autocomplete<U, T>`: a union that still autocompletes its literal members. Example: `Autocomplete<'sm' | 'lg', string>` suggests `'sm'` and `'lg'` but accepts any string.
 
 ### Runtime helpers
 
@@ -110,9 +125,15 @@ if (settings.url !== 'postgres://localhost/app' || count() !== 1) throw new Erro
 
 ## Failure behaviour
 
-The types never throw. A wrong use is a compile error. `PathValue<Config, 'http.missing'>` fails with TS2344, and the message lists the valid paths.
+The types never throw. A wrong use is a compile error: `PathValue<Config, 'http.missing'>` fails with TS2344, and the message lists the valid paths. The runtime helpers throw only what your code throws, and the test helpers throw a plain `Error`. The package defines no error codes.
 
-The runtime helpers throw only what your code throws:
+| Failure | Code | When | What you do |
+| --- | --- | --- | --- |
+| Compile error TS2344 or TS2589 | none | A path is wrong, or a type nests too deep. | Fix the path or flatten the type. |
+| `Error` from `runtimeImportGraph` | none | A relative import does not resolve to a `.ts` or `.tsx` file. | Fix the import path. |
+| `Error` from `expectImportPure` | none | An import reads the environment, throws, does not finish, or you pass no entry paths. | Read the subprocess output in the message and remove the side effect. |
+
+Details for the helpers:
 
 - `once(compute)`: a synchronous throw is not remembered, so the next call retries. A rejected promise that `compute` returns is remembered. Add your own retry when an async boot may fail.
 - `lazyObject(build)`: `build` runs on the first property access, so a failure appears there, not at import. The next access retries.
@@ -132,109 +153,28 @@ Pure computation: no I/O, so no spans or metrics.
 - Deep helpers have the compiler's recursion limit. A type with hundreds of nested levels reports TS2589.
 - `lazyObject` is for objects. Do not compare its result by identity with the built instance. Reflected property descriptors are configurable views of the instance; writes and deletes still obey the real descriptors. Enumeration and spreads also work with frozen instances. Defining properties or freezing the proxy itself is unsupported.
 
+## Public imports
+
+| Import | What it gives you |
+| --- | --- |
+| `@arki/ts` | Every helper type and `once` and `lazyObject`; not `expectImportPure`. |
+| `@arki/ts/utils` | The casing, path and shape types (types only). |
+| `@arki/ts/prettify` | `Prettify` (type only). |
+| `@arki/ts/testing` | `expectImportPure`, `ImportPurityOptions`, `runtimeImportGraph` and `RuntimeImportGraph` (Node only). |
+
 ## Documentation
 
 - [Agent guide](./docs/agent-guide.md): tasks, rules that bite, errors.
+- [Runtime support](./docs/runtimes.md): tested runtimes and versions.
+- [Benchmarks](./docs/benchmarks.md): compile cost against `type-fest`.
 - [llms.txt](./llms.txt): the index an agent reads first.
 - [Changelog](./CHANGELOG.md).
 
-`@arki/ts` works on its own. With the [`@arki/dot`](https://www.npmjs.com/package/@arki/dot) application framework, see `packages/dot/docs/`.
+`@arki/ts` works on its own. It also works with the [`@arki/dot`](https://www.npmjs.com/package/@arki/dot) application framework.
 
 ## Support
 
 Report a bug or ask a question at [github.com/arki-labs/arki/issues](https://github.com/arki-labs/arki/issues). Include the type, the input and the result you expected.
-
-<!-- bench:start -->
-
-## Benchmarks
-
-Type-check cost of the helpers in `@arki/ts` against their closest equivalents in type-fest and ts-essentials, counted with TypeScript 6.0.3. The package has no runtime code, so the cost that matters is how much work the compiler does to resolve each helper.
-
-Measured on Node 26.11.1 (Darwin 27.0.0 arm64, Apple M2 Max (12 cores)) · @arki/bench 0.1.0 (mitata 1.0.34) · publish, seed 1592639052 · commit 6ef27e464e · 2026-10-30.
-
-Versions: @arki/bench 0.1.0 · @arki/ts 0.1.0 · mitata 1.0.34 · ts-essentials 10.2.1 · type-fest 5.10.0.
-
-### Flatten an intersection (Prettify)
-
-Deterministic metric in instantiations: measured once.
-
-| Library                | Version |       instantiations | vs @arki/ts Prettify     |
-| ---------------------- | ------- | -------------------: | ------------------------ |
-| **@arki/ts Prettify**  | 0.1.0   | 2,120 instantiations | baseline                 |
-| type-fest Simplify     | 5.10.0  | 2,120 instantiations | ≈ same                   |
-| ts-essentials Prettify | 10.2.1  | 2,200 instantiations | 1.04× higher [1.04–1.04] |
-
-Forty intersections of four object types, flattened into one object type. Checked: equivalent to the hand-written object and not an intersection.
-
-### Make every property optional, deeply (DeepPartial)
-
-Deterministic metric in instantiations: measured once.
-
-| Library                   | Version |        instantiations | vs @arki/ts DeepPartial |
-| ------------------------- | ------- | --------------------: | ----------------------- |
-| **@arki/ts DeepPartial**  | 0.1.0   |  7,189 instantiations | baseline                |
-| type-fest PartialDeep     | 5.10.0  | 14,435 instantiations | 2.0× higher [2.0–2.0]   |
-| ts-essentials DeepPartial | 10.2.1  | 14,664 instantiations | 2.0× higher [2.0–2.0]   |
-
-Five object types, four levels deep, three properties per level.
-
-### Rename snake_case keys to camelCase, deeply
-
-Deterministic metric in instantiations: measured once.
-
-| Library                               | Version |        instantiations | vs @arki/ts DeepSnakeToCamel |
-| ------------------------------------- | ------- | --------------------: | ---------------------------- |
-| **@arki/ts DeepSnakeToCamel**         | 0.1.0   | 10,050 instantiations | baseline                     |
-| type-fest CamelCasedPropertiesDeep    | 5.10.0  | 33,247 instantiations | 3.3× higher [3.3–3.3]        |
-| ts-essentials DeepCamelCaseProperties | 10.2.1  | 18,679 instantiations | 1.9× higher [1.9–1.9]        |
-
-Five object types, four levels deep, three properties per level.
-
-### List every dotted property path
-
-Deterministic metric in instantiations: measured once.
-
-| Library                   | Version |        instantiations | vs @arki/ts RecordToPath |
-| ------------------------- | ------- | --------------------: | ------------------------ |
-| **@arki/ts RecordToPath** | 0.1.0   |  1,814 instantiations | baseline                 |
-| type-fest Paths           | 5.10.0  | 18,121 instantiations | 10.0× higher [10.0–10.0] |
-| ts-essentials Paths       | 10.2.1  | 10,702 instantiations | 5.9× higher [5.9–5.9]    |
-
-Five object types, three levels deep, three properties per level (39 paths each).
-
-### Read the type at a dotted path
-
-Deterministic metric in instantiations: measured once.
-
-| Library                 | Version |        instantiations | vs @arki/ts PathValue    |
-| ----------------------- | ------- | --------------------: | ------------------------ |
-| **@arki/ts PathValue**  | 0.1.0   |  1,034 instantiations | baseline                 |
-| type-fest Get           | 5.10.0  | 28,934 instantiations | 28× higher [28–28]       |
-| ts-essentials PathValue | 10.2.1  |  1,074 instantiations | 1.04× higher [1.04–1.04] |
-
-Five object types, three levels deep; each read asks for the first leaf.
-
-**Notes**
-
-- Before counting, every library’s result is compared with a hand-written expected type: it must be assignable to it and back, and must not be `any`, `unknown` or `never`. The Prettify results must also be one object type, not an intersection. A mismatch stops the run.
-- The number is type instantiations: how many types the checker creates for the fixture, minus an empty file. It is deterministic for one TypeScript version and machine-independent. Check time (wall clock) is not reported.
-- @arki/ts helpers are small and cover plain objects and string keys. type-fest and ts-essentials handle more input (arrays, tuples, optional keys, unions of objects, options for how to treat them), which costs extra instantiations. A lower count here is a smaller feature set as much as it is a cheaper type.
-- `DeepSnakeToCamel` only converts snake_case. type-fest `CamelCasedPropertiesDeep` and ts-essentials `DeepCamelCaseProperties` accept more key styles.
-
-**Provenance**
-
-- command: `arki-bench run --profile publish`
-- profile: publish
-- packages: @arki/bench 0.1.0, @arki/bench 0.1.0, @arki/ts 0.1.0, mitata 1.0.34, ts-essentials 10.2.1, type-fest 5.10.0
-- machine: Darwin 27.0.0 arm64, Apple M2 Max (12 cores), 96 GB RAM
-- source commit: 6ef27e464e30bca328554a621063e1618e34fdfe
-
-provenance: 6ef27e464e30bca328554a621063e1618e34fdfe
-
-Reproduce: `bunx arki-bench run --profile publish` in the package directory.
-
-<!-- bench:meta {"schema":1,"suite":"@arki/ts","specHash":"490c2acccb26e1f0","profile":"publish","date":"2026-10-30T19:11:19.274Z","harness":"0.1.0"} -->
-<!-- bench:end -->
 
 ## License
 

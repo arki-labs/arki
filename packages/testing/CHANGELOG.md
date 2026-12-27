@@ -18,7 +18,7 @@
 ### Minor Changes
 
 - 378c243: The shared test containers now reach Vitest workers. `setupGlobalTestContainers` puts their addresses in `process.env` (`ARKI_TEST_POSTGRES_URL`, `ARKI_TEST_REDIS_URL`) instead of on `globalThis`, which worker processes never see; `POSTGRES_GLOBAL_KEY` and `REDIS_GLOBAL_KEY` are replaced by `POSTGRES_URL_ENV_KEY` and `REDIS_URL_ENV_KEY`. Before, every test file started its own Postgres and Redis. The integration tester gives each test file its own database and Redis namespace in the shared containers, so files stay as isolated as before.
-- 4864038: `msw` is a peer dependency for `@arki/testing/msw`. Its range is now `^3.0.13`. `setupMswServer` keeps its options: `onUnhandledRequest` still takes `error`, `warn` or `bypass` and is passed to msw 3 as `onUnhandledFrame`. The re-exported `http`, `HttpResponse`, `delay` and `passthrough` now come from msw 3. Upgrade steps: `docs/upgrades/0.4.1-to-0.5.0.md`.
+- 4864038: `msw` is a peer dependency for `@arki/testing/msw`. Its range is now `^3.0.13`. `setupMswServer` keeps its options: `onUnhandledRequest` still takes `error`, `warn` or `bypass` and is passed to msw 3 as `onUnhandledFrame`. The re-exported `http`, `HttpResponse`, `delay` and `passthrough` now come from msw 3. Upgrade steps: the 0.4.1-to-0.5.0 upgrade notes.
 
   no docs impact: the upgrade guide is the docs change.
   no demo impact: demos pick up the new versions from the catalog.
@@ -56,9 +56,9 @@
 
 - 2eac7d2: `IntegrationTester`, `initTester` and their types moved to `@arki/auth`. The entries `@arki/testing/server/integration-tester` and `@arki/testing/server/tester-builder` are gone: import every name from `@arki/auth/testing/integration-tester` instead. The names and types are unchanged, so only the import path changes. `@arki/testing` no longer depends on `@arki/auth` in any form (it was a dev dependency and an optional peer), which breaks the package cycle `@arki/testing -> @arki/auth -> @arki/mail -> @arki/journal -> @arki/admin -> @arki/testing`. `@arki/db` and `@arki/kv` are no longer dependencies; only the moved code used them.
 
-  Docs: README `## Public imports`, `docs/agent-guide.md`; the integration tester guide moved to `@arki/auth` (`docs/integration-tester.md`).
+  Docs: README `## Public imports`, `docs/agent-guide.md`; the integration tester guide moved to `@arki/auth`.
 
-- 9d345d6: Unknown values are checked by schemas (A-39), and numbers the helpers cannot honour are the invariant failure `ARKI_FAILURE_E008` before any work runs.
+- 9d345d6: Unknown values are checked by schemas, and numbers the helpers cannot honour are the invariant failure `ARKI_FAILURE_E008` before any work runs.
 
   - `isTimestamp`, `assertTimestamps`, `assertPaginationValid`, `assertDeepPartialMatch`, `assertArraySorted`, the stack manifest and the Ollama answer shapes use zod schemas. New type `PaginatedResponse` (what `assertPaginationValid` narrows to); `Timestamp`, `Verdict` and `CheckedClaim` are now inferred from their schemas (same shape; `Verdict` and `CheckedClaim` fields are no longer `readonly`).
   - `assertPaginationValid` now checks `total`, `nextCursor` and `hasMore` types whenever they are present. `assertArraySorted` refuses `NaN` and an `Invalid Date` key instead of passing.
@@ -120,7 +120,7 @@
   - `buildQueryText`, `QWEN_QUERY_INSTRUCTION`: an `Instruction` on the model (`QWEN3_INSTRUCTION`, or your own) and `purpose: 'query'` on the call.
   - `openaiEmbeddingConfigSchema`, `mockEmbeddingConfigSchema`, `embeddingConfigSchema` and their types: each `@arki/embeddings` model options object has its own schema.
   - The `ai:embeddings` debug logger: use `getLogger('arki:embeddings')` (`DEBUG=arki:embeddings`).
-  - Rerankers were removed in slice 8: `createCohereReranker`, `createVoyageReranker`, `createJinaReranker`, `createTeiReranker`, `createTransformersReranker`. The Bedrock and Mixedbread rerankers were not ported.
+  - Rerankers were removed: `createCohereReranker`, `createVoyageReranker`, `createJinaReranker`, `createTeiReranker`, `createTransformersReranker`. The Bedrock and Mixedbread rerankers were not ported.
   - The Mixedbread embedding provider was not ported.
 
   Removed environment variables (read nowhere in `@arki/ai` now): `EMBEDDING_PROVIDER`, `OPENAI_EMBEDDING_MODEL`, `GOOGLE_EMBEDDING_MODEL`, `MISTRAL_EMBEDDING_MODEL`, `COHERE_API_KEY`, `COHERE_EMBEDDING_MODEL`, `COHERE_RERANK_MODEL`, `VOYAGE_API_KEY`, `VOYAGE_EMBEDDING_MODEL`, `VOYAGE_RERANK_MODEL`, `JINA_API_KEY`, `JINA_EMBEDDING_MODEL`, `JINA_RERANK_MODEL`, `NEBIUS_API_KEY`, `NEBIUS_EMBEDDING_MODEL`, `NEBIUS_EMBEDDING_DIMENSIONS`, `NEBIUS_BASE_URL`, `MXBAI_API_KEY`, `MXBAI_EMBEDDING_MODEL`, `MXBAI_RERANK_MODEL`, `OLLAMA_EMBEDDING_MODEL`, `OPENAI_COMPATIBLE_BASE_URL`, `OPENAI_COMPATIBLE_API_KEY`, `OPENAI_COMPATIBLE_MODEL`, `OPENAI_COMPATIBLE_DIMENSIONS`, `AWS_REGION`, `BEDROCK_EMBEDDING_MODEL`, `BEDROCK_RERANK_MODEL`, `TRANSFORMERS_JS_MODEL`. Read the ones you still need in your own app.
@@ -163,10 +163,10 @@
 
   Handle `isFailure(id)` before using a generated ID. Derive stored ID types from
   the declaration or schema, not the generator's `ReturnType`. See Contracts'
-  `docs/upgrades/typed-ids.md`. Legacy DB generators remain unchanged pending their
+  the typed-ids upgrade notes. Legacy DB generators remain unchanged pending their
   separate consumer migration.
 
-- e132ad3: Hand-written object guards now come from `@arki/schema` (`is(value, recordSchema)` or `plainObjectSchema`), per A-39. Replaced: the `isRecord`/`isPlainObject`/`isObject` helpers in `dot`, `cli`, `http`, `expr`, `lock`, `mail`, `embeddings` (its internal `isRecord`, not a public export), `testing` and `payments`, plus inline `typeof x === 'object' && x !== null` checks on unknown values. Behaviour is the same, except that the inline checks and `lock`'s guard no longer let arrays through. `@arki/expr` and `@arki/lock` now depend on `@arki/schema`.
+- e132ad3: Hand-written object guards now come from `@arki/schema` (`is(value, recordSchema)` or `plainObjectSchema`). Replaced: the `isRecord`/`isPlainObject`/`isObject` helpers in `dot`, `cli`, `http`, `expr`, `lock`, `mail`, `embeddings` (its internal `isRecord`, not a public export), `testing` and `payments`, plus inline `typeof x === 'object' && x !== null` checks on unknown values. Behaviour is the same, except that the inline checks and `lock`'s guard no longer let arrays through. `@arki/expr` and `@arki/lock` now depend on `@arki/schema`.
 - 8f873ae: Replace the `"./*"` wildcard export with one explicit entry per module: `assertions`, `containers`, `debug`, `factories`, `integration-tester`, `msw`, `performance`, `tester-builder`, `timestamps`, `types` and `vitest-setup`. Every existing import specifier still resolves.
 - 2be84c9: Make failure the acyclic validation foundation. Schema parsing now returns exact typed validation failures, and failure revival returns typed protocol/validator defects instead of throwing. Add validated versioned JSON envelopes; retain legacy envelope reads while rejecting non-JSON data and changing output transforms. oRPC error maps validate output-only wire data.
 

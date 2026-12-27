@@ -57,7 +57,7 @@ test('logs a warning', () => {
 - `withContext` fields cross `await` only with `asyncContext()` from `@arki/log/node`.
 - Context and trace-provider faults omit metadata. `withContext` preserves its callback's exact value, promise or error and calls it once even if the provider fails.
 - Sink writes and lifecycle calls are best effort. Rejections are observed; failed flushes still permit close and cannot skip other sinks' cleanup. A close timeout bounds waiting, while cleanup continues.
-- Deferred descriptor writes and failure diagnostics cannot throw into application work. Logging does not acknowledge record delivery.
+- Late descriptor writes and failure diagnostics cannot throw into application work. Logging does not acknowledge record delivery.
 - A failure value logged as a field prints its cause chain, at most 64 links.
 - `fatal` never ends the process.
 - Importing `@arki/log/node` reads nothing. `fromEnv()` reads `LOG_LEVEL`, `DEBUG` and `NO_COLOR` when called.

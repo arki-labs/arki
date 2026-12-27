@@ -1,22 +1,29 @@
 # @arki/failure
 
-Typed expected failures for TypeScript, with no wrapper and no runtime. Define a failure once, return it like any value, and the compiler makes every caller handle it.
+> Typed expected failures for TypeScript, with no wrapper and no runtime.
 
-- **No wrapper on success.** A function returns the post itself, or a failure. There is no `ok(…)` to add and no `.value` to unwrap, and existing code gains failures one `return` at a time.
-- **Errors in the type, inferred.** A function's return type lists every failure it can produce, including the ones it passes on with `if (isFailure(x)) return x`. Nobody writes the union down.
-- **Written once.** Code, status, data schema, message template and remediation live in `defineFailure`. Failure values, `match` and `recover` handlers, oRPC error maps and `revive` all take their types from it.
-- **Any schema.** The data schema is any [Standard Schema](https://standardschema.dev): Zod 4, Valibot, ArkType. The core depends only on the canonical Standard Schema types; it has no runtime dependency on a validator or `@arki/schema`.
-- **Caught when ignored.** The `must-use` lint rule reports a call whose failure is thrown away. `no-blind-accept` reports `accept(r)` of a failure not checked by kind.
-- **Bugs still throw.** A failure is something the caller should handle ("not found", "email taken", "card declined"). A bug is not; keep throwing those.
-- **Every runtime.** Node, Bun, Deno, browsers and React Native (Hermes), checked by `test:runtimes`.
+`@arki/failure` lets a function return a failure ("not found", "email taken") as a plain value. The compiler then makes every caller handle it. Use it when you want expected errors in the return type, and keep throwing for bugs.
+
+- [Install](#install)
+- [Quick start](#quick-start)
+- [Common tasks](#common-tasks)
+- [Define](#define)
+- [Check](#check)
+- [Handle](#handle)
+- [Boundaries](#boundaries)
+- [Failure behaviour](#failure-behaviour)
+- [Limits](#limits)
+- [Public imports](#public-imports)
 
 ## Install
 
-```bash
-bun add @arki/failure
+```sh
+bun add @arki/failure zod
+# or
+npm install @arki/failure zod
 ```
 
-Peers: `eslint`, `@typescript-eslint/utils` and `typescript` for the `/eslint` entry; `@orpc/client` for the `/orpc` entry. Each is optional.
+`zod` is only for the examples; any Standard Schema library works (Valibot, ArkType). The core needs no setup. Add peers only for the entries you use: `eslint`, `@typescript-eslint/utils` and `typescript` for `/eslint`; `@orpc/client` for `/orpc`. Each is optional.
 
 ## Quick start
 
@@ -43,7 +50,7 @@ console.log(result.status, result.message);
 409 email ada@example.com is taken (someone beat you to it)
 ```
 
-App-shaped blocks import their names from [the docs fixture](docs/examples/fixture.ts): an in-memory post repository, the example failures, and small stand-ins for an export step, a feed and an RPC client.
+Later examples are excerpts. The ones that import from `./fixture.ts` use [docs/examples/fixture.ts](./docs/examples/fixture.ts), which ships with the package. It defines an in-memory post repository, the example failures (`PostNotFound`, `OutOfStock`, `EmailTaken`) and small stand-ins for an export step, a feed and an RPC client.
 
 `signUp` returns `{ email } | Failure<'user.email_taken', { email: string }>`. Nobody wrote that type. The compiler infers it, and `result.email` is a type error until `isFailure` has run.
 
@@ -56,25 +63,38 @@ App-shaped blocks import their names from [the docs fixture](docs/examples/fixtu
 
 ## Runtime support
 
-Node, Bun, Deno, browsers and React Native (Hermes). The core uses no runtime built-ins. The `/eslint` entry runs in Node and Bun only, where ESLint runs.
+Runs on Node, Bun, Deno, browsers and React Native (Hermes). The `/eslint` entry runs only where ESLint runs (Node and Bun). Tested versions are in [docs/runtimes.md](./docs/runtimes.md).
 
-<!-- runtimes:start -->
+## Common tasks
 
-| Runtime | Result | Version tested        | Date (UTC) |
-| ------- | ------ | --------------------- | ---------- |
-| node    | pass   | v22.13.1              | 2026-11-05 |
-| bun     | pass   | 1.4.2                 | 2026-11-05 |
-| deno    | pass   | 2.9.8                 | 2026-11-05 |
-| browser | pass   | Chromium 156.0.8078.4 | 2026-11-05 |
-| hermes  | pass   | V1 250829098.0.17     | 2026-11-05 |
+Return a failure from a function, and check it (see the quick start). Handle each kind of failure with `match`:
 
-<!-- runtimes:end -->
+```ts run
+import { defineFailure, isFailure, match } from '@arki/failure';
 
-## Public imports
+const NotFound = defineFailure('post.not_found', { status: 404 });
+const find = (id: number) => (id === 1 ? { title: 'Hello' } : NotFound());
 
-- `@arki/failure`: `defineFailure`, `isFailure`, `isFault`, `match`, `recover`, `orThrow`, `attempt`, `revive`, `findCause`, `partition`, `collect`, `stoppable`, `unreachable`, `invariant`, `FailureError` and the types.
-- `@arki/failure/orpc`: `errorMap`, `orThrowRpc`, `reviveRpcError`, `rpcFailureDefinitions`, `RPC_FAILURE_DEFINITION`.
-- `@arki/failure/eslint`: the `must-use` and `no-blind-accept` rules, and `configs.recommended`.
+const result = find(2);
+const text = isFailure(result) ? match(result, { 'post.not_found': () => 'no such post' }) : result.title;
+console.log(text); // no such post
+```
+
+Turn a failure into a throw at a place that needs an exception:
+
+```ts run
+import { defineFailure, orThrow } from '@arki/failure';
+
+const Oops = defineFailure('thing.oops');
+try {
+  orThrow(Oops());
+} catch (error) {
+  console.log(error instanceof Error); // true
+}
+```
+
+See Define, Check, Handle and Boundaries below for the rest.
+
 
 ## Define
 
@@ -151,7 +171,11 @@ True when a returned failure is a fault an operator must act on: its `status` is
 
 There is no special syntax. Check and return:
 
-```ts from="examples/posts.ts#early-return"
+```ts
+import { isFailure } from '@arki/failure';
+
+import { find } from './fixture.ts';
+
 export async function titleOf(id: string) {
   const post = await find(id);
   if (isFailure(post)) return post; // the failure joins this function's inferred result
@@ -227,7 +251,11 @@ This is not "data that is itself a failure" (see Pitfalls): here the failure is 
 
 One handler for the success value (`ok`) and one for each failure code the value can carry. A value that can only be a failure, such as one from `reviveRpcError`, takes no `ok`. A missing handler is a type error. A handler for a code the value can no longer carry is also a type error, so adding or removing a failure updates every `match`. Returns the union of what the handlers return.
 
-```ts from="examples/posts.ts#match"
+```ts
+import { match } from '@arki/failure';
+
+import { find } from './fixture.ts';
+
 export async function label(id: string) {
   return match(await find(id), {
     ok: post => post.title,
@@ -240,7 +268,11 @@ export async function label(id: string) {
 
 Handle some failures and pass the rest through. The result type drops the handled codes and adds what their handlers return.
 
-```ts from="examples/posts.ts#recover"
+```ts
+import { recover } from '@arki/failure';
+
+import { find } from './fixture.ts';
+
 export async function titleOrDraft(id: string) {
   return recover(await find(id), { 'post.not_found': () => 'Untitled draft' });
 }
@@ -362,7 +394,7 @@ The disable comment is the only deliberate discard. A kept value (`const result 
 
 The rule also checks callbacks passed to `void` signatures, including function references and callback properties. Return a failure only where the receiving API preserves that result; otherwise handle it inside the callback. Discarded arrays, tuples, settled promise results and iterator reads retain their element failures through forwarding helpers. Arbitrary object fields and cold iterable construction are outside this rule's result protocols.
 
-`no-blind-accept` guards a helper that lets one checked refusal through, such as `accept` on an `@arki/journal` command context. Accepting any failure accepts every refusal, including codes the callee adds later, so check the kind first:
+`no-blind-accept` guards a helper that lets one checked refusal through, such as an `accept(r)` function that takes one checked failure and lets it through. Accepting any failure accepts every refusal, including codes the callee adds later, so check the kind first:
 
 ```ts
 import { isFailure } from '@arki/failure';
@@ -394,6 +426,8 @@ export default [
 ```
 
 Peers for this entry: `eslint`, `@typescript-eslint/utils`, `typescript`.
+
+Failure lint also follows `void` and comma-expression discards, erased returned callbacks and class callback fields. Returning a callback through a void signature does not transfer ownership of its failure.
 
 ## oRPC: `@arki/failure/orpc`
 
@@ -451,37 +485,47 @@ if (!isFailure(post)) throw new Error('expected the failure');
 
 ## Adopting in an app
 
-An app that adopts the package meets three gates:
+Three things to set up when an app starts using the oRPC entry:
 
-- **The contract lint.** Contract files may import only an allow-list. The workspace's `tooling/eslint/feature-layers.js` already allows `@arki/failure/orpc`.
-- **The browser package list.** An app's import-purity and rpc-purity checks list the packages the browser may load. Add `@arki/failure` and `@arki/failure/orpc`; the app template already has them.
+- **An import lint rule.** If a rule limits what contract files may import, allow `@arki/failure/orpc`.
+- **The browser package list.** If you check which packages the browser may load, add `@arki/failure` and `@arki/failure/orpc`.
 - **The definitions as runtime values.** The client needs the definitions themselves, for `reviveRpcError`, not only their types. Export them from a narrow backend entry next to the contract, such as a `./posts/failures` entry, so the browser does not load the rest of the backend.
+
+## Parsing: `@arki/failure/schema`
+
+`parse(schema, input)` returns the schema output or `InvalidInput`, `AsyncSchema`, or `ValidatorDefect`. `parseAsync` returns output or `InvalidInput`/`ValidatorDefect`. Their exact failure types are `SchemaFailure` and `AsyncSchemaFailure`. `InvalidInput.data.issues` contains normalized issue messages and paths. Defect messages are safe; their caught causes are private.
+
+Prefer `@arki/schema` in app code: it re-exports these functions and adds issue formatting and JSON Schema helpers. Import from `@arki/failure/schema` only when you want parsing and nothing else. Use `orThrow` only at a foreign API that requires exceptions. See [the migration guide](./docs/upgrade-typed-validation.md).
+
+## Pitfalls
+
+- **A discarded call drops its failure.** Turn on the `must-use` rule.
+- **`accept` after `isFailure` accepts every refusal.** Check the kind with `Def.is` first; the `no-blind-accept` rule reports it.
+- **`unknown`, `any` and `object` swallow failures.** A function whose return type widens to one of them loses its failures from the type. Parse with a schema instead of casting to `unknown`, and assert `FailureOf<typeof fn>` in a test when it matters.
+- **Truthiness does not narrow.** A failure is an object, so `if (post)` and `post ?? fallback` do not remove it. Use `isFailure`.
+- **A data schema must accept its own output.** `revive` rejects a wire value when validation changes it; represent transformed domain data with a separate JSON-safe definition.
+- **Data that is itself a failure is ambiguous.** Do not return stored failures as success data; wrap them (`{ failure }`).
+
+## Why no wrapper?
+
+- **Effect** puts failures in an `Effect<A, E, R>` type that needs its runtime and its own ecosystem. This package gives the visible-failure part with plain functions that work with every library.
+- **neverthrow, true-myth and Effect's `Result`** wrap both sides in an object. Every success needs `ok(…)`, every caller needs `.value`, and every boundary that expects plain values (Drizzle, oRPC outputs, React Query) needs an unwrap. Here the success is the value itself, and the definition carries the code, status, data schema and message that boundaries read.
 
 ## Failure behaviour
 
-The package returns typed domain, validation and protocol failures. Owned boundaries return distinct defects with private causes. Invalid static definitions and explicit exception bridges still throw.
+A bug (bad config, a missing handler) throws `FailureError`. Expected bad input comes back as a failure value. `orThrow` and `orThrowRpc` throw on purpose, as `UnexpectedFailure`.
 
-- **Expected failures are values.** `defineFailure(...)(data)` makes one. Your functions return it. Check with `isFailure` or `Def.is`, then use `match` or `recover`.
-- **Misuse throws `FailureError`.** A bad status, a missing handler or a duplicate code is a bug in the calling code. Do not catch it. Fix the call. Match on `error.code`, never on the message.
-- **`orThrow` and `orThrowRpc` throw on purpose.** `orThrow` throws an `UnexpectedFailure` that keeps `failure`, `code`, `status`, `remediation` and the `cause`. Use it only where a failure would be a bug.
-- **`revive` returns typed protocol failures.** Unknown codes are distinct from unrelated values.
+| Failure (import name) | Code | When | What you do |
+| --- | --- | --- | --- |
+| `FailureError` | `ARKI_FAILURE_E001` | `defineFailure` got an empty code, or the reserved code `ok`. | Pick a real code. |
+| `FailureError` | `ARKI_FAILURE_E002` | `defineFailure` got a status that is not an integer from 400 to 599. | Use 400 to 599. |
+| `FailureError` | `ARKI_FAILURE_E003` | `match` met a failure code it has no handler for (types were bypassed). | Add the handler. |
+| `FailureError` | `ARKI_FAILURE_E004` | `unreachable` was reached. | Fix the logic: a case is not covered. |
+| `FailureError` | `ARKI_FAILURE_E005` | `errorMap` got two definitions with the same code. | Make codes unique. |
+| `FailureError` | `ARKI_FAILURE_E008` | An `invariant` condition was falsy. | Fix the code that broke the rule. |
+| `UnexpectedFailure` | the failure's own code | `orThrow` or `orThrowRpc` was given a failure. It keeps `failure`, `code`, `status`, `remediation` and `cause`. | Use it only where a failure would be a bug. |
 
-A `FailureError` has a stable `code` and a one-sentence `remediation`. Each code has a page at `https://arki.dev/errors/<code>`.
-
-| Code                | When                                                                       |
-| ------------------- | -------------------------------------------------------------------------- |
-| `ARKI_FAILURE_E001` | `defineFailure` got an empty code, or the reserved code `ok`.              |
-| `ARKI_FAILURE_E002` | `defineFailure` got a status that is not an integer from 400 to 599.       |
-| `ARKI_FAILURE_E003` | `match` met a failure code it has no handler for (types were bypassed).    |
-| `ARKI_FAILURE_E004` | `unreachable` was reached.                                                 |
-| `ARKI_FAILURE_E005` | `errorMap` got two definitions with the same code.                         |
-| `ARKI_FAILURE_E006` | Retired: revival now returns `InvalidEnvelope` with reason `invalid_data`. |
-| `ARKI_FAILURE_E007` | Retired: revival now returns `AsyncSchema`.                                |
-| `ARKI_FAILURE_E008` | An `invariant` condition was falsy.                                        |
-
-## Observability
-
-Pure computation: no I/O, so no spans or metrics.
+`FailureError` has a stable `code` and a one-sentence `remediation`. Do not catch it: fix the call. Match on `error.code`, never on the message. Each code has a page at `https://arki.dev/errors/<code>`. `revive` returns typed protocol failures, and unknown codes are told apart from unrelated values. `ARKI_FAILURE_E006` and `ARKI_FAILURE_E007` no longer exist: revival now returns `InvalidEnvelope` or `AsyncSchema`.
 
 ## Limits
 
@@ -509,37 +553,28 @@ try {
 ```text
 ARKI_FAILURE_E002
 ```
+- The package does no I/O, so it emits no spans or metrics.
 
-## Pitfalls
+## Public imports
 
-- **A discarded call drops its failure.** Turn on the `must-use` rule.
-- **`accept` after `isFailure` accepts every refusal.** Check the kind with `Def.is` first; the `no-blind-accept` rule reports it.
-- **`unknown`, `any` and `object` swallow failures.** A function whose return type widens to one of them loses its failures from the type. Parse with a schema instead of casting to `unknown`, and assert `FailureOf<typeof fn>` in a test when it matters.
-- **Truthiness does not narrow.** A failure is an object, so `if (post)` and `post ?? fallback` do not remove it. Use `isFailure`.
-- **A data schema must accept its own output.** `revive` rejects a wire value when validation changes it; represent transformed domain data with a separate JSON-safe definition.
-- **Data that is itself a failure is ambiguous.** Do not return stored failures as success data; wrap them (`{ failure }`).
-
-## Why no wrapper?
-
-- **Effect** puts failures in an `Effect<A, E, R>` type that needs its runtime and its own ecosystem. This package gives the visible-failure part with plain functions that work with every library.
-- **neverthrow, true-myth and Effect's `Result`** wrap both sides in an object. Every success needs `ok(…)`, every caller needs `.value`, and every boundary that expects plain values (Drizzle, oRPC outputs, React Query) needs an unwrap. Here the success is the value itself, and the definition carries the code, status, data schema and message that boundaries read.
-
-Research behind the design: `docs/arki/research/07-result/` in the Arki monorepo.
+| Import | What it gives you |
+| --- | --- |
+| `@arki/failure` | `defineFailure`, `isFailure`, `isFault`, `match`, `recover`, `orThrow`, `attempt`, `revive`, `findCause`, `partition`, `collect`, `stoppable`, `unreachable`, `invariant`, `FailureError`, `UnexpectedFailure`, `InvalidInput`, `AsyncSchema`, `ValidatorDefect`, `serialize`, `reviveJson` and the types. |
+| `@arki/failure/orpc` | `errorMap`, `orThrowRpc`, `reviveRpcError`, `rpcFailureDefinitions`, `RPC_FAILURE_DEFINITION` and `rpcError`. |
+| `@arki/failure/eslint` | The `must-use` and `no-blind-accept` lint rules, and `configs.recommended`. |
+| `@arki/failure/schema` | `parse` and `parseAsync`. Prefer `@arki/schema`, which re-exports them. |
 
 ## Documentation
 
-- [Agent guide](docs/agent-guide.md): tasks, step by step.
-- [llms.txt](llms.txt): the map for agents.
-- [CHANGELOG](CHANGELOG.md).
+- [Agent guide](./docs/agent-guide.md): tasks, step by step.
+- [Runtime support](./docs/runtimes.md): tested runtimes and versions.
+- [llms.txt](./llms.txt): the map for agents.
+- [Changelog](./CHANGELOG.md).
 
 ## Support
 
 Report bugs and ask questions at https://github.com/arki-labs/arki/issues.
 
-## Validation foundation: `@arki/failure/schema`
+## License
 
-`parse(schema, input)` returns the schema output or `InvalidInput`, `AsyncSchema`, or `ValidatorDefect`. `parseAsync` returns output or `InvalidInput`/`ValidatorDefect`. Their exact failure types are `SchemaFailure` and `AsyncSchemaFailure`. `InvalidInput.data.issues` contains normalized issue messages and paths. Defect messages are safe; their caught causes are private.
-
-`@arki/schema` reexports these functions and provides issue formatting and JSON Schema helpers. There is one executor and no dependency cycle. Use `orThrow` only at an explicit foreign API that requires exceptions. See [the migration guide](docs/upgrade-typed-validation.md).
-
-Failure lint also follows `void` and comma-expression discards, erased returned callbacks and class callback fields. Returning a callback through a void signature does not transfer ownership of its failure.
+MIT. See [LICENSE](./LICENSE).

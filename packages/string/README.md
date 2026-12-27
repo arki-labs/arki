@@ -1,6 +1,17 @@
 # @arki/string
 
-A string toolkit with canonical encoding failures from `@arki/failure`. Positions count what a reader sees (graphemes), not UTF-16 units. Use plain functions by concern, or one immutable fluent wrapper.
+> Unicode-safe string helpers: case, truncate, slugs, base64, readability.
+
+`@arki/string` changes and measures text the way a reader sees it. Positions count graphemes (what you see as one character), not UTF-16 units. Use plain functions by concern, or one immutable fluent wrapper.
+
+- [Install](#install)
+- [Quick start](#quick-start)
+- [Common tasks](#common-tasks)
+- [Unicode model](#unicode-model)
+- [Reference by concern](#reference-by-concern)
+- [Failure behaviour](#failure-behaviour)
+- [Limits](#limits)
+- [Public imports](#public-imports)
 
 ## Install
 
@@ -9,6 +20,8 @@ bun add @arki/string
 # or
 npm install @arki/string
 ```
+
+It needs no peers and no setup. `@arki/failure` is a dependency and installs with it.
 
 ## Quick start
 
@@ -29,19 +42,7 @@ const minutes = Math.max(1, Math.round(readingTime(body).minutes));
 if (slug !== 'cafe-guide-and-notes') throw new Error(slug);
 if (summary !== 'We moved the ledger to a new database…') throw new Error(summary);
 if (minutes !== 1) throw new Error(String(minutes));
-```
-
-The tested version is `examples/describe-post.ts`. Its tests pin the slug, the summary and the minimum of one minute.
-
-```ts from="examples/describe-post.ts#describe-post"
-/** What a blog index needs from a post: a URL slug, a one-line summary and a reading time. */
-export function describePost(title: string, body: string): { slug: string; summary: string; minutes: number } {
-  return {
-    slug: slugify(title),
-    summary: truncate(squish(body), 60, { boundary: 'word-before' }),
-    minutes: Math.max(1, Math.round(readingTime(body).minutes)),
-  };
-}
+console.log(slug, '|', summary, '|', minutes, 'min'); // cafe-guide-and-notes | We moved the ledger to a new database… | 1 min
 ```
 
 ## When not to use this
@@ -55,114 +56,22 @@ export function describePost(title: string, body: string): { slug: string; summa
 
 ## Runtime support
 
-Node 24+, Bun, Deno, every evergreen browser, and React Native (Hermes). The
-library uses only ECMAScript 2022 plus Unicode property escapes: no `Buffer`,
-`atob`, `TextEncoder`, `node:` imports, or ES2023 array-copy methods. The one
-feature check is `Intl.Segmenter`, with an in-house fallback that follows
-Unicode 18 (ICU engines through Unicode 17 still split a leading Indic
-virama from the consonant after it). A lint rule and a
-test (`src/runtime.test.ts`) fail the build if any of that changes.
+Runs on Node 24+, Bun, Deno, evergreen browsers and React Native (Hermes). It uses no `Buffer`, `atob` or `node:` imports. Tested versions and the segmentation notes are in [docs/runtimes.md](./docs/runtimes.md).
 
-Three more checks keep the claim honest:
+## Common tasks
 
-- `bun run smoke` builds nothing itself; after `bun run build` it imports
-  `dist/` under Node, Node with `Intl.Segmenter` deleted (the Hermes path),
-  Bun, and Deno, and runs one check per subpath on each.
-- `src/internal/graphemes.fuzz.test.ts` compares the fallback scanner with the
-  engine's `Intl.Segmenter` on 3000 seeded random strings built from the hard
-  cases (ZWJ sequences, flags, tags, Hangul jamo, Indic conjuncts, CR LF).
-- `src/performance.test.ts` guards the paths that used to be quadratic by
-  comparing a large input against a small one, so a regression fails the
-  suite on any machine.
-
-With `Intl.Segmenter`, the native path segments a growing prefix instead of
-the whole string, so `at(text, 5)` costs the same on 10k and 100k characters.
-
-<!-- runtimes:start -->
-| Runtime | Result | Version tested | Date (UTC) |
-| --- | --- | --- | --- |
-| node | pass | v22.13.1 | 2026-11-05 |
-| bun | pass | 1.4.2 | 2026-11-05 |
-| deno | pass | 2.9.8 | 2026-11-05 |
-| browser | pass | Chromium 156.0.8078.4 | 2026-11-05 |
-| hermes | pass | V1 250829098.0.17 | 2026-11-05 |
-<!-- runtimes:end -->
-
-## Public imports
-
-The root entry `@arki/string` re-exports everything. Each concern also has its own subpath, so a bundler keeps only what you import.
-
-| Subpath        | Functions                                                                                                                                                                                                                                                                                          |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/unicode`     | `graphemes`, `length`, `at`, `slice`, `take`, `reverse`, `splice`, `chunk`, `fold`, `graphemeBoundaries`                                                                                                                                                                                           |
-| `/case`        | `caseWords`, `camelCase`, `pascalCase`, `snakeCase`, `kebabCase`, `constantCase`, `dotCase`, `pathCase`, `titleCase`, `sentenceCase`, `capitalize`, `uncapitalize`                                                                                                                                 |
-| `/format`      | `collapseWhitespace`, `squish`, `initials`, `truncate`, `excerpt`, `wrapText`, `dedent`                                                                                                                                                                                                            |
-| `/segment`     | `lines`, `words`, `wordCount`, `sentences`, `sentenceCount`, `paragraphs`, `paragraphCount`                                                                                                                                                                                                        |
-| `/search`      | `before`, `after`, `between`, `containsAny`, `indexOf`                                                                                                                                                                                                                                             |
-| `/edit`        | `replaceFirst`, `replaceLast`, `replaceAll`, `replaceStart`, `replaceEnd`, `ensureStart`, `ensureEnd`, `trimPrefix`, `trimSuffix`, `swap`, `deduplicate`, `wrap`, `unwrap`, `mask`, `padStart`, `padEnd`, `padBoth`                                                                                |
-| `/escape`      | `escapeHtml`, `escapeRegExp`                                                                                                                                                                                                                                                                       |
-| `/interpolate` | `interpolate`, `MissingValue`                                                                                                                                                                                                                                                                                      |
-| `/slug`        | `slugify`, `transliterate`, `rulesets` (per-language rule sets)                                                                                                                                                                                                                                    |
-| `/slug-cjk`    | `chinese`, `korean` opt-in rule sets                                                                                                                                                                                                                                                               |
-| `/base64`      | `toBase64`, `fromBase64`, `bytesToBase64`, `base64ToBytes`, `utf8Encode`, `utf8Decode`, `byteLength`                                                                                                                                                                              |
-| `/readability` | `syllableCount`, `fleschReadingEase`, `fleschKincaidGrade`, `gunningFog`, `smogIndex`, `colemanLiauIndex`, `automatedReadabilityIndex`, `lix`, `fleschReadingEaseLevel`, `readability`, `fernandezHuerta`, `szigrisztPazos`, `fleschAmstad`, `wienerSachtextformel`, `readingTime`, `speakingTime` |
-| `/keywords`    | `keywords`, `STOP_WORDS`                                                                                                                                                                                                                                                                           |
-| `/vocabulary`  | `uniqueWordCount`, `wordFrequencies`, `lexicalDiversity`, `yulesK`, `simpsonsDiversityIndex`, `wordLengthStats`                                                                                                                                                                                    |
-| `/metrics`     | `textMetrics` (everything above in one object), `analyze`                                                                                                                                                                                                                                          |
-| `/distance`    | `levenshtein`, `diceCoefficient`, `jaroWinkler`                                                                                                                                                                                                                                                    |
-| `/hash`        | `hashCode`                                                                                                                                                                                                                                                                                         |
-| `/fluent`      | `str`, `StringValue`                                                                                                                                                                                                                                                                               |
-
-## Failure behaviour
-
-Interpolation and UTF-8/base64 APIs return canonical `@arki/failure` values with stable codes, status 400, and remediation. `levenshtein` and `jaroWinkler` with `maxCells` return `ComparisonTooLarge` (status 413) above the limit. Successes remain plain numbers, bytes, or text. Narrow with `isFailure` before using them; fluent interpolation and codecs return `StringValue` or the same failures. No submitted input is included in failures.
-
-Breaking: `tryFromBase64` is removed; use `fromBase64`, which returns canonical failures instead of `null`. Replace null checks and encoding `StringError` catches with failure narrowing. Interpolation returns `MissingValue` for missing values; narrow before reading a fluent result. Replace `missing: 'throw'` with `missing: 'fail'`; E005 is removed. Other static misuse still throws `StringError` from `@arki/string/errors`; only E001 (invalid argument) and E004 (malformed template) remain. E002/E003 are removed; narrow codec outcomes with `InvalidUtf8.is` or `InvalidBase64.is`.
-
-| Code                    | Raised by                                                                                                                        | Meaning                                                                               |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| `ARKI_STRING_E001`      | `padStart`, `mask`, `truncate`, `wrapText`, `indexOf`, `keywords`, `chunk`, `slugify`, `readingTime`, search helpers, and others | An argument is out of range: empty needle, negative or non-integer length, bad glyph. |
-| `string.invalid_utf8`   | `toBase64`, `byteLength`, `utf8Encode`, `utf8Decode`, `fromBase64`                                                               | Text or bytes are not valid UTF-8.                                                    |
-| `string.invalid_base64` | `base64ToBytes`, `fromBase64`                                                                                                    | Input is not strict base64.                                                           |
-| `ARKI_STRING_E004`      | `interpolate`                                                                                                                    | A placeholder is malformed.                                                           |
-| `string.missing_value`      | `interpolate`                                                                                                                    | A placeholder has no value and `missing` is `'fail'` (the default).                                |
-
-Handle bad user input without a try block:
-
-```ts run
-import { isFailure } from '@arki/failure';
-import { fromBase64, InvalidBase64 } from '@arki/string/base64';
-
-const decoded = fromBase64('not base64!');
-if (!isFailure(decoded) || !InvalidBase64.is(decoded)) throw new Error('expected base64 failure');
-```
-
-## Observability
-
-Pure computation: no I/O, so no spans or metrics.
-
-## Limits
-
-- Segmentation follows Unicode 18 on the fallback path. ICU engines through Unicode 17 still split a leading Indic virama from the consonant after it. A string with that sequence can measure differently on Hermes than on V8.
-- `slugify('ä ö')` gives `ae-oe` (German rules). `slugify('ä ö', { locale: 'sv' })` gives `a-o`. Pass `locale` when the language is not German.
-- Chinese and Korean transliteration is opt-in through `@arki/string/slug-cjk`, because the tables are large. Without it, those characters are dropped from a slug.
-- `interpolate` takes flat identifier keys. `{{ user.name }}` is a `StringError` (`ARKI_STRING_E004`).
-- Base64 decoding is strict. A string with a newline, a mixed alphabet or bad padding returns `InvalidBase64`. Handle the failure before using decoded text.
-- `escapeHtml` is not a sanitizer. It makes text safe inside HTML text and attribute values and does nothing for URLs, scripts or styles.
-- `syllableCount` and the readability scores use a heuristic for English, Spanish and German. They suit grades and reading time. They do not suit hyphenation.
-
-## Two ways to use it
+Plain functions, and the fluent wrapper. Use plain functions for one or two steps and for small bundles. Use the fluent `str()` chain when you apply three or more steps to one value.
 
 Named functions, tree-shakeable by concern:
 
-```ts
+```ts run
 import { toBase64 } from '@arki/string/base64';
 import { camelCase } from '@arki/string/case';
 import { squish, truncate } from '@arki/string/format';
 
-camelCase('XMLHttpRequest v2Beta'); // 'xmlHttpRequestV2Beta'
-truncate('The quick brown fox', 10, { boundary: 'word-before' }); // 'The quick…'
-toBase64('crème brûlée 👋', { alphabet: 'url' });
+console.log(camelCase('XMLHttpRequest v2Beta')); // xmlHttpRequestV2Beta
+console.log(truncate(squish('The  quick brown fox'), 10, { boundary: 'word-before' })); // The quick…
+console.log(toBase64('crème brûlée 👋', { alphabet: 'url' }));
 ```
 
 Or the immutable fluent wrapper:
@@ -181,7 +90,7 @@ like the plain functions, and replacement strings are literal (`$&` stays `$&`).
 `.value()` (or `toString()`, template literals, `JSON.stringify`). Note that
 `Boolean(str(''))` is `true` like any object, so use `.isEmpty()`.
 
-The root entry `@arki/string` re-exports everything.
+Import from the root while exploring. Use subpaths in production bundles so a bundler keeps only what you import.
 
 ## Unicode model
 
@@ -403,84 +312,82 @@ interpolate('{{ missing }}', {}, { missing: 'keep' }); // '{{ missing }}'
 Flat identifier keys only. `null` renders as `''`, `undefined` is missing.
 `\{{` emits a literal `{{`. Output is plain text; call `escapeHtml` separately.
 
+## Failure behaviour
+
+Static misuse (a bug, such as an empty needle or a negative length) throws `StringError`. Expected bad input returns a failure value from `@arki/failure`: narrow it with `isFailure` before you use the result. Successes stay plain numbers, bytes or text. No submitted input is copied into a failure.
+
+| Failure (import name) | Code | When | What you do |
+| --- | --- | --- | --- |
+| `StringError` | `ARKI_STRING_E001` | An argument is out of range (empty needle, negative or non-integer length, bad glyph). Raised by `padStart`, `mask`, `truncate`, `wrapText`, `indexOf`, `keywords`, `chunk`, `slugify`, `readingTime`, the search helpers and others. | Fix the call. |
+| `StringError` | `ARKI_STRING_E004` | A `interpolate` template has a malformed placeholder. | Fix the template. |
+| `InvalidUtf8` | `string.invalid_utf8` | Text or bytes are not valid UTF-8 (`toBase64`, `byteLength`, `utf8Encode`, `utf8Decode`, `fromBase64`). | Reject the input or ask for new input. |
+| `InvalidBase64` | `string.invalid_base64` | Input is not strict base64 (`base64ToBytes`, `fromBase64`). | Reject the input. |
+| `MissingValue` | `string.missing_value` | A placeholder has no value and `missing` is `'fail'`, the default (`interpolate`). | Pass the value, or set a `missing` option. |
+| `ComparisonTooLarge` | `string.comparison_too_large` | `levenshtein` or `jaroWinkler` with `maxCells` gets inputs above the limit (status 413). | Shorten the inputs or raise `maxCells`. |
+
+Functions that throw: everything that takes a length or position, `slugify`, `readingTime`, `keywords`, `chunk` and the search helpers. Functions that return a failure: `interpolate`, the base64 and UTF-8 functions, and `levenshtein` and `jaroWinkler` with `maxCells`. Fluent interpolation and codecs return a `StringValue` or the same failures.
+
+Handle bad user input without a try block:
+
+```ts run
+import { isFailure } from '@arki/failure';
+import { fromBase64, InvalidBase64 } from '@arki/string/base64';
+
+const decoded = fromBase64('not base64!');
+if (!isFailure(decoded) || !InvalidBase64.is(decoded)) throw new Error('expected base64 failure');
+console.log(decoded.code); // string.invalid_base64
+```
+
+## Limits
+
+- Segmentation follows Unicode 18 on the fallback path. ICU engines through Unicode 17 still split a leading Indic virama from the consonant after it. A string with that sequence can measure differently on Hermes than on V8.
+- `slugify('ä ö')` gives `ae-oe` (German rules). `slugify('ä ö', { locale: 'sv' })` gives `a-o`. Pass `locale` when the language is not German.
+- Chinese and Korean transliteration is opt-in through `@arki/string/slug-cjk`, because the tables are large. Without it, those characters are dropped from a slug.
+- `interpolate` takes flat identifier keys. `{{ user.name }}` is a `StringError` (`ARKI_STRING_E004`).
+- Base64 decoding is strict. A string with a newline, a mixed alphabet or bad padding returns `InvalidBase64`. Handle the failure before using decoded text.
+- `escapeHtml` is not a sanitizer. It makes text safe inside HTML text and attribute values and does nothing for URLs, scripts or styles.
+- `syllableCount` and the readability scores use a heuristic for English, Spanish and German. They suit grades and reading time. They do not suit hyphenation.
+- The package does no I/O, so it emits no spans or metrics.
+- With `Intl.Segmenter`, the native path segments a growing prefix, so `at(text, 5)` costs the same on 10k and 100k characters.
+
+## Public imports
+
+| Import | What it gives you |
+| --- | --- |
+| `@arki/string` | Everything below, re-exported from one place. |
+| `@arki/string/unicode` | Grapheme-aware `graphemes`, `length`, `at`, `slice`, `take`, `reverse`, `splice`, `chunk`, `fold`. |
+| `@arki/string/case` | Case changes such as `camelCase`, `snakeCase`, `kebabCase`, `titleCase`. |
+| `@arki/string/format` | Whitespace, `truncate`, `excerpt`, `wrapText`, `dedent`. |
+| `@arki/string/segment` | Split text into lines, words, sentences and paragraphs, and count them. |
+| `@arki/string/search` | `before`, `after`, `between`, `containsAny`, `indexOf`. |
+| `@arki/string/edit` | Replace, pad, mask, wrap, trim and deduplicate text. |
+| `@arki/string/errors` | `StringError` and its codes. |
+| `@arki/string/escape` | `escapeHtml` and `escapeRegExp`. |
+| `@arki/string/interpolate` | Fill `{name}` placeholders; `MissingValue` on a gap. |
+| `@arki/string/base64` | Base64 and UTF-8 encode and decode with failure values. |
+| `@arki/string/slug` | `slugify`, `transliterate` and per-language rule sets. |
+| `@arki/string/slug-cjk` | Opt-in Chinese and Korean slug rules. |
+| `@arki/string/readability` | Readability scores, `readingTime` and `speakingTime`. |
+| `@arki/string/keywords` | `keywords` and `STOP_WORDS`. |
+| `@arki/string/vocabulary` | Word counts and lexical diversity measures. |
+| `@arki/string/metrics` | `textMetrics` and `analyze`: every measure in one object. |
+| `@arki/string/distance` | `levenshtein`, `diceCoefficient`, `jaroWinkler`. |
+| `@arki/string/hash` | `hashCode`, a fast 32-bit hash (not secure). |
+| `@arki/string/fluent` | `str()` and `StringValue`, the immutable fluent wrapper. |
+
 ## Documentation
 
 - [Agent guide](./docs/agent-guide.md): tasks, rules that bite, errors.
+- [Runtime support](./docs/runtimes.md): tested runtimes and how segmentation falls back.
+- [Benchmarks](./docs/benchmarks.md): speed against other string libraries.
 - [llms.txt](./llms.txt): the index an agent reads first.
 - [Changelog](./CHANGELOG.md).
 
-`@arki/string` works on its own. With the [`@arki/dot`](https://www.npmjs.com/package/@arki/dot) application framework, see `packages/dot/docs/`.
+`@arki/string` works on its own. It also works with the [`@arki/dot`](https://www.npmjs.com/package/@arki/dot) application framework.
 
 ## Support
 
 Report a bug or ask a question at [github.com/arki-labs/arki/issues](https://github.com/arki-labs/arki/issues). Include the input string, the function and the result you expected.
-
-<!-- bench:start -->
-
-## Benchmarks
-
-Speed of `@arki/string` against lodash-es, change-case, slugify and escape-html, the libraries most projects use for case conversion, truncation, slugs and escaping.
-
-Node v22.13.1 on Apple M2 Max, 2026-10-13. Median time per operation, lower is better.
-
-### camelCase
-
-| Library                | Time / op | vs fastest |
-| ---------------------- | --------: | ---------: |
-| @arki/string camelCase |  45.23 µs |     21.84× |
-| lodash-es camelCase    |   2.07 µs |    fastest |
-| change-case camelCase  |   2.90 µs |      1.40× |
-
-### kebabCase
-
-| Library                | Time / op | vs fastest |
-| ---------------------- | --------: | ---------: |
-| @arki/string kebabCase |   3.88 µs |      2.11× |
-| lodash-es kebabCase    |   1.84 µs |    fastest |
-| change-case kebabCase  |   2.94 µs |      1.60× |
-
-### Truncate 228 characters to 80
-
-Every library ends the result with `…` inside the 80-character limit. lodash cuts at a code unit; `@arki/string` cuts at a grapheme.
-
-| Library               | Time / op | vs fastest |
-| --------------------- | --------: | ---------: |
-| @arki/string truncate | 103.49 µs |   1671.23× |
-| lodash-es truncate    |   61.9 ns |    fastest |
-
-### Slugify an accented title
-
-| Library                 | Time / op | vs fastest |
-| ----------------------- | --------: | ---------: |
-| @arki/string slugify    |   9.29 µs |    fastest |
-| slugify (lower, strict) |  13.78 µs |      1.48× |
-
-### Escape HTML (a 63-character tag with quotes and ampersands)
-
-| Library                 | Time / op | vs fastest |
-| ----------------------- | --------: | ---------: |
-| @arki/string escapeHtml |   2.05 µs |      3.37× |
-| escape-html             |  610.4 ns |    fastest |
-| lodash-es escape        |  992.4 ns |      1.63× |
-
-### Escape a string for use in a RegExp
-
-`@arki/string` also escapes a leading letter or digit as `\xNN`, so the result is safe to paste after a backslash or inside a character class; lodash does not.
-
-| Library                   | Time / op | vs fastest |
-| ------------------------- | --------: | ---------: |
-| @arki/string escapeRegExp |   2.65 µs |      2.53× |
-| lodash-es escapeRegExp    |   1.05 µs |    fastest |
-
-Read the rows with the contracts in mind:
-
-- Case inputs are plain ASCII so every library does the same work. With accents, lodash strips them (`café` becomes `cafe`) while `@arki/string` and change-case keep them.
-- `@arki/string` counts user-perceived characters (graphemes), so it never cuts an emoji or an accented letter in half. lodash `truncate` counts UTF-16 code units. Counting graphemes is more work, which shows in the truncate row.
-- Slugs differ by design: `@arki/string` transliterates `ü` to `ue` and `&` to `and` (German rules), slugify gives `u` and drops `&`; both are configurable. Outputs of the same input are not identical, so compare speed, not output.
-- escape-html, lodash `escape` and `@arki/string` produce the same output for HTML text and attribute values.
-
-Reproduce with `bun run bench` in the package directory; regenerate this section with `bun run bench --write-readme`.
-<!-- bench:end -->
 
 ## License
 

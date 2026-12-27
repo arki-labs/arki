@@ -8,7 +8,7 @@ Goal: test code that calls an outside HTTP API, with no network.
 4. Call your code. It runs the real `fetch`. A request with no handler fails the test.
 5. To check the URL your code built, capture `request.url` in the handler and assert it after the call.
 
-The package's own test follows these steps: [src/msw.test.ts](../../src/msw.test.ts). Read the whole file before you copy it.
+The package's own test follows these steps.
 
 Run it:
 

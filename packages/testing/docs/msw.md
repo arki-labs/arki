@@ -43,7 +43,7 @@ describe('fetchJobs', () => {
 });
 ```
 
-The entry re-exports `http`, `HttpResponse`, `passthrough`, `delay` and the common types, so tests need no direct `msw` import. The working version of this test is [src/msw.test.ts](../src/msw.test.ts) in the package source.
+The entry re-exports `http`, `HttpResponse`, `passthrough`, `delay` and the common types, so tests need no direct `msw` import.
 
 ## Patterns
 

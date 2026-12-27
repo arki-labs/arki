@@ -1,10 +1,20 @@
 # @arki/async
 
-Timing and concurrency helpers on plain Promises and `AbortSignal`: an abortable `sleep`, `debounce` and `throttle` with the lodash contract, and scopes with structured concurrency (`scoped`, `all`, `mapConcurrent`, `race`, `timeout`).
+> Timing and concurrency helpers on plain Promises and `AbortSignal`.
 
-- **Same as lodash.** `debounce` and `throttle` call the function at the same moments as lodash, with the latest arguments. The test suite replays random call schedules against lodash and requires identical results.
-- **No leaks.** `sleep` clears its timer and its abort listener when it settles. `scoped` releases what its body acquired. `all`, `mapConcurrent` and `race` never settle while a task they started is still running.
-- **Typed owned outcomes.** Scopes infer callback refusals. Concurrency and waits return canonical cancellation, deadline and defect values. Static setup misuse still throws `AsyncError`.
+`@arki/async` gives you an abortable `sleep`, `debounce` and `throttle` that match lodash, and helpers that run tasks together (`all`, `mapConcurrent`, `race`, `timeout`). A helper that is cancelled or runs out of time returns a `Cancelled` or `Deadline` value instead of throwing. Use it when you start several async jobs and need them to stop cleanly.
+
+- **Same as lodash.** `debounce` and `throttle` call the function at the same moments as lodash, with the latest arguments.
+- **No leaks.** `sleep` clears its timer and its abort listener when it settles. `all`, `mapConcurrent` and `race` never settle while a task they started is still running.
+
+- [Install](#install)
+- [Quick start](#quick-start)
+- [Common tasks](#common-tasks)
+- [Timing API](#timing-api)
+- [Scopes and structured concurrency](#scopes-and-structured-concurrency)
+- [Failure behaviour](#failure-behaviour)
+- [Limits](#limits)
+- [Public imports](#public-imports)
 
 ## Install
 
@@ -14,53 +24,31 @@ bun add @arki/async
 npm install @arki/async
 ```
 
+It needs no peers and no setup.
+
 ## Quick start
 
-Load pages four at a time. Request cancellation after five seconds, wait for started loads to settle, and close the connection on every path.
+Load five pages, four at a time, and give up after five seconds. If the time runs out, you get a `Deadline` value, not a thrown error.
 
-```ts from="examples/load-pages.ts#load-pages"
-/** A connection that loads one page at a time and must be closed when the work ends. */
-export type PageClient = {
-  load(url: string, signal: AbortSignal): Promise<string | FailureOf<typeof sleep>>;
-  close(): Promise<void>;
-};
+```ts run
+import { mapConcurrent, sleep, timeout } from '@arki/async';
+import { isFailure, orThrow } from '@arki/failure';
 
-/**
- * Loads every page, four at a time, and requests cancellation after five seconds.
- * All started loads settle before the client closes, including on a deadline.
- */
-export function loadPages(
-  urls: readonly string[],
-  openClient: () => Promise<PageClient>,
-  options: { readonly clock?: Clock } = {},
-) {
-  const clock = options.clock ?? new SystemClock();
-  return scoped(
-    {
-      deadline: resource(
-        () => {
-          const controller = new AbortController();
-          const cancel = clock.setTimer(() => controller.abort(), 5000);
-          return { signal: controller.signal, cancel };
-        },
-        deadline => deadline.cancel(),
-      ),
-    },
-    ({ deadline }, signal) =>
-      scoped(
-        { client: resource(openClient, client => client.close()) },
-        ({ client }, taskSignal) =>
-          mapConcurrent(urls, (url, pageSignal) => client.load(url, pageSignal), {
-            concurrency: 4,
-            signal: taskSignal,
-          }),
-        { signal, deadline: deadline.signal },
-      ),
-  );
+const urls = ['/a', '/b', '/c', '/d', '/e'];
+
+// A stand-in for a real fetch: it waits 10 ms, then returns text.
+async function loadPage(url: string, signal: AbortSignal): Promise<string> {
+  orThrow(await sleep(10, { signal }));
+  return `page ${url}`;
 }
-```
 
-`examples/load-pages.ts` is the tested file. Its test runs the success path and the timeout path on a `MockClock`, so five seconds take no time.
+const pages = await timeout(
+  signal => mapConcurrent(urls, (url, taskSignal) => loadPage(url, taskSignal), { concurrency: 4, signal }),
+  5000,
+);
+if (isFailure(pages)) throw new Error(pages.code); // for example async.deadline
+console.log(pages.length, pages[0]); // 5 page /a
+```
 
 Debounce and throttle work like lodash:
 
@@ -81,39 +69,54 @@ save.cancel(); // drop whatever is still pending
 onScroll(10);
 orThrow(await sleep(5));
 if (saved.join() !== 'ab' || save.pending) throw new Error(`unexpected: ${saved.join()}`);
+console.log(saved); // [ 'ab' ]
 ```
 
 ## When not to use this
 
-- You need a mutex or a semaphore. Use `@arki/lock` with its memory store.
-- You need a deferred promise. Use `Promise.withResolvers()`, or `new Promise` with captured `resolve` and `reject` on Hermes.
 - You need fibers, typed effects or a scheduler with retries and backoff. Use `@arki/resilience` for retries, or an effect library.
 - You need to stop code that ignores `AbortSignal`. Cancellation here is cooperative: a task that never reads its signal keeps running.
+- You need a mutex or a semaphore: `@arki/async` has none. Use `@arki/lock` with its memory store.
+- You need a deferred promise: it has none. Use `Promise.withResolvers()`, or `new Promise` with captured `resolve` and `reject` on Hermes.
 
 ## Runtime support
 
-Pure ESM. Runtime dependencies are `@arki/clock`, `@arki/failure`, `@arki/schema` and the OpenTelemetry API; Standard Schema is type-only. It uses `setTimeout`, `clearTimeout`, `AbortController`, `AbortSignal`, `AggregateError` and `Date.now`, at call time. Importing it does nothing. Vitest and Jest fake timers work without setup.
+Runs on Node, Bun, Deno, browsers and React Native (Hermes). It uses `setTimeout`, `AbortController` and `AbortSignal`, and does nothing on import. Tested versions are in [docs/runtimes.md](./docs/runtimes.md).
 
-Tested on Node, Bun, Deno, Chromium and Hermes with `bun run test:runtimes`. Hermes has no `Promise.withResolvers` or `AbortSignal.any`, so this package uses neither. The Hermes leg needs `HERMES_BIN` and prints `INCOMPLETE` when it is missing.
+## Common tasks
 
-<!-- runtimes:start -->
+Wait without blocking, and stop early when a signal aborts:
 
-| Runtime | Result | Version tested        | Date (UTC) |
-| ------- | ------ | --------------------- | ---------- |
-| node    | pass   | v22.13.1              | 2026-11-05 |
-| bun     | pass   | 1.4.2                 | 2026-11-05 |
-| deno    | pass   | 2.9.8                 | 2026-11-05 |
-| browser | pass   | Chromium 156.0.8078.4 | 2026-11-05 |
-| hermes  | pass   | V1 250829098.0.17     | 2026-11-05 |
+```ts run
+import { Cancelled, sleep } from '@arki/async';
 
-<!-- runtimes:end -->
+const controller = new AbortController();
+const waiting = sleep(1000, { signal: controller.signal });
+controller.abort();
+const outcome = await waiting;
+console.log(Cancelled.is(outcome)); // true
+```
 
-## Public imports
+Run tasks together and stop all of them when one fails (see `all` below). Put a deadline on any task with `timeout` (see the quick start).
 
-| Import               | Exports                                                                                                                                                                                                                        |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `@arki/async`        | `sleep`, `debounce`, `throttle`, `all`, `mapConcurrent`, `race`, `timeout`; `resource`, `cleanup`, `child`, `scoped`, `openScope`, `dynamicScope`, `createLifetime`; descriptor guards/types, scope failures and timing errors |
-| `@arki/async/errors` | `AsyncError`, `ASYNC_ERROR_CODES`, `MAX_WAIT_MS`, `AsyncErrorCode`; `Cancelled`, `Deadline`, `ScopeFailed`, `scopeAggregate`, `SUPERVISOR_FAILURES` and their types                                                            |
+Own a resource for the length of some work (`scoped`). The client closes on every path, after all started loads settle:
+
+```ts run
+import { mapConcurrent, resource, scoped } from '@arki/async';
+import { isFailure } from '@arki/failure';
+
+type Client = { load(url: string): Promise<string>; close(): Promise<void> };
+const openClient = async (): Promise<Client> => ({
+  load: url => Promise.resolve(`page ${url}`),
+  close: () => Promise.resolve(),
+});
+
+const result = await scoped({ client: resource(openClient, client => client.close()) }, ({ client }, signal) =>
+  mapConcurrent(['/a', '/b'], url => client.load(url), { concurrency: 2, signal }),
+);
+if (isFailure(result)) throw new Error(result.code);
+console.log(result); // [ 'page /a', 'page /b' ]
+```
 
 ## Timing API
 
@@ -278,43 +281,6 @@ At `ms` the task's signal aborts with the canonical `Deadline` value and the ope
 
 `concurrency` must be a positive integer or `Infinity`. Anything else rejects with `ARKI_ASYNC_E005` before any task starts.
 
-### Not included: semaphore, mutex, deferred
-
-Use `@arki/lock` with its memory store for a mutex or a semaphore, and `Promise.withResolvers()` for a deferred (on Hermes, which lacks it, `new Promise` with captured `resolve` and `reject`).
-
-## Failure behaviour
-
-Owned work returns ordinary values or canonical failures from `@arki/failure`. A returned failure keeps its original identity. Callback exceptions and provider registration/cleanup defects become `UnexpectedDefect` with private causes. `race` preserves first-fulfillment semantics: a losing rejection does not replace a later fulfilled value; when all tasks reject their exceptions remain in its private aggregate cause.
-
-`all` and `mapConcurrent` preserve fulfilled `Failure` values as explicit tuple/array elements. They do not hoist them or stop admission because of them. `race` and `timeout` preserve a directly fulfilled failure unchanged. The failure union is inferred from actual operation and callback results.
-
-| Code                        | Owner                          | Meaning                                                                     |
-| --------------------------- | ------------------------------ | --------------------------------------------------------------------------- |
-| `async.cancelled`           | Waits and concurrency          | An external signal or clock provider cancelled the operation.               |
-| `async.deadline`            | Scopes and timeout             | The owned deadline elapsed.                                                 |
-| `async.scope_failed`        | Scopes                         | Multiple primary/cleanup failures; public counts and exact private members. |
-| `failure.unexpected_defect` | Owned execution                | A callback or foreign provider failed unexpectedly.                         |
-| `ARKI_ASYNC_E001`           | Static delay definitions       | Delay is outside the supported timer range.                                 |
-| `ARKI_ASYNC_E005`           | Static concurrency definitions | Limit is not a positive integer or Infinity.                                |
-
-Static misuse may throw; async helpers reject their returned promise for it. `debounce` and `throttle` invoke their void callbacks directly and retain the foreign callback exception contract. They do not supervise detached promises returned from a callback.
-
-```ts run
-import { Deadline, sleep, timeout } from '@arki/async';
-
-const outcome = await timeout(signal => sleep(1000, { signal }), 10);
-if (!Deadline.is(outcome)) throw new Error('expected a deadline');
-```
-
-## Limits
-
-- The longest wait is `MAX_WAIT_MS`: 2^31 - 1 ms, about 24.8 days. `sleep(2_147_483_647)` works. `sleep(2_147_483_648)` rejects with `ARKI_ASYNC_E001`. Sleep again when the timer fires for longer waits.
-- Cancellation is cooperative. `timeout(task, 100)` rejects at 100 ms, but a task that ignores its signal keeps running after that.
-- `concurrency` is a positive integer or `Infinity`. `concurrency: 0` rejects with `ARKI_ASYNC_E005` before any task starts.
-- `all` and `mapConcurrent` read their input in full before the first call. Do not pass an endless iterable.
-- `race` returns the first task to fulfill, not the first to settle. A fast failure does not win.
-- `debounce` and `throttle` return no result and do not use `this`. Await inside the function when you need a result.
-
 ## Observability
 
 Spans (OpenTelemetry API only; nothing is exported until the app configures an SDK):
@@ -330,9 +296,50 @@ Metrics: `async.scope.duration` (histogram, ms; `async.scope.outcome`) and `asyn
 
 Not instrumented: raw `Clock` methods, `sleep`, `debounce` and `throttle` — timing parts that the enclosing work's span already covers; a span per timer would only add noise.
 
+## Failure behaviour
+
+What you will see: a `Cancelled` value when a signal aborts, a `Deadline` value when time runs out, and an `UnexpectedDefect` value when a task throws. A bad delay or `concurrency` value (a bug) throws `AsyncError`, and async helpers reject their promise for it. A failure a task returns on purpose stays as it is.
+
+| Failure (import name) | Code | When | What you do |
+| --- | --- | --- | --- |
+| `Cancelled` | `async.cancelled` | An external signal or clock provider cancelled the operation. | Stop the work; this is normal. |
+| `Deadline` | `async.deadline` | The owned deadline elapsed (`timeout`, `scoped` with `deadline`). | Retry, or report a timeout. |
+| `ScopeFailed` | `async.scope_failed` | A scope had several failures. The public data holds the counts. | Fix the failing tasks; read the counts. |
+| `UnexpectedDefect` | `failure.unexpected_defect` | A task callback threw, or a timer provider failed. The private cause holds the exception. | Treat it as a bug. |
+| `AsyncError` | `ARKI_ASYNC_E001` | A delay is outside the supported timer range. | Pass a delay from 0 to `MAX_WAIT_MS`. |
+| `AsyncError` | `ARKI_ASYNC_E005` | `concurrency` is not a positive integer or `Infinity`. | Fix the number. |
+
+`race` returns the first task to fulfil. A losing rejection does not replace a later fulfilled value. When every task rejects, the exceptions stay in the private aggregate cause. `all` and `mapConcurrent` keep fulfilled `Failure` values as plain elements and do not stop because of them. `debounce` and `throttle` call your function directly, so what it throws is yours to handle. They do not watch promises the callback returns.
+
+```ts run
+import { Deadline, sleep, timeout } from '@arki/async';
+
+const outcome = await timeout(signal => sleep(1000, { signal }), 10);
+if (!Deadline.is(outcome)) throw new Error('expected a deadline');
+console.log(outcome.code); // async.deadline
+```
+
+## Limits
+
+- The longest wait is `MAX_WAIT_MS`: 2^31 - 1 ms, about 24.8 days. `sleep(2_147_483_647)` works. `sleep(2_147_483_648)` rejects with `ARKI_ASYNC_E001`. Sleep again when the timer fires for longer waits.
+- Cancellation is cooperative. `timeout(task, 100)` rejects at 100 ms, but a task that ignores its signal keeps running after that.
+- `concurrency` is a positive integer or `Infinity`. `concurrency: 0` rejects with `ARKI_ASYNC_E005` before any task starts.
+- `all` and `mapConcurrent` read their input in full before the first call. Do not pass an endless iterable.
+- `race` returns the first task to fulfill, not the first to settle. A fast failure does not win.
+- `debounce` and `throttle` return no result and do not use `this`. Await inside the function when you need a result.
+- `async.scope.duration` and `async.operation.duration` metrics and spans are listed in the Observability section below. Nothing is exported until your app configures an OpenTelemetry SDK.
+
+## Public imports
+
+| Import | What it gives you |
+| --- | --- |
+| `@arki/async` | `sleep`, `debounce`, `throttle`, `all`, `mapConcurrent`, `race`, `timeout`, the scope tools (`scoped`, `resource`, `child`, `cleanup`, `openScope`, `dynamicScope`, `createLifetime`) and the failure values. |
+| `@arki/async/errors` | `AsyncError`, its codes, `MAX_WAIT_MS`, and the `Cancelled`, `Deadline` and `ScopeFailed` failures. |
+
 ## Documentation
 
 - [Agent guide](./docs/agent-guide.md): tasks, rules that bite, errors.
+- [Runtime support](./docs/runtimes.md): tested runtimes and versions.
 - [llms.txt](./llms.txt): the index an agent reads first.
 - [Changelog](./CHANGELOG.md).
 

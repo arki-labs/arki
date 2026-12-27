@@ -31,7 +31,7 @@ console.log(points.map(point => point.x).join(','));
 
 ### Test a backend against a real database
 
-Use `initTester` from `@arki/auth/testing/integration-tester` (its guide is `docs/integration-tester.md` in `@arki/auth`), with `setupGlobalTestContainers` from `@arki/testing/containers` in `globalSetup`, then `withTransaction` in each test.
+Use `initTester` from `@arki/auth/testing/integration-tester` (see the `@arki/auth` package docs), with `setupGlobalTestContainers` from `@arki/testing/containers` in `globalSetup`, then `withTransaction` in each test.
 
 ### Mock an outside HTTP API
 

@@ -40,8 +40,14 @@ export const find = async (id: string) => posts.get(id) ?? PostNotFound({ id });
 
 1. Call `isFailure(result)` and return it, or use `match` to handle each code.
 2. Use `recover` to handle some codes and pass the rest on.
+Examples import from [`./fixture.ts`](./examples/fixture.ts), which defines `find` and the example failures.
 
-```ts from="examples/posts.ts#early-return"
+
+```ts
+import { isFailure } from '@arki/failure';
+
+import { find } from './fixture.ts';
+
 export async function titleOf(id: string) {
   const post = await find(id);
   if (isFailure(post)) return post; // the failure joins this function's inferred result
@@ -51,7 +57,11 @@ export async function titleOf(id: string) {
 
 ### Handle every code
 
-```ts from="examples/posts.ts#match"
+```ts
+import { match } from '@arki/failure';
+
+import { find } from './fixture.ts';
+
 export async function label(id: string) {
   return match(await find(id), {
     ok: post => post.title,
@@ -62,7 +72,11 @@ export async function label(id: string) {
 
 ### Handle some codes
 
-```ts from="examples/posts.ts#recover"
+```ts
+import { recover } from '@arki/failure';
+
+import { find } from './fixture.ts';
+
 export async function titleOrDraft(id: string) {
   return recover(await find(id), { 'post.not_found': () => 'Untitled draft' });
 }
