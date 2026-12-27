@@ -1,13 +1,44 @@
 # @arki/live
 
-Live queries on your own Postgres. A procedure declares the tables it reads in its oRPC contract meta. A statement trigger publishes a hint at commit. A hub numbers those hints and feeds one stream per browser tab, and the client refetches the queries that read a changed table. A table can be scoped by a tenant key: then a hint names the changed keys too, a client gets only the keys it is granted, and only the queries of those keys refetch. Only table names and keys travel; data always comes from a normal, authorized refetch.
+> Live queries on your own Postgres: a query refetches by itself when the tables it reads change.
 
-This release covers milestones M0 to M4 of the lesson-01 plan: the wire schemas, the hub, `live()` meta, `snapshot()` and `liveRead()`, the Postgres source, the SSE endpoint, the Dot unit, the stream client and the React provider, proven by a failure matrix on Postgres 16 and 18, a browser run on a TanStack Start app, and contract-checked benchmarks.
+`@arki/live` keeps the data on a screen fresh without polling. When a write commits, every open page that reads the changed table asks for its data again. Use it when you already run Postgres and want screens that stay current without a sync engine.
+
+It works like this. A trigger in Postgres sends a *hint* when a table changes. A hint is a small message such as "table `posts` changed"; it carries no rows. A *hub* (a small server object) numbers the hints and sends them to each browser tab on one stream. The client refetches only the queries that read the changed table. All data still comes from your normal, authorized queries. A table can be scoped by a tenant key, so a client only sees hints for the keys it is granted.
+
+It costs one thing: Postgres triggers on the tables you watch, added by one migration.
+
+**Contents**
+
+- [Install](#install)
+- [Quick start](#quick-start)
+- [When not to use this](#when-not-to-use-this)
+- [Runtime support](#runtime-support)
+- [Common tasks](#common-tasks)
+- [The guarantees](#the-guarantees)
+- [Declare what a procedure reads](#declare-what-a-procedure-reads)
+- [One snapshot per query](#one-snapshot-per-query)
+- [The hub](#the-hub)
+- [Serve the stream](#serve-the-stream)
+- [Scope hints by tenant](#scope-hints-by-tenant)
+- [Use it in React](#use-it-in-react)
+- [Write paths](#write-paths)
+- [Security](#security)
+- [Operations](#operations)
+- [When to use Electric, Zero or PowerSync instead](#when-to-use-electric-zero-or-powersync-instead)
+- [Observability](#observability)
+- [Testing](#testing)
+- [Benchmarks](#benchmarks)
+- [Failure behaviour](#failure-behaviour)
+- [Limits](#limits)
+- [Public imports](#public-imports)
 
 ## Install
 
 ```sh
-bun add @arki/live
+bun add @arki/live @arki/db @arki/http @arki/failure drizzle-orm @orpc/contract @orpc/server pg zod
+bun add react @tanstack/react-query @orpc/client @orpc/tanstack-query   # only for the React client
+# npm install @arki/live ...  (same package names)
 ```
 
 The root entry (hub, client, schemas) needs no peers. Each other entry needs only its own, all optional:
@@ -21,19 +52,52 @@ The root entry (hub, client, schemas) needs no peers. Each other entry needs onl
 | `@arki/live/dot`     | `@arki/dot`, `@arki/db`, `@orpc/contract` |
 | `@arki/live/react`   | `react`, `@tanstack/react-query`          |
 
-On the server you also need Postgres (tested on 16 and 18) and three things set up once:
+You need Postgres 14 or later (tested on 16 and 18). Set up three things once, in this order:
 
-- The triggers. `liveMigration({ app, tables })` from `@arki/live/pg` returns `up` and `down` SQL. Paste them into a Drizzle custom migration (`drizzle-kit generate --custom`). The library never applies DDL itself. `verifyLiveTriggers` checks them at boot.
-- A pool of its own for the hub's listener (`max: 1`). It holds one connection for as long as the hub runs.
-- A receipts secret of at least 32 characters, the same on every instance (`openssl rand -base64 32`), for `liveReceipts({ app, secret })`.
+1. The triggers. `liveMigration({ app, tables })` from `@arki/live/pg` returns `up` and `down` SQL. Paste them into a Drizzle custom migration (`drizzle-kit generate --custom`). The library never applies DDL itself. `verifyLiveTriggers` checks them at boot.
+2. A pool of its own for the hub's listener (`max: 1`). It holds one connection for as long as the hub runs.
+3. For scoped tables and wait-for-my-write, a receipts secret of at least 32 characters, the same on every instance (`openssl rand -base64 32`), passed to `liveReceipts({ app, secret })`.
 
 ## Quick start
 
-1. Declare what each procedure reads: `.meta(live({ reads: [posts] }))` in the oRPC contract ([Declare what a procedure reads](#declare-what-a-procedure-reads)).
-2. Add the trigger migration (above).
-3. Start a hub on Postgres: `createLiveHub({ source: pgSource({ pool: listenPool, app }), receipts })`, then `await hub.start()` ([The hub](#the-hub)).
-4. Serve the stream: `liveEndpoint({ hub, manifest: liveManifest(contract), authorize })` on `GET /api/live` ([Serve the stream](#serve-the-stream)). In a Dot app, `liveQueries` from `@arki/live/dot` does steps 3 and 4.
-5. In the browser, wrap the app in `LiveProvider` and read with `useLiveQuery` ([Use it in React](#use-it-in-react)). Without React, `createLiveClient` reads the stream.
+This server file declares one live procedure, starts the hub and serves the stream. Add the trigger migration from [Install](#install) first. It prints nothing; the result is a stream you can read with `curl -N -H 'authorization: Bearer demo' http://localhost:3000/api/live`.
+
+```ts
+import { oc } from '@orpc/contract';
+import pg from 'pg';
+import { z } from 'zod';
+
+import type { LiveMeta } from '@arki/live';
+import { orThrow } from '@arki/failure';
+import { listen } from '@arki/http';
+import { createLiveHub, live } from '@arki/live';
+import { liveEndpoint } from '@arki/live/http';
+import { liveManifest } from '@arki/live/orpc';
+import { pgSource } from '@arki/live/pg';
+
+const dbUrl = process.env.DB_URL;
+if (!dbUrl) throw new Error('DB_URL is not set');
+
+// 1. Say which table each procedure reads.
+const contract = oc.$meta<LiveMeta>({});
+const posts = { schema: 'public', table: 'posts' };
+const appContract = { posts: { list: contract.meta(live({ reads: [posts] })).output(z.array(z.string())) } };
+
+// 2. Start a hub on Postgres, with a pool of its own (max 1).
+const listenPool = new pg.Pool({ connectionString: dbUrl, max: 1, application_name: 'blog_listener' });
+const hub = createLiveHub({ source: pgSource({ pool: listenPool, app: 'blog' }) });
+orThrow(await hub.start()); // fails with db.listen_unavailable when the first LISTEN fails
+
+// 3. Serve the stream. `authorize` returns null for 401, or what this client may see.
+const endpoint = liveEndpoint({
+  hub,
+  manifest: liveManifest(appContract),
+  authorize: request => Promise.resolve(request.headers.get('authorization') === 'Bearer demo' ? {} : null),
+});
+await listen(endpoint.fetch, { port: 3000 });
+```
+
+In the browser, wrap the app in `LiveProvider` and read with `useLiveQuery` ([Use it in React](#use-it-in-react)). In a Dot app, `liveQueries` from `@arki/live/dot` does steps 2 and 3.
 
 ## When not to use this
 
@@ -45,30 +109,16 @@ On the server you also need Postgres (tested on 16 and 18) and three things set 
 
 ## Runtime support
 
-`bun run test:runtimes -- --require-all` loads every entry on Node, Bun, Deno, a browser and Hermes (React Native; set `HERMES_BIN`). The client and React entries need `fetch` with a streaming body: in React Native pass `expo/fetch` as `fetch`. The hub and `liveReceipts` need WebCrypto (`crypto.subtle`). The `pg`, `drizzle`, `orpc`, `http` and `dot` entries are for the server.
+The client and the React entries run on Node, Bun, Deno, browsers and Hermes (React Native: pass `expo/fetch` as `fetch`). The hub needs WebCrypto. The `pg`, `drizzle`, `orpc`, `http` and `dot` entries are for the server. The full table with versions and dates is in [docs/runtimes.md](docs/runtimes.md).
 
-<!-- runtimes:start -->
+## Common tasks
 
-| Runtime | Result | Version tested        | Date (UTC) |
-| ------- | ------ | --------------------- | ---------- |
-| node    | pass   | v22.13.1              | 2026-11-05 |
-| bun     | pass   | 1.4.2                 | 2026-11-05 |
-| deno    | pass   | 2.9.8                 | 2026-11-05 |
-| browser | pass   | Chromium 156.0.8078.4 | 2026-11-05 |
-| hermes  | pass   | V1 250829098.0.17     | 2026-11-05 |
+Each task is a complete example further down.
 
-<!-- runtimes:end -->
-
-## Public imports
-
-- `@arki/live`: the portable core. `createLiveHub`, `createLiveClient`, `liveReceipts`, `live`, the wire schemas and `LIVE_ERROR_CODES`.
-- `@arki/live/drizzle`: `live` for Drizzle tables, `liveScopes`, `tableTag`, `snapshot`.
-- `@arki/live/orpc`: `liveRead`, `liveManifest`.
-- `@arki/live/pg`: `liveMigration`, `verifyLiveTriggers`, `pgSource`, `touch`.
-- `@arki/live/http`: `liveEndpoint`, the `GET /api/live` stream.
-- `@arki/live/dot`: `liveQueries`, the Dot unit.
-- `@arki/live/react`: `LiveProvider`, `useLiveQuery`, `useLiveStatus`.
-- `@arki/live/testing`: `fakeSource`, `waitForInvalidation`.
+- **Make a query live.** Add `.meta(live({ reads: [posts] }))` to the procedure: [Declare what a procedure reads](#declare-what-a-procedure-reads).
+- **Serve the stream.** Run a hub and `liveEndpoint`: [The hub](#the-hub), [Serve the stream](#serve-the-stream).
+- **Refresh a React screen.** `LiveProvider` and `useLiveQuery`: [Use it in React](#use-it-in-react). Wait for your own write with [`awaitTxId`](#wait-for-your-own-write).
+- **Limit what a tenant sees.** Scope a table by key: [Scope hints by tenant](#scope-hints-by-tenant).
 
 ## The guarantees
 
@@ -166,41 +216,13 @@ Two things end every stream with `gap`: a listener gap, and an overload. `replay
 
 `liveEndpoint` serves `GET /api/live` as server-sent events. Give the hub a pool of its own: the listener holds one client for as long as it runs.
 
-```ts
-import { oc } from '@orpc/contract';
-import pg from 'pg';
-import { z } from 'zod';
-
-import type { LiveMeta } from '@arki/live';
-import { orThrow } from '@arki/failure';
-import { listen } from '@arki/http';
-import { createLiveHub, live } from '@arki/live';
-import { liveEndpoint } from '@arki/live/http';
-import { liveManifest } from '@arki/live/orpc';
-import { pgSource } from '@arki/live/pg';
-
-const contract = oc.$meta<LiveMeta>({});
-const posts = { schema: 'public', table: 'posts' };
-const appContract = { posts: { list: contract.meta(live({ reads: [posts] })).output(z.array(z.string())) } };
-
-const listenPool = new pg.Pool({ connectionString: process.env.DB_URL, max: 1, application_name: 'blog_listener' });
-const hub = createLiveHub({ source: pgSource({ pool: listenPool, app: 'blog' }) });
-orThrow(await hub.start()); // db.listen_unavailable when the first LISTEN fails; start() again retries
-
-const endpoint = liveEndpoint({
-  hub,
-  manifest: liveManifest(appContract),
-  // null answers 401. `{ tables }` limits what this client sees; `{}` is every manifest table (and no scoped key).
-  authorize: request => Promise.resolve(request.headers.get('authorization') === 'Bearer demo' ? {} : null),
-});
-await listen(endpoint.fetch, { port: 3000 });
-```
+The [Quick start](#quick-start) shows the whole file.
 
 In a TanStack Start route: `GET: ({ request }) => endpoint.fetch(request)` in `routes/api/live.ts`. In a Dot app, `liveQueries` from `@arki/live/dot` does all of this: it checks the triggers at boot (E002), listens at start, sends `bye` and gives the client back at stop, and publishes the bundle as `liveRoutes` for `http({ bundles: [liveQ.provides.liveRoutes] })`. Declare it after `dbMigrations` and before `http()`.
 
 What the endpoint does, in order, before any stream header: a malformed or repeated `cursor` answers 400 E004 (a well-formed cursor the hub cannot open is not an error: the stream starts with a reset); `authorize` returning `null` answers 401 E005; a hub without its listener answers 503 E003 with `retry-after`. Then `hello` with the part of the manifest the grant allows (the procedures whose every table is granted; for scoped tables see below) and the client's own granted keys, and `change` frames of the granted tables and keys only. The endpoint turns the grant into a view and passes it to `hub.open({ view })`, and the hub applies it to every hint **before** the stream's own batch window, queue and frame split. A hint with no granted table or key never reaches the stream: it opens no window, takes no queue slot, and counts toward neither the 256-transaction flush nor `subscriberFrames`. A frame names only the receipts of transactions that wrote a granted table. Because cursors are opaque, a client cannot count the hints it was not sent either. So hidden writes change nothing a stream shows: not its frames, not their timing, not its `bye`. After `maxAgeMs` (default 5 minutes) the stream sends `bye` and ends, and the client reconnects and is authorized again.
 
-Try it by hand (the demo test `src/tests/demo.pg.test.ts` does the same against Postgres 16 and 18):
+Try it by hand:
 
 ```sh
 curl -N -H 'authorization: Bearer demo' http://localhost:3000/api/live
@@ -446,7 +468,7 @@ export async function switchAccount(signIn: () => Promise<void>) {
 }
 ```
 
-Without the remount the old stream keeps the old grant's table hints until `maxAgeMs`. `src/tests/session.pg.test.ts` proves the recipe with a fetch in flight and an `@arki/offline` write queued by the old account (it is dead-lettered, never sent).
+Without the remount the old stream keeps the old grant's table hints until `maxAgeMs`. The recipe holds with a fetch in flight and with an `@arki/offline` write queued by the old account (it is dead-lettered, never sent).
 
 ### Testing
 
@@ -525,23 +547,14 @@ Never recorded: cursors, grants, scope keys, table names, frame contents, URLs, 
 
 Not instrumented: the hub's `LISTEN` — `@arki/db`'s `db.listen.start` spans it (under `dot.unit.start` in a Dot app). Single frames, epochs and the hub's batch windows — per-frame spans would cost more than the frames; a stream's end reason and the counters show gaps and resets. `hub.start` and `hub.stop` — Dot spans them as unit hooks, and their only I/O is the listen.
 
-## Limits
+## Testing
 
-### Sizes
+- `@arki/live/testing` has `fakeSource` (a source you drive by hand, so a hub runs without Postgres) and `waitForInvalidation` (resolves when a query was told to refetch).
+- The library's own tests run against PGlite and against Postgres 16 and 18. The failure cases covered include commits around `LISTEN`, reverse commit order, rollback, a listener gap, a replica switch, a server restart, cursor expiry, overload, a slow subscriber and an untracked table.
 
-`batchMs` 20, `replayMs` 120 000 (the age up to which a cursor resumes), `replayEnvelopes` 262 144 and `replayBytes` 64 MiB (the overload caps), `subscriberFrames` 256, 256 tags, 1024 keys and 256 txids per frame (a window that reaches 256 transactions flushes at once), `maxKeys` 65 536 distinct keys per statement, keys of at most 512 bytes, 4 096 granted keys per dimension, identifiers of at most 63 bytes. A stream that receives no byte for 35 s is dropped by the client.
+## Benchmarks
 
-### Update ordering
-
-What a client can rely on, and what it cannot.
-
-- **Hints follow commit order.** The hub numbers one envelope per transaction in the order Postgres delivers the commits, not the order the transactions started. Two transactions that start in one order and commit in the other both reach the client, in commit order.
-- **Frames arrive in hub order on one stream.** A cursor moves only forward inside an epoch. A reconnect replays every missed hint through the stream's grant, or resets.
-- **There is no order inside a frame.** The tables of one `batchMs` window (default 20 ms) are merged into one frame. A write to `posts` and a write to `comments` 5 ms apart arrive as one frame that names both tables. The client cannot tell which came first, and refetches both.
-- **A hint can repeat, but not go missing while connected.** A frame that was split and then cut off by a disconnect is replayed whole, so a table can arrive twice. A hint can also be a false positive; the guarantees allow it.
-- **Queries do not agree with each other.** Each live query refetches on its own. For a moment two queries can show different commits. Reads through one `liveRead()` call do agree: they share one snapshot.
-- **A reset replaces ordering.** After a gap, an overload, an expired cursor or a key overflow, the client refetches everything. It sees no history, only the current state.
-- **Writes you may not see change nothing you can see.** The grant filters hints before the window, so a hidden write does not move your frames, their timing or your cursor.
+How the hub, the endpoint and the triggers perform, and how to run the benchmarks: [docs/benchmarks.md](docs/benchmarks.md).
 
 ## Failure behaviour
 
@@ -565,39 +578,41 @@ What a client can rely on, and what it cannot.
 
 Every error has `code` and `remediation`.
 
-## Testing
+## Limits
 
-- `bun run test`: unit tests, PGlite, and Postgres 16 and 18 through testcontainers (Docker). The failure matrix (`src/tests/failure.pg.test.ts`) has one test per named scenario: commits around `LISTEN`, reverse commit order, rollback, listener gap, replica switch, server restart, cursor expiry and overload, slow subscriber, untracked table, pool exhaustion, a listen connection that ends cleanly. Barriers, not sleeps.
-- Scoped hints: `src/pg/scoped-triggers.pg.test.ts` (keys per statement, folding, overflow, TRUNCATE, partitions, the statement's own rows only) on PGlite and Postgres 16 and 18; `src/tests/tenants.pg.test.ts` (two tenants end to end through the real endpoint); `src/tests/scoped-hub.test.ts`, `scoped-endpoint.test.ts` and `react-scoped.test.ts` (projection, grants, re-authorization, the client's key match and grant diff).
-- `bun run test:e2e`: Playwright on a TanStack Start app (`e2e/app`) with real Postgres: two tabs, a network loss, a server restart.
-- `bun run test:runtimes -- --require-all`, `bun run test:peers` (every entry with its optional peers absent), `bun run test:pack` (the tarball).
-- `examples/dot.ts`, a Dot app with live queries, is compiled by `bun run typecheck`.
+### Sizes
 
-<!-- bench:start -->
+`batchMs` 20, `replayMs` 120 000 (the age up to which a cursor resumes), `replayEnvelopes` 262 144 and `replayBytes` 64 MiB (the overload caps), `subscriberFrames` 256, 256 tags, 1024 keys and 256 txids per frame (a window that reaches 256 transactions flushes at once), `maxKeys` 65 536 distinct keys per statement, keys of at most 512 bytes, 4 096 granted keys per dimension, identifiers of at most 63 bytes. A stream that receives no byte for 35 s is dropped by the client.
 
-## Benchmarks
+### Update ordering
 
-Numbers pending an idle publish run (`bun run bench --profile publish --write-readme`); none is recorded yet.
+What a client can rely on, and what it cannot.
 
-What `bench/live.bench.ts` measures, each case checked against its contract before it is timed:
+- **Hints follow commit order.** The hub numbers one envelope per transaction in the order Postgres delivers the commits, not the order the transactions started. Two transactions that start in one order and commit in the other both reach the client, in commit order.
+- **Frames arrive in hub order on one stream.** A cursor moves only forward inside an epoch. A reconnect replays every missed hint through the stream's grant, or resets.
+- **There is no order inside a frame.** The tables of one `batchMs` window (default 20 ms) are merged into one frame. A write to `posts` and a write to `comments` 5 ms apart arrive as one frame that names both tables. The client cannot tell which came first, and refetches both.
+- **A hint can repeat, but not go missing while connected.** A frame that was split and then cut off by a disconnect is replayed whole, so a table can arrive twice. A hint can also be a false positive; the guarantees allow it.
+- **Queries do not agree with each other.** Each live query refetches on its own. For a moment two queries can show different commits. Reads through one `liveRead()` call do agree: they share one snapshot.
+- **A reset replaces ordering.** After a gap, an overload, an expired cursor or a key overflow, the client refetches everything. It sees no history, only the current state.
+- **Writes you may not see change nothing you can see.** The grant filters hints before the window, so a hidden write does not move your frames, their timing or your cursor.
 
-- Fan-out: one commit to 1, 100 and 1 000 streams, cursor sealing included, at the hub and through the endpoint and client. The overload cap is never reached.
-- A reconnect storm: 1 000 streams resuming from one cursor.
-- Freshness per strategy (deterministic counts): origin queries per commit, wasted fetches, staleness, for live queries with table hints and with scoped hints (per-tenant grants through the real hub projection; the run fails above 3.0 queries per commit or on any cross-tenant fetch), a TanStack DB query collection, invalidate-everything and `refetchInterval` polling, on 20 and 200 tenants with a hot table.
-- Writer overhead on PGlite: single-row, bulk and multi-table commits, a one-row insert into a 20 000-row table (the scoped-trigger cost lane), and one statement over 1, 1 000 and 100 000 rows of 200 tenants, with no triggers, the table triggers and the scoped triggers.
+## Public imports
 
-Not measured: an Electric collection (it needs logical replication and the Electric service) and a parser race against `@microsoft/fetch-event-source` (not in the workspace catalog).
-<!-- bench:end -->
-
-## Where this differs from the plan
-
-- Plan § 5 steps 5 and 7 bound the ring by count and age and reset an "evicted" cursor. The hub evicts by age only and decides resume or reset by the cursor's age; `replayEnvelopes` and `replayBytes` are overload caps that start a new epoch (see Reset rules).
-- Plan § 5 step 8: the `bye` at `maxAgeMs` comes from `liveEndpoint`, and a slow subscriber's `bye` from the hub; an overload ends streams with `gap`, not `bye`. The client also closes a connection that sent nothing for 35 s.
-- Plan § 3 lists `applyLiveTriggers` in `/testing`; it is not shipped (see Testing).
+| Import               | What it gives you                                                                                  |
+| -------------------- | -------------------------------------------------------------------------------------------------- |
+| `@arki/live`         | The portable core: `createLiveHub`, `createLiveClient`, `liveReceipts`, `live`, the wire schemas.  |
+| `@arki/live/drizzle` | `live`, `liveScopes`, `tableTag` and `snapshot` for Drizzle tables.                                |
+| `@arki/live/orpc`    | `liveRead` and `liveManifest` for oRPC contracts.                                                  |
+| `@arki/live/pg`      | The trigger migration, the boot check, `pgSource` and `touch`.                                     |
+| `@arki/live/http`    | `liveEndpoint`, the `GET /api/live` stream.                                                        |
+| `@arki/live/dot`     | `liveQueries`, the Dot unit (Dot is the Arki app framework).                                       |
+| `@arki/live/react`   | `LiveProvider`, `useLiveQuery`, `useLiveStatus`, `awaitTxId`.                                      |
+| `@arki/live/testing` | `fakeSource` and `waitForInvalidation` for tests.                                                  |
 
 ## Documentation
 
 - [Agent guide](docs/agent-guide.md): the model, a task map, the rules that bite, and how to verify.
+- [Runtime support](docs/runtimes.md) and [Benchmarks](docs/benchmarks.md).
 - [llms.txt](llms.txt): the short form for agents.
 - [CHANGELOG](CHANGELOG.md).
 

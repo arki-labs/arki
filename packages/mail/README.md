@@ -1,25 +1,48 @@
 # @arki/mail
 
-Typed mail for TypeScript. Templates are plain objects typed by any Standard Schema. Transports never throw and never make up a message id. `failover` keeps to your quotas and never sends a mail twice to dodge a timeout. And `@arki/mail/pg` queues a mail in the same transaction as the write it belongs to.
+> Send transactional email from a typed template, through any provider.
+
+`@arki/mail` renders a mail from a template whose input is checked by a schema, then sends it through a transport (Resend, Cloudflare, SES, Mailpit and others). Use it for sign-in links, receipts and notices.
+
+Sending never throws for a mail that was not sent: you get a failure value. A transport never makes up a message id. `failover` keeps to your quotas and never sends a mail twice to dodge a timeout. `@arki/mail/pg` queues a mail in the same transaction as the write it belongs to.
+
+**Contents**
+
+- [Install](#install)
+- [Quick start](#quick-start)
+- [When not to use this](#when-not-to-use-this)
+- [Runtime support](#runtime-support)
+- [Common tasks](#common-tasks)
+- [Templates](#templates)
+- [Transports](#transports)
+- [Failover and quotas](#failover-and-quotas)
+- [Mail that commits with your write](#mail-that-commits-with-your-write)
+- [Dot](#dot)
+- [Testing](#testing)
+- [Observability](#observability)
+- [Failure behaviour](#failure-behaviour)
+- [Limits](#limits)
+- [Public imports](#public-imports)
 
 ## Install
 
 ```sh
-bun add @arki/mail @arki/failure
+bun add @arki/mail @arki/failure zod
+# or: npm install @arki/mail @arki/failure zod
 ```
 
-`@arki/failure` gives you `isFailure`. A template's input schema comes from any Standard Schema library; the examples use `zod`.
+`@arki/failure` gives you `isFailure`. A template's input schema comes from any Standard Schema library; the examples use `zod`. Each transport and the queue need no more setup than their credentials; `react`, `pg` and `dot` have their own peers (see [Runtime support](#runtime-support)).
 
 ## Quick start
 
-```ts
+
+This runs with no account: `logTransport()` sends nothing and reports the mail as `simulated`.
+
+```ts run
 import { z } from 'zod';
 
 import { isFailure } from '@arki/failure';
-import { defineTemplate, mailer } from '@arki/mail';
-import { cloudflare } from '@arki/mail/http/cloudflare';
-
-declare const env: { readonly CLOUDFLARE_ACCOUNT_ID: string; readonly CLOUDFLARE_EMAIL_API_TOKEN: string }; // e.g. from @arki/env
+import { defineTemplate, logTransport, mailer } from '@arki/mail';
 
 const welcome = defineTemplate({
   name: 'welcome',
@@ -28,14 +51,23 @@ const welcome = defineTemplate({
   text: data => `Hi ${data.name}, your trial lasts ${data.trialDays} days.`,
 });
 
-const mail = mailer({
-  transport: cloudflare({ accountId: env.CLOUDFLARE_ACCOUNT_ID, apiToken: env.CLOUDFLARE_EMAIL_API_TOKEN }),
-  from: 'Analytical Pizza <hello@pizza.example>',
-});
+const mail = mailer({ transport: logTransport(), from: 'Analytical Pizza <hello@pizza.example>' });
 
 const sent = await mail.send(welcome, { name: 'Ada' }, { to: 'ada@example.com' });
-if (isFailure(sent)) console.error(sent.code, sent.message);
-else console.info(sent.id);
+if (isFailure(sent)) throw new Error(`${sent.code}: ${sent.message}`);
+console.log(sent.status, sent.transport); // simulated log
+```
+
+To send for real, swap the transport. Resend, with the key checked at start:
+
+```ts
+import { mailer } from '@arki/mail';
+import { resend } from '@arki/mail/http/resend';
+
+const apiKey = process.env.RESEND_API_KEY;
+if (!apiKey) throw new Error('RESEND_API_KEY is not set');
+
+export const mail = mailer({ transport: resend({ apiKey }), from: 'Analytical Pizza <hello@pizza.example>' });
 ```
 
 `send` never throws for a mail that was not sent. It returns the `SentMail` itself, or a failure value from [`@arki/failure`](https://www.npmjs.com/package/@arki/failure): `MailInvalidInput`, `MailInvalidMessage`, `MailQuotaExhausted`, `MailRejected`, `MailUncertain` or canonical `ValidatorDefect` (see [Failure behaviour](#failure-behaviour)). `MailRejected` means the service surely did not take the mail, and its `data.retryable` says whether trying later can help. `MailUncertain` means it may have taken it anyway. `MailInvalidMessage` means the message cannot be sent as written (no recipient, an empty address, a line break in an address, the subject or a header, a reserved header, a NUL character or a lone surrogate in any field): show it to the user, nothing was sent. Misuse throws `MailError`: an empty sender in the config, a field the transport cannot carry.
@@ -57,105 +89,20 @@ Two options guard non-production setups:
 
 ## Runtime support
 
-The core, `templates/auth` and the `http/*` transports use only `fetch` and run on Node, Bun and Deno. `node/ses` needs Node or Bun. `react` needs the `react`, `react-email` and `@react-email/render` peers. `pg` and `dot` need `@arki/journal`, `drizzle-orm` and `@arki/dot`.
+The core and the `http/*` transports use only `fetch` and run on Node, Bun and Deno. `node/ses` needs Node or Bun. Debug logs use the `arki:mail` category (`DEBUG=arki:mail`). The full table is in [docs/runtimes.md](docs/runtimes.md).
 
-Debug logs use the `arki:mail` category. Show them with `DEBUG=arki:mail`.
+## Common tasks
 
-<!-- runtimes:start -->
+- **Send one mail.** The quick start above.
+- **Keep working when one provider is down.** Several transports with quotas: [Failover and quotas](#failover-and-quotas).
+- **Queue a mail with a database write.** The mail is saved in the same transaction as your row: [Mail that commits with your write](#mail-that-commits-with-your-write).
+- **Test your mail code.** [Testing](#testing).
 
-| Runtime | Result | Version tested | Date (UTC) |
-| ------- | ------ | -------------- | ---------- |
-| node    | pass   | v22.13.1       | 2026-11-05 |
-| bun     | pass   | 1.4.2          | 2026-11-05 |
-| deno    | pass   | 2.9.8          | 2026-11-05 |
-| browser | n/a    | -              | 2026-11-05 |
-| hermes  | n/a    | -              | 2026-11-05 |
+### Which one to use
 
-<!-- runtimes:end -->
-
-## Public imports
-
-- `@arki/mail`: `mailer`, `defineTemplate`, `renderTemplate`, `failover`, `logTransport`, quota stores, the failures, `MailError`, `MAIL_ERROR_CODES` and the types.
-- `@arki/mail/templates/auth`: `magicLink`, `verifyEmail`, `resetPassword`, `signInCode`.
-- `@arki/mail/http/resend`, `/http/unosend`, `/http/cloudflare`, `/http/mailpit`: HTTP transports.
-- `@arki/mail/node/ses`: the SES transport.
-- `@arki/mail/react`: `renderReact`.
-- `@arki/mail/pg`: `mailOutbox`. `@arki/mail/pg/testing`: `mailQueueAssertions`.
-- `@arki/mail/dot`: `mail`. It loads without `@arki/journal`.
-- `@arki/mail/outbox`: `mailOutboxPlugin`, `mailJobs`. Needs `@arki/journal`.
-- `@arki/mail/testing`: `mailSink`, `transportContract`.
-
-## Failure behaviour
-
-Queued mail also returns the journal's exact canonical ID generation failures when secure entropy is unavailable or fails; no job is inserted.
-
-A template validator that throws or rejects returns canonical `schema.validator_defect` (`ValidatorDefect` from `@arki/failure`). Rendering, composing, sending and enqueueing preserve this defect; it must not be retried as ordinary bad input.
-
-`send` does not throw for a mail that was not sent. It returns a failure value, defined with `@arki/failure` and exported from `@arki/mail`. A mail that is not sent for a reason your code must expect is a returned failure, defined with `@arki/failure` and exported from `@arki/mail`. Check it with `isFailure`, a definition's `is`, or `match`. At an HTTP or oRPC boundary it answers with its status.
-
-| Failure                | Code                     | Status | When                                                                                                                                        |
-| ---------------------- | ------------------------ | ------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `MailInvalidInput`     | `mail.invalid_input`     | 422    | The template's schema refused the input. `data`: `template`, `issues`.                                                                      |
-| `MailQuotaExhausted`   | `mail.quota_exhausted`   | 429    | Every transport is over quota. Nothing was sent. `data`: `month`.                                                                           |
-| `MailRejected`         | `mail.rejected`          | 422    | The service refused the mail. `data`: `transport`, `retryable`, `upstreamStatus`, `retryAfterMs` (its `Retry-After`).                       |
-| `MailUncertain`        | `mail.uncertain`         | 503    | No readable answer. The mail may have been sent. `data`: `transport`, `detail`, `reason` (`cancelled`, `timeout`, `network`, `unreadable`). |
-| `MailInvalidMessage`   | `mail.invalid_message`   | 422    | The message cannot be sent as written. `data`: `problem`. Nothing was sent.                                                                 |
-| `MailTooLarge`         | `mail.too_large`         | 413    | A queued mail is over `maxBytes`. `data`: `bytes`, `maxBytes`. Nothing was queued.                                                          |
-| `MailEnqueueContended` | `mail.enqueue_contended` | 503    | Other writers kept taking the mail's `idempotencyKey` while it queued. `data`: `attempts`. Nothing was queued; retry the write.             |
-| `MailExpired`          | `mail.expired`           | 410    | A queued mail passed its `expiresAt`. Nothing was sent. `data`: `expiresAt`.                                                                |
-
-A mistake in how the package is used is thrown as `MailError`, with a stable `code`:
-
-| Code             | Name               | When                                                                   |
-| ---------------- | ------------------ | ---------------------------------------------------------------------- |
-| `ARKI_MAIL_E001` | `invalidConfig`    | No transport, two transports with one id, an empty sender, no SES SDK. |
-| `ARKI_MAIL_E002` | `invalidMessage`   | A queued mail without exactly one `to` recipient.                      |
-| `ARKI_MAIL_E005` | `unsupported`      | A field the transport cannot carry. Thrown before any request.         |
-| `ARKI_MAIL_E009` | `needsTransaction` | `enqueue` got the root database.                                       |
-| `ARKI_MAIL_E010` | `badQueuedData`    | A stored queue row cannot be read.                                     |
-
-Handle the failures by what you know about delivery:
-
-- `MailInvalidInput`, `MailQuotaExhausted`, `MailExpired`: nothing was sent. Fix the input, add a transport, or queue a new mail.
-- `MailRejected`: the service surely did not take it. Retry later only when `data.retryable` is true.
-- `MailUncertain`: the mail may have been delivered. See [Limits](#limits).
-
-## Limits
-
-- **Delivery is uncertain after a timeout.** When a request times out, the network drops, or the answer cannot be read, the service may already have the mail. `send` returns `MailUncertain`, not success and not a clean failure. `failover` does not try a second provider then, because it could deliver a duplicate. Retry with the same idempotency key, or accept the risk.
-- Only a `MailRejected` proves the mail was not taken.
-- Delivery through `@arki/mail/pg` is at least once. Resend drops a repeat within 24 hours. Other services may deliver a retry twice.
-- Quota counts are advisory. Two replicas can both send the last mail of a quota.
-- A queued mail has exactly one `to` recipient and at most 256 KiB (`maxBytes`). Attachments count, stored as base64 (about a third larger than the file), so raise `maxBytes` to queue a book.
-- Attachments travel base64-encoded in each service's own field. Cloudflare refuses a whole mail over 25 MiB; the other services set their own size limits.
-- `text` is required on every template.
-
-The boundary, in a test:
-
-```ts run expect
-import { z } from 'zod';
-
-import { defineTemplate, mailer, MailUncertain } from '@arki/mail';
-import { mailSink } from '@arki/mail/testing';
-
-const sink = mailSink();
-const mail = mailer({ transport: sink, from: 'hello@pizza.example' });
-const ping = defineTemplate({
-  name: 'ping',
-  input: z.object({}),
-  subject: () => 'Is this thing on?',
-  text: () => 'It is. Carry on.',
-});
-
-sink.failNext(MailUncertain({ transport: 'sink', detail: 'request timed out' }));
-const result = await mail.send(ping, {}, { to: 'ada@example.com' });
-
-if (MailUncertain.is(result)) console.log('may have been delivered:', result.data.detail);
-```
-
-```text
-may have been delivered: request timed out
-```
+- `@arki/mail/pg` to queue a mail inside your own database transaction. This is the usual choice.
+- `@arki/mail/outbox` is the job plugin that sends what `pg` queued, when your app runs jobs with `@arki/journal`. `@arki/mail/dot` wires both into an `@arki/dot` app.
+- `logTransport()` while developing; `redirectTo` on staging.
 
 ## Templates
 
@@ -368,9 +315,106 @@ Metrics: `mail.operations` (counter; `operation` = `send` or `<provider>.send`, 
 
 Not instrumented: `compose` and `render` — pure computation. `logTransport` and the test sink — nothing leaves the process. Quota counters and the outbox tables — they run on the app's database handle, which `@arki/db` and the driver span; queued sends run as journal jobs, which `@arki/journal` spans, and each one is a `mail.send` inside that job.
 
+## Failure behaviour
+
+`send` throws only when your code is wrong (a bad config, misuse). A mail that is not sent for a reason you must expect comes back as a failure value, defined with `@arki/failure` and exported from `@arki/mail`. Check it with `isFailure` or a definition's `is`. At an HTTP or oRPC boundary it answers with its status.
+
+| Failure (import)                | Code                     | Status | When                                                                                                                                        |
+| ---------------------- | ------------------------ | ------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MailInvalidInput`     | `mail.invalid_input`     | 422    | The template's schema refused the input. `data`: `template`, `issues`.                                                                      |
+| `MailQuotaExhausted`   | `mail.quota_exhausted`   | 429    | Every transport is over quota. Nothing was sent. `data`: `month`.                                                                           |
+| `MailRejected`         | `mail.rejected`          | 422    | The service refused the mail. `data`: `transport`, `retryable`, `upstreamStatus`, `retryAfterMs` (its `Retry-After`).                       |
+| `MailUncertain`        | `mail.uncertain`         | 503    | No readable answer. The mail may have been sent. `data`: `transport`, `detail`, `reason` (`cancelled`, `timeout`, `network`, `unreadable`). |
+| `MailInvalidMessage`   | `mail.invalid_message`   | 422    | The message cannot be sent as written. `data`: `problem`. Nothing was sent.                                                                 |
+| `MailTooLarge`         | `mail.too_large`         | 413    | A queued mail is over `maxBytes`. `data`: `bytes`, `maxBytes`. Nothing was queued.                                                          |
+| `MailEnqueueContended` | `mail.enqueue_contended` | 503    | Other writers kept taking the mail's `idempotencyKey` while it queued. `data`: `attempts`. Nothing was queued; retry the write.             |
+| `MailExpired`          | `mail.expired`           | 410    | A queued mail passed its `expiresAt`. Nothing was sent. `data`: `expiresAt`.                                                                |
+
+
+What you do:
+
+- `MailInvalidInput`, `MailInvalidMessage`, `MailQuotaExhausted`, `MailExpired`, `MailTooLarge`: nothing was sent. Fix the input, add a transport or quota, or queue a new mail.
+- `MailRejected`: the service surely did not take it. Retry later only when `data.retryable` is true.
+- `MailUncertain`: the mail may have been delivered. See [Limits](#limits).
+- `MailEnqueueContended`: nothing was queued; retry the write.
+
+A mistake in how the package is used is thrown as `MailError`, with a stable `code`:
+
+| Code             | Name               | When                                                                   | What you do                          |
+| ---------------- | ------------------ | ---------------------------------------------------------------------- | ------------------------------------ |
+| `ARKI_MAIL_E001` | `invalidConfig`    | No transport, two transports with one id, an empty sender, no SES SDK. | Fix the config.                      |
+| `ARKI_MAIL_E002` | `invalidMessage`   | A queued mail without exactly one `to` recipient.                      | Give it one `to`.                    |
+| `ARKI_MAIL_E005` | `unsupported`      | A field the transport cannot carry. Thrown before any request.         | Drop the field or pick another transport. |
+| `ARKI_MAIL_E009` | `needsTransaction` | `enqueue` got the root database.                                       | Pass the open transaction.           |
+| `ARKI_MAIL_E010` | `badQueuedData`    | A stored queue row cannot be read.                                     | Inspect and repair the row.          |
+
+Match on `code`, never on the message.
+
+A template validator that throws or rejects returns canonical `schema.validator_defect` (`ValidatorDefect` from `@arki/failure`). Rendering, composing, sending and enqueueing preserve this defect; it must not be retried as ordinary bad input.
+
+Queued mail also returns the journal's exact canonical ID generation failures when secure entropy is unavailable or fails; no job is inserted.
+
+## Limits
+
+- **Delivery is uncertain after a timeout.** When a request times out, the network drops, or the answer cannot be read, the service may already have the mail. `send` returns `MailUncertain`, not success and not a clean failure. `failover` does not try a second provider then, because it could deliver a duplicate. Retry with the same idempotency key, or accept the risk.
+- Only a `MailRejected` proves the mail was not taken.
+- Delivery through `@arki/mail/pg` is at least once. Resend drops a repeat within 24 hours. Other services may deliver a retry twice.
+- Quota counts are advisory. Two replicas can both send the last mail of a quota.
+- A queued mail has exactly one `to` recipient and at most 256 KiB (`maxBytes`). Attachments count, stored as base64 (about a third larger than the file), so raise `maxBytes` to queue a book.
+- Attachments travel base64-encoded in each service's own field. Cloudflare refuses a whole mail over 25 MiB; the other services set their own size limits.
+- `text` is required on every template.
+
+The boundary, in a test:
+
+```ts run expect
+import { z } from 'zod';
+
+import { defineTemplate, mailer, MailUncertain } from '@arki/mail';
+import { mailSink } from '@arki/mail/testing';
+
+const sink = mailSink();
+const mail = mailer({ transport: sink, from: 'hello@pizza.example' });
+const ping = defineTemplate({
+  name: 'ping',
+  input: z.object({}),
+  subject: () => 'Is this thing on?',
+  text: () => 'It is. Carry on.',
+});
+
+sink.failNext(MailUncertain({ transport: 'sink', detail: 'request timed out' }));
+const result = await mail.send(ping, {}, { to: 'ada@example.com' });
+
+if (MailUncertain.is(result)) console.log('may have been delivered:', result.data.detail);
+```
+
+```text
+may have been delivered: request timed out
+```
+
+## Public imports
+
+| Import                                      | What it gives you                                                                            |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `@arki/mail`                                | `mailer`, `defineTemplate`, `renderTemplate`, `failover`, `logTransport`, quota stores, the failures, `MailError`. |
+| `@arki/mail/templates/auth`                 | Ready sign-in templates: `magicLink`, `verifyEmail`, `resetPassword`, `signInCode`.          |
+| `@arki/mail/http/resend`                    | The Resend transport.                                                                        |
+| `@arki/mail/http/unosend`                   | The Unosend transport.                                                                       |
+| `@arki/mail/http/cloudflare`                | The Cloudflare Email transport.                                                              |
+| `@arki/mail/http/mailpit`                   | The Mailpit transport, for local development.                                                |
+| `@arki/mail/node/ses`                       | The Amazon SES transport (Node or Bun).                                                      |
+| `@arki/mail/react`                          | `renderReact`: use a React Email component as a template body.                               |
+| `@arki/mail/react/templates/magic-link`     | A ready React magic-link mail.                                                               |
+| `@arki/mail/react/templates/magic-link-minimal` | A plainer React magic-link mail.                                                         |
+| `@arki/mail/pg`                             | `mailOutbox`: queue a mail in your database transaction.                                     |
+| `@arki/mail/pg/testing`                     | `mailQueueAssertions` for tests of the queue.                                                |
+| `@arki/mail/dot`                            | `mail`, the `@arki/dot` unit. It loads without `@arki/journal`.                              |
+| `@arki/mail/outbox`                         | `mailOutboxPlugin` and `mailJobs`, the job plugin that sends queued mail (needs `@arki/journal`). |
+| `@arki/mail/testing`                        | `mailSink` and `transportContract` for tests.                                                |
+
 ## Documentation
 
 - [Agent guide](docs/agent-guide.md): tasks and rules for agents.
+- [Runtime support](docs/runtimes.md).
 - [llms.txt](llms.txt): the import map.
 
 ## Support

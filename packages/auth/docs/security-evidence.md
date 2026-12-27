@@ -1,6 +1,6 @@
 # @arki/auth security evidence
 
-Every claim is a test in `packages/auth/src`. The full engine review is in [security-review.md](./security-review.md).
+Every claim is a test in the package test suite. The full engine review is in [security-review.md](./security-review.md).
 
 All of them run with `bun run test`.
 

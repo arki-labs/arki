@@ -121,14 +121,14 @@ export const adminOnly = os
 1. Set `sessions: { freshFor: 1800 }` (seconds) in `defineAuth` (`src/definition.ts`). It also sets the engine's window for delete-account, unlink-account and list-sessions.
 2. Use `step(freshSession)` from `@arki/auth` (`src/steps.ts`) where you would use `step(authed)`. A guest gets 401 `auth.unauthenticated`. A session older than `freshFor` gets 403 `auth.session_not_fresh` with data `{ freshFor }`.
 3. The client shows the sign-in form again (password, magic link or social), or calls `authClient.signIn.passkey()`. The fresh sign-in replaces the old session on that device, so the retry passes and one session is left.
-4. Test with `vi.useFakeTimers({ toFake: ['Date'] })` and `vi.setSystemTime`. See `src/pg/flows/fresh-session.test.ts`.
+4. Test with `vi.useFakeTimers({ toFake: ['Date'] })` and `vi.setSystemTime`.
 
 ### Add passkey sign-in
 
 1. Add `'passkey'` to `methods` and `passkey: { rpName: 'Notes' }` to `defineAuth` (`src/definition.ts`). The relying party id and the origin come from `runtime.url`.
 2. Build the table with `createPasskeyTables(c, { fill, user: authTables.User, ids: authIdSources })` (`src/schema/passkey-table.ts`, from `@arki/auth/pg` and `@arki/auth/sqlite`) and pass `{ ...authTables, ...passkeyTables }` as `tables`. Generate a migration.
 3. In the browser: `authClient.passkey.addPasskey({ name })` (needs a fresh session), `authClient.signIn.passkey()`, `authClient.passkey.listUserPasskeys()`, `authClient.passkey.deletePasskey({ id })`. `authClient.capabilities.passkey` says whether to show them.
-4. Test with the software authenticator in `src/__fixtures__/authenticator.ts`; see `src/pg/flows/passkey.test.ts`. App e2e uses Chromium's virtual authenticator.
+4. Test with a software authenticator. App e2e uses Chromium's virtual authenticator.
 
 ### Ask for a second factor on every sign-in
 
@@ -136,7 +136,7 @@ export const adminOnly = os
 2. Add a `TwoFactor` table to `tables` and a `twoFactorEnabled` boolean column (not null, default false) to the user table. Generate a migration.
 3. The engine alone challenges only the password sign-in. The gate also challenges the magic link (`/magic-link/verify`) and OAuth callbacks (`/callback/:id`, `/oauth2/callback/:providerId`): the session is dropped, the pending cookie is set, and the browser goes to `codePage`. Native id-token sign-in (`/sign-in/social` with `idToken`) and passkeys are not gated.
 4. `/two-factor/disable` needs a current TOTP code in `code`: no code is 400, a wrong code is 401.
-5. See `src/pg/flows/second-factor.test.ts`.
+5.
 
 ### Authorize with a policy
 

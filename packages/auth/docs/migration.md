@@ -7,7 +7,7 @@ The old API had one big options object (`defineAuthBackend`) that each app fille
 
 The code blocks that import from `./fixture.ts` use [the docs fixture](examples/fixture.ts). It holds a Notes app's auth tables, definition and env, so the blocks compile. Replace it with your own modules.
 
-Existing databases keep working. Only code changes. `src/pg/upgrade.test.ts` proves an old user, an old password hash and an old session work with the new factory.
+Existing databases keep working. Only code changes. An old user, an old password hash and an old session work with the new factory.
 
 The old exports stay until every app has moved. Then they are deleted in one step. There are no compatibility shims after that.
 
@@ -172,12 +172,12 @@ These were removed. The checks are plain functions now, and each transport attac
 
 ```sh
 turbo run typecheck lint test --filter=@<app>/backend --filter=@<app>/start --force
-grep -rln "from 'better-auth" apps/<app>/backend/src | wc -l          # 0
-grep -rn "user\.id as UserId\|user as UserModel" apps/<app>/backend/src  # nothing
+grep -rln "from 'better-auth" <app>/backend/src | wc -l          # 0
+grep -rn "user\.id as UserId\|user as UserModel" <app>/backend/src  # nothing
 ```
 
 Commit one app at a time, by pathspec.
 
 For shared action execution and the validation owner, see Dot’s
-[action migration guide](../../dot/docs/upgrade-actions.md). Native adapters retain
+action migration guide of `@arki/dot`. Native adapters retain
 their own authorization, response headers and declared failures.

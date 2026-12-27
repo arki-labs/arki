@@ -1,6 +1,25 @@
 # @arki/resilience
 
-Resilience primitives for ARKI — retry, circuit breaker, timeout, bulkhead, and curated presets. Circuit breaker, timeout and bulkhead are built on the [`cockatiel`](https://github.com/connor4312/cockatiel) engine; retry is its own loop, so a `Clock` can drive its delay. It comes with ergonomic factories, ready-made policies for common workloads, and its own public types and errors, so a new cockatiel release never changes this package's API.
+> Retry, timeout, circuit breaker and bulkhead for async calls.
+
+`@arki/resilience` wraps a function that can fail, such as a call to another service, so it retries, gives up after a deadline, or stops calling a service that is down. Use it around network, AI-provider and database calls.
+
+Circuit breaker, timeout and bulkhead run on the [`cockatiel`](https://github.com/connor4312/cockatiel) engine. Retry is its own loop, so a `Clock` can drive its delay. The package has its own public types and errors, so a cockatiel release never changes its API.
+
+**Contents**
+
+- [Install](#install)
+- [Quick start](#quick-start)
+- [When not to use this](#when-not-to-use-this)
+- [Runtime support](#runtime-support)
+- [Common tasks](#common-tasks)
+- [Observability](#observability)
+- [Guide](#guide)
+- [Cancellation and timing rules](#cancellation-and-timing-rules)
+- [Benchmarks](#benchmarks)
+- [Failure behaviour](#failure-behaviour)
+- [Limits](#limits)
+- [Public imports](#public-imports)
 
 ## Install
 
@@ -9,64 +28,54 @@ bun add @arki/resilience
 # or: npm install @arki/resilience
 ```
 
-`@arki/clock`, `@arki/failure` and `@arki/log` come with it. `@arki/dot` is an optional peer, used only by `@arki/resilience/dot`.
+`@arki/clock`, `@arki/failure` and `@arki/log` come with it. `@arki/dot` is an optional peer, used only by `@arki/resilience/dot`. Nothing else needs setup.
 
 ## Quick start
 
-Retry plus a timeout, for the oven API that sulks on Mondays.
+Call a flaky service. `externalApiPolicy` retries up to 3 times (waits start at 200 ms and double, up to 5 s, with jitter), gives up on a single try after 10 s, and opens a circuit breaker after 5 failures in a row (it tries again after 30 s).
 
-```ts
+```ts run
 import { externalApiPolicy, withResilience } from '@arki/resilience';
 
-const data = await withResilience(
-  () => fetch('https://oven.example/temperature').then(r => r.json()),
-  externalApiPolicy,
-);
+let calls = 0;
+async function readTemperature(): Promise<number> {
+  calls++;
+  if (calls < 3) throw new Error('the oven API is asleep'); // fails twice
+  return 180;
+}
+
+const temperature = await withResilience(readTemperature, externalApiPolicy);
+console.log(temperature, `after ${calls} calls`); // 180 after 3 calls
 ```
 
-A thrown error is retried by the schedule and then thrown again unchanged. A returned failure from `@arki/failure` is an answer, not a fault: it is not retried unless `.while(Definition)` names it. See [Failure behaviour](#failure-behaviour).
+A thrown error is retried and, when retries run out, comes back as an `UnexpectedDefect` failure. A returned failure from `@arki/failure` is an answer, not a fault: it is not retried unless `.while(Definition)` names it. See [Failure behaviour](#failure-behaviour).
 
 ## When not to use this
 
-- The call is local and cheap, in a hot loop. A policy adds microseconds. Wrap the loop, not each iteration. See [When does the overhead matter?](#when-does-the-overhead-matter).
+- The call is local and cheap, in a hot loop. A policy adds microseconds. Wrap the loop, not each iteration. See [When does the overhead matter?](docs/benchmarks.md#when-does-the-overhead-matter).
 - You need retries that survive a restart or run on a schedule. Use `@arki/queue` for jobs and `@arki/journal` for effects. They share the same `backoff` values.
 - You need rate limiting across processes. A bulkhead limits concurrency inside one process only.
 - You need to hide a bug. A retry repeats a bug; it does not fix it. Return a failure for expected outcomes and let bugs throw.
 
 ## Runtime support
 
-Node, Bun, Deno, modern browsers and React Native (Hermes). Pure ESM. The package uses only `setTimeout`, `AbortSignal` and `Promise` at call time, with no `node:*` imports and no `process` or `Buffer`. `bun run test:runtimes` runs a smoke test of the built package on every runtime; the Hermes leg needs a `hermes` binary (`HERMES_BIN`) and prints `INCOMPLETE` when it is missing.
+Node, Bun, Deno, modern browsers and React Native (Hermes). Pure ESM, with no `node:*` imports. The test table with versions and dates is in [docs/runtimes.md](docs/runtimes.md).
 
-<!-- runtimes:start -->
-| Runtime | Result | Version tested | Date (UTC) |
-| --- | --- | --- | --- |
-| node | pass | v22.13.1 | 2026-11-05 |
-| bun | pass | 1.4.2 | 2026-11-05 |
-| deno | pass | 2.9.8 | 2026-11-05 |
-| browser | pass | Chromium 156.0.8078.4 | 2026-11-05 |
-| hermes | pass | V1 250829098.0.17 | 2026-11-05 |
-<!-- runtimes:end -->
+## Common tasks
 
-## Public imports
+Each task is a complete example in the [Guide](#guide).
 
-| Import                 | What it gives you                                                                                        |
-| ---------------------- | -------------------------------------------------------------------------------------------------------- |
-| `@arki/resilience`     | Policies, `backoff`, presets, `withFallback`, `wrap`, `attachPolicyLogger`, typed errors and their codes |
-| `@arki/resilience/dot` | `resilience(presets)` unit for `@arki/dot`, `ResilienceService`, `RESILIENCE_PLUGIN_ERROR_CODES`         |
+- **Retry and time out a call.** The quick start: `withResilience(fn, externalApiPolicy)`. Presets are in [Pre-configured presets](#pre-configured-presets).
+- **Answer with a default when it still fails.** [Fallback](#fallback) and [Throws as failures: `onThrow`](#throws-as-failures-onthrow).
+- **Tell the user a service is down.** [Handle a circuit refusal](#handle-a-circuit-refusal).
+- **Build your own policy.** [Building policies](#building-policies) and [Named presets](#named-presets).
 
-The full list of exports is in [API](#api).
+### Which one to use
 
-## Failure behaviour
-
-Observation defects are supervised separately: event listener errors never replace the operation outcome. Required work belongs in the operation callback, not an observer.
-
-A call resolves to the callback's value, its returned canonical failure, or an exact owned policy failure. Check `isFailure(result)`.
-
-- Callback throws retry by default. After retries and explicit `onThrow`/`withFallback`, an unmapped throw returns `UnexpectedDefect` with the original cause kept private.
-- Returned failures are final unless `.while(Definition)` or a predicate accepts them. This includes `CircuitOpen`, `Timeout` and `BulkheadRejected`. They never open an outer breaker and never enter a throw fallback.
-- Every owned execution can return `Cancelled` or `UnexpectedDefect`. `RETRY_FAILURES`, `CIRCUIT_FAILURES`, `TIMEOUT_FAILURES` and `BULKHEAD_FAILURES` contain the original definitions for each policy. `RESILIENCE_FAILURES` admits composed policies and presets; `wrap` infers the exact union of its inputs.
-- `Cancelled` means the owning signal stopped execution. A real retry wait preserves its original `SleepCancelled` or `UnexpectedDefect`.
-- Static backoff misuse still throws `InvalidBackoffError` (`ARKI_RESILIENCE_E006`) where the builder is called.
+- `withResilience(fn, policy)` for one call with a ready policy.
+- `createResiliencePolicy(options)` to compose retry, breaker, timeout and bulkhead once and reuse it. This is the main way.
+- `withRetry` or `withTimeout` for a quick single concern (see [Quick wrappers](#quick-wrappers)). They build a new policy on each call.
+- `definePresets` and the Dot unit when an `@arki/dot` app names its policies.
 
 ## Observability
 
@@ -86,48 +95,6 @@ A returned failure sets `failure.code`; only a fault (5xx) or a throw (`failure.
 Metrics: `resilience.operations` (counter; `resilience.boundary`, `resilience.outcome`), `resilience.duration` (histogram, seconds; same dimensions), `resilience.circuit.transitions` (counter; `resilience.circuit.state`).
 
 Not instrumented: `noop`, static builders and backoff calculations — pure computation with nothing to wait on. Foreign policies passed to `withResilience` keep their own instrumentation. Details: [Default telemetry](#default-telemetry).
-
-## Limits
-
-- **Retries are bounded only if you bound them.** A backoff without `.upTo(n)` retries forever. `upTo(0)` never retries.
-- **Wait cap.** A single wait is at most `MAX_TIMER_MS` from `@arki/clock`, about 24.8 days. `backoff.exponential({ base, max })` caps the wait at `max`.
-- **Jitter** is between 0 and 1. Any other value throws `InvalidBackoffError` (`ARKI_RESILIENCE_E006`).
-- **Policies with a fallback or `onThrow` cannot go inside `wrap`.** It is a compile error, because inside a retry they would hide the errors the retry needs. Put them outermost.
-- **A bulkhead limits one process.** One logical call holds one slot.
-- **A breaker is per policy.** Two apps that share a `presets` object share its breakers. Build the breaker once and reuse it.
-- **Retry delays use a `Clock`.** A fake clock only moves time when you advance it.
-
-Boundary example: `.upTo(2)` means two retries, so the function is called three times in all.
-
-```ts run
-import { MockClock } from '@arki/clock';
-import { UnexpectedDefect } from '@arki/failure';
-import { backoff, createRetryPolicy } from '@arki/resilience';
-
-let calls = 0;
-const clock = new MockClock();
-const policy = createRetryPolicy({ backoff: backoff.constant(10).upTo(2), clock });
-
-const outcome = policy.execute(() => {
-  calls++;
-  throw new Error('down');
-});
-await clock.advanceAsync(100);
-if (!UnexpectedDefect.is(await outcome)) throw new Error('Expected the final callback defect');
-if (calls !== 3) throw new Error(`upTo(2) must call the function 3 times, got ${calls}`);
-```
-
-## Documentation
-
-`@arki/resilience` is framework-agnostic and works on its own. When you compose it with the [`@arki/dot`](https://www.npmjs.com/package/@arki/dot) application framework, see `packages/dot/docs/` for unit authoring, lifecycle, and diagnostics.
-
-- [Agent guide](docs/agent-guide.md): the model, the task map and the rules.
-- [llms.txt](llms.txt): the short index for agents.
-- [CHANGELOG](CHANGELOG.md): what changed in each version.
-
-## Support
-
-Report a bug or ask a question in the [Arki issue tracker](https://github.com/arki-labs/arki/issues). Include the policy options and the error `code`.
 
 ## Guide
 
@@ -191,7 +158,7 @@ export async function pushAll() {
 }
 ```
 
-`onThrow(error)` turns a thrown error that reaches the caller into a value, usually a failure from [`@arki/failure`](../failure). The call then resolves to `T | Mapped`, typed from the mapper. Without `onThrow`, final callback throws return `UnexpectedDefect`. It is the same word as `attempt(run, onThrow)` in `@arki/failure`.
+`onThrow(error)` turns a thrown error that reaches the caller into a value, usually a failure from [`@arki/failure`](https://www.npmjs.com/package/@arki/failure). The call then resolves to `T | Mapped`, typed from the mapper. Without `onThrow`, final callback throws return `UnexpectedDefect`. It is the same word as `attempt(run, onThrow)` in `@arki/failure`.
 
 - It sees only what the retries gave up on, or what they never retry. A returned failure is the answer as before.
 - It is outermost. Engine refusals are already returned values and bypass it.
@@ -281,7 +248,7 @@ Backoffs are immutable: `upTo` and `while` return a new one, and each only narro
 
 ### Returned failures
 
-A function may return a failure from [`@arki/failure`](../failure) instead of throwing, for an expected outcome such as "card declined". Retrying it would only repeat it, so retry does not: after one try the failure goes back to the caller as the result.
+A function may return a failure from [`@arki/failure`](https://www.npmjs.com/package/@arki/failure) instead of throwing, for an expected outcome such as "card declined". Retrying it would only repeat it, so retry does not: after one try the failure goes back to the caller as the result.
 
 - A backoff without `while` retries every thrown error and no returned failure.
 - A returned failure is retried only when a `while` accepts it. The first `while` decides alone for failures, so a negative predicate such as `reason => !(reason instanceof BadInput)` accepts failures too; name the failures you want instead, as in `.while(DbTimeout)`.
@@ -422,97 +389,90 @@ await app.services.resilience.run('carrier', () => callCarrier());
 
 `services.resilience` has `for(name)` (the preset itself) and `run(name, fn, signal?)`. Names are typed from `presets`. While the app runs, the unit logs the events of every preset component (retry, give up, circuit open / half-open / closed, timeout, bulkhead reject) at `debug` in the `arki:resilience` category. Turn them on with `DEBUG=arki:resilience`. `dispose` ends the subscriptions. For other levels or per-call records, use `attachPolicyLogger`. `@arki/dot` is an optional peer dependency.
 
-## API
+## Cancellation and timing rules
 
-- `createResiliencePolicy(options)` — compose retry + circuit breaker + timeout, plus an optional `bulkhead` that wraps them all (one logical call holds one slot), and an optional `onThrow` that maps what is still thrown to a value.
-- `backoff.exponential`, `backoff.constant` — retry schedules (`Backoff`), shared with `@arki/queue` and `@arki/journal`.
-- `createRetryPolicy({ backoff?, clock?, onThrow? })`, `createCircuitBreakerPolicy`, `createTimeoutPolicy`, `createBulkheadPolicy` — individual primitives.
-- `externalApiPolicy`, `databasePolicy`, `backgroundJobPolicy` — pre-tuned presets.
-- `withResilience`, `withRetry`, `withTimeout` — execution helpers.
-- `withFallback(policy, fallback)` — a last answer when a policy gives up; `definePresets({ name: options })` — named composed policies.
-- `@arki/resilience/dot`: `resilience(presets)` unit, `ResilienceService`, `RESILIENCE_PLUGIN_ERROR_CODES`.
-- `attachPolicyLogger(policy, logger)` — observability hooks.
-- `wrap(...policies)` — compose policies from the outside in; `noop` — a policy that only runs the function.
-- `CircuitOpen`, `Timeout`, `Cancelled`, `BulkheadRejected` — canonical definitions with `.is`. `InvalidBackoffError` extends `ResilienceError` for static misuse only.
-- Types: `Backoff`, `ExponentialBackoffOptions`, `Policy`, `PolicyContext`, `PolicyCallback`, `RetryPolicy`, `CircuitBreakerPolicy`, `TimeoutPolicy`, `BulkheadPolicy`, `PolicyEvent`, `Subscription` and the event payloads `SuccessEvent`, `FailureEvent`, `FailureReason`, `RetryEvent`, `BreakEvent`, `Presets`, `ResiliencePolicy`, `ResilienceComponents`, `OnThrow`. `Policy<F>`, `RetryPolicy<F>` and `ResiliencePolicy<F>` carry the type `F` a fallback or `onThrow` may answer (`never` for a plain policy).
-
-## Errors
-
-Operational outcomes use canonical dotted codes: `resilience.circuit_open`, `resilience.timeout`, `resilience.cancelled`, `resilience.bulkhead_rejected`, the original clock wait outcomes and `failure.unexpected_defect`. Match with each definition's `.is`; private causes are not serialized.
-
-Static backoff misuse retains `ARKI_RESILIENCE_E006`; unknown Dot preset misuse retains `ARKI_RESILIENCE_PLUGIN_E001`.
-
-## When does the overhead matter?
-
-Almost never. A policy adds a few microseconds to a call: the benchmarks below measure that on a call that returns at once, and on a call that waits 1 ms. The calls these policies guard, to a network service, an AI provider or a database, take milliseconds to seconds, so the policy costs well under one percent of the call it protects. The one case to think about is a hot loop over an in-memory function, where the policy can cost more than the work. There, wrap the loop, not each iteration.
-
-<!-- bench:start -->
+- Retry cancellation is cooperative. A callback must watch its `signal` to stop its work. A callback that never settles needs a timeout.
+- A timed-out callback may still run. Before you retry on `Timeout`, make sure repeating the effect is safe.
+- Errors in event listeners never replace the result of the call. Work that must happen belongs in the callback, not in a listener.
+- Timing data is best effort. If the clock is missing or goes backwards, duration fields are left out. The result and the retry and give-up events stay correct. A timing problem never repeats finished work.
+- A custom `Backoff` delay must be finite milliseconds from 0 to `MAX_TIMER_MS`, or `undefined` to stop. A custom `Clock` sleep must resolve to `undefined` or one of the `SLEEP_FAILURES`. Anything else returns `UnexpectedDefect` before another attempt.
+- Options are checked when you build a policy. A bad breaker, deadline or capacity option throws `AssertError`. Concurrency and failure thresholds must be positive safe integers, queue capacity is zero or more, timings are finite and zero or more, and deadlines fit `MAX_TIMER_MS`.
+- `Policy<F, E>` keeps fallback values (`F`) and policy failures (`E`) apart. A policy without retry never returns clock-wait failures.
 
 ## Benchmarks
 
-The cost of wrapping a call that succeeds, with `@arki/resilience`, against cockatiel (which it wraps), p-retry and opossum, and a bare `await fn()` for scale. These are the three libraries most often reached for to retry, break a circuit or time out in Node.
+The overhead of a policy on a healthy call, and when it matters: [docs/benchmarks.md](docs/benchmarks.md).
 
-Node v22.13.1 on Apple M2 Max, 2026-10-13. Median time per operation, lower is better.
+## Failure behaviour
 
-### Retry wrapper
+A callback that throws is retried, and a bug or bad option throws at setup. Expected outcomes come back as failure values: check `isFailure(result)`.
 
-| Library                                                    | Time / op | vs fastest |
-| ---------------------------------------------------------- | --------: | ---------: |
-| @arki/resilience createRetryPolicy() + withResilience()    |   1.21 µs |      9.66× |
-| @arki/resilience withRetry() (builds the policy each call) |  875.0 ns |      7.00× |
-| cockatiel retry().execute() (used directly)                |  375.0 ns |      3.00× |
-| p-retry pRetry(fn, { retries: 3 })                         |  667.0 ns |      5.34× |
-| plain await fn()                                           |  125.0 ns |    fastest |
+| Failure (import)   | Code                              | When                                                         | What you do                                                    |
+| ------------------ | --------------------------------- | ------------------------------------------------------------ | -------------------------------------------------------------- |
+| `CircuitOpen`      | `resilience.circuit_open`         | The breaker is open and refuses the call.                     | Do not call; show "service down" or use a fallback.            |
+| `Timeout`          | `resilience.timeout`              | The deadline passed.                                          | Retry later, or tell the user. The work may still have run.    |
+| `Cancelled`        | `resilience.cancelled`            | The caller's `signal` stopped the call.                       | Stop. Nothing is wrong.                                        |
+| `BulkheadRejected` | `resilience.bulkhead_rejected`    | Too many calls at once and the queue is full.                 | Shed the call or retry later.                                  |
+| `UnexpectedDefect` | `failure.unexpected_defect`       | The callback threw and nothing mapped the error. The cause stays private. | Treat as a bug; log it.                            |
+| `InvalidBackoffError` (thrown) | `ARKI_RESILIENCE_E006`  | A backoff option is misused (such as jitter outside 0 to 1).  | Fix the call. It throws where the builder is called.           |
+| (thrown)           | `ARKI_RESILIENCE_PLUGIN_E001`     | The Dot unit was asked for a preset name that is not defined. | Fix the preset name.                                           |
 
-### Circuit breaker
+Match failures with each definition's `.is`. Match thrown errors on `code`. These are the only two code schemes: dotted names for returned failures, `ARKI_RESILIENCE_*` for thrown setup errors.
 
-| Library                                                          | Time / op | vs fastest |
-| ---------------------------------------------------------------- | --------: | ---------: |
-| @arki/resilience createCircuitBreakerPolicy() + withResilience() |  334.0 ns |      4.02× |
-| cockatiel circuitBreaker().execute() (used directly)             |  292.0 ns |      3.52× |
-| opossum new CircuitBreaker(fn, { timeout: false }).fire()        |  875.0 ns |     10.54× |
-| plain await fn()                                                 |   83.0 ns |    fastest |
+- Callback throws retry by default. After retries and explicit `onThrow`/`withFallback`, an unmapped throw returns `UnexpectedDefect` with the original cause kept private.
+- Returned failures are final unless `.while(Definition)` or a predicate accepts them. This includes `CircuitOpen`, `Timeout` and `BulkheadRejected`. They never open an outer breaker and never enter a throw fallback.
+- Every call can return `Cancelled` or `UnexpectedDefect`. The lists `RETRY_FAILURES`, `CIRCUIT_FAILURES`, `TIMEOUT_FAILURES` and `BULKHEAD_FAILURES` hold the failures each policy can return. `RESILIENCE_FAILURES` covers composed policies and presets; `wrap` infers the exact union of its inputs.
+- `Cancelled` means the caller's signal stopped the call. A retry wait that was cut short keeps its original `SleepCancelled` or `UnexpectedDefect`.
 
-### Timeout wrapper
+## Limits
 
-| Library                                                               | Time / op | vs fastest |
-| --------------------------------------------------------------------- | --------: | ---------: |
-| @arki/resilience createTimeoutPolicy() + withResilience()             |   6.67 µs |     80.33× |
-| @arki/resilience withTimeout() (builds the policy each call)          |   6.42 µs |     77.31× |
-| cockatiel timeout().execute() (used directly, aggressive)             |   4.25 µs |     51.20× |
-| opossum new CircuitBreaker(fn, { timeout }).fire() (breaker included) |   1.17 µs |     14.05× |
-| Promise.race + setTimeout (hand-rolled)                               |  958.0 ns |     11.54× |
-| plain await fn()                                                      |   83.0 ns |    fastest |
+- **Retries are bounded only if you bound them.** A backoff without `.upTo(n)` retries forever. `upTo(0)` never retries.
+- **Wait cap.** A single wait is at most `MAX_TIMER_MS` from `@arki/clock`, about 24.8 days. `backoff.exponential({ base, max })` caps the wait at `max`.
+- **Jitter** is between 0 and 1. Any other value throws `InvalidBackoffError` (`ARKI_RESILIENCE_E006`).
+- **Policies with a fallback or `onThrow` cannot go inside `wrap`.** It is a compile error, because inside a retry they would hide the errors the retry needs. Put them outermost.
+- **A bulkhead limits one process.** One logical call holds one slot.
+- **A breaker is per policy.** Two apps that share a `presets` object share its breakers. Build the breaker once and reuse it.
+- **Retry delays use a `Clock`.** A fake clock only moves time when you advance it.
 
-### Combined: retry + circuit breaker + timeout
+Boundary example: `.upTo(2)` means two retries, so the function is called three times in all.
 
-The preset an application would use for an external API call. The p-retry + opossum row composes the two libraries by hand to cover all three jobs.
+```ts run
+import { MockClock } from '@arki/clock';
+import { UnexpectedDefect } from '@arki/failure';
+import { backoff, createRetryPolicy } from '@arki/resilience';
 
-| Library                                                 | Time / op | vs fastest |
-| ------------------------------------------------------- | --------: | ---------: |
-| @arki/resilience externalApiPolicy + withResilience()   |   5.04 µs |     60.75× |
-| cockatiel wrap(retry, breaker, timeout) (used directly) |   4.54 µs |     54.72× |
-| p-retry around an opossum breaker with timeout          |   1.50 µs |     18.07× |
-| plain await fn()                                        |   83.0 ns |    fastest |
+let calls = 0;
+const clock = new MockClock();
+const policy = createRetryPolicy({ backoff: backoff.constant(10).upTo(2), clock });
 
-Read the rows with the contracts in mind:
+const outcome = policy.execute(() => {
+  calls++;
+  throw new Error('down');
+});
+await clock.advanceAsync(100);
+if (!UnexpectedDefect.is(await outcome)) throw new Error('Expected the final callback defect');
+if (calls !== 3) throw new Error(`upTo(2) must call the function 3 times, got ${calls}`);
+```
 
-- Every call succeeds on the first try. The numbers show the overhead on a healthy call, not behaviour under failure: how fast a breaker opens, how backoff spaces retries, and what happens to in-flight calls are not measured here.
-- Policies are built once and reused, which is how `@arki/resilience` expects them to be used. The `withRetry()` and `withTimeout()` rows build a new policy on every call (that is how those helpers work), so they include construction.
-- `@arki/resilience` defaults match cockatiel here (3 attempts, exponential backoff, a breaker that opens on 5 consecutive failures, an aggressive timeout), and the cockatiel rows use the same values. opossum counts failures in a rolling window and keeps statistics, p-retry only retries, and opossum has no separate timeout policy, so those rows do different amounts of work.
-- The bare `await fn()` row is a floor, not a rival: it is what a call costs with no protection.
+## Public imports
 
-Reproduce with `bun run bench` in the package directory; regenerate this section with `bun run bench --write-readme`.
-<!-- bench:end -->
+| Import                 | What it gives you                                                                                           |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `@arki/resilience`     | Policies, `backoff`, presets, `withResilience`, `withRetry`, `withTimeout`, `withFallback`, `wrap`, `attachPolicyLogger`, the failures and their codes. |
+| `@arki/resilience/dot` | The `resilience(presets)` unit for `@arki/dot`, `ResilienceService` and `RESILIENCE_PLUGIN_ERROR_CODES`.     |
+
+## Documentation
+
+- [Agent guide](docs/agent-guide.md): the model, the task map and the rules.
+- [Runtime support](docs/runtimes.md) and [Benchmarks](docs/benchmarks.md).
+- [llms.txt](llms.txt): the short index for agents.
+- [CHANGELOG](CHANGELOG.md): what changed in each version.
+- Using it inside an [`@arki/dot`](https://www.npmjs.com/package/@arki/dot) app: see [Dot unit](#dot-unit).
+
+## Support
+
+Report a bug or ask a question in the [Arki issue tracker](https://github.com/arki-labs/arki/issues). Include the policy options and the error `code`.
 
 ## License
 
 MIT — see [LICENSE](./LICENSE).
-
-## Typed retry waits
-
-Every public execution supervises final defects. Retry cancellation is cooperative; a callback that never settles needs an explicit timeout and must observe its signal to stop effects. The timeout engine captures deadline versus caller cancellation before forwarding observations. A timed-out callback may still run: reconcile uncertain effects before explicitly selecting `Timeout` for retry. `Policy<F, E>` keeps fallback values and owned policy outcomes separate; policies without retry do not acquire clock-wait failures.
-
-Retry observation timing is best effort. If timing is unavailable, invalid or moves backwards, duration-bearing success/failure events are omitted; operation results and retry/give-up events remain authoritative. Timing failures never repeat completed work. Custom Backoff delays must be finite milliseconds from zero through `MAX_TIMER_MS`, or `undefined` to stop. Custom Clock sleeps must resolve to `undefined` or an original `SLEEP_FAILURES` value. Malformed results return the already-admitted `UnexpectedDefect` before another attempt; private protocol details stay off the wire.
-
-Invalid static breaker, deadline and capacity options throw `AssertError` when the policy is built. Concurrency and failure thresholds must be positive safe integers; queue capacity is nonnegative. Timing is finite and nonnegative, and deadlines fit `MAX_TIMER_MS`. These definition errors are separate from returned execution outcomes.

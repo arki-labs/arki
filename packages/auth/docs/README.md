@@ -21,7 +21,7 @@ A: Rarely. better-auth manages accounts internally. Your app works with users.
 ## Package Structure
 
 ```
-packages/auth/
+@arki/auth/
 ├── docs/              # This directory
 │   └── README.md      # This file
 ├── src/
@@ -36,5 +36,3 @@ packages/auth/
 ## Related Documentation
 
 - [better-auth Official Docs](https://www.better-auth.com/docs)
-- [Feature-Based Organization (Backend)](../../../.github/instructions/backend/feature-based-organization-backend.instructions.md)
-- [tRPC API Patterns](../../../.github/instructions/backend/trpc-api-patterns.instructions.md)

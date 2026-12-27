@@ -1,33 +1,75 @@
 # @arki/auth
 
-Sign-in for Arki apps on Bun, TanStack Start and oRPC. You write one declaration (`defineAuth`) and bind it once on the server (`createAuth`, or the Dot unit `auth`). The principal, the guards and the client read their types from that declaration and from your own user table. Every security claim points at a test that runs on PGlite; the core flows also run on libSQL.
+> Sign-in for TanStack Start and oRPC apps on Bun: password, magic link, Google, passkeys and sessions.
 
-The engine is [Better Auth](https://www.better-auth.com) 1.7.7. It stays behind this package's API. App code never imports `better-auth`.
+`@arki/auth` lets people sign in to your app and tells each request who the user is. You write one declaration of your sign-in methods (`defineAuth`) and bind it once on the server. After that, the *principal* (the signed-in user on a request), the guards that protect procedures and the client all get their types from that declaration and from your own user table.
 
-Status: version 0.x, public. The old API (`defineAuthBackend`, `@arki/auth/schema`, `@arki/auth/create-auth` and the rest) is gone. [docs/migration.md](./docs/migration.md) maps every old name to the new one.
+The engine under it is [Better Auth](https://www.better-auth.com) 1.7.7. It stays behind this package's API: app code never imports `better-auth`. Coming from the old API (`defineAuthBackend`, `@arki/auth/schema`)? [docs/migration.md](./docs/migration.md) maps every old name to the new one. The security claims and their evidence are in [docs/security-evidence.md](./docs/security-evidence.md).
+
+**Contents**
+
+- [Install](#install)
+- [Quick start](#quick-start)
+- [When not to use this](#when-not-to-use-this)
+- [Runtime support](#runtime-support)
+- [Common tasks](#common-tasks)
+- [Recipes](#recipes)
+- [SQLite](#sqlite)
+- [Passkeys](#passkeys)
+- [Sealing provider tokens](#sealing-provider-tokens)
+- [App-owned workspaces and a bot check on sign-up](#app-owned-workspaces-and-a-bot-check-on-sign-up)
+- [Observability](#observability)
+- [Failure behaviour](#failure-behaviour)
+- [Limits](#limits)
+- [Public imports](#public-imports)
 
 ## Install
 
 ```sh
-bun add @arki/auth
+bun add @arki/auth @arki/db drizzle-orm @electric-sql/pglite
+# or: npm install @arki/auth @arki/db drizzle-orm @electric-sql/pglite
 ```
 
-Add the peers for the entries you use: `@arki/dot` for `./dot`, `@orpc/server` for `./orpc`, React and TanStack for the UI entries.
+The quick start needs those four. Add the other peers only for the entries you use: `@arki/dot` for `./dot`, `@orpc/server` for `./orpc`, `@arki/http` for `./http`, React, `@arki/ui` and TanStack for the UI entries. In production you also set an `AUTH_SECRET` and a mail transport (see Recipe 1).
 
 ## Quick start
 
-Declare which sign-in methods the app has. This is plain data: no engine, no database. The browser can import it.
+This runs sign-in in memory (PGlite), so you can see a principal without a server. It declares the methods, builds your user table with one extra column, signs `alice` in and reads who she is. [Recipe 1](#recipe-1-set-up-sign-in-for-an-app) binds the same declaration on a real server.
 
-```ts
+```ts run
+import { pgSchema } from 'drizzle-orm/pg-core';
+
 import { defineAuth } from '@arki/auth';
+import { authIdSources, createAuthTables } from '@arki/auth/pg';
+import { actingAs, testAuth } from '@arki/auth/testing';
+import { pgColumns } from '@arki/db/pg';
 
-export const authDefinition = defineAuth({
+// 1. Declare the sign-in methods and the extra user column. Plain data: the browser can import it.
+const definition = defineAuth({
   app: { name: 'Notes', key: 'notes' },
   methods: ['password'],
+  user: { fields: ['plan'] },
 });
-```
 
-Bind it on the server, guard procedures and add the form with the [recipes](#recipes) below.
+// 2. Your tables. You own them; `plan` is your own column.
+const c = pgColumns(pgSchema('notes'));
+const tables = createAuthTables(c, {
+  fill: 'app',
+  ids: authIdSources,
+  columns: { user: { plan: c.text('plan', { enum: ['free', 'pro'] }).notNull().default('free') } },
+});
+
+// 3. Bind it (here with the in-memory test engine) and sign a user in.
+const { auth, dispose } = await testAuth(definition, { tables });
+try {
+  const { headers } = await actingAs(auth, { email: 'alice@notes.test', plan: 'pro' });
+  const principal = await auth.principal(headers); // who is this request?
+  if (principal === null) throw new Error('expected a principal');
+  console.log(principal.user.plan, principal.via); // pro cookie
+} finally {
+  await dispose();
+}
+```
 
 ## When not to use this
 
@@ -38,25 +80,16 @@ Bind it on the server, guard procedures and add the form with the [recipes](#rec
 
 ## Runtime support
 
-`@arki/auth` and `@arki/auth/password` are pure: no engine, no database, no Node built-ins. The password hash is scrypt in pure JavaScript (`@noble/hashes`). `scripts/smoke.mjs` loads `.`, `./ids`, `./zod`, `./password` and `./workspaces` through the export map and checks them. `./seal` is pure too: WebCrypto only (X25519, HKDF, AES-GCM). `scripts/smoke/seal.mjs` proves it on Node, Bun, Deno and the browser; it does not run on Hermes, which has no WebCrypto X25519.
+Node and Bun for the server entries. `@arki/auth`, `./password`, `./ids`, `./zod`, `./seal` and `./workspaces` are pure and also run on Deno and in a browser. `./react` runs only inside a bundler. The full table and per-entry notes are in [docs/runtimes.md](docs/runtimes.md).
 
-`./ids` and `./workspaces` are pure too: `./ids` declares its ids with `defineId` (`@arki/contracts`), and the workspace database parts live on `./pg/workspaces`. `./zod` is pure and needs Zod. `bun run test:runtimes` runs the smoke script on Node, Bun, Deno and in a browser against the built `dist/`.
+## Common tasks
 
-ID generators return their inferred ID or `IdGenerationFailure` from `@arki/contracts`. Narrow with `isFailure` before using the value, and declare `ID_GENERATION_FAILURES` at managed boundaries. ID types and schemas still describe successful strings only. Table defaults bridge failures to Drizzle's exception protocol; owned DB transactions recover the canonical failure.
+Each task is a recipe below, from the simplest to the most involved.
 
-Every other entry is Node and Bun.
-
-`./react` and `./react/templates` are the exception. They load only inside a bundler, because they render `@arki/ui` source. `package.json` lists them in `arki.bundlerOnly`, so the release smoke checks them with a Vite build, not a plain Node import.
-
-<!-- runtimes:start -->
-| Runtime | Result | Version tested | Date (UTC) |
-| --- | --- | --- | --- |
-| node | pass | v22.13.1 | 2026-11-05 |
-| bun | pass | 1.4.2 | 2026-11-05 |
-| deno | pass | 2.9.8 | 2026-11-05 |
-| browser | pass | Chromium 156.0.8078.4 | 2026-11-05 |
-| hermes | n/a | - | 2026-11-05 |
-<!-- runtimes:end -->
+- **Set up sign-in for an app.** [Recipe 1](#recipe-1-set-up-sign-in-for-an-app).
+- **Guard a procedure.** [Recipe 2](#recipe-2-guard-a-procedure).
+- **Test code that needs a signed-in user.** The quick start, and the testing recipes below.
+- **Add passkeys, SQLite, sealed tokens or workspaces.** [Passkeys](#passkeys), [SQLite](#sqlite), [Sealing provider tokens](#sealing-provider-tokens), [App-owned workspaces](#app-owned-workspaces-and-a-bot-check-on-sign-up).
 
 ## Recipes
 
@@ -155,7 +188,7 @@ An app that calls Google APIs for the user after sign-in (a nightly read of thei
 
 An environment without a provider's OAuth client (a laptop, a preview) turns it off with `providers.google: null`. The auth boots without Google and logs a warning. Missing or empty credentials still fail at boot with `ARKI_AUTH_E001`, so only a deliberate `null` turns a provider off. `auth.capabilities` is what the server serves: its `social` list leaves out the providers turned off. Send it to the browser (a loader or a server function) and build the sign-in buttons from it, because `authClient.capabilities` lists every declared provider.
 
-The app adds the unit after its database and mail units. `database` here comes from [the docs fixture](docs/examples/fixture.ts), which holds an in-memory database for the examples; use your own database unit.
+The app adds the unit after its database and mail units. `database` here is an in-memory database unit for the examples (five lines, in [fixture.ts](docs/examples/fixture.ts)); use your own database unit.
 
 ```ts continue
 import { defineApp } from '@arki/dot';
@@ -348,7 +381,6 @@ export const Route = createFileRoute('/studio')({
 `testAuth` builds the same engine on an in-memory PGlite. `actingAs` makes a real session through it.
 
 ```ts run
-// backend/src/features/profile/__tests__/me.test.ts
 import { pgSchema } from 'drizzle-orm/pg-core';
 
 import { defineAuth } from '@arki/auth';
@@ -573,35 +605,22 @@ How it works and what it means:
 - `workspaces: { teams: false, lifecycle: 'app' }` says the app creates, renames and deletes workspaces in its own code, with its own rules: a limit per person, a trial, an erase job before a delete. The engine's `/organization/create`, `/organization/update` and `/organization/delete` then answer 404 for everyone. Members, invitations, roles and `/organization/set-active` stay open; `set-active` refuses a workspace the person is not in (403). The default, `'engine'`, keeps all of them open.
 - `runtime().turnstile: { secretKey, paths: ['/sign-up/email'] }` checks a Cloudflare Turnstile token before each route in `paths`. The browser sends the widget's token in the `x-captcha-response` header (`authClient.signUp.email(body, { headers: { 'x-captcha-response': token } })`). No token answers 400; a token Cloudflare refuses answers 403, and no user is made. Cloudflare's test secrets work in tests: `1x0000000000000000000000000000000AA` passes, `2x0000000000000000000000000000000AA` fails.
 
-## Public imports
+## Observability
 
-| Entry                                        | Runtime                              | What it gives you                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| -------------------------------------------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@arki/auth`                                 | Node, Bun, Deno, browser             | `defineAuth`, `definePolicies`, `authed`, `freshSession`, `verified`, `role`, `AUTH_ERROR_CODES`, `AuthError`, `isAuthError`, `PASSWORD_MIN_LENGTH`, `AUTH_SECRET_MIN_LENGTH`, `authCookiePrefix` (the app's cookie prefix `auth-<app key>`, for a client that keeps the cookies itself, such as the Expo client's `cookiePrefix`); types `AuthDefinition`, `AccountOptions`, `AuthMethod`, `SocialMethod`, `IdTokenMethod`, `Seconds`, `VerifyEmailMode`, `WorkspacesOption`, `Principal`, `PrincipalOf`, `AnyPrincipal`, `AuthContext`, `PrincipalSession`, `PrincipalVia`, `AuthErrorCode`, `UserId`, `Policies`, `Policy`, `PolicyArgs`, `PolicyName`, `PolicyTree`, `AnyPolicies`, `PoliciesFor`, `PrincipalOfPolicies`, `SubjectOf`, `GroupOf`, `Loaded`, `RefusalOutcome` |
-| `@arki/auth/ids`                             | Node, Bun, Deno, browser             | types `UserId`, `SessionId`, `AccountId`, `VerificationId`; `createUserId`, `createSessionId`, `createAccountId`, `createVerificationId`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `@arki/auth/zod`                             | Node, Bun, Deno, browser (needs Zod) | `userIdSchema`, `sessionIdSchema`, `accountIdSchema`, `verificationIdSchema`, `organizationIdSchema`, `teamIdSchema`, `emailSchema`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `@arki/auth/password`                        | Node, Bun, Deno, browser             | `hashPassword`, `verifyPassword`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `@arki/auth/seal`                            | Node, Bun, Deno, browser             | `createSealKeys`, `sealToken`, `unsealToken`, `isSealed`, `sealKeyId`, `sealedKeyId`, `SealUnopenable`: seal provider tokens with a public key (see Sealing provider tokens) |
-| `@arki/auth/workspaces`                      | Node, Bun, Deno, browser             | `rankRole`, `roleAtLeast`, `scopeLevel`, `WorkspaceScopeError`; types `WorkspaceRole`, `WorkspaceContext`, `Scope`, `RowScope`, `ScopeLevel`, `OrganizationId`, `TeamId`                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `@arki/auth/pg`                              | Node, Bun                            | `createAuth`, `createAuthTables`, `auth*Columns`, `authIdSources`, `userIdColumns`, `sessionIdColumns`, `accountIdColumns`, `verificationIdColumns`, `assertAuthSecret`, `additionalFieldsFromColumns`, `authLinkInput`; types `Auth`, `AuthBindings`, `AuthRuntime`, `RateLimitBinding`, …                                                                                                                                                                                                                                                                                                                                 |
-| `@arki/auth/pg/workspaces`                   | Node, Bun                            | `createWorkspaceTables`, `createWorkspaceForeignKeys`, `registerWorkspaceResource`, `getWorkspaceResource`, `resetWorkspaceRegistry`, `workspaceReadFilter`, `workspaceReadersOf`, `resolveWriteScope`, `canSeeRow`, `reassignScope`                                                                                                                                                                                                                                                                                                                                                                                        |
-| `@arki/auth/sqlite`                          | Node, Bun                            | the same as `./pg`, on SQLite (libSQL), with SQLite id columns: `createAuth`, `createAuthTables`, `auth*Columns`, `authIdSources`, `userIdColumns`, `sessionIdColumns`, `accountIdColumns`, `verificationIdColumns`, `assertAuthSecret`, `additionalFieldsFromColumns`, `authLinkInput`; types `Auth`, `AuthBindings`, `AuthRuntime`, `RateLimitBinding`, …                                                                                                                                                                                                                                                                 |
-| `@arki/auth/sqlite/workspaces`               | Node, Bun                            | `createWorkspaceTables`, `createWorkspaceForeignKeys` (the scoping kernel stays on `./pg/workspaces`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `@arki/auth/dot`                             | Node, Bun                            | `auth`, `AuthOf`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `@arki/auth/orpc`                            | Node, Bun                            | `can`, `assertFound`, `assertOwnedOrNotFound`, `assertOwnedOrForbidden`; types `PolicyGuard`, `PolicyLoader`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `@arki/auth/http`                            | Node, Bun                            | `principalFromHeaders`, `authorize`, `authFailureHeaders`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `@arki/auth/native`                          | React Native (Hermes), Node, Bun, Deno, browser | `nativePasskeys` (add, sign in, list and delete passkeys over the engine's passkey routes with the app's auth client fetch and `react-native-passkey`), `PasskeyCancelled`, `PasskeyDeviceFailed`, `PasskeyRefused`, `PasskeyUnreachable`; types `NativePasskeys`, `PasskeyDevice`, `AuthFetch`, `PasskeyRegisterOptions`, `PasskeyAuthenticateOptions`, `StoredPasskey` |
-| `@arki/auth/react`                           | browser                              | `createAuthClient`, `SignInForm`, `useSignInForm`, `createSignInHandlers`, `useSignUpForm`, `useForgotPasswordForm`, `useResetPasswordForm`, `createSignUpHandlers`, `createPasswordResetHandlers`, `resolveAuthClientBaseUrl`; types `AuthClient`, `AuthCapabilities`, `SignInFormProps`, `SignInFormState`, `SignInLocalization`, …                                                                                                                                                                                                                                                                                       |
-| `@arki/auth/react/templates`                 | browser                              | `AuthErrorPageTemplate`, `SignOutTemplate`, `VerifyRequestTemplate`, `LoginTemplate1`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `@arki/auth/tanstack-start`                  | Node, Bun, browser                   | `tanstackStart`, `createRequireAuth`, `ArkiAuthProvider`, `TanStackAuthProvider`; type `SignInRedirect`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `@arki/auth/testing`                         | Node, Bun                            | `testAuth`, `actingAs`, `lastLink`, `lastMagicLink`, `authenticatorCode`, `TEST_AUTH_SECRET`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `@arki/auth/testing/tanstack-start`          | Node, Bun                            | `createE2EHandler`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `@arki/auth/testing/production-boot`         | Node                                 | `assertAuthBoots`, `applyProductionBootEnv`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `@arki/auth/testing/integration-tester`      | Node, Bun                            | `IntegrationTester`, `initTester` and their types (real Postgres and Redis, role callers, rollback)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `@arki/auth/testing/playwright`              | Node                                 | Playwright global setup and fixtures                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `@arki/auth/env`, `@arki/auth/tweaks-column` | Node, Bun                            | unchanged helpers                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+Spans (OpenTelemetry API only; nothing is exported until the app configures an SDK). Both runtimes (`@arki/auth/pg` and `@arki/auth/sqlite`) make them:
 
-Optional peers: `@arki/dot` for `./dot`, `@orpc/server` for `./orpc`, `@arki/http` for `./http`, React, `@arki/ui`, `@arki/icons` and TanStack for the UI entries, `@electric-sql/pglite` (or `@libsql/client` for `database: 'libsql'`), `drizzle-kit` and `vitest` for the testing entries, `@playwright/test` for `./testing/playwright`, `@arki/testing`, `testcontainers` and `@testcontainers/postgresql` for `./testing/integration-tester`.
+| Span | When | Attributes |
+| --- | --- | --- |
+| `auth.handler` | each request to `auth.handler(request)` | `http.response.status_code`; `failure.code` when it throws |
+| `auth.principal` | each session read, `auth.principal(headers)` | `failure.code` when it throws |
+| `auth.sign_in_with_id_token` | each native sign-in, `auth.signInWithIdToken(input)` | `failure.code` when it throws |
+| `auth.observer.<event>` | each call of an app observer: `userCreated`, `signIn`, `signInFailed`, `passwordChanged`, `signOut`, `sessionCreated` | `failure.code` when the observer throws |
+
+The status is error for a 5xx response or a throw. Credentials, cookies, emails, user ids and event payloads are never attributes. A reporter fault cannot change or repeat authentication. Each span is a child of the active span, so under Dot it nests under the unit or usecase that called auth (`src/dot-telemetry.test.ts`). Observer code can start its own spans under the observer's span.
+
+Metrics: none.
+
+Not instrumented: the engine's SQL, the limiter's `@arki/kv` calls and the mail send — the database driver, `@arki/kv` and `@arki/mail` own those boundaries.
 
 ## Failure behaviour
 
@@ -659,22 +678,38 @@ if (!isAuthError(refusal) || refusal.status !== 403) throw new Error('E403 must 
 - **Session tokens are stored as they are**, as the engine does. The cookie is signed, and lists never return the token.
 - **Not in this version:** email one-time codes, multi-factor, API keys, idle and absolute session timeouts, per-account rate budgets, breached-password checks, and auth mail through the outbox. None of them is exported in any form.
 
-## Observability
+## Public imports
 
-Spans (OpenTelemetry API only; nothing is exported until the app configures an SDK). Both runtimes (`@arki/auth/pg` and `@arki/auth/sqlite`) make them:
+| Import | What it gives you |
+| --- | --- |
+| `@arki/auth` | `defineAuth`, `definePolicies`, the guards (`authed`, `freshSession`, `verified`, `role`), `AuthError` and `AUTH_ERROR_CODES`. |
+| `@arki/auth/ids` | The id types and `create...Id` functions for users, sessions, accounts and verifications. |
+| `@arki/auth/zod` | Zod schemas for those ids and for emails. |
+| `@arki/auth/password` | `hashPassword` and `verifyPassword`. |
+| `@arki/auth/seal` | Seal provider tokens with a public key, so a stolen database cannot read them. |
+| `@arki/auth/workspaces` | Workspace roles and scopes without a database: `rankRole`, `roleAtLeast`, `scopeLevel`. |
+| `@arki/auth/pg` | `createAuth` and `createAuthTables` on Postgres. |
+| `@arki/auth/pg/workspaces` | Workspace tables, foreign keys and read filters on Postgres. |
+| `@arki/auth/sqlite` | The same as `./pg`, on SQLite (libSQL). |
+| `@arki/auth/sqlite/workspaces` | Workspace tables and foreign keys on SQLite. |
+| `@arki/auth/dot` | `auth`, the Dot unit (Dot is the Arki app framework), and `AuthOf`. |
+| `@arki/auth/orpc` | Policy helpers for oRPC procedures: `can`, `assertFound`, `assertOwnedOrNotFound`, `assertOwnedOrForbidden`. |
+| `@arki/auth/http` | Read the principal from request headers: `principalFromHeaders`, `authorize`, `authFailureHeaders`. |
+| `@arki/auth/native` | `nativePasskeys`, for passkeys in a React Native app. |
+| `@arki/auth/react` | `createAuthClient`, `SignInForm` and the form hooks. |
+| `@arki/auth/react/templates` | Full-page templates: error, sign-out, verify-request and login. |
+| `@arki/auth/tanstack-start` | `tanstackStart`, `createRequireAuth` and the auth providers for TanStack Start. |
+| `@arki/auth/testing` | `testAuth`, `actingAs`, `lastMagicLink` and friends for tests. |
+| `@arki/auth/testing/tanstack-start` | `createE2EHandler` for end-to-end tests. |
+| `@arki/auth/testing/production-boot` | `assertAuthBoots` and `applyProductionBootEnv`: check the app boots with production settings. |
+| `@arki/auth/testing/integration-tester` | `IntegrationTester` on real Postgres and Redis. |
+| `@arki/auth/testing/playwright` | Playwright global setup and fixtures. |
+| `@arki/auth/env` | Environment helpers for the auth settings. |
+| `@arki/auth/tweaks-column` | A helper column for per-user tweaks. |
 
-| Span | When | Attributes |
-| --- | --- | --- |
-| `auth.handler` | each request to `auth.handler(request)` | `http.response.status_code`; `failure.code` when it throws |
-| `auth.principal` | each session read, `auth.principal(headers)` | `failure.code` when it throws |
-| `auth.sign_in_with_id_token` | each native sign-in, `auth.signInWithIdToken(input)` | `failure.code` when it throws |
-| `auth.observer.<event>` | each call of an app observer: `userCreated`, `signIn`, `signInFailed`, `passwordChanged`, `signOut`, `sessionCreated` | `failure.code` when the observer throws |
+The full list of names in each entry is in [docs/reference.md](docs/reference.md).
 
-The status is error for a 5xx response or a throw. Credentials, cookies, emails, user ids and event payloads are never attributes. A reporter fault cannot change or repeat authentication. Each span is a child of the active span, so under Dot it nests under the unit or usecase that called auth (`src/dot-telemetry.test.ts`). Observer code can start its own spans under the observer's span.
-
-Metrics: none.
-
-Not instrumented: the engine's SQL, the limiter's `@arki/kv` calls and the mail send — the database driver, `@arki/kv` and `@arki/mail` own those boundaries.
+Optional peers: `@arki/dot` for `./dot`, `@orpc/server` for `./orpc`, `@arki/http` for `./http`, React, `@arki/ui`, `@arki/icons` and TanStack for the UI entries, `@electric-sql/pglite` (or `@libsql/client` for `database: 'libsql'`), `drizzle-kit` and `vitest` for the testing entries, `@playwright/test` for `./testing/playwright`, `@arki/testing`, `testcontainers` and `@testcontainers/postgresql` for `./testing/integration-tester`.
 
 ## Documentation
 

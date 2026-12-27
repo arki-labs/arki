@@ -79,6 +79,8 @@
     "README.md",
     "llms.txt",
     "docs/agent-guide.md",
+    "docs/runtimes.md",
+    "docs/benchmarks.md",
     "LICENSE",
     "package.json"
   ],

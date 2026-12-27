@@ -1,36 +1,57 @@
 # @arki/money
 
-Exact, fast money for every JavaScript runtime.
+> Exact money amounts in JavaScript: add, split, convert and format without float mistakes.
 
-- **Exact.** Amounts are whole numbers of units: `19.99 EUR` is `1999` units at 2 decimals. Nothing rounds unless you pass a rounding mode.
-- **Fast.** Units are a plain `number` up to 2^53 and a `bigint` only beyond that. Adding two amounts takes about 4 ns, against 350–550 ns in currency.js and dinero.js.
-- **Safe types.** `Money<'EUR'>` cannot be added to `Money<'USD'>`. The compiler stops it, and the runtime throws `CurrencyMismatchError` too.
-- **Same answer everywhere.** The ISO 4217 table ships with the package (178 currencies, published 2026-09-17). `Intl` is only used for display, so a value has the same decimals on every device.
-- **Runs everywhere.** Pure ESM with web-standard globals only. Tested on Node, Bun, Deno and Chromium; built for React Native (Hermes).
+`@arki/money` holds an amount and its currency together as whole minor units (`19.99 EUR` is `1999` at 2 decimals), so nothing rounds unless you pass a rounding mode. Use it for prices, totals, taxes and payouts.
+
+`Money<'EUR'>` cannot be added to `Money<'USD'>`: the compiler stops it, and the runtime throws too. The currency table (ISO 4217) ships with the package, so a value has the same decimals on every device. It runs on Node, Bun, Deno, browsers and React Native. Speed and size numbers are in [docs/benchmarks.md](docs/benchmarks.md).
+
+**Contents**
+
+- [Install](#install)
+- [Quick start](#quick-start)
+- [When not to use this](#when-not-to-use-this)
+- [Runtime support](#runtime-support)
+- [Common tasks](#common-tasks)
+- [Observability](#observability)
+- [Creating money](#creating-money)
+- [Rounding](#rounding)
+- [Splitting](#splitting)
+- [Currencies](#currencies)
+- [Output](#output)
+- [Reading what people type](#reading-what-people-type)
+- [Converting currencies](#converting-currencies)
+- [Payment providers](#payment-providers)
+- [Exact steps and several currencies](#exact-steps-and-several-currencies)
+- [Validation and databases](#validation-and-databases)
+- [Failure behaviour](#failure-behaviour)
+- [Limits](#limits)
+- [Public imports](#public-imports)
 
 ## Install
 
 ```sh
-bun add @arki/money @arki/math
+bun add @arki/money
+# or: npm install @arki/money
 ```
 
-`@arki/math` is a hard dependency: errors and rounding names come from it. `zod` (4.x) and `drizzle-orm` (1.x) are optional peers, used only by their subpaths.
+`@arki/math` and `@arki/failure` come with it. Install `@arki/math` yourself only when you import it in your own code. `zod` (4.x) and `drizzle-orm` (1.x) are optional peers, used only by `@arki/money/zod` and `@arki/money/drizzle/*`. Nothing else needs setup.
 
 ## Quick start
 
 Add, multiply with an explicit rounding mode, and split without losing a cent.
 
 ```ts run
-import { factor, money, sum } from '@arki/money';
+import { money, sum } from '@arki/money';
 
 const price = money('19.99', 'EUR');
-const total = sum([price, money('5.01', 'EUR')]); // 25.00 EUR
-if (total.toString() !== '25.00 EUR') throw new Error(`unexpected total: ${total.toString()}`);
-price.times(3); // 59.97 EUR
+const total = sum([price, money('5.01', 'EUR')]);
+total.toString(); // 25.00 EUR
+price.times(3).toString(); // 59.97 EUR
 // price.times('1.19') throws RoundingNecessaryError: 23.7881 does not fit
-price.times('1.19', 'halfEven'); // 23.79 EUR
-money(100, 'EUR').allocate([1, 1, 1]); // [33.34, 33.33, 33.33], three friends, one pizza, zero cents lost
-// money(1, 'EUR').plus(money(1, 'USD')) is a compile error, and throws CurrencyMismatchError at run time
+price.times('1.19', 'halfEven').toString(); // 23.79 EUR
+money('100', 'EUR').allocate([1, 1, 1]).map(String); // [ '33.34 EUR', '33.33 EUR', '33.33 EUR' ]
+// money('1', 'EUR').plus(money('1', 'USD')) is a compile error, and throws CurrencyMismatchError at run time
 ```
 
 ## When not to use this
@@ -42,111 +63,21 @@ money(100, 'EUR').allocate([1, 1, 1]); // [33.34, 33.33, 33.33], three friends, 
 
 ## Runtime support
 
-Node 20+, Bun, Deno, modern browsers and React Native on Hermes V1 (React Native 0.86). `bun run test:runtimes` runs the same checks on all five; the Hermes leg needs a `hermes` binary (`HERMES_BIN`) and prints `INCOMPLETE` when it is missing.
+Node 20+, Bun, Deno, modern browsers and React Native on Hermes V1. On Hermes for Apple platforms, `parseMoney` with a `locale` throws; pass `symbols` instead. Details and the test table are in [docs/runtimes.md](docs/runtimes.md).
 
-On Hermes for Apple platforms, `Intl.NumberFormat` has no `formatToParts` and formats number strings through a float. So `parseMoney` with a `locale` throws `UnsupportedFeatureError` (pass `symbols` instead), `formatMoneyToParts` throws, and `formatMoney` is exact up to 15 significant digits and throws beyond. Arithmetic, allocation, conversion, Stripe units and JSON work everywhere.
+## Common tasks
 
-<!-- runtimes:start -->
+Each task has a complete section below.
 
-| Runtime | Result | Version tested        | Date (UTC) |
-| ------- | ------ | --------------------- | ---------- |
-| node    | pass   | v22.13.1              | 2026-11-05 |
-| bun     | pass   | 1.4.2                 | 2026-11-05 |
-| deno    | pass   | 2.9.8                 | 2026-11-05 |
-| browser | pass   | Chromium 156.0.8078.4 | 2026-11-05 |
-| hermes  | pass   | V1 250829098.0.17     | 2026-11-05 |
-
-<!-- runtimes:end -->
-
-## Public imports
-
-| Import                                        | Contents                                                                             |
-| --------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `@arki/money`                                 | `Money`, `money`, `Currency`, `factor`, `sum`, `average`, `min`, `max`, errors       |
-| `@arki/money/currency`                        | `Currency` alone                                                                     |
-| `@arki/money/format`                          | `formatMoney`, `formatMoneyToParts`, `createMoneyFormatter`                          |
-| `@arki/money/exact`                           | `toDecimal`, `toRational` bridges to `@arki/math`                                    |
-| `@arki/money/errors`                          | Error classes                                                                        |
-| `@arki/money/parse`                           | `parseMoney`, `createMoneyParser`                                                    |
-| `@arki/money/exchange`                        | `exchangeRate`, `ratesFrom`, `parseRates`, `convert`, `createConverter`, `Converter` |
-| `@arki/money/provider`                        | `toProviderUnits`, `fromProviderUnits`                                               |
-| `@arki/money/rational`                        | `RationalMoney`, `isRationalMoney`                                                   |
-| `@arki/money/bag`                             | `MoneyBag`                                                                           |
-| `@arki/money/zod`                             | `moneySchema`, `anyMoneySchema`, `moneyInputSchema`, `currencyCodeSchema`            |
-| `@arki/money/drizzle/pg`, `/mysql`, `/sqlite` | `moneyMinor`, `moneyDecimal`, `moneyJson`                                            |
-| `@arki/money/stripe`                          | `toStripe`, `toStripeAmount`, `fromStripeAmount`, `stripeRule`                       |
-
-## Failure behaviour
-
-Parsers return, builders throw. No call returns `NaN` or a rounded guess.
-
-Values from outside (typed text, JSON, provider payloads) go through a door that returns the value or an `@arki/failure` value: `Money.parse`, `Money.fromJSON`, `RationalMoney.fromJSON`, `Currency.parse`, `Currency.parseNumeric`, `parseMoney`, `createMoneyParser`, `parseRates`, `fromProviderUnits` and `fromStripeAmount`. Each failure is listed once in `MONEY_FAILURES`; check with `isMoneyFailure(result)` or `InvalidMoneyText.is(result)`, and match on `code`. Failures carry no input text, so they are safe to log or send.
-
-| Code                       | Failure               | Status | What to do                                                  |
-| -------------------------- | --------------------- | ------ | ----------------------------------------------------------- |
-| `money.invalid_text`       | `InvalidMoneyText`    | 400    | Show the expected format, such as `19.99 EUR`; do not guess |
-| `money.invalid_shape`      | `InvalidMoneyShape`   | 400    | Send `{ amount, currency }` as strings                      |
-| `money.unknown_currency`   | `UnknownCurrency`     | 400    | Use an ISO 4217 code, or pass your custom currencies        |
-| `money.rounding_necessary` | `RoundingNecessary`   | 400    | Ask for fewer decimals, or pass a rounding mode             |
-| `money.out_of_range`       | `AmountOutOfRange`    | 400    | Send minor units past 2^53 as a string or bigint            |
-| `money.input_too_large`    | `InputTooLarge`       | 413    | Refuse the input; real amounts are far shorter              |
-| `money.unsupported_locale` | `UnsupportedLocale`   | 400    | Pass a valid BCP 47 tag, or `symbols`                       |
-| `money.provider_amount`    | `ProviderAmount`      | 422    | Check the provider amount; never round it to fit            |
-| `money.invalid_rate`       | `InvalidExchangeRate` | 400    | Check the rate feed; every rate is above 0                  |
-
-Builders and arithmetic (`money`, `Money.of`, `Money.fromMinor`, `Currency.of`, `times`, `dividedBy`, `plus`) throw, because their input is your code's. Never pass outside text to a builder.
-
-Every deliberate failure extends `MathError` from `@arki/math`, so one `instanceof` catches both libraries. Money-only errors extend `MoneyError`: `CurrencyMismatchError`, `UnknownCurrencyError`, `ExchangeRateError`, `ProviderAmountError`. Each has a stable `code` and a `remediation`; match on the code, never on the message. The money-only codes are `ARKI_MONEY_E001` (`CurrencyMismatchError`), `E002` (`UnknownCurrencyError`; the bad text is `currencyCode`), `E003` (`ExchangeRateError`) and `E004` (`ProviderAmountError`), also exported as `MONEY_ERROR_CODES`. Shared ones keep their `ARKI_MATH_*` codes: `RoundingNecessaryError`, `DivisionByZeroError`, `InvalidArgumentError`, `NumberFormatError`, `NumericRangeError`, `ResourceLimitError`, `EmptyDataError`, `UnsupportedFeatureError`.
-
-How to handle them:
-
-- **`RoundingNecessaryError`:** the exact result does not fit the scale. Pass a rounding mode, or let a step keep more decimals.
-- **`CurrencyMismatchError`:** two currencies met. Convert first with `@arki/money/exchange`.
-- **`NumberFormatError` or `InvalidArgumentError` from input:** show the user the bad text and ask again. Do not retry.
-- **`ProviderAmountError`:** a provider amount cannot be sent as is (for example a 3-decimal currency on Stripe). Choose another currency or amount.
+- **Make an amount.** [Creating money](#creating-money): strings are the safest input.
+- **Round, or split a bill without losing a cent.** [Rounding](#rounding) and [Splitting](#splitting).
+- **Show it, or read what a person typed.** [Output](#output) and [Reading what people type](#reading-what-people-type).
+- **Convert currencies.** [Converting currencies](#converting-currencies).
+- **Send an amount to Stripe or store it in a database.** [Payment providers](#payment-providers) and [Validation and databases](#validation-and-databases).
 
 ## Observability
 
 Pure computation: its Drizzle column types only convert values and run no queries, so no spans or metrics.
-
-## Limits
-
-- **Hybrid storage.** `units` is a `number` while it is a safe integer, and a `bigint` beyond that. This is the canonical form, and `-0` never occurs. The change is invisible to callers: the value stays exact.
-- **No default rounding.** `times`, `dividedBy`, `percentage`, `toScale` and `roundToStep` return the exact result when it fits and throw `RoundingNecessaryError` when it does not and no mode was given. There is no global rounding setting.
-- **Currency decimals come from the shipped ISO 4217 table** (178 currencies, published 2026-09-17), never from `Intl`. A code outside the table is `UnknownCurrencyError`.
-- **Money is not frozen.** Freezing costs more than the arithmetic. Do not mutate the fields.
-- **SQLite drivers** that return numbers are exact up to 2^53 minor units. A bigger stored amount throws on read.
-- **Stripe no longer documents 3-decimal currencies**, so they throw `ProviderAmountError`.
-
-Boundary example: the 2^53 edge changes the storage type, not the value.
-
-```ts run
-import { Money } from '@arki/money';
-
-const edge = Money.fromMinor(Number.MAX_SAFE_INTEGER, 'EUR');
-const past = edge.plus(Money.fromMinor(1, 'EUR'));
-if (typeof edge.units !== 'number') throw new Error('a safe integer must stay a number');
-if (typeof past.units !== 'bigint') throw new Error('past 2^53 the units must become a bigint');
-if (past.units !== BigInt(Number.MAX_SAFE_INTEGER) + 1n) throw new Error('the sum lost precision');
-
-let threw = false;
-try {
-  Money.fromMinor(1999, 'EUR').times('1.19');
-} catch {
-  threw = true; // 23.7881 EUR does not fit 2 decimals and no rounding mode was given
-}
-if (!threw) throw new Error('an inexact times must throw without a rounding mode');
-```
-
-## Documentation
-
-- [Agent guide](docs/agent-guide.md): the model, the task map and the rules.
-- [llms.txt](llms.txt): the short index for agents.
-- [CHANGELOG](CHANGELOG.md): what changed in each version.
-
-## Support
-
-Report a bug or ask a question in the [Arki issue tracker](https://github.com/arki-labs/arki/issues). Include the currency, the operation and the error `code`.
 
 ## Creating money
 
@@ -334,118 +265,95 @@ SQLite drivers usually return numbers, which are exact up to 2^53 minor units. A
 
 The schemas take the JSON shape as input, so tRPC and oRPC clients infer what to send. The columns read text from every driver, so no value passes through a float, and writing another currency or a value that needs rounding throws. `zod` (4.x) and `drizzle-orm` (1.x) are optional peer dependencies, used only by their subpaths.
 
-## Performance
+## Failure behaviour
 
-`bun run bench` compares against dinero.js v1, currency.js, big.js and the old `@arki/math/money`. Node 22, Apple Silicon, ns/op:
+Parsers return, builders throw. No call returns `NaN` or a rounded guess.
 
-| Operation                                   | @arki/money | dinero.js v1 | currency.js | big.js |
-| ------------------------------------------- | ----------: | -----------: | ----------: | -----: |
-| add                                         |         3.5 |          457 |         470 |     67 |
-| × 1.0825, round half-even (prepared factor) |          37 |          680 |         347 |    267 |
-| allocate into 3                             |         172 |         1244 |        1045 |      — |
-| compare                                     |         5.7 |         11.8 |           — |   13.6 |
-| format en-US                                |         557 |        20725 |         674 |      — |
+Values from outside (typed text, JSON, provider payloads) go through a door that returns the value or an `@arki/failure` value: `Money.parse`, `Money.fromJSON`, `RationalMoney.fromJSON`, `Currency.parse`, `Currency.parseNumeric`, `parseMoney`, `createMoneyParser`, `parseRates`, `fromProviderUnits` and `fromStripeAmount`. Each failure is listed once in `MONEY_FAILURES`; check with `isMoneyFailure(result)` or `InvalidMoneyText.is(result)`, and match on `code`. Failures carry no input text, so they are safe to log or send.
 
-Amounts past 2^53 switch to `bigint` and stay exact; adding them costs about 29 ns. Converting with a cached rate takes about 170 ns, parsing German input about 1.1 µs, and `toStripeAmount` about 80 ns.
+| Code                       | Failure               | Status | What to do                                                  |
+| -------------------------- | --------------------- | ------ | ----------------------------------------------------------- |
+| `money.invalid_text`       | `InvalidMoneyText`    | 400    | Show the expected format, such as `19.99 EUR`; do not guess |
+| `money.invalid_shape`      | `InvalidMoneyShape`   | 400    | Send `{ amount, currency }` as strings                      |
+| `money.unknown_currency`   | `UnknownCurrency`     | 400    | Use an ISO 4217 code, or pass your custom currencies        |
+| `money.rounding_necessary` | `RoundingNecessary`   | 400    | Ask for fewer decimals, or pass a rounding mode             |
+| `money.out_of_range`       | `AmountOutOfRange`    | 400    | Send minor units past 2^53 as a string or bigint            |
+| `money.input_too_large`    | `InputTooLarge`       | 413    | Refuse the input; real amounts are far shorter              |
+| `money.unsupported_locale` | `UnsupportedLocale`   | 400    | Pass a valid BCP 47 tag, or `symbols`                       |
+| `money.provider_amount`    | `ProviderAmount`      | 422    | Check the provider amount; never round it to fit            |
+| `money.invalid_rate`       | `InvalidExchangeRate` | 400    | Check the rate feed; every rate is above 0                  |
 
-## Size
+Builders and arithmetic (`money`, `Money.of`, `Money.fromMinor`, `Currency.of`, `times`, `dividedBy`, `plus`) throw, because their input is your code's. Never pass outside text to a builder.
 
-`bun run size` bundles each entry point as an app would (minified, gzipped, `@arki/math` included) and fails past its budget. The core (`Money`, `Currency` with the full ISO table, errors) is 6.3 KB. Parsing adds 0.9 KB, conversion 0.6 KB, Stripe 0.1 KB, and `RationalMoney` 3.2 KB (the exact `Rational` type from `@arki/math`).
+Every deliberate failure extends `MathError` from `@arki/math`, so one `instanceof` catches both libraries. Money-only errors extend `MoneyError`: `CurrencyMismatchError`, `UnknownCurrencyError`, `ExchangeRateError`, `ProviderAmountError`. Each has a stable `code` and a `remediation`; match on the code, never on the message. The money-only codes are `ARKI_MONEY_E001` (`CurrencyMismatchError`), `E002` (`UnknownCurrencyError`; the bad text is `currencyCode`), `E003` (`ExchangeRateError`) and `E004` (`ProviderAmountError`), also exported as `MONEY_ERROR_CODES`. Shared ones keep their `ARKI_MATH_*` codes: `RoundingNecessaryError`, `DivisionByZeroError`, `InvalidArgumentError`, `NumberFormatError`, `NumericRangeError`, `ResourceLimitError`, `EmptyDataError`, `UnsupportedFeatureError`.
 
-<!-- bench:start -->
+How to handle them:
 
-## Benchmarks
+- **`RoundingNecessaryError`:** the exact result does not fit the scale. Pass a rounding mode, or let a step keep more decimals.
+- **`CurrencyMismatchError`:** two currencies met. Convert first with `@arki/money/exchange`.
+- **`NumberFormatError` or `InvalidArgumentError` from input:** show the user the bad text and ask again. Do not retry.
+- **`ProviderAmountError`:** a provider amount cannot be sent as is (for example a 3-decimal currency on Stripe). Choose another currency or amount.
 
-Speed of `@arki/money` against dinero.js v1 and currency.js, the two money libraries most projects use, with big.js as a plain decimal baseline.
+## Limits
 
-Node v22.13.1 on Apple M2 Max, 2026-10-13. Median time per operation, lower is better.
+- **Hybrid storage.** `units` is a `number` while it is a safe integer, and a `bigint` beyond that. This is the canonical form, and `-0` never occurs. The change is invisible to callers: the value stays exact.
+- **No default rounding.** `times`, `dividedBy`, `percentage`, `toScale` and `roundToStep` return the exact result when it fits and throw `RoundingNecessaryError` when it does not and no mode was given. There is no global rounding setting.
+- **Currency decimals come from the shipped ISO 4217 table** (178 currencies, published 2026-09-17), never from `Intl`. A code outside the table is `UnknownCurrencyError`.
+- **Money is not frozen.** Freezing costs more than the arithmetic. Do not mutate the fields.
+- **SQLite drivers** that return numbers are exact up to 2^53 minor units. A bigger stored amount throws on read.
+- **Stripe no longer documents 3-decimal currencies**, so they throw `ProviderAmountError`.
 
-### add
+Boundary example: the 2^53 edge changes the storage type, not the value.
 
-| Library                      | Time / op | vs fastest |
-| ---------------------------- | --------: | ---------: |
-| @arki/money                  |   11.4 ns |    fastest |
-| @arki/money (bigint, > 2^53) |  163.5 ns |     14.37× |
-| dinero.js v1                 |   2.89 µs |    254.24× |
-| currency.js                  |   1.79 µs |    157.39× |
-| big.js                       |  753.7 ns |     66.22× |
+```ts run
+import { Money } from '@arki/money';
 
-### multiply by 1.0825 and round half-even
+const edge = Money.fromMinor(Number.MAX_SAFE_INTEGER, 'EUR');
+const past = edge.plus(Money.fromMinor(1, 'EUR'));
+if (typeof edge.units !== 'number') throw new Error('a safe integer must stay a number');
+if (typeof past.units !== 'bigint') throw new Error('past 2^53 the units must become a bigint');
+if (past.units !== BigInt(Number.MAX_SAFE_INTEGER) + 1n) throw new Error('the sum lost precision');
 
-| Library                       | Time / op | vs fastest |
-| ----------------------------- | --------: | ---------: |
-| @arki/money (prepared factor) |   98.2 ns |    fastest |
-| @arki/money (string factor)   |  469.4 ns |      4.78× |
-| dinero.js v1                  |   6.10 µs |     62.18× |
-| currency.js (half-up only)    |   2.19 µs |     22.34× |
-| big.js                        |  943.6 ns |      9.61× |
+let threw = false;
+try {
+  Money.fromMinor(1999, 'EUR').times('1.19');
+} catch {
+  threw = true; // 23.7881 EUR does not fit 2 decimals and no rounding mode was given
+}
+if (!threw) throw new Error('an inexact times must throw without a rounding mode');
+```
 
-### allocate 100 into [1, 1, 1]
+## Public imports
 
-| Library                   | Time / op | vs fastest |
-| ------------------------- | --------: | ---------: |
-| @arki/money               |  869.6 ns |      4.25× |
-| @arki/money split(3)      |  204.6 ns |    fastest |
-| dinero.js v1              |  11.14 µs |     54.45× |
-| currency.js distribute(3) |   6.41 µs |     31.31× |
+| Import                      | What it gives you                                                                  |
+| --------------------------- | ---------------------------------------------------------------------------------- |
+| `@arki/money`               | `Money`, `money`, `Currency`, `factor`, `sum`, `average`, `min`, `max` and the errors. |
+| `@arki/money/currency`      | `Currency` alone, for a smaller bundle.                                            |
+| `@arki/money/errors`        | The error classes.                                                                 |
+| `@arki/money/exact`         | `toDecimal` and `toRational`, the bridges to `@arki/math`.                         |
+| `@arki/money/format`        | `formatMoney`, `formatMoneyToParts`, `createMoneyFormatter`.                       |
+| `@arki/money/parse`         | `parseMoney` and `createMoneyParser`, for text people type.                        |
+| `@arki/money/exchange`      | Exchange rates and conversion: `exchangeRate`, `ratesFrom`, `parseRates`, `convert`, `createConverter`. |
+| `@arki/money/provider`      | `toProviderUnits` and `fromProviderUnits` for payment providers.                   |
+| `@arki/money/stripe`        | `toStripe`, `toStripeAmount`, `fromStripeAmount`, `stripeRule`.                    |
+| `@arki/money/rational`      | `RationalMoney`, an amount with an exact fraction.                                 |
+| `@arki/money/bag`           | `MoneyBag`, amounts in several currencies.                                         |
+| `@arki/money/zod`           | Zod schemas: `moneySchema`, `anyMoneySchema`, `moneyInputSchema`, `currencyCodeSchema`. |
+| `@arki/money/drizzle/pg`    | Drizzle columns for Postgres: `moneyMinor`, `moneyDecimal`, `moneyJson`.           |
+| `@arki/money/drizzle/mysql` | The same columns for MySQL.                                                        |
+| `@arki/money/drizzle/sqlite`| The same columns for SQLite.                                                       |
 
-### compare
+## Documentation
 
-| Library                 | Time / op | vs fastest |
-| ----------------------- | --------: | ---------: |
-| @arki/money             |   33.7 ns |    fastest |
-| dinero.js v1 (lessThan) |   46.2 ns |      1.37× |
-| big.js                  |  220.4 ns |      6.54× |
+- [Agent guide](docs/agent-guide.md): the model, the task map and the rules.
+- [Runtime support](docs/runtimes.md) and [Benchmarks](docs/benchmarks.md): where it is tested, and how fast and small it is.
+- [llms.txt](llms.txt): the short index for agents.
+- [CHANGELOG](CHANGELOG.md): what changed in each version.
 
-### construct from a string
+## Support
 
-| Library                         | Time / op | vs fastest |
-| ------------------------------- | --------: | ---------: |
-| @arki/money                     |  367.3 ns |      4.18× |
-| @arki/money fromMinor           |   87.9 ns |    fastest |
-| dinero.js v1 (minor units only) |   1.74 µs |     19.84× |
-| currency.js                     |   2.37 µs |     27.01× |
-
-### sum of 1000
-
-| Library                  | Time / op | vs fastest |
-| ------------------------ | --------: | ---------: |
-| @arki/money sum()        |   8.71 µs |    fastest |
-| @arki/money reduce(plus) |  34.65 µs |      3.98× |
-
-### convert and round once
-
-| Library                           | Time / op | vs fastest |
-| --------------------------------- | --------: | ---------: |
-| @arki/money direct EUR→USD        |   1.23 µs |    fastest |
-| @arki/money cross USD→GBP via EUR |   2.08 µs |      1.70× |
-
-### parse and payment units
-
-| Library                                | Time / op | vs fastest |
-| -------------------------------------- | --------: | ---------: |
-| @arki/money parse de-DE (bound parser) |  10.86 µs |     20.04× |
-| @arki/money toStripeAmount             |  542.0 ns |    fastest |
-
-### format en-US
-
-| Library      | Time / op | vs fastest |
-| ------------ | --------: | ---------: |
-| @arki/money  |   1.44 µs |    fastest |
-| dinero.js v1 |  37.99 µs |     26.43× |
-| currency.js  |   1.54 µs |      1.07× |
-
-Read the rows with the contracts in mind:
-
-- Contracts differ, so read rows with care.
-- currency.js stores a float and rounds every result to 2 decimals.
-- dinero.js v1 stores safe-integer cents and rounds multiplication by default.
-- big.js is a decimal, not money: it has no currency and no allocation.
-- `@arki/money` keeps a currency on every value, refuses to mix currencies, and uses bigint minor units, so amounts beyond 2^53 stay exact.
-
-Reproduce with `bun run bench` in the package directory; regenerate this section with `bun run bench --write-readme`.
-<!-- bench:end -->
+Report a bug or ask a question in the [Arki issue tracker](https://github.com/arki-labs/arki/issues). Include the currency, the operation and the error `code`.
 
 ## License
 
-MIT
+MIT. See [LICENSE](./LICENSE).

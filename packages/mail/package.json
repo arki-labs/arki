@@ -96,6 +96,7 @@
     "!src/**/*.spec.*",
     "!src/**/*.test-d.ts",
     "docs/agent-guide.md",
+    "docs/runtimes.md",
     "llms.txt",
     "README.md",
     "LICENSE",

@@ -153,7 +153,7 @@ tester.assertUpdatedAfterCreated(game);
 tester.assertPaginatedResponse(result);
 ```
 
-The tester also exposes `tester.assert`, `tester.debug` and `tester.performance`, which are the helpers from `@arki/testing` (its guides `docs/factories-and-assertions.md` and `docs/debug-and-performance.md`), and `tester.faker`.
+The tester also exposes `tester.assert`, `tester.debug` and `tester.performance`, which are the helpers from `@arki/testing`, and `tester.faker`.
 
 ## Random data
 
