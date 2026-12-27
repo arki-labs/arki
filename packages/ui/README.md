@@ -1,57 +1,227 @@
 # @arki/ui
 
-React component library for ARKI apps: Base UI primitives styled with Tailwind v4 semantic tokens. Forms, overlays, navigation, data display and charts. One import per component.
+> React components built on Base UI and styled with Tailwind v4 theme tokens.
+
+Gives you buttons, forms, dialogs, menus, tables and charts that follow one set of colour tokens, with light and dark mode built in. Use it when your React app uses Tailwind v4 and you want ready, accessible components. Each component is its own import.
+
+- [Install](#install)
+- [Quick start](#quick-start)
+- [When not to use this](#when-not-to-use-this)
+- [Runtime support](#runtime-support)
+- [Common tasks](#common-tasks)
+- [Failure behaviour](#failure-behaviour)
+- [Limits](#limits)
+- [Public imports](#public-imports)
+- [Documentation](#documentation)
 
 ## Install
 
 ```sh
-bun add @arki/ui react react-dom
+bun add @arki/ui react react-dom tailwindcss
 ```
 
-`react` and `react-dom` 19 are peer dependencies. `@arki/ui/theme` sets light and dark mode.
+```sh
+npm install @arki/ui react react-dom tailwindcss
+```
+
+`react` and `react-dom` must be version 19. `tailwindcss` must be version 4. Add the Tailwind plugin for your bundler too, for example `@tailwindcss/vite`. `@arki/ui` installs `@arki/icons` and `@arki/date` for you.
+
+Then set up, in this order:
+
+1. Create one CSS file with your colour tokens (Quick start, step 1).
+2. Import that file once in your app (step 2).
+3. Add light and dark mode (step 3).
+
+Other `@arki` UI packages (`@arki/chat-ui`, `@arki/code-editor`, `@arki/content-react`) need steps 1 and 2 first. Link them to this section.
 
 ## Quick start
 
-The components read the standard shadcn token names (`background`, `foreground`, `card`, `popover`, `primary`, `secondary`, `muted`, `accent`, `destructive`, `border`, `input`, `ring`, `chart-1` to `chart-5`, `sidebar-*`, `radius`). Any shadcn-compatible theme works. `Callout` also reads three status colours (`success`, `warning`, `info`) and four tints (`success-surface`, `warning-surface`, `info-surface`, `destructive-surface`).
+### Step 1: write the CSS file
 
-Define the tokens, map them onto Tailwind, and let Tailwind scan the component sources.
+The components read the standard shadcn token names. Paste this whole file as `src/styles.css`. It defines every token the components use, in light and dark, and maps them onto Tailwind. Change the colours to match your brand.
 
 ```css
-/* src/styles/global.css */
 @import 'tailwindcss';
 
-/* Your theme: paste one from ui.shadcn.com/themes, or write your own. */
+/* Tailwind only sees classes it can scan. This line makes it scan the components.
+   The path goes from this file to node_modules. Change it if your file lives elsewhere. */
+@source '../node_modules/@arki/ui/src';
+
+@custom-variant dark (&:is(.dark *));
+
 :root {
+  --radius: 0.5rem;
   --background: hsl(0 0% 100%);
   --foreground: hsl(240 10% 4%);
+  --card: hsl(0 0% 100%);
+  --card-foreground: hsl(240 10% 4%);
+  --popover: hsl(0 0% 100%);
+  --popover-foreground: hsl(240 10% 4%);
   --primary: hsl(240 6% 10%);
   --primary-foreground: hsl(0 0% 98%);
-  /* … the rest of the names above … */
-  --radius: 0.5rem;
+  --secondary: hsl(240 5% 96%);
+  --secondary-foreground: hsl(240 6% 10%);
+  --muted: hsl(240 5% 96%);
+  --muted-foreground: hsl(240 4% 46%);
+  --accent: hsl(240 5% 96%);
+  --accent-foreground: hsl(240 6% 10%);
+  --destructive: hsl(0 72% 51%);
+  --destructive-foreground: hsl(0 0% 98%);
+  --border: hsl(240 6% 90%);
+  --input: hsl(240 6% 90%);
+  --ring: hsl(240 5% 65%);
+  --chart-1: hsl(12 76% 61%);
+  --chart-2: hsl(173 58% 39%);
+  --chart-3: hsl(197 37% 24%);
+  --chart-4: hsl(43 74% 66%);
+  --chart-5: hsl(27 87% 67%);
+  --sidebar: hsl(0 0% 98%);
+  --sidebar-foreground: hsl(240 5% 26%);
+  --sidebar-primary: hsl(240 6% 10%);
+  --sidebar-primary-foreground: hsl(0 0% 98%);
+  --sidebar-accent: hsl(240 5% 96%);
+  --sidebar-accent-foreground: hsl(240 6% 10%);
+  --sidebar-border: hsl(220 13% 91%);
+  --sidebar-ring: hsl(240 5% 65%);
+  /* Used by Callout. */
+  --success: hsl(142 71% 29%);
+  --warning: hsl(32 95% 36%);
+  --info: hsl(217 91% 45%);
+  --success-surface: hsl(142 76% 95%);
+  --warning-surface: hsl(48 96% 93%);
+  --info-surface: hsl(214 100% 96%);
+  --destructive-surface: hsl(0 86% 97%);
 }
 
 .dark {
   --background: hsl(240 10% 4%);
   --foreground: hsl(0 0% 98%);
-  /* … */
+  --card: hsl(240 10% 6%);
+  --card-foreground: hsl(0 0% 98%);
+  --popover: hsl(240 10% 6%);
+  --popover-foreground: hsl(0 0% 98%);
+  --primary: hsl(0 0% 98%);
+  --primary-foreground: hsl(240 6% 10%);
+  --secondary: hsl(240 4% 16%);
+  --secondary-foreground: hsl(0 0% 98%);
+  --muted: hsl(240 4% 16%);
+  --muted-foreground: hsl(240 5% 65%);
+  --accent: hsl(240 4% 16%);
+  --accent-foreground: hsl(0 0% 98%);
+  --destructive: hsl(0 63% 45%);
+  --destructive-foreground: hsl(0 0% 98%);
+  --border: hsl(240 4% 16%);
+  --input: hsl(240 4% 16%);
+  --ring: hsl(240 5% 40%);
+  --chart-1: hsl(220 70% 50%);
+  --chart-2: hsl(160 60% 45%);
+  --chart-3: hsl(30 80% 55%);
+  --chart-4: hsl(280 65% 60%);
+  --chart-5: hsl(340 75% 55%);
+  --sidebar: hsl(240 6% 10%);
+  --sidebar-foreground: hsl(240 5% 96%);
+  --sidebar-primary: hsl(224 76% 48%);
+  --sidebar-primary-foreground: hsl(0 0% 100%);
+  --sidebar-accent: hsl(240 4% 16%);
+  --sidebar-accent-foreground: hsl(240 5% 96%);
+  --sidebar-border: hsl(240 4% 16%);
+  --sidebar-ring: hsl(240 5% 40%);
+  --success: hsl(142 69% 58%);
+  --warning: hsl(45 93% 58%);
+  --info: hsl(213 94% 68%);
+  --success-surface: hsl(142 40% 12%);
+  --warning-surface: hsl(40 50% 12%);
+  --info-surface: hsl(217 40% 14%);
+  --destructive-surface: hsl(0 40% 14%);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
-  /* … one --color-* line per colour token … */
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
+  --color-success-surface: var(--success-surface);
+  --color-warning-surface: var(--warning-surface);
+  --color-info-surface: var(--info-surface);
+  --color-destructive-surface: var(--destructive-surface);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
 }
-
-@custom-variant dark (&:is(.dark *));
-
-/* Adjust the path to where @arki/ui is installed. */
-@source '../node_modules/@arki/ui/src';
 ```
 
-Then import each component from its own subpath.
+Two optional extras:
+
+- `@import '@arki/ui/styles/animations.css';` adds the progress bar and shimmer animations and a `.disable-transitions` class. Put it under the `tailwindcss` import.
+- `@import '@arki/ui/styles/nav.css';` adds the crossfade between pages (view transitions).
+
+Without the animations file, `Progress` and `Skeleton` still render but do not animate.
+
+### Step 2: import the CSS file once
+
+Add `import './styles.css';` at the top of your app entry (or your root route). Your bundler then loads the file.
+
+### Step 3: add light and dark mode
+
+`themeScript()` sets the right class before the first paint, so the page does not flash. `ThemeProvider` keeps the choice in React and saves it in `localStorage`. Put `suppressHydrationWarning` on `<html>`, because the script changes its class before React loads.
+
+```tsx
+import type { ReactNode } from 'react';
+
+import { ThemeProvider } from '@arki/ui/theme';
+import { themeScript } from '@arki/ui/theme/script';
+
+export function RootDocument({ children }: { children: ReactNode }) {
+  return (
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript() }} />
+      </head>
+      <body>
+        <ThemeProvider>{children}</ThemeProvider>
+      </body>
+    </html>
+  );
+}
+```
+
+The default themes are `light`, `dark` and `system`. `system` follows the visitor's operating-system setting. If you change `themes`, `attribute`, `storageKey` or `defaultTheme`, pass the same values to both `ThemeProvider` and `themeScript()`, or the page flashes.
+
+### Step 4: use a component
+
+Each component is its own import. The page below shows a card with a button.
 
 ```tsx
 import { Button } from '@arki/ui/button';
@@ -81,168 +251,111 @@ export function Example() {
 
 ## Runtime support
 
-Ships compiled JavaScript (`dist/`) for a bundler (Vite with the TanStack Start stack). The CSS entries need a bundler. `src/` ships too, so Tailwind can scan it with `@source`.
+Browser only, through a bundler such as Vite. Ships compiled JavaScript, and `src/` too so Tailwind can scan it. The full table is in [docs/runtimes.md](./docs/runtimes.md).
 
-<!-- runtimes:start -->
-| Runtime | Result | Version tested | Date (UTC) |
-| --- | --- | --- | --- |
-| node | n/a | - | 2026-11-05 |
-| bun | n/a | - | 2026-11-05 |
-| deno | n/a | - | 2026-11-05 |
-| browser | pass | Chromium 156.0.8078.4 | 2026-11-05 |
-| hermes | n/a | - | 2026-11-05 |
-<!-- runtimes:end -->
+## Common tasks
 
-## Public imports
+### Add a theme switch
 
-There is no root import. Every component is its own subpath: `@arki/ui/button`, `@arki/ui/dialog`, `@arki/ui/select`, `@arki/ui/table`, `@arki/ui/chart`. [`llms.txt`](./llms.txt) lists all of them with their names. The [component reference](./docs/components.md) says what each export is for.
+```tsx
+import { Button } from '@arki/ui/button';
+import { useTheme } from '@arki/ui/theme';
 
-| Group | Subpaths |
-| --- | --- |
-| Actions | `button`, `toggle`, `toggle-group`, `toolbar`, `control-group` |
-| Forms | `form`, `input`, `input-base`, `input-otp`, `textarea`, `textarea-with-autosize`, `select`, `checkbox`, `radio-group`, `switch`, `slider`, `label`, `date-picker`, `color-picker`, `math-input`, `complex-input` |
-| Overlays | `dialog`, `alert-dialog`, `drawer`, `sheet`, `popover`, `hover-card`, `tooltip`, `command`, `sonner` (toasts) |
-| Menus and navigation | `dropdown-menu`, `context-menu`, `menubar`, `navigation-menu`, `breadcrumb`, `pagination`, `tabs`, `sidebar` |
-| Layout and surfaces | `card`, `glass-card`, `panel`, `surface`, `separator`, `scroll-area`, `resizable`, `tool-panels`, `aspect-ratio`, `accordion`, `collapsible` |
-| Data display | `table`, `chart`, `badge`, `avatar`, `alert`, `callout`, `progress`, `skeleton`, `spinners`, `timeline`, `carousel`, `calendar`, `katex` |
-| Helpers | `cn`, `slot`, `as-child`, `scroll-to-top` |
-| Styles | `styles/animations.css`, `styles/nav.css` (the page navigation crossfade) |
-| Theme | `theme` (`ThemeProvider`, `useTheme`), `theme/script` (`themeScript`, `themeDetectionFn`, `THEME_STORAGE_KEY`) |
-| Hooks | `hooks/debounce`, `hooks/local-storage`, `hooks/media-query`, `hooks/hotkeys`, `hooks/copy-to-clipboard`, `hooks/timeout`, `hooks/toggle`, `hooks/pagination`, `hooks/async-memo`, `hooks/is-client`, `hooks/long-press`, `hooks/touch`, `hooks/use-viewport`, `hooks/use-swipe-gesture`, `hooks/use-touch-feedback` |
+export function ThemeSwitch() {
+  const { resolvedTheme, setTheme } = useTheme();
+  return <Button onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}>Toggle theme</Button>;
+}
+```
+
+### Show a dialog
+
+```tsx
+import { Button } from '@arki/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@arki/ui/dialog';
+
+export function About() {
+  return (
+    <Dialog>
+      <DialogTrigger render={<Button variant="outline" />}>About</DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>About</DialogTitle>
+          <DialogDescription>Opens over the page and closes with Escape.</DialogDescription>
+        </DialogHeader>
+      </DialogContent>
+    </Dialog>
+  );
+}
+```
+
+### Replace the colours with your own theme
+
+Change the values under `:root` and `.dark` in `src/styles.css`. Any shadcn-compatible theme from ui.shadcn.com/themes works. Keep the `@theme inline` block as it is. Add the seven status tokens (`success`, `warning`, `info` and the four `*-surface` names) if the theme lacks them, because `Callout` reads them.
 
 ## Failure behaviour
 
-Components do not return failure values. Mistakes in how you compose them show up in three ways.
+A bug in how you compose components throws a plain `Error`. Bad styling setup shows as wrong colours and never throws. Components never return failure values.
 
-- Some compound parts need their parent. These hooks throw a plain `Error` when the parent is missing: `useFormField` (inside `FormField`), `useSidebar` (inside `SidebarProvider`), and the hooks for `Chart`, `Carousel`, `ControlGroup` and `Timeline`. Fix the tree; do not catch the error.
-- A missing token gives a wrong colour, not an error. If a page looks unstyled, check the `@source` line and the token imports first.
-- `Toaster` reads the theme from `@arki/ui/theme`. Without a `ThemeProvider` it uses `system`.
-- The theme never throws. `useTheme()` outside a `ThemeProvider` returns `theme: undefined` and a `setTheme` that does nothing. A blocked `localStorage` drops writes, so the theme lasts until reload. A stored name not in `themes` becomes `defaultTheme`. If system preference detection is missing or throws, `system` resolves to `light`.
-- Hooks under `hooks/*` do not throw for bad input. `useAsyncMemo` returns `{ value, isPending, failure, retry }`: `value` is `undefined` (or your `initial`) until the promise resolves, a rejected promise becomes `failure`, and `retry()` runs the factory again. On the server, `useMediaQuery` and the `useIs*` hooks return `false`, and `useViewport` returns a 1024 by 768 desktop. It returns that same desktop on the first client render too, then reads the real window after mount, so hydration matches the server.
+| Failure | Code | When | What you do |
+| --- | --- | --- | --- |
+| Plain `Error` from `useFormField`, `useSidebar` and the hooks of `Chart`, `Carousel`, `ControlGroup`, `Timeline` | none | A compound part renders outside its parent (for example `useSidebar` outside `SidebarProvider`). | Fix the component tree. Do not catch the error. |
+| Wrong or missing colours | none | A token is missing, or the `@source` line does not reach `@arki/ui/src`. | Check the `@source` path and that every token in step 1 exists. |
+| `useTheme()` returns `theme: undefined` and a `setTheme` that does nothing | none | No `ThemeProvider` above the component. `Toaster` then uses `system`. | Wrap the app in `ThemeProvider`. |
+| Theme falls back silently | none | `localStorage` is blocked (writes drop, the theme lasts until reload). A stored name is not in `themes` (becomes `defaultTheme`). System detection is missing or throws (`system` becomes `light`). | Pass every theme name in `themes`. |
+| `useAsyncMemo` returns `failure` | none | The promise you gave it rejected. | Show the failure and call `retry()`. |
 
-## Observability
-
-Renders in the app's own process. Its only I/O is synchronous `localStorage` reads and writes for the theme and panel layout, which need no span; the app's spans cover everything else.
+Other `hooks/*` do not throw for bad input. On the server, `useMediaQuery` and the `useIs*` hooks return `false`, and `useViewport` returns a 1024 by 768 desktop. `useViewport` returns that same desktop on the first client render, then reads the real window after mount, so hydration matches the server.
 
 ## Limits
 
 - Tailwind only sees classes it can scan. If `@source` does not point at the installed `@arki/ui/src`, components render with no styling and no error.
-- Load one theme per app. Boundary: loading two token files in one stylesheet makes the later file win for every shared name, so components mix two palettes.
+- Load one theme per app. Two token files in one stylesheet make the later file win for every shared name, so components mix two palettes.
 - `katex` does not load KaTeX's stylesheet. Import `katex/dist/katex.min.css` yourself, or maths renders unstyled.
 - Imports must name a subpath. `import { Button } from '@arki/ui'` fails: the package has no root entry.
-- Some components rely on browser APIs (`matchMedia`, `ResizeObserver`). Render them on the client; in tests use a DOM environment.
-- `useViewport` calls anything under 640px mobile and under 1024px tablet. `useIsMobile` calls anything under 768px mobile. Boundary: at 700px, `useViewport().isMobile` is `false` and `useIsMobile()` is `true`. Pick one family per component.
+- Some components rely on browser APIs (`matchMedia`, `ResizeObserver`). Render them on the client. In tests, use a DOM environment.
+- The server renders `defaultTheme`. React state first matches the server render, even after `themeScript()` has fixed the page.
+- `setTheme` only accepts a name in `themes`. With the default themes, `setTheme('sepia')` stores `system`, not `sepia`. Add `'sepia'` to `themes` first.
+- `useViewport` calls anything under 640px mobile and under 1024px tablet. `useIsMobile` calls anything under 768px mobile. At 700px, `useViewport().isMobile` is `false` and `useIsMobile()` is `true`. Pick one family per component.
 - `useAsyncMemo` drops a result when its dependencies change before it resolves. It does not cancel the request.
-- The server renders `defaultTheme`. `themeScript()` fixes the page before paint, but React state first matches the server render. Put `suppressHydrationWarning` on `<html>`.
-- The theme script and `ThemeProvider` are separate. Give both the same `storageKey`, `attribute`, `themes` and `defaultTheme`, or the page flashes.
-- `setTheme` only accepts a name in `themes`. Boundary: with the default themes, `setTheme('sepia')` stores `system`, not `sepia`. Add `'sepia'` to `themes` first.
+- Some overlays use the `animate-in` and `animate-out` classes from the `tw-animate-css` package. Without it they open with no animation. To get it, run `bun add tw-animate-css` and add `@import 'tw-animate-css';` under the `tailwindcss` import.
 
-```ts run expect
-import { themeScript } from '@arki/ui/theme/script';
+## Public imports
 
-const script = themeScript({ storageKey: 'app-theme', themes: ['light', 'dark', 'sepia'] });
-console.log(script.includes('"storageKey":"app-theme"'), script.includes('"sepia"'));
-```
+There is no root import. Every component is its own subpath: `@arki/ui/button`, `@arki/ui/dialog`, `@arki/ui/select`, `@arki/ui/table`, `@arki/ui/chart`. [`llms.txt`](./llms.txt) lists every export. The [component reference](./docs/components.md) says what each is for.
 
-```text
-true true
-```
+| Subpath | What it is |
+| --- | --- |
+| `@arki/ui/button`, `@arki/ui/toggle`, `@arki/ui/toggle-group`, `@arki/ui/toolbar`, `@arki/ui/control-group` | Buttons, toggles and bars of controls. |
+| `@arki/ui/form`, `@arki/ui/input`, `@arki/ui/input-base`, `@arki/ui/input-otp`, `@arki/ui/textarea`, `@arki/ui/textarea-with-autosize`, `@arki/ui/select`, `@arki/ui/checkbox`, `@arki/ui/radio-group`, `@arki/ui/switch`, `@arki/ui/slider`, `@arki/ui/label`, `@arki/ui/date-picker`, `@arki/ui/color-picker` | Form fields and form wiring. |
+| `@arki/ui/math-input`, `@arki/ui/complex-input`, `@arki/ui/math-input/complex-input`, `@arki/ui/math-input/index` | A maths keypad field. `complex-input`, `math-input/complex-input` and `math-input/index` are aliases of the same code. Use `math-input` and `complex-input`. |
+| `@arki/ui/dialog`, `@arki/ui/alert-dialog`, `@arki/ui/drawer`, `@arki/ui/sheet`, `@arki/ui/popover`, `@arki/ui/hover-card`, `@arki/ui/tooltip`, `@arki/ui/command`, `@arki/ui/sonner` | Overlays and toasts. |
+| `@arki/ui/dropdown-menu`, `@arki/ui/context-menu`, `@arki/ui/menubar`, `@arki/ui/navigation-menu`, `@arki/ui/breadcrumb`, `@arki/ui/pagination`, `@arki/ui/tabs`, `@arki/ui/sidebar` | Menus and navigation. |
+| `@arki/ui/card`, `@arki/ui/glass-card`, `@arki/ui/panel`, `@arki/ui/surface`, `@arki/ui/separator`, `@arki/ui/scroll-area`, `@arki/ui/resizable`, `@arki/ui/tool-panels`, `@arki/ui/aspect-ratio`, `@arki/ui/accordion`, `@arki/ui/collapsible` | Layout and surfaces. |
+| `@arki/ui/table`, `@arki/ui/chart`, `@arki/ui/badge`, `@arki/ui/avatar`, `@arki/ui/alert`, `@arki/ui/callout`, `@arki/ui/progress`, `@arki/ui/skeleton`, `@arki/ui/spinners`, `@arki/ui/timeline`, `@arki/ui/carousel`, `@arki/ui/calendar`, `@arki/ui/katex` | Data display. |
+| `@arki/ui/cn`, `@arki/ui/utils`, `@arki/ui/slot`, `@arki/ui/as-child`, `@arki/ui/scroll-to-top`, `@arki/ui/copy-text` | Helpers. `utils` is an alias of `cn`. `copy-text` copies a string to the clipboard. |
+| `@arki/ui/styles/animations.css`, `@arki/ui/styles/nav.css` | Optional CSS: animations, and the page crossfade. |
+| `@arki/ui/theme`, `@arki/ui/theme/script` | `ThemeProvider` and `useTheme`; and `themeScript` for the page head. |
+| `@arki/ui/hooks/debounce`, `@arki/ui/hooks/local-storage`, `@arki/ui/hooks/media-query`, `@arki/ui/hooks/hotkeys`, `@arki/ui/hooks/copy-to-clipboard`, `@arki/ui/hooks/timeout`, `@arki/ui/hooks/toggle`, `@arki/ui/hooks/pagination`, `@arki/ui/hooks/async-memo`, `@arki/ui/hooks/is-client`, `@arki/ui/hooks/long-press`, `@arki/ui/hooks/touch`, `@arki/ui/hooks/use-viewport`, `@arki/ui/hooks/use-swipe-gesture`, `@arki/ui/hooks/use-touch-feedback` | React hooks. |
 
-## Design-system rules
+## Design rules
 
-1. Style with semantic classes: `bg-background`, `bg-card`, `text-muted-foreground`, `border-border`.
-2. One theme per app. Never mix two token sets.
-3. App-specific colours get new token names. Do not redefine a shared name.
-4. If a component needs a token outside the names above, propose the smallest extension and get confirmation first: every app theme must then define it.
-
-<!-- bench:start -->
-## Benchmarks
-
-Bundle size of the same components from @arki/ui and from popular React component libraries. Mantine, MUI and Radix Themes are the common full-featured choices.
-
-Measured on Node 22.13.1 (Darwin 27.0.0 arm64, Apple M2 Max (12 cores)) · @arki/bench 0.0.1 (mitata 1.0.34) · publish, seed 1592639052 · commit 34146416b3 (uncommitted changes) · 2026-10-13.
-
-Versions: @arki/bench 0.0.1 · @arki/ui 0.1.4 · @mantine/core 7.17.4 · @mui/material 9.5.0 · @radix-ui/themes 3.3.0 · mitata 1.0.34.
-
-### Button, JavaScript only
-
-Rows marked *different contract* do other work: they are measured and shown, never ranked.
-
-| Library | Version | JS+CSS gzip | brotli | raw | Budget (gzip) | vs @arki/ui |
-| --- | --- | --: | --: | --: | --- | --- |
-| **@arki/ui** | 0.1.4 | 12.9 kB | 11.5 kB | 39.4 kB | 14.5 kB | baseline |
-| @mantine/core | 7.17.4 | 12.1 kB | 10.7 kB | 40.5 kB | — | different contract: ships a separate stylesheet that this row does not count |
-| @mui/material | 9.5.0 | 37.7 kB | 33.6 kB | 110 kB | — | different contract: styles are injected at runtime by Emotion (CSS-in-JS), not a stylesheet |
-| @radix-ui/themes | 3.3.0 | 5.32 kB | 4.79 kB | 17 kB | — | different contract: ships a separate stylesheet that this row does not count |
-
-### Dialog, JavaScript only
-
-Rows marked *different contract* do other work: they are measured and shown, never ranked.
-
-| Library | Version | JS+CSS gzip | brotli | raw | Budget (gzip) | vs @arki/ui |
-| --- | --- | --: | --: | --: | --- | --- |
-| **@arki/ui** | 0.1.4 | 32 kB | 28.6 kB | 97.6 kB | 35.5 kB | baseline |
-| @mantine/core | 7.17.4 | 20.5 kB | 18.2 kB | 66.4 kB | — | different contract: ships a separate stylesheet that this row does not count |
-| @mui/material | 9.5.0 | 40 kB | 35.4 kB | 117 kB | — | different contract: styles are injected at runtime by Emotion (CSS-in-JS), not a stylesheet |
-| @radix-ui/themes | 3.3.0 | 19.3 kB | 17.3 kB | 58.3 kB | — | different contract: ships a separate stylesheet that this row does not count |
-
-### Form set (Button, Input, Select, Checkbox), JavaScript only
-
-Rows marked *different contract* do other work: they are measured and shown, never ranked.
-
-| Library | Version | JS+CSS gzip | brotli | raw | Budget (gzip) | vs @arki/ui |
-| --- | --- | --: | --: | --: | --- | --- |
-| **@arki/ui** | 0.1.4 | 57.5 kB | 50.4 kB | 169 kB | 63.5 kB | baseline |
-| @mantine/core | 7.17.4 | 43 kB | 38 kB | 140 kB | — | different contract: ships a separate stylesheet that this row does not count |
-| @mui/material | 9.5.0 | 68.5 kB | 59.5 kB | 213 kB | — | different contract: styles are injected at runtime by Emotion (CSS-in-JS), not a stylesheet |
-| @radix-ui/themes | 3.3.0 | 43.5 kB | 38.4 kB | 133 kB | — | different contract: ships a separate stylesheet that this row does not count |
-
-### Button, complete styled
-
-| Library | Version | JS+CSS gzip | brotli | raw | Budget (gzip) | vs @arki/ui + Tailwind CSS |
-| --- | --- | --: | --: | --: | --- | --- |
-| **@arki/ui + Tailwind CSS** | 0.1.4 | 17 kB | 15 kB | 58.2 kB | 18.5 kB | baseline |
-| @mantine/core + styles.css | 7.17.4 | 44.3 kB | 36.5 kB | 338 kB | — | 2.6× larger [2.6–2.6] |
-| @mui/material (Emotion) | 9.5.0 | 37.7 kB | 33.6 kB | 110 kB | — | 2.2× larger [2.2–2.2] |
-| @radix-ui/themes + styles.css | 3.3.0 | 86.1 kB | 54.4 kB | 731 kB | — | 5.1× larger [5.1–5.1] |
-
-### Dialog, complete styled
-
-| Library | Version | JS+CSS gzip | brotli | raw | Budget (gzip) | vs @arki/ui + Tailwind CSS |
-| --- | --- | --: | --: | --: | --- | --- |
-| **@arki/ui + Tailwind CSS** | 0.1.4 | 37 kB | 32.9 kB | 121 kB | 41 kB | baseline |
-| @mantine/core + styles.css | 7.17.4 | 52.7 kB | 44.1 kB | 363 kB | — | 1.4× larger [1.4–1.4] |
-| @mui/material (Emotion) | 9.5.0 | 40 kB | 35.4 kB | 117 kB | — | 1.08× larger [1.08–1.08] |
-| @radix-ui/themes + styles.css | 3.3.0 | 100 kB | 66.9 kB | 773 kB | — | 2.7× larger [2.7–2.7] |
-
-### Form set (Button, Input, Select, Checkbox), complete styled
-
-| Library | Version | JS+CSS gzip | brotli | raw | Budget (gzip) | vs @arki/ui + Tailwind CSS |
-| --- | --- | --: | --: | --: | --- | --- |
-| **@arki/ui + Tailwind CSS** | 0.1.4 | 63.2 kB | 55.4 kB | 197 kB | 69 kB | baseline |
-| @mantine/core + styles.css | 7.17.4 | 75.2 kB | 63.8 kB | 437 kB | — | 1.2× larger [1.2–1.2] |
-| @mui/material (Emotion) | 9.5.0 | 68.5 kB | 59.5 kB | 213 kB | — | 1.08× larger [1.08–1.08] |
-| @radix-ui/themes + styles.css | 3.3.0 | 124 kB | 88 kB | 848 kB | — | 2.0× larger [2.0–2.0] |
-
-**Notes**
-
-- Styling is not equal, so there are two kinds of group. `JavaScript only` counts the components without styles; a rival that needs a stylesheet or styles itself at runtime is measured but never ranked (`differs`). `complete styled` adds the CSS a user must also ship, and ranks everything.
-- @arki/ui is Base UI primitives styled with Tailwind classes. Its CSS comes from your app Tailwind build. In the `complete styled` groups it is a Tailwind v4 build of the classes found in the measured component files (found by Tailwind’s own scanner), with preflight and the workbench tokens and theme bridge. Fonts are left out. A real app adds the classes of its own code on top.
-- Mantine and Radix Themes ship one stylesheet for the whole library (`styles.css`), not a per-component one, so their complete rows include the CSS of every component. MUI styles components at runtime with Emotion, so its JavaScript includes the styling engine and it has no stylesheet.
-- Mantine `Modal` and MUI/Radix `Dialog` are the nearest equivalents of the @arki/ui Dialog parts.
-
-Reproduce: `bunx arki-bench run --profile publish` in the package directory.
-
-<!-- bench:meta {"schema":1,"suite":"@arki/ui","specHash":"90948ea457b5d678","profile":"publish","date":"2026-10-13T09:02:32.088Z","harness":"0.0.1"} -->
-<!-- bench:end -->
+1. Style with semantic classes: `bg-background`, `bg-card`, `text-muted-foreground`, `border-border`. Do not use raw colours.
+2. Use one theme per app. Never mix two token sets.
+3. Give app-specific colours new token names. Do not redefine a shared name.
+4. If a component needs a token that is not in step 1, define it in your own theme file.
 
 ## Related packages
 
-- `@arki/icons`: icon sets behind one React entry point.
+- `@arki/icons`: icon sets behind one React entry point. Installed with `@arki/ui`.
+- `@arki/date`: dates and times. Installed with `@arki/ui`.
+- `@arki/native-ui`: the same idea for React Native.
 
 ## Documentation
 
 - [docs/agent-guide.md](./docs/agent-guide.md): the model, a task map, the rules that bite, and how to verify.
+- [docs/components.md](./docs/components.md): what each export is for.
+- [docs/benchmarks.md](./docs/benchmarks.md): bundle size against other React component libraries.
+- [docs/runtimes.md](./docs/runtimes.md): where it runs.
 - [llms.txt](./llms.txt): the short form for agents.
 
 ## Support

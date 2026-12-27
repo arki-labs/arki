@@ -170,6 +170,7 @@
     "!dist/src/**/*.test-d.*",
     "docs/*.md",
     "docs/recipes/**",
+    "examples/**",
     "llms.txt",
     "README.md",
     "CHANGELOG.md",

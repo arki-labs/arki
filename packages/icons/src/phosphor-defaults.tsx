@@ -19,17 +19,11 @@ export type PhosphorDefaults = {
 };
 
 /**
- * Per-design-system Phosphor defaults.
+ * Ready-made Phosphor defaults for the three design systems this package was built for.
  *
- * Each design system mounts a single provider near its app root. Picking
- * weight/size here propagates to every Phosphor icon underneath without
- * touching call sites — change one constant, the whole app shifts.
- *
- * Tune these to match the design system's character:
- *   - atelier  → editorial, warm, authored. Filled/duotone reads richer.
- *   - workbench → tool-first, calm utility. Regular reads quietest.
- *   - tribunal → editorial-evidence "case file". Regular line icons,
- *                inherited foreground — the chrome stays sober.
+ * Mount one provider near the app root. Its size, weight and colour apply to every
+ * Phosphor icon underneath, so one change shifts the whole app. Apps outside those
+ * design systems should use `PhosphorIconDefaults` with their own values.
  */
 export const ATELIER_PHOSPHOR_DEFAULTS = {
   weight: 'duotone',
@@ -83,8 +77,8 @@ export function TribunalIconDefaults({ children, overrides }: ProviderProps) {
 }
 
 /**
- * Generic provider for apps that don't use a shared design system.
- * Prefer the named providers above when you can.
+ * Sets the size, colour and weight of every Phosphor icon below it.
+ * Pass your own `defaults` object.
  */
 export function PhosphorIconDefaults({
   children,
@@ -99,8 +93,8 @@ export function PhosphorIconDefaults({
 /**
  * Subtree-scoped overrides that *merge* with the inherited Phosphor context
  * instead of replacing it. Use this when one region of the UI should opt out
- * of a design-system default (e.g. logos and footer chrome staying on
- * `weight: 'regular'` even under `AtelierIconDefaults`).
+ * of the defaults set above it (e.g. logos and footer chrome staying on
+ * `weight: 'regular'` while the rest of the app uses another weight).
  *
  * Unlike `IconContext.Provider`, which replaces the entire context value,
  * this wrapper preserves the parent's size/color/weight and only changes

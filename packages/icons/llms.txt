@@ -1,6 +1,6 @@
 # @arki/icons
 
-> Icon sets for React behind one package: Phosphor by default, plus Iconify, Simple Icons brand marks, country flags and design-system defaults providers.
+> Icon sets for React behind one package: Phosphor by default, plus Iconify, Simple Icons brand marks, country flags and size, weight and colour defaults providers.
 
 ## Import paths
 <!-- llms:start -->
@@ -28,7 +28,7 @@
 
 ## By task
 - [Show a Phosphor icon](docs/agent-guide.md#show-a-phosphor-icon)
-- [Set icon defaults for a design system](docs/agent-guide.md#set-icon-defaults-for-a-design-system)
+- [Set icon defaults for the app](docs/agent-guide.md#set-icon-defaults-for-the-app)
 - [Change the weight in one region](docs/agent-guide.md#change-the-weight-in-one-region)
 - [Show a country flag](docs/agent-guide.md#show-a-country-flag)
 - [Add a new icon set](docs/agent-guide.md#add-a-new-icon-set)

@@ -172,6 +172,8 @@
     "!src/**/test/**",
     "!src/**/__tests__/**",
     "docs/agent-guide.md",
+    "docs/benchmarks.md",
+    "docs/runtimes.md",
     "llms.txt",
     "README.md",
     "LICENSE",

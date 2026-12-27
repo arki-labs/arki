@@ -24,17 +24,17 @@ export function HomeLink() {
 }
 ```
 
-### Set icon defaults for a design system
+### Set icon defaults for the app
 
-Mount one provider near the root. Use the one that matches the app's design system. Never mix systems in one app.
+Mount one provider near the root. Give it the size, weight and colour you want for every Phosphor icon. Do not mix two sets of defaults in one app.
 
 ```tsx
 import type { ReactNode } from 'react';
 
-import { WorkbenchIconDefaults } from '@arki/icons/phosphor/defaults';
+import { PhosphorIconDefaults } from '@arki/icons/phosphor/defaults';
 
 export function Root({ children }: { children: ReactNode }) {
-  return <WorkbenchIconDefaults>{children}</WorkbenchIconDefaults>;
+  return <PhosphorIconDefaults defaults={{ size: 20, weight: 'regular', color: 'currentColor' }}>{children}</PhosphorIconDefaults>;
 }
 ```
 

@@ -1,103 +1,123 @@
 # @arki/icons
 
-Icon sets for ARKI apps behind one React entry point: Phosphor by default, plus Iconify, Simple Icons brand marks and country flags.
+> Phosphor, Iconify, brand and flag icons behind one React import.
+
+Gives your React app icons from several sets with one package. Phosphor icons come by default. Use it when you want Phosphor plus a shared size, weight and colour for every icon, and the other sets when you need them.
+
+- [Install](#install)
+- [Quick start](#quick-start)
+- [When not to use this](#when-not-to-use-this)
+- [Runtime support](#runtime-support)
+- [Common tasks](#common-tasks)
+- [Vite plugin: `@arki/icons/vite`](#vite-plugin-arkiiconsvite)
+- [Failure behaviour](#failure-behaviour)
+- [Limits](#limits)
+- [Public imports](#public-imports)
 
 ## Install
+
+This package depends on `@iconify/json` (the full Iconify dataset), so any Iconify set works without a second install. Expect a larger `node_modules`.
 
 ```sh
 bun add @arki/icons react
 ```
 
-`react` 19 is a peer dependency. This package depends on `@iconify/json` (the full Iconify dataset) so any Iconify set works without a second install. Expect a larger `node_modules`.
+```sh
+npm install @arki/icons react
+```
+
+`react` must be version 19. `vite` (version 7 or 8) is an optional peer, needed only for the [Vite plugin](#vite-plugin-arkiiconsvite). Install it yourself if you use that plugin. Nothing else needs setup.
 
 ## Quick start
 
 ```tsx
 import { MagnifyingGlass } from '@arki/icons';
-import { AtelierIconDefaults } from '@arki/icons/phosphor/defaults';
+import { PhosphorIconDefaults } from '@arki/icons/phosphor/defaults';
 
 export function SearchButton() {
   return (
-    <AtelierIconDefaults>
+    <PhosphorIconDefaults defaults={{ size: 20, weight: 'regular', color: 'currentColor' }}>
       <button aria-label="Search">
         <MagnifyingGlass />
       </button>
-    </AtelierIconDefaults>
+    </PhosphorIconDefaults>
+  );
+}
+// Renders a 20px regular-weight magnifying glass inside the button.
+```
+
+`@arki/icons` exports the Phosphor icons. `PhosphorIconDefaults` sets the size, colour and weight for every Phosphor icon below it. Without it, Phosphor uses its own defaults.
+
+## When not to use this
+
+- You want one icon from one set. Import `@phosphor-icons/react` or `lucide-react` directly. This package adds the defaults provider and the other sets, not new icons.
+- You need the smallest possible bundle. One Phosphor icon costs about the same as the direct import, but the Iconify data in `node_modules` is large.
+- Your bundler cannot import CSS files. `@arki/icons/flags` imports a stylesheet.
+
+## Runtime support
+
+Runs in the browser and on the server, as compiled JavaScript. `@arki/icons/spinners` needs a bundler. The full table is in [docs/runtimes.md](./docs/runtimes.md).
+
+## Common tasks
+
+### Show a country flag
+
+`Flag` loads its picture from `/flags/<size>/<code>.svg` on your own server. Copy the files once, or the picture is broken:
+
+```sh
+cp -r node_modules/flagpack-core/lib/flags public/flags
+```
+
+```tsx
+import { Flag } from '@arki/icons/flags';
+
+export function Country() {
+  return <Flag code="RO" size="m" />;
+}
+```
+
+### Show a brand mark
+
+A brand mark is plain data, so you draw the SVG yourself.
+
+```tsx
+import { siGithub } from '@arki/icons/brands';
+
+export function GithubMark() {
+  return (
+    <svg viewBox="0 0 24 24" width={16} height={16} fill={`#${siGithub.hex}`} role="img" aria-label={siGithub.title}>
+      <path d={siGithub.path} />
+    </svg>
   );
 }
 ```
 
-`@arki/icons` is Phosphor. `AtelierIconDefaults` sets the size, colour and weight for every Phosphor icon below it. Use `WorkbenchIconDefaults` for the workbench system. Without a provider, Phosphor uses its own defaults.
+### Change the weight in one region
 
-## When not to use this
-
-- You want one icon from one set. Import `@phosphor-icons/react` or `lucide-react` directly. This package adds the defaults providers and the other sets, not new icons.
-- You need the smallest possible bundle. One Phosphor icon costs about the same as the direct import, but the Iconify data in `node_modules` is large.
-- Your bundler cannot handle CSS imports. See Runtime support.
-
-## Runtime support
-
-Ships compiled JavaScript (`dist/`). `./spinners` needs a bundler: `react-spinners` is CommonJS without named exports.
-
-`bun run test:runtimes` renders an icon to HTML, reads the brand data and checks the spinner names on Bun, Deno and a browser. Plain Node is not claimed yet: every entry but `./spinners` loads there, but no Node leg has been recorded. Hermes is not claimed: the package targets web React.
-
-<!-- runtimes:start -->
-| Runtime | Result | Version tested | Date (UTC) |
-| --- | --- | --- | --- |
-| node | n/a | - | 2026-11-05 |
-| bun | pass | 1.4.2 | 2026-11-05 |
-| deno | pass | 2.9.8 | 2026-11-05 |
-| browser | pass | Chromium 156.0.8078.4 | 2026-11-05 |
-| hermes | n/a | - | 2026-11-05 |
-<!-- runtimes:end -->
-
-## Public imports
-
-| Import                          | What it is                                                   |
-| ------------------------------- | ------------------------------------------------------------ |
-| `@arki/icons`                   | Phosphor icons (same as `./phosphor`) and the `IconSVG` type |
-| `@arki/icons/phosphor`          | Phosphor React components and `IconContext`                  |
-| `@arki/icons/phosphor/ssr`      | Phosphor static variant, for server components               |
-| `@arki/icons/phosphor/defaults` | Default size, colour and weight providers per design system  |
-| `@arki/icons/flags`             | `Flag`, country flags from a two-letter code                 |
-| `@arki/icons/brands`            | Brand marks from Simple Icons, such as `siGithub`            |
-| `@arki/icons/wc`                | Iconify icons by name, loaded as a web component             |
-| `@arki/icons/spinners`          | Names of the animated SVG spinners                           |
-| `@arki/icons/types`             | `IconSVG`                                                    |
-| `@arki/icons/home`              | `HomeIcon`, a Twemoji house as a plain SVG component         |
-
-## Failure behaviour
-
-Nothing here throws at runtime. Mistakes show up as types or as a missing picture.
-
-- A wrong Phosphor name is a type error at build time.
-- `Flag` takes a `code` typed from `flagpack-core`. A code that slips past the types renders a broken `<img>`. The component does not check that the file exists.
-- A brand mark is plain data (`title`, `hex`, `path`, `svg`). Importing a name that Simple Icons removed is a build error.
-- `Icon` from `@arki/icons/wc` shows nothing until its data is loaded. Handle the empty state yourself.
-
-## Observability
-
-Runs at build time, not in the app. The Vite plugin lists the built icon files once while bundling, so it has no spans or metrics.
-
-## Limits
-
-- `Flag` loads `/flags/<size>/<code>.svg` from your own server. Copy the `flagpack-core` SVGs into `public/flags/` or the picture is broken. The package does not copy them.
-- `Icon` from `@arki/icons/wc` fetches icons you did not register with `addIcon` from the Iconify API, over the network. Register the icons you need if the page must work offline.
-- Phosphor icons read `IconContext`, so they re-render when the provider value changes. In a server component or a long list, import `@arki/icons/phosphor/ssr` instead. Boundary: an `ssr` icon ignores `AtelierIconDefaults` and uses Phosphor's own size and weight.
+`PhosphorIconScope` keeps the size and colour from the provider above and changes only what you pass.
 
 ```tsx
-import { siGithub } from '@arki/icons/brands';
-import { MagnifyingGlass } from '@arki/icons/phosphor/ssr';
+import { Heart } from '@arki/icons';
+import { PhosphorIconScope } from '@arki/icons/phosphor/defaults';
 
-export function Links() {
+export function Footer() {
   return (
-    <nav>
-      <MagnifyingGlass size={16} />
-      <svg viewBox="0 0 24 24" width={16} height={16} fill={`#${siGithub.hex}`}>
-        <path d={siGithub.path} />
-      </svg>
-    </nav>
+    <PhosphorIconScope overrides={{ weight: 'bold' }}>
+      <Heart />
+    </PhosphorIconScope>
   );
+}
+```
+
+### Use any Iconify icon by name
+
+`Icon` loads the icon from the Iconify API over the network unless you registered it with `addIcon`.
+
+```tsx
+import { Icon } from '@arki/icons/wc';
+
+export function Mug() {
+  return <Icon icon="mdi:coffee" width={24} />;
 }
 ```
 
@@ -126,64 +146,49 @@ In `vite dev` the plugin also lists every per-icon module in `optimizeDeps.inclu
 
 Rewritten statements keep their line count, so stack traces and source maps still point at the right line. `rewriteIconImports(code, icons)` and `phosphorIconNames()` are exported for scripts and tests. `vite` is an optional peer.
 
-<!-- bench:start -->
-## Benchmarks
+## Failure behaviour
 
-Bundle size of the same icons imported from @arki/icons and from popular React icon libraries. The main entry of @arki/icons is Phosphor, so Phosphor imported directly is a plain row to show the wrapper cost.
+Nothing here throws at runtime. A mistake shows up as a type error or as a missing picture.
 
-Measured on Node 26.15.1 (Darwin 27.2.0 arm64, Apple M2 Max (12 cores)) · @arki/bench 0.2.2 (mitata 1.0.34) · publish, seed 1592639052 · commit 96e8ff3346 · 2026-12-25.
+| Failure | Code | When | What you do |
+| --- | --- | --- | --- |
+| Type error on `@arki/icons` | none | You used a Phosphor name that does not exist. | Fix the name. The build tells you. |
+| Broken `<img>` from `Flag` from `@arki/icons/flags` | none | A code slips past the types, or the SVG files are not in `public/flags/`. The component does not check that the file exists. | Copy the files (see Common tasks) and check the code. |
+| Build error on a brand from `@arki/icons/brands` | none | You imported a name that Simple Icons removed. | Pick another brand. |
+| Nothing shown by `Icon` from `@arki/icons/wc` | none | The icon data is not loaded yet, or the network is offline. | Show your own empty state. Register the icon with `addIcon` for offline use. |
 
-Versions: @arki/bench 0.2.2 · @arki/icons 0.2.3 · @phosphor-icons/react 2.1.10 · lucide-react 1.96.0 · mitata 1.0.34 · react-icons 5.7.0.
+## Limits
 
-### 1 icon
+- `Flag` loads `/flags/<size>/<code>.svg` from your own server. The package does not copy the files. See Common tasks.
+- `Icon` from `@arki/icons/wc` fetches icons you did not register with `addIcon` from the Iconify API, over the network.
+- Phosphor icons read `IconContext`, so they re-render when the provider value changes. In a server component or a long list, import `@arki/icons/phosphor/ssr` instead. An `ssr` icon ignores `PhosphorIconDefaults` and uses Phosphor's own size and weight, and no error tells you.
+- `@arki/icons` and `@arki/icons/phosphor` give the same icons. Use one path across your app.
 
-Rows marked *different contract* do other work: they are measured and shown, never ranked.
+## Public imports
 
-| Library | Version | JS+CSS gzip | brotli | raw | Budget (gzip) | vs @arki/icons |
-| --- | --- | --: | --: | --: | --- | --- |
-| **@arki/icons** | 0.2.3 | 842 B | 752 B | 2.13 kB | 1 kB | baseline |
-| @phosphor-icons/react (direct) | 2.1.10 | 843 B | 741 B | 2.13 kB | — | ≈ same |
-| lucide-react | 1.96.0 | 1.71 kB | 1.55 kB | 3.51 kB | — | different contract: other drawings, one weight |
-| react-icons (fa6) | 5.7.0 | 1.23 kB | 1.09 kB | 2.76 kB | — | different contract: other drawings, one weight |
-
-### 10 common icons
-
-Rows marked *different contract* do other work: they are measured and shown, never ranked.
-
-| Library | Version | JS+CSS gzip | brotli | raw | Budget (gzip) | vs @arki/icons |
-| --- | --- | --: | --: | --: | --- | --- |
-| **@arki/icons** | 0.2.3 | 7.05 kB | 5.94 kB | 29.1 kB | 8 kB | baseline |
-| @phosphor-icons/react (direct) | 2.1.10 | 7.11 kB | 5.95 kB | 29.1 kB | — | ≈ same |
-| lucide-react | 1.96.0 | 2.44 kB | 2.19 kB | 5.57 kB | — | different contract: other drawings, one weight |
-| react-icons (fa6) | 5.7.0 | 2.72 kB | 2.33 kB | 7.08 kB | — | different contract: other drawings, one weight |
-
-check, x, menu, search, user, settings, home, arrow-right, trash, plus.
-
-**Notes**
-
-- Only Phosphor draws the same icons as @arki/icons. Lucide and Font Awesome draw other shapes and ship one style per icon, so they are measured but never ranked (`differs`).
-- Phosphor components carry all six weights (thin to duotone) in each icon, so they are larger per icon than single-weight libraries.
-- react-icons is measured through its Font Awesome 6 set (`react-icons/fa6`), the set most guides show first.
-- Sizes are minified, tree-shaken, with react left out, for the browser.
-
-**Provenance**
-
-- command: `arki-bench run --profile publish`
-- profile: publish
-- packages: @arki/bench 0.2.2, @arki/bench 0.2.2, @arki/icons 0.2.3, @phosphor-icons/react 2.1.10, lucide-react 1.96.0, mitata 1.0.34, react-icons 5.7.0
-- machine: Darwin 27.2.0 arm64, Apple M2 Max (12 cores), 96 GB RAM
-- source commit: 96e8ff3346965a3a9a31d2454b1af32e91de35ed
-
-provenance: 96e8ff3346965a3a9a31d2454b1af32e91de35ed
-
-Reproduce: `bunx arki-bench run --profile publish` in the package directory.
-
-<!-- bench:meta {"schema":1,"suite":"@arki/icons","specHash":"e7708cf7a5281c3b","profile":"publish","date":"2026-12-25T13:17:10.372Z","harness":"0.2.2"} -->
-<!-- bench:end -->
+| Import | What it is |
+| --- | --- |
+| `@arki/icons` | The Phosphor icons. Same as `@arki/icons/phosphor`. |
+| `@arki/icons/index` | The same as `@arki/icons`. |
+| `@arki/icons/phosphor` | Phosphor React components and `IconContext`. |
+| `@arki/icons/phosphor/ssr` | Phosphor static variant, for server components. |
+| `@arki/icons/phosphor-ssr` | The same as `@arki/icons/phosphor/ssr`. |
+| `@arki/icons/phosphor/defaults` | Providers that set the size, colour and weight of every Phosphor icon below them. |
+| `@arki/icons/flags` | `Flag`, a country flag from a two-letter code. |
+| `@arki/icons/brands` | Brand marks from Simple Icons, such as `siGithub`. |
+| `@arki/icons/brands/index` | The same as `@arki/icons/brands`. |
+| `@arki/icons/wc` | Iconify icons by name, loaded as a web component. |
+| `@arki/icons/spinners` | Names of the animated SVG spinners. |
+| `@arki/icons/spinners/index` | The same as `@arki/icons/spinners`. |
+| `@arki/icons/types` | The `IconSVG` type. |
+| `@arki/icons/home` | `HomeIcon`, a Twemoji house as a plain SVG component. |
+| `@arki/icons/vite` | The Vite plugin `phosphorPerIcon`. |
 
 ## Documentation
 
 - [docs/agent-guide.md](./docs/agent-guide.md): the model, a task map, the rules that bite, and how to verify.
+- [docs/benchmarks.md](./docs/benchmarks.md): bundle size against other icon libraries.
+- [docs/runtimes.md](./docs/runtimes.md): where it runs.
 - [llms.txt](./llms.txt): the short form for agents.
 
 ## Support

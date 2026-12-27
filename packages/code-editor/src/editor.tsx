@@ -39,8 +39,7 @@ export type CodeEditorProps = {
   ariaLabel?: string;
   /**
    * CodeMirror theme extension. Use `getTheme(id).extension` from
-   * `@arki/code-editor/themes` to obtain this value from the app's
-   * own `editorThemeAtom` — the editor itself does not read any atoms.
+   * `@arki/code-editor/themes` to get it from a theme id. The editor keeps no theme state of its own.
    */
   theme?: Extension;
   /** When true, enables line numbers in the gutter. Default: false. */
