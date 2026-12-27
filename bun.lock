@@ -1593,7 +1593,7 @@
     },
     "packages/payments": {
       "name": "@arki/payments",
-      "version": "0.7.0",
+      "version": "0.8.0",
       "dependencies": {
         "@arki/contracts": "workspace:*",
         "@arki/date": "workspace:*",
@@ -1648,7 +1648,7 @@
     },
     "packages/print": {
       "name": "@arki/print",
-      "version": "0.0.0",
+      "version": "0.1.0",
       "dependencies": {
         "@arki/failure": "workspace:*",
         "@arki/log": "workspace:*",
