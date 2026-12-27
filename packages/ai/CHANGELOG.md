@@ -1,5 +1,46 @@
 # @arki/ai
 
+## 0.5.0
+
+### Minor Changes
+
+- 2abb619: `@arki/ai/testing`: `fakeToolCall(toolName, input)` scripts a step where the fake model calls a tool instead of answering. The tool runs for real, and the next scripted answer is the next step. Each `FakeCall` now also lists the `tools` the model was offered and the `toolResults` it saw, so an app can test an agent run (which tool it chose, what came back) without a real model.
+
+  docs: the `@arki/ai/testing` row in the package README names `fakeToolCall`.
+  no demo impact: no demo scripts tool calls.
+
+- 50ffd7f: `generateStructuredResult` takes `tools` and `maxSteps` (new `StructuredResultOptions` type). The model may call the tools before it writes the structured answer, and the returned `usage` covers every step, so an app can price and cap a tool-using agent run from one call. Without `tools` the call is unchanged.
+
+  docs: `docs/reference.md` names the two options.
+  no demo impact: no demo calls `generateStructuredResult`.
+
+- 44acefd: `createLLMProvider` takes `think` and `contextLength` for the Ollama provider, as `OllamaService` already does. `think: false` stops a thinking model (qwen, gemma) from reasoning before a structured answer, which cost minutes per call on extraction; `contextLength` sends `num_ctx`, so a long prompt is not cut to the daemon's default window. Any other provider refuses both.
+
+  docs: `docs/reference.md` names the two options.
+  no demo impact: no demo builds an Ollama provider with these options.
+
+### Patch Changes
+
+- a32c893: `generateConversation` and `streamConversation` on the Google, Groq, Mistral and OpenRouter services now send `options.systemPrompt` to the model, as the OpenAI and Anthropic services already did. Before, they dropped it, so callers had to put a `system` message in `messages`, which AI SDK 7 rejects.
+
+  no docs impact: the README does not describe the conversation methods; `GenerateOptions.systemPrompt` is documented in its type.
+  no demo impact: no demo calls `generateConversation` or `streamConversation`.
+
+- 03c84ae: `generateStructuredResult` with tools now lets the model call them on every provider. The tool steps go without the response format, because Ollama turns that format into a decoding grammar, and a model bound to it could never call a tool. When the model's last answer is already the schema's JSON, that answer is used. Otherwise one more call, bound to the schema with `toolChoice: 'none'`, writes the answer from the conversation. The reported usage covers every call.
+
+  docs: agent guide, Rules that bite: tools run without the response format, and the answer may cost one more call.
+  no demo impact: no demo uses tools with structured output.
+
+- 7b41f31: Add `tenantIndexes` to `createVectorIndex`, `vectorIndex` (Dot) and `QdrantConfig`. Each field listed gets a keyword payload index with `is_tenant: true`, so Qdrant keeps each tenant's points together and a filter on the field reads only that tenant's part. Use it for the fields that split one shared collection between organizations or workspaces.
+
+  Docs: agent guide line on the vector index names `tenantIndexes`.
+  no demo impact: no demo uses a shared multi-tenant collection.
+
+- 40fc28b: Add `createModelRouter`: one `LLMProviderWithUsage` over several models in order of preference. The next route answers only when the one before is out (rate limited, down, key refused). `regions` keeps every route outside the allowed regions from ever being called (data residency); none left returns `NoProviderConfigured`. `beforeCall` and `afterCall` hooks let an app check and record spend per call, with `priceOf` of each answer.
+
+  Docs: agent guide task "Route between a local and a hosted model", linked from `llms.txt`.
+  no demo impact: no demo routes between models.
+
 ## 0.4.0
 
 ### Minor Changes
