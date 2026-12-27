@@ -210,6 +210,24 @@ describe('arki-bench check', () => {
     expect(out()).toContain('no benchmark markers');
   });
 
+  it('reads docs/benchmarks.md before README.md, so a package can keep its README short', async () => {
+    // Why: packages move the long generated tables out of the README; check and --write-readme must follow them there.
+    const root = tempPackage();
+    writeFileSync(path.join(root, 'bench', 'demo.bench.mjs'), SUITE_SOURCE('return xs.length;'));
+    const module: unknown = await import(path.join(root, 'bench', 'demo.bench.mjs'));
+    const spec = typeof module === 'object' && module !== null && 'default' in module ? module.default : undefined;
+    if (!isSuite(spec)) throw new Error('the fixture suite did not load');
+    writeFileSync(path.join(root, 'README.md'), '# demo\n\nBenchmarks: see docs/benchmarks.md.\n');
+    mkdirSync(path.join(root, 'docs'));
+    writeFileSync(
+      path.join(root, 'docs', 'benchmarks.md'),
+      `# Benchmarks\n\n${START_MARKER}\n<!-- bench:meta {"schema":1,"suite":"demo","specHash":"${specHash(spec)}"} -->\n${END_MARKER}\n`,
+    );
+    const { io, out } = capture(root);
+    expect(await main(['check'], io)).toBe(0);
+    expect(out()).toContain('docs/benchmarks.md is up to date');
+  });
+
   it('tells a first-time user how to write a suite when none exists', async () => {
     const root = tempPackage();
     const { io, err } = capture(root);

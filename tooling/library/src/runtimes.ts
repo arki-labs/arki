@@ -37,7 +37,8 @@
  *   arki-runtimes [--only node,bun] [--require-all] [--write-readme]
  *
  * `--write-readme` writes one row per engine (result, version tested, UTC date) between
- * `<!-- runtimes:start -->` and `<!-- runtimes:end -->` in README.md, and one line per
+ * `<!-- runtimes:start -->` and `<!-- runtimes:end -->` in docs/runtimes.md (README.md
+ * when the package has no docs/runtimes.md), and one line per
  * entry smoke file saying where that entry runs. Engines not run in this invocation
  * (`--only`) keep their existing row. A row passes only when every smoke file that
  * claims the engine passed.
@@ -601,9 +602,11 @@ async function main(): Promise<number> {
   }
 
   if (values['write-readme']) {
-    const readme = path.join(cwd, 'README.md');
-    writeFileSync(readme, updateRuntimesSection(readFileSync(readme, 'utf8'), rows, LEGS, entryNotes(units)));
-    say(`arki-runtimes: wrote the runtimes table to README.md`);
+    // The table lives in docs/runtimes.md once a package moved it there; older packages keep it in README.md.
+    const docs = path.join(cwd, 'docs', 'runtimes.md');
+    const target = existsSync(docs) ? docs : path.join(cwd, 'README.md');
+    writeFileSync(target, updateRuntimesSection(readFileSync(target, 'utf8'), rows, LEGS, entryNotes(units)));
+    say(`arki-runtimes: wrote the runtimes table to ${path.relative(cwd, target)}`);
   }
 
   if (failed.length > 0) {

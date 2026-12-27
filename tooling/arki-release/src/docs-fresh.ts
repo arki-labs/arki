@@ -271,13 +271,13 @@ export async function evaluateBenchFresh(input: BenchFreshInput): Promise<Scorec
   if (sha === null) {
     return {
       status: 'fail',
-      details: 'README has no bench block with a provenance line',
+      details: 'docs/benchmarks.md (or README) has no bench block with a provenance line',
       evidence: [
         error(
           FRESH_ERROR_CODES.benchProvenanceMissing,
           'error',
           pkg,
-          'README has no `<!-- bench:start -->` block containing `provenance: <sha>`.',
+          'docs/benchmarks.md (or README) has no `<!-- bench:start -->` block containing `provenance: <sha>`.',
           'Founder idle run (F-5): run the package benchmarks and let the bench tool write the block with its provenance line.',
         ),
       ],
@@ -298,7 +298,7 @@ export async function evaluateBenchFresh(input: BenchFreshInput): Promise<Scorec
         'error',
         pkg,
         `bench numbers were measured at ${sha}, but ${dir}/src changed at ${last.slice(0, 10)}.`,
-        'Founder idle run (F-5): re-run the benchmarks and commit the regenerated README block. CI never regenerates it.',
+        'Founder idle run (F-5): re-run the benchmarks and commit the regenerated bench block. CI never regenerates it.',
       ),
     ],
   };

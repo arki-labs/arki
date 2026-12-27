@@ -83,7 +83,7 @@ const COMMANDS: Readonly<Record<CommandName, CommandSpec>> = {
         value: 'README.md',
         optional: true,
         description:
-          'Replace the section between <!-- bench:start --> and <!-- bench:end -->. Refuses non-publishable results.',
+          'Replace the section between <!-- bench:start --> and <!-- bench:end --> (default: docs/benchmarks.md when the package has one, else README.md). Refuses non-publishable results.',
       },
       reproduce: { value: 'text', description: 'The reproduce line under the README tables (Markdown).' },
       force: { description: 'Write the README even when the result is not publishable (the warning banner stays).' },
@@ -94,7 +94,7 @@ const COMMANDS: Readonly<Record<CommandName, CommandSpec>> = {
     examples: [
       'arki-bench                                     # explore every suite, print tables',
       'arki-bench bench/money.bench.ts --filter round # one file, one group',
-      'arki-bench --profile publish --write-readme    # measure and update README.md',
+      'arki-bench --profile publish --write-readme    # measure and update docs/benchmarks.md or README.md',
       'arki-bench --profile publish --runtime node,bun --ci',
     ],
   },
@@ -685,7 +685,7 @@ async function commandRun(args: ParsedArgs, io: Io): Promise<number> {
   let code = 0;
   const [single] = results;
   if (readme !== undefined && single) {
-    const target = typeof readme === 'string' ? path.resolve(io.cwd, readme) : path.join(root, 'README.md');
+    const target = typeof readme === 'string' ? path.resolve(io.cwd, readme) : benchSectionFile(root);
     if (!updateReadme(single, target, args, io)) code = 1;
   }
   if (has(args, 'ci')) {
@@ -694,6 +694,12 @@ async function commandRun(args: ParsedArgs, io: Io): Promise<number> {
     if (problems.length > 0) code = 1;
   }
   return code;
+}
+
+/** Where a package keeps its benchmark section: `docs/benchmarks.md` when it has one, else `README.md`. */
+function benchSectionFile(root: string): string {
+  const docs = path.join(root, 'docs', 'benchmarks.md');
+  return existsSync(docs) ? docs : path.join(root, 'README.md');
 }
 
 function commandReport(args: ParsedArgs, io: Io): number {
@@ -806,7 +812,7 @@ async function commandCheck(args: ParsedArgs, io: Io): Promise<number> {
   const [readmeArg, ...extra] = args.positionals;
   if (extra.length > 0) throw new UsageError('check takes at most one README path.');
   const root = findPackageRoot(io.cwd);
-  const readme = readmeArg === undefined ? path.join(root, 'README.md') : path.resolve(io.cwd, readmeArg);
+  const readme = readmeArg === undefined ? benchSectionFile(root) : path.resolve(io.cwd, readmeArg);
   const shown = path.relative(io.cwd, readme) || readme;
   const { suites } = await loadSuites({ ...args, positionals: [] }, io);
   const { meta } = readReadmeMeta(readme);

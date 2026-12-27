@@ -253,7 +253,7 @@ describe('Now-tier doc rules', () => {
     ]);
   });
 
-  it('wants the four lead H2s first, in order, and the rest anywhere', () => {
+  it('wants Install then Quick start first, and the rest anywhere', () => {
     // Why: every README answers the same questions in the same order, for people and agents alike.
     const body = readme.replace('## Install\n', '## Intro\n\nText.\n\n## Install\n');
     expect(problems({ 'README.md': body }).join('\n')).toContain(
@@ -263,6 +263,11 @@ describe('Now-tier doc rules', () => {
     expect(problems({ 'README.md': gone })).toEqual(['DOC_E017 README H2s missing or misordered: missing Support']);
     const late = readme.replace('## Limits', '## Zzz').replace('## Support', '## Limits\n\nx\n\n## Support');
     expect(problems({ 'README.md': late })).toEqual([]);
+    // Common tasks may come straight after the quick start, before the reference sections.
+    const tasksFirst = readme.replace('## When not to use this', '## Common tasks\n\nx\n\n## When not to use this');
+    expect(problems({ 'README.md': tasksFirst })).toEqual([]);
+    const swapped = readme.replace('## Install\n', '## Installx\n').replace('## Quick start\n', '## Install\n').replace('## Installx\n', '## Quick start\n');
+    expect(problems({ 'README.md': swapped }).join('\n')).toContain('the first H2s are Quick start, Install');
   });
 
   it('wants the AGENTS.md role line and its three sections', () => {

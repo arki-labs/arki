@@ -55,8 +55,9 @@ export type SrcRule = keyof typeof SRC_RULES;
 /**
  * The README H2s every public package has, defined once for the whole repo
  * (library-check and the release readiness table both read this array). The
- * first four must be the first four H2s, in this order; the rest may sit
- * anywhere. Body text is free: this is a minimum, not a template.
+ * first two must be the first two H2s, in this order, so a reader always
+ * installs and runs something before anything else; the rest may sit
+ * anywhere (a package puts its common tasks next, before the reference). Body text is free: this is a minimum, not a template.
  */
 export const README_SECTIONS = [
   'Install',
@@ -70,7 +71,7 @@ export const README_SECTIONS = [
   'Support',
 ] as const;
 /** How many of `README_SECTIONS` must open the README, in order. */
-const README_LEAD = 4;
+const README_LEAD = 2;
 
 /** Why a README's H2 list breaks the standard, or `undefined` when it keeps it. */
 export function readmeSectionProblem(h2s: readonly string[]): string | undefined {

@@ -696,7 +696,10 @@ async function evaluateReleaseDimensions(
     blocking: opts.config.demoLagBlocking ?? false,
     ...(opts.allowDemoLag !== undefined ? { allowReason: opts.allowDemoLag } : {}),
   });
-  const readme = await readFile(path.join(packageDir, 'README.md'), 'utf8').catch(() => '');
+  // The bench block lives in docs/benchmarks.md once a package moved it there; older packages keep it in README.md.
+  const readme = await readFile(path.join(packageDir, 'docs', 'benchmarks.md'), 'utf8')
+    .catch(() => readFile(path.join(packageDir, 'README.md'), 'utf8'))
+    .catch(() => '');
   const benchFresh = await evaluateBenchFresh({
     root: opts.cwd,
     pkg: item.name,
