@@ -1,5 +1,13 @@
 # @arki/journal
 
+## 0.6.2
+
+### Patch Changes
+
+- Updated dependencies [53c1f0a]
+  - @arki/http@0.6.1
+  - @arki/admin@0.3.5
+
 ## 0.6.1
 
 ### Patch Changes

@@ -1,5 +1,23 @@
 # @arki/auth
 
+## 0.10.0
+
+### Minor Changes
+
+- 27e62db: `@arki/auth/seal`: `sealToken` and `unsealToken` take an optional `{ context }` that is bound into the AES-GCM associated data, so a sealed value copied to another row or column does not open. Sealed values now carry a key id (`sealed:v2:<key id>:...`, read with `sealedKeyId`, computed with `sealKeyId`), and `unsealToken` takes a list of private keys, so a worker can hold the old and the new key during a rotation. `sealed:v1:` values still open (without a context check); older versions of the package cannot read `sealed:v2:` values.
+
+### Patch Changes
+
+- 8cd9867: `createSignInHandlers`: a password sign-in that still needs a two-factor code no longer also navigates to `redirectTo`, which raced the code page and left the user signed out on the sign-in page.
+- d484d6d: Added `secondFactorPlugins({ issuer, codePage, allowPasswordless })` to `@arki/auth/pg` and `@arki/auth/sqlite`: the engine's `twoFactor` plugin plus a gate. The engine alone challenges only the password sign-in; the gate also challenges the magic link and OAuth callbacks (`/callback/:id`, `/oauth2/callback/:providerId`), sending the browser to `codePage` with only the pending cookie, and `/two-factor/disable` needs a current TOTP code. Needs a `TwoFactor` table and a `twoFactorEnabled` user column. `@arki/auth/testing` adds `authenticatorCode(totpURI)`, the current code for a test to send.
+
+  no demo impact: the demos do not use a second factor.
+
+- Updated dependencies [53c1f0a]
+  - @arki/http@0.6.1
+  - @arki/kv@0.7.1
+  - @arki/mail@0.6.4
+
 ## 0.9.0
 
 ### Minor Changes

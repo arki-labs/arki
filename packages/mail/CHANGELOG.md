@@ -1,5 +1,11 @@
 # @arki/emails
 
+## 0.6.4
+
+### Patch Changes
+
+- @arki/journal@0.6.2
+
 ## 0.6.3
 
 ### Patch Changes

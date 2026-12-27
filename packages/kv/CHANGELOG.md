@@ -1,5 +1,12 @@
 # @arki/kv
 
+## 0.7.1
+
+### Patch Changes
+
+- Updated dependencies [53c1f0a]
+  - @arki/http@0.6.1
+
 ## 0.7.0
 
 ### Minor Changes
