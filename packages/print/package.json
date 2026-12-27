@@ -1,6 +1,6 @@
 {
   "name": "@arki/print",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Print-on-demand books for ARKI apps: one client per print partner (Gelato, Lulu) with the same methods for products, page rules, cover sizes, quotes, orders and webhooks.",
   "keywords": [
     "arki",
