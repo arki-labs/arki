@@ -81,7 +81,7 @@ Pure TypeScript on `@arki/expr` and `@arki/math`, with no Node built-ins. It run
 
 Every verb returns a result, returns a failure (for a string) or throws (for an `Expr`). A result never holds `NaN`.
 
-- **Input outside what the verb handles:** `CasError` with a `code` (`unsupported-function`, `not-differentiable`, `not-in-domain`, `bad-variable`, `not-rational`, `not-polynomial`, `unsupported-constant`), a one-sentence `remediation` and a `span` into the input. Show the span and the remediation.
+- **Input outside what the verb handles:** `CasError` with a `code` (`unsupported-function`, `not-differentiable`, `not-in-domain`, `bad-variable`, `not-rational`, `not-polynomial`, `unsupported-constant`), a one-sentence `remediation` and a `span` into the input. Show the span and the remediation. An Excel array constant (`{1,2}`) is `unsupported-function`.
 - **Over a budget:** `CasLimitError` with `budget`, `limit` and `actual`. Reject the input or raise the budget on purpose.
 - **A rewrite that widened the domain:** not a failure. The result lists `conditions`. Show them next to the answer.
 - **A sign that cannot be decided:** `exactRoots` returns that part as `numeric` with `exact: false`. It never guesses.
@@ -158,6 +158,7 @@ simplify('sqrt(x^2)', { assume: { x: 'negative' } }); // '-x', conditions: [x < 
 simplify('exp(ln(x))'); // 'x', conditions: [x > 0]
 simplify('ln(exp(x))'); // 'x', no conditions
 simplify('exp(x)*cos(x) - exp(x)*sin(x)'); // 'exp(x) * (cos(x) - sin(x))'
+simplify('200*20%'); // '40': n% is n / 100
 simplify('((2*x)*(x - 1) - (x^2 + 1))/(x - 1)^2'); // '(x^2 - 2 * x - 1) / (x - 1)^2'
 ```
 

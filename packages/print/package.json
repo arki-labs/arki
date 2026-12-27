@@ -50,6 +50,7 @@
     "src/**",
     "!src/**/*.test.*",
     "!src/**/*.spec.*",
+    "!src/**/*.test-d.ts",
     "README.md",
     "LICENSE",
     "CHANGELOG.md",
