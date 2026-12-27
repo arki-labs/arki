@@ -1,5 +1,25 @@
 # @arki/offline
 
+## 0.5.0
+
+### Minor Changes
+
+- 3263260: New entry `@arki/offline/server` (node, bun, deno). The server-only idempotency code moved out of `@arki/offline/orpc` into it: `idempotency`, `idempotencyKeys`, `createIdempotencyTable`, `IdempotencyRepository`, `SqliteIdempotencyRepository` and their types (`IdempotencyStore`, `IdempotentContext`, `IdempotencyKeysTable`, `SqliteIdempotencyKeysTable`, `IdempotencyDatabase`, `SqliteIdempotencyDatabase`). `@arki/offline/orpc` now exports only browser-safe code (`offlineSafe`, `idempotencyKeyId`, the store failures, `queueRpcClient`) and has one build for every runtime instead of a node and a browser one. No alias is left behind.
+
+  Breaking: change imports of the moved names from `@arki/offline/orpc` to `@arki/offline/server`. See `docs/upgrades/0.4-to-0.5.md`.
+
+  no demo impact: no demo imports the moved names.
+
+- 2488cae: `registerOfflineRoutes` takes a `downloadedMedia` option: `{ cacheName }`. Audio and video requests for files the app saved in that cache are answered from it, including `Range` requests, so a saved file plays with no network. Other media goes to the network as before.
+
+  docs: README `@arki/offline/pwa` section describes the option.
+  no demo impact: the service worker has no demo.
+
+- 36f51fb: A write the server refuses with a 4xx (other than 401) is dead-lettered with `lastError: { code: 'REJECTED', message }`, where `message` is the server's own reason. Before, the reason was dropped and `lastError` stayed empty, so an app could not tell the person why a write was refused. `QueueErrorCode` gains `'REJECTED'`; an exhaustive `switch` over it needs the new case.
+
+  no docs impact: README troubleshooting line updated in this change
+  no demo impact: no demo reads lastError
+
 ## 0.4.0
 
 ### Minor Changes

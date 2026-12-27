@@ -1,5 +1,15 @@
 # @arki/fs
 
+## 0.4.0
+
+### Minor Changes
+
+- 093453d: Storage adapters have a new `getRange(key, { start, end })` that reads bytes `start` to `end` (both included) of a stored file. A big file can now be read, hashed or copied in pieces instead of whole into memory. The local and S3 adapters both support it; a `start` past the end answers an empty buffer.
+- 8ac0f4c: Storage adapters have a new `putStream(key, body, options)` that stores a file from a stream of bytes (a Node `Readable` or any async iterable). A file of many GB no longer has to sit whole in memory to be stored. The local adapter writes beside the target and renames at the end; the S3 adapter uploads parts of 8 MiB (`STREAM_PART_BYTES`) and aborts the multipart upload when the stream fails, so a failed or cancelled stream leaves no object. Any custom `StorageAdapter` must add the method.
+
+  no docs impact: the README documents the adapters, not each method (same as `getRange`).
+  no demo impact: no demo stores files.
+
 ## 0.3.2
 
 ### Patch Changes
