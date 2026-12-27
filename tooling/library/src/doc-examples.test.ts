@@ -465,3 +465,52 @@ describe('the docs fixture (./fixture.ts)', () => {
     expect(checkExamples(withDocsFixture(readme), { run: false }).failures.map(item => item.rule)).toContain('DOCX_E007');
   });
 });
+
+describe('ts from= snippets stand alone (DOCX_E015)', () => {
+  const shown = 'export function hello() {\n  return greet("a");\n}';
+  const readme = fence('ts from="examples/x.ts#hello"', ...shown.split('\n'));
+
+  it('fails a region that uses a name imported above the region start', () => {
+    // Why: a reader copies only the shown lines, so a missing import breaks their code.
+    const dir = withExample(readme);
+    const report = checkExamples(dir, { run: false, snippets: 'error' });
+    expect(report.failures).toMatchObject([
+      {
+        rule: 'DOCX_E015',
+        file: 'README.md',
+        line: 1,
+        message: expect.stringContaining('uses greet but does not import it; move the region start above the imports'),
+      },
+    ]);
+  });
+
+  it('only warns while the severity is warning, and keeps the run green', () => {
+    const report = checkExamples(withExample(readme), { run: false });
+    expect(report.failures).toEqual([]);
+    expect(report.warnings).toMatchObject([{ rule: 'DOCX_E015', line: 1 }]);
+  });
+
+  it('passes a region that starts above its imports', () => {
+    const source = REGION_SOURCE.replace('// #region hello\n', '').replace(/^/, '// #region hello\n');
+    const dir = withExample(
+      fence('ts from="examples/x.ts#hello"', 'import { greet } from "@arki/doc-package";', ...shown.split('\n')),
+      source,
+    );
+    const report = checkExamples(dir, { run: false, snippets: 'error' });
+    expect(report.failures).toEqual([]);
+    expect(report.warnings).toEqual([]);
+  });
+
+  it('leaves a ts continue block alone', () => {
+    const dir = withExample(
+      [
+        fence('ts', 'import { greet } from "@arki/doc-package";', 'const a = greet("a");'),
+        fence('ts continue', 'const b = greet(a);'),
+        fence('ts from="examples/x.ts#hello"', 'import { greet } from "@arki/doc-package";', ...shown.split('\n')),
+      ].join('\n\n'),
+      REGION_SOURCE.replace('import { greet } from "@arki/doc-package";\n// #region hello\n', '// #region hello\nimport { greet } from "@arki/doc-package";\n'),
+    );
+    const report = checkExamples(dir, { run: false, snippets: 'error' });
+    expect(report.failures).toEqual([]);
+  });
+});

@@ -67,6 +67,7 @@ export const DOCX_RULES = {
   DOCX_E012: 'from= names a file or region that does not exist, or a path outside the package',
   DOCX_E013: 'imports ./fixture.ts, but the package has no docs/examples/fixture.ts',
   DOCX_E014: 'imports ./fixture.ts, but this page does not link docs/examples/fixture.ts',
+  DOCX_E015: 'a from= snippet does not type-check as its own module (it uses a name it neither imports nor declares)',
 } as const;
 export type DocxRule = keyof typeof DOCX_RULES;
 
@@ -567,6 +568,14 @@ export function runExamples(
   });
 }
 
+/**
+ * How a `from=` snippet that does not stand alone (DOCX_E015) is reported. `warning`
+ * lists it in `report.warnings` and leaves the run green; `error` makes it a failure.
+ * Flip the default once every package's snippets are fixed.
+ */
+export type SnippetSeverity = 'error' | 'warning';
+export const DEFAULT_SNIPPET_SEVERITY: SnippetSeverity = 'warning';
+
 export type SkippedBlock = { readonly file: string; readonly line: number; readonly reason: string };
 
 export type ExamplesReport = {
@@ -579,6 +588,8 @@ export type ExamplesReport = {
   readonly skipped: number;
   readonly skippedBlocks: readonly SkippedBlock[];
   readonly failures: readonly ExampleFailure[];
+  /** Findings that do not fail the run yet (DOCX_E015 while its severity is `warning`). */
+  readonly warnings: readonly ExampleFailure[];
 };
 
 /** The Markdown lines a module covers: each block's fences and body. */
@@ -661,6 +672,49 @@ function checkFromBlocks(
   return { failures, markdown: lines.join(eol) };
 }
 
+/** The names TypeScript could not find, from `Cannot find name 'x'` style messages. */
+function missingNames(messages: readonly string[]): string[] {
+  const names = messages.flatMap(message => [...message.matchAll(/Cannot find (?:name|namespace) '([^']+)'/g)]);
+  return [...new Set(names.map(match => match[1] ?? ''))];
+}
+
+/**
+ * DOCX_E015: each `from=` snippet, as shown (the region text alone, a reader copies it),
+ * must type-check as its own module. Compiled with the same settings as inline blocks.
+ * A region that starts below its imports fails here, because the imports are not shown.
+ * Skipped when the build output is missing (the main compile reports that).
+ */
+function checkSnippets(root: string, manifest: Manifest, examples: readonly Example[]): ExampleFailure[] {
+  const modules: ExampleModule[] = [];
+  for (const example of examples) {
+    if (example.from === undefined) continue;
+    const source = path.resolve(root, example.from.path);
+    if (!source.startsWith(`${root}${path.sep}`) || !existsSync(source)) continue;
+    const region = extractRegion(readFileSync(source, 'utf8'), example.from.region);
+    if (region === undefined) continue;
+    const shown: Example = { ...example, code: region };
+    modules.push({ examples: [shown], code: region, lang: example.lang, run: false });
+  }
+  if (modules.length === 0) return [];
+  const compiled = compileExamples(root, manifest, modules);
+  if (compiled.some(item => item.rule === 'DOCX_E008')) return [];
+  const found: ExampleFailure[] = [];
+  for (const module of modules) {
+    const head = module.examples[0];
+    if (head?.from === undefined) continue;
+    const own = compiled.filter(item => item.rule === 'DOCX_E001' && moduleCovers(module, item));
+    if (own.length === 0) continue;
+    const shownFrom = `${head.from.path}#${head.from.region}`;
+    const names = missingNames(own.map(item => item.message));
+    const detail =
+      names.length > 0
+        ? `: the snippet shown from ${shownFrom} uses ${names.join(', ')} but does not import it; move the region start above the imports`
+        : `: the snippet shown from ${shownFrom} does not type-check on its own${own[0]?.message.slice(DOCX_RULES.DOCX_E001.length) ?? ''}`;
+    found.push(failure('DOCX_E015', head.file, head.line, detail));
+  }
+  return found;
+}
+
 /** Link targets of a Markdown file: inline `](target)` and reference `[label]: target`, anchors dropped. */
 function linkTargets(markdown: string): string[] {
   const inline = [...markdown.matchAll(/\]\(\s*<?([^)\s>]+)/g)].map(match => match[1] ?? '');
@@ -690,7 +744,13 @@ function checkFixtureLink(file: string, examples: readonly Example[], markdown: 
  */
 export function checkExamples(
   dir: string,
-  options: { readonly run: boolean; readonly write?: boolean; readonly only?: readonly string[] },
+  options: {
+    readonly run: boolean;
+    readonly write?: boolean;
+    readonly only?: readonly string[];
+    /** Default `DEFAULT_SNIPPET_SEVERITY`. */
+    readonly snippets?: SnippetSeverity;
+  },
 ): ExamplesReport {
   const root = realpathSync(dir);
   const manifest = readManifest(root);
@@ -708,6 +768,10 @@ export function checkExamples(
     failures.push(...mirrored.failures);
     if (mirrored.markdown !== undefined) writeFileSync(full, mirrored.markdown);
   }
+  const snippetFindings = checkSnippets(root, manifest, examples);
+  const warnings: ExampleFailure[] = [];
+  if ((options.snippets ?? DEFAULT_SNIPPET_SEVERITY) === 'error') failures.push(...snippetFindings);
+  else warnings.push(...snippetFindings);
   const modules = stitch(examples);
   const compiled = compileExamples(root, manifest, modules);
   failures.push(...compiled);
@@ -728,6 +792,7 @@ export function checkExamples(
     skipped: skippedBlocks.length,
     skippedBlocks,
     failures: failures.toSorted((a, b) => a.file.localeCompare(b.file) || a.line - b.line),
+    warnings: warnings.toSorted((a, b) => a.file.localeCompare(b.file) || a.line - b.line),
   };
 }
 
@@ -738,6 +803,7 @@ function main(): number {
       write: { type: 'boolean', default: false },
       json: { type: 'boolean', default: false },
       file: { type: 'string', multiple: true },
+      'snippets-error': { type: 'boolean', default: false },
     },
   });
   const root = realpathSync(process.cwd());
@@ -750,12 +816,17 @@ function main(): number {
     );
     return 2;
   }
-  const report = checkExamples(root, { run: !values['no-run'], write: values.write, only });
+  const report = checkExamples(root, { run: !values['no-run'],
+    write: values.write,
+    only,
+    ...(values['snippets-error'] ? { snippets: 'error' as const } : {}),
+  });
   if (values.json) {
     // Printed as is: `docExamplesReportSchema` (arki-release) reads exactly these keys, checked by its test-d.
     say(JSON.stringify(report, null, 2));
     return report.failures.length > 0 ? 1 : 0;
   }
+  for (const item of report.warnings) complain(`${item.file}:${String(item.line)}  warning ${item.rule}  ${item.message}`);
   for (const item of report.failures) complain(`${item.file}:${String(item.line)}  ${item.rule}  ${item.message}`);
   const summary = `arki-doc-examples: ${String(report.examples)} example(s), ${String(report.modules)} module(s), ${String(report.ran)} run, ${String(report.skipped)} skipped, ${String(report.failures.length)} failure(s)`;
   if (report.failures.length > 0) {
