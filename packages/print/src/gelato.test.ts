@@ -1,6 +1,6 @@
 /**
  * Live tests against Gelato. Orders are drafts: Gelato keeps them, never prints and never charges.
- * Key: 1Password vault "AI Agents", item "Gelato Storyjamas", exported as GELATO_API_KEY. With the
+ * Key: a Gelato API key, exported as GELATO_API_KEY. With the
  * key missing, every test here fails with its name.
  */
 import { describe, expect, it } from 'vitest';
@@ -13,7 +13,7 @@ import { gelato } from './gelato.js';
 function liveKey(name: string): string {
   const value = process.env[name];
   if (value === undefined || value.trim() === '') {
-    throw new Error(`Missing ${name}: read it from 1Password vault "AI Agents", item "Gelato Storyjamas".`);
+    throw new Error(`Missing ${name}: export a Gelato API key.`);
   }
   return value;
 }

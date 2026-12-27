@@ -1,6 +1,6 @@
 /**
  * Live tests against the Lulu sandbox (https://api.sandbox.lulu.com), whose print jobs are never
- * printed. Keys: 1Password vault "AI Agents", item "Lulu Storyjamas" (sandbox client key and secret),
+ * printed. Keys: the Lulu sandbox client key and secret (developers.sandbox.lulu.com),
  * exported as LULU_SANDBOX_CLIENT_KEY and LULU_SANDBOX_CLIENT_SECRET. With a key missing, every test
  * here fails with the key's name.
  */
@@ -14,7 +14,7 @@ import { lulu } from './lulu.js';
 function liveKey(name: string): string {
   const value = process.env[name];
   if (value === undefined || value.trim() === '') {
-    throw new Error(`Missing ${name}: read it from 1Password vault "AI Agents", item "Lulu Storyjamas" (sandbox keys).`);
+    throw new Error(`Missing ${name}: export the Lulu sandbox keys (developers.sandbox.lulu.com).`);
   }
   return value;
 }

@@ -183,9 +183,9 @@ Always verify before parsing, with the body exactly as it arrived.
 
 `bun run test` runs the offline tests (products, page rules, input checks, webhooks) and the live ones:
 
-- `src/gelato.test.ts` calls Gelato with draft orders. It needs `GELATO_API_KEY` (1Password "AI Agents" → "Gelato Storyjamas").
-- `src/lulu.test.ts` calls the Lulu sandbox. It needs `LULU_SANDBOX_CLIENT_KEY` and `LULU_SANDBOX_CLIENT_SECRET` (1Password "AI Agents" → "Lulu Storyjamas", sandbox keys from developers.sandbox.lulu.com).
+- `src/gelato.test.ts` calls Gelato with draft orders. It needs `GELATO_API_KEY` (a Gelato API key).
+- `src/lulu.test.ts` calls the Lulu sandbox. It needs `LULU_SANDBOX_CLIENT_KEY` and `LULU_SANDBOX_CLIENT_SECRET` (sandbox keys from developers.sandbox.lulu.com).
 
 A missing key fails each live test with the key's name. Nothing is skipped.
 
-No benchmark: this is an app-layer client around network calls (A-05), so its time is the partner's.
+No benchmark: this is an app-layer client around network calls, so its time is the partner's.
