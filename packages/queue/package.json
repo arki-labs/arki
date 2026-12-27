@@ -77,6 +77,8 @@
     "README.md",
     "llms.txt",
     "docs/agent-guide.md",
+    "docs/runtimes.md",
+    "examples/recover-jobs.ts",
     "docs/recipes/**",
     "docs/reference/**",
     "docs/upgrades/**",

@@ -118,7 +118,7 @@ const authMiddleware = q.middleware<AppContext & { user: User }>(async ({ ctx, d
   rollback checks `isFailure`. A thrown error rejects `next()`.
 - Write an around's `next` as a plain parameter: `(ctx, next) => ...`.
 
-The model is shared by every transport: [Steps and arounds](../../../dot/docs/middleware.md).
+The model is shared by every transport: Steps and arounds (see the `@arki/dot` docs on npm).
 
 **Middleware wraps the handler.** The handler is the innermost `next()`: a
 middleware's `await next()` resolves only after everything inside it, handler

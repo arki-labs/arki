@@ -89,6 +89,7 @@
     "!src/**/__tests__/**",
     "docs/**",
     "llms.txt",
+    "examples/nightly.ts",
     "CHANGELOG.md",
     "README.md",
     "LICENSE",

@@ -1,5 +1,5 @@
+// #region quick-start
 import { isFailure } from '@arki/failure';
-// #region run-once
 import { createLocks, LockHeld } from '@arki/lock';
 import { memoryStore } from '@arki/lock/memory';
 
@@ -15,9 +15,7 @@ export async function grabLastSlice(grab: () => Promise<number>) {
   if (isFailure(result)) return result;
   return `sent ${result}`;
 }
-// #endregion run-once
 
-// #region overlap
 /** Two callers at once: one runs, the other is told the lock is busy. */
 export async function overlap() {
   const first = grabLastSlice(async () => {
@@ -28,4 +26,5 @@ export async function overlap() {
   const second = await grabLastSlice(async () => 3);
   return [await first, second] as const;
 }
-// #endregion overlap
+// `await overlap()` gives ['sent 3', 'skipped: someone else already has the last slice']
+// #endregion quick-start

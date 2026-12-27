@@ -1,34 +1,34 @@
 # @arki/kv
 
-Key-value store abstraction with pluggable adapters for ARKI. Wraps [Keyv](https://keyv.org/) for general key-value access and [`rate-limiter-flexible`](https://github.com/animir/node-rate-limiter-flexible) for Redis-backed rate limiting. Provides automatic TLS handling (via `rediss://` URLs), Upstash support, and a graceful in-memory fallback when Redis is unreachable.
+> A Redis key-value store with a TTL, plus rate limiting.
+
+`@arki/kv` stores small values in Redis that expire after a time you choose, and it limits how often an action may run. Use it for caches, counters and login throttles, when Redis is already part of your stack.
 
 ## Install
 
 ```sh
-npm install @arki/kv
+bun add @arki/kv @arki/contracts @arki/failure
 # or
-bun add @arki/kv
-# or
-pnpm add @arki/kv
+npm install @arki/kv @arki/contracts @arki/failure
 ```
+
+`@arki/contracts` gives you `z`, the schema builder. `@arki/failure` gives you `isFailure`. Then set one variable: `KV_URL`, the Redis address (use `rediss://` for TLS). The Quick start passes the address directly, so it needs no variable.
 
 ## Quick start
 
 Open a store, write a value with a TTL, read it back, and close.
 
 ```ts
+import { z } from '@arki/contracts';
 import { isFailure } from '@arki/failure';
 import { KV } from '@arki/kv';
-import { z } from '@arki/contracts';
 
-export async function demo(): Promise<string | undefined> {
-  const kv = new KV('redis://localhost:6379', 'pizzeria');
-  await kv.set('oven:temperature', '240', 60); // forgotten after 60 seconds
-  // `get` checks the stored value with the schema. A failure means Redis was down or the value did not match.
-  const value = await kv.get('oven:temperature', z.string());
-  await kv.close();
-  return isFailure(value) ? undefined : value; // '240'
-}
+const kv = new KV('redis://localhost:6379', 'pizzeria');
+await kv.set('oven:temperature', '240', 60); // forgotten after 60 seconds
+// `get` checks the stored value with the schema. A failure means Redis was down or the value did not match.
+const value = await kv.get('oven:temperature', z.string());
+await kv.close();
+console.log(isFailure(value) ? 'failed' : value); // '240'
 ```
 
 This needs a Redis at that URL, so the block is compiled and not run. In an app, read the URL from `KV_URL` with `createKV('pizzeria')`.
@@ -39,73 +39,59 @@ This needs a Redis at that URL, so the block is compiled and not run. In an app,
 - You need a durable database. Keys expire and Redis can lose data. Keep records of truth in Postgres.
 - You need strict global rate limits when Redis is down. The limiter falls back to memory, per process. Limits are then per instance.
 - You need transactions across keys. `KV` is get, set and delete, with a TTL.
-- You need pub/sub or queues. Use a queue library.
+- You need pub/sub or queues. Use `@arki/pubsub` or `@arki/queue`.
 
 ## Runtime support
 
-Node, Bun and Deno on a server. The client uses `ioredis` and `@keyv/redis`, which need sockets. It does not run in a browser or Hermes. `@arki/kv/errors` has no Redis import.
+Node, Bun and Deno on a server. It does not run in a browser or Hermes. The full table is in [docs/runtimes.md](./docs/runtimes.md).
 
-<!-- runtimes:start -->
-| Runtime | Result | Version tested | Date (UTC) |
-| --- | --- | --- | --- |
-| node | pass | v22.13.1 | 2026-11-05 |
-| bun | pass | 1.4.2 | 2026-11-05 |
-| deno | pass | 2.9.8 | 2026-11-05 |
-| browser | n/a | - | 2026-11-05 |
-| hermes | n/a | - | 2026-11-05 |
-<!-- runtimes:end -->
+## Common tasks
 
-## Usage
+### Read the URL from the environment
 
-### `KV` — direct construction
-
-```ts
-import { KV } from '@arki/kv';
-import { z } from '@arki/contracts';
-
-const kv = new KV('redis://localhost:6379', 'pizzeria');
-
-await kv.set('oven:temperature', '240', 60); // forgotten after 60 seconds
-const value = await kv.get('oven:temperature', z.string()); // '240', or a failure
-await kv.delete('oven:temperature');
-
-await kv.close();
-```
-
-### `createKV` / `createKVInstance` — env-driven factories
+`createKV` reads `KV_URL` and throws if it is missing.
 
 ```ts
 import { createKV } from '@arki/kv';
-import { createKVInstance } from '@arki/kv/instance';
 
-// Reads KV_URL from process.env, throws if missing.
-const kv = createKV('pizzeria');
-
-// Returns null in development if KV_URL is missing (no throw); exits in production.
-const kvOrNull = createKVInstance('pizzeria');
+const kv = createKV('pizzeria'); // needs KV_URL, for example redis://localhost:6379
+await kv.set('oven:temperature', '240', 60);
+await kv.close();
 ```
 
-### Rate limiting
+### Stop a user hitting an action too often
 
 ```ts
 import { createKV, RateLimiterRes } from '@arki/kv';
 
 const kv = createKV('pizzeria');
 const userId = 'usr_ada';
-const limiter = kv.getRateLimiter('login', { points: 5, duration: 60 });
+const limiter = kv.getRateLimiter('login', { points: 5, duration: 60 }); // 5 tries a minute
 
 try {
   await limiter.consume(userId);
+  console.log('allowed');
 } catch (cause) {
   if (cause instanceof RateLimiterRes) {
     // 429. `cause.msBeforeNext` is the wait in ms: send it as `Retry-After` (seconds).
-  }
+    console.log(`wait ${Math.ceil(cause.msBeforeNext / 1000)} seconds`);
+  } else throw cause;
 }
 ```
 
-Creating a `KV` opens no connection. Both Redis clients connect on first use. The first `getRateLimiter` call starts the rate-limiter client's connection, so that first limiter counts in memory until the connection is ready (see below); `get`, `set` and the other Keyv commands connect on their own.
+Hold the limiter and reuse it. Creating a `KV` opens no connection: both Redis clients connect on first use. The first `getRateLimiter` call starts the limiter connection, so that first limiter counts in memory until the connection is ready. When the limiter Redis client is not ready, the limiter falls back to memory. A warning is logged and the id is listed in `kv.degradedRateLimiters`. Once Redis is ready, the next `getRateLimiter` call for that id returns a Redis-backed limiter.
 
-When the rate-limiter Redis client is not ready, the limiter falls back to an in-memory implementation, so your code keeps working. The fallback is not silent: a warning is logged and the id is listed in `kv.degradedRateLimiters`. Once Redis is ready, the next `getRateLimiter` call for that id returns a Redis-backed limiter.
+### Which factory to use
+
+| You want | Use |
+| --- | --- |
+| `KV_URL` required, fail fast without it | `createKV(namespace)` from `@arki/kv` |
+| No Redis in development or tests (`null` instead) | `createKVInstance(namespace)` from `@arki/kv/instance` |
+| Same, plus a connection test at start | `initializeKV(namespace)` from `@arki/kv/instance` |
+| A dedicated limiter Redis | `createRateLimitKV` from `@arki/kv` |
+| A Dot app | `kv()` or `kv.optional()` from `@arki/kv/dot` |
+
+`createKVInstance` returns `null` in development when `KV_URL` is missing. In production it throws a `KVInitializationError`.
 
 ## Redis streams
 
@@ -146,6 +132,33 @@ idempotent({ cache: redisResponseCache(redis), scope, routes: [route.post('/orde
 
 Upgrade with all old writers stopped: drain active requests, inventory legacy pending keys, reconcile their application outcomes, and `PERSIST` unresolved keys before reopening traffic. Do not delete a pending key merely because its old TTL elapsed. Mixed writer versions are unsafe because old writers can expire unresolved reservations. Use durable Redis persistence and an eviction policy that preserves reservations; store loss still needs durable application receipts to prevent duplicate business work.
 
+## Dot
+
+`@arki/kv/dot` is a unit for the [`@arki/dot`](https://www.npmjs.com/package/@arki/dot) framework. It publishes `kv` through `provides`. Consumers write `needs: { kv: kvInfra.provides.kv }`. `kv()` fails boot without a URL (`ARKI_KV_PLUGIN_E001`).
+
+### Optional KV: `kv.optional()`
+
+For an app that runs without Redis in dev or tests. It takes the same options as `kv()` and publishes `kv` as `KV | null`:
+
+- No URL (`options.url` unset or empty, and no `KV_URL`): `kv` is `null` and no client is opened. Consumers handle `null`: a rate limiter allows every request, a cache misses.
+- A URL: the same client `kv()` opens. `dispose` closes it.
+
+```ts
+import type { Provided } from '@arki/dot/unit';
+import { kv } from '@arki/kv/dot';
+
+const env = { KV_URL: process.env.KV_URL };
+
+export const cache = kv.optional(() => ({ url: env.KV_URL, namespace: 'pizzeria', probe: true }));
+export type Kv = Provided<typeof cache.provides.kv>; // KV | null
+```
+
+To make a missing URL fatal in production only, throw from the thunk.
+
+### Connection probe (both variants)
+
+`probe: true` runs a set/get/delete round trip at boot. A bad or unreachable URL then fails boot with `ARKI_KV_PLUGIN_E002` instead of failing the first request. An unreachable Redis never answers, so the probe gives up after `probeTimeoutMs` (default `5000`) and closes the client. Off by default.
+
 ## Observability
 
 Spans (OpenTelemetry API only; nothing is exported until the app configures an SDK):
@@ -176,23 +189,36 @@ Not instrumented: the rate limiter's `consume` — `getRateLimiter()` returns `r
 
 | Import | What it holds |
 | --- | --- |
-| `@arki/kv` | `KV`, `createKV`, `createRateLimitKV` |
-| `@arki/kv/env` | `env`, the validated variables |
-| `@arki/kv/errors` | `KV_INITIALIZATION_ERROR_CODES`, `KVInitializationError` |
-| `@arki/kv/instance` | `initializeKV`, `createKVInstance` |
-| `@arki/kv/redis/idempotency` | `redisResponseCache`, the response cache for `@arki/http/idempotency` |
-| `@arki/kv/dot` | `kv()`, `kv.optional()`, the Dot unit |
+| `@arki/kv` | The `KV` class, the `createKV` and `createRateLimitKV` factories, and `RateLimiterRes`. |
+| `@arki/kv/env` | The validated environment variables. |
+| `@arki/kv/errors` | The failure values and the initialization error codes. |
+| `@arki/kv/instance` | Factories that read the environment and may return `null`. |
+| `@arki/kv/redis/idempotency` | The Redis response cache for `@arki/http/idempotency`. |
+| `@arki/kv/dot` | The Dot unit that opens and closes the client. |
 
 ## Failure behaviour
 
-- A rate limit hit rejects `consume()` with the limiter's own `RateLimiterRes` (re-exported from `@arki/kv`). Answer 429 and send `Retry-After` from `cause.msBeforeNext / 1000`.
-- A missing URL: `createKV` throws. `createKVInstance` returns `null` in development and throws a `KVInitializationError` in production. Match on `error.code` (`KV_INIT_E001` to `KV_INIT_E003`).
-- The Dot unit fails boot with `ARKI_KV_PLUGIN_E001` (no URL) or `ARKI_KV_PLUGIN_E002` (the probe failed).
-- If the rate-limiter Redis client is not ready, the limiter uses memory instead of throwing. Your code keeps working. Persistence is briefly lost.
-- Stream methods return `KvUnavailable` or `KvCancelled` as values; an unreadable entry lands in `skipped`.
-- `get` returns `undefined` for a missing or expired key. It does not throw.
+A bug or bad setup throws. An expected problem (Redis down, a value in the wrong shape) comes back as a failure value. Only a rate-limit hit rejects, with the limiter's own `RateLimiterRes`.
 
-Never match on the message.
+| Failure | Code | When | What you do |
+| --- | --- | --- | --- |
+| `KvUnavailable` | `kv.unavailable` | Redis refused, dropped or did not answer in time. | Retry later. After a write, read the key before you assume it changed. |
+| `KvCancelled` | `kv.cancelled` | Your `AbortSignal` ended the command. | Stop waiting, or start again with a fresh signal. |
+| `KvCloseFailed` | `kv.close_failed` | `close()` could not disconnect a connection. | Check Redis and the network. The process can still end. |
+| `RateLimiterRes` (rejected) | none | The limit was hit. | Answer 429 and send `Retry-After` from `cause.msBeforeNext / 1000`. |
+| `KVInitializationError` (thrown) | `KV_INIT_E001` | `KV_URL` is missing in production (`createKVInstance`, `initializeKV`). | Set `KV_URL`. |
+| `KVInitializationError` (thrown) | `KV_INIT_E002` | The connection test failed in production (`initializeKV`). | Check that `KV_URL` points to a reachable server. |
+| `KVInitializationError` (thrown) | `KV_INIT_E003` | The instance could not be created in production. | Check that `KV_URL` is a valid URL. |
+| `KVInitializationError` (thrown) | `KV_INIT_E004` | `createKV` or `createRateLimitKV` ran without a Redis URL. | Set `KV_URL` (or `RATE_LIMIT_REDIS_URL`). |
+| Dot unit (boot fails) | `ARKI_KV_PLUGIN_E001` | No URL. | Set `KV_URL` or pass `url`. |
+| Dot unit (boot fails) | `ARKI_KV_PLUGIN_E002` | The probe failed. | Check the URL and that Redis answers. |
+
+Other things to know:
+
+- `get` returns `undefined` for a missing or expired key. It does not throw. A value in the wrong shape returns a failure value (see `@arki/kv/errors`).
+- If the limiter Redis client is not ready, the limiter uses memory instead of throwing. Persistence is briefly lost.
+- Stream methods return `KvUnavailable` or `KvCancelled` as values. An unreadable entry lands in `skipped`.
+- Never match on the message. Match on the code.
 
 ## Limits
 
@@ -205,83 +231,13 @@ Never match on the message.
 
 ## Documentation
 
-`@arki/kv` ships an optional `@arki/kv/dot` adapter for the
-[`@arki/dot`](https://www.npmjs.com/package/@arki/dot) framework.
-
-- The unit publishes `kv` through `provides`. Consumers write
-  `needs: { kv: kvInfra.provides.kv }`; `.lazy` on the handle gives a `Lazy<T>`.
-- `kv()` fails boot without a URL (`ARKI_KV_PLUGIN_E001`).
-
-### Optional KV: `kv.optional()`
-
-For an app that runs without Redis in dev or tests. It takes the same options
-as `kv()` and publishes `kv` as `KV | null`:
-
-- No URL (`options.url` unset or empty, and no `KV_URL`): `kv` is `null` and
-  no client is opened. Consumers handle `null` — a rate limiter allows every
-  request, a cache misses.
-- A URL: the same client `kv()` opens. `dispose` closes it.
-
-```ts
-import type { Provided } from '@arki/dot/unit';
-import { kv } from '@arki/kv/dot';
-
-const env = { KV_URL: process.env.KV_URL };
-
-export const cache = kv.optional(() => ({ url: env.KV_URL, namespace: 'pizzeria', probe: true }));
-export type Kv = Provided<typeof cache.provides.kv>; // KV | null
-```
-
-To make a missing URL fatal in production only, throw from the thunk:
-`kv.optional(() => { if (isProd && !env.KV_URL) throw new Error('KV_URL is required'); return { url: env.KV_URL }; })`.
-
-### Connection probe (both variants)
-
-`probe: true` runs a set/get/delete round trip at boot. A bad or unreachable
-URL then fails boot with `ARKI_KV_PLUGIN_E002` instead of failing the first
-request. An unreachable Redis never answers, so the probe gives up after
-`probeTimeoutMs` (default `5000`) and closes the client. Off by default.
-
-- See `packages/dot/docs/` in the [`@arki/dot`](https://www.npmjs.com/package/@arki/dot)
-  package for unit authoring, lifecycle, diagnostics, and the
-  [adapter authoring guide](https://github.com/arkijs/arki/blob/main/packages/dot/docs/adapter-authoring.md).
+- [Agent guide](./docs/agent-guide.md): the model and a task map.
+- [Runtime support](./docs/runtimes.md) and [benchmarks](./docs/benchmarks.md).
 
 ## Support
 
 Questions and bugs: <https://github.com/arki-labs/arki/issues>. Include the package version, the Redis version and the error `code`.
 
-<!-- bench:start -->
-## Benchmarks
-
-Only the rate limiter is benchmarked, against `rate-limiter-flexible`, the library `@arki/kv` wraps. `@arki/kv` talks only to Redis, so its get/set path needs a server and is not measured here. While it cannot reach Redis, `getRateLimiter()` returns an in-memory limiter, and that is what runs below.
-
-Node v22.13.1 on Apple M2 Max, 2026-10-13. Median time per operation, lower is better.
-
-### consume on a limiter you already hold
-
-| Library | Time / op | vs fastest |
-| --- | ---: | ---: |
-| @arki/kv getRateLimiter() result, held once | 500.0 ns | 1.50× |
-| rate-limiter-flexible RateLimiterMemory (used directly) | 333.0 ns | fastest |
-
-### Look the limiter up on every request, then consume
-
-How the API reads when you call it inline in a request handler.
-
-| Library | Time / op | vs fastest |
-| --- | ---: | ---: |
-| @arki/kv kv.getRateLimiter(id, options).consume(key) | 708.0 ns | 2.13× |
-| Map<id, RateLimiterMemory> lookup, then consume | 333.0 ns | fastest |
-
-Read the rows with the contracts in mind:
-
-- The Redis client in this benchmark points at a closed local port. Nothing is listening and nothing leaves the machine. This measures the in-memory fallback, not the Redis-backed limiter that production uses, whose cost is dominated by the network round trip.
-- The limiter allows 1,000,000,000 points, so no call is rejected and every `consume` takes the success path.
-- Holding the limiter and calling `consume` runs the same `rate-limiter-flexible` code as using it directly, so those two rows should match within noise. The only difference is the lookup row: `getRateLimiter(id, options)` builds a cache key by serialising the options to JSON on every call.
-
-Reproduce with `bun run bench` in the package directory; regenerate this section with `bun run bench --write-readme`.
-<!-- bench:end -->
-
 ## License
 
-MIT — see [LICENSE](./LICENSE).
+MIT, see [LICENSE](./LICENSE).

@@ -33,7 +33,7 @@ are separate scheduling decisions. The schedule runtime does not retry handlers.
 - A step and an around are told apart by `fn.length >= 2`. Declare `next` as a plain second parameter: no default
   value, no rest parameter. Otherwise the around runs as a step.
 
-The model is shared by every transport: [Steps and arounds](../../../dot/docs/middleware.md).
+The model is shared by every transport: Steps and arounds (see the `@arki/dot` docs on npm).
 
 ## Upgrade: typed business outcomes
 

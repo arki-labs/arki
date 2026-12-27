@@ -1,21 +1,28 @@
 # @arki/queue
 
-Typed background jobs for TypeScript. You write a job once: a name, an input schema and a handler. It runs on BullMQ and Redis, on pg-boss and PGlite with no Redis, or as a database row that commits with your transaction.
+> Typed background jobs on Redis, on Postgres-in-process, or as a database row.
 
-- One job definition, three lanes. Handlers see the same `ctx` on each.
+`@arki/queue` runs work in the background. You write a job once: a name, an input schema and a handler. Use it for mail, imports and anything slow that must not block a request.
+
+A **lane** is where jobs are stored and who runs them. There are three: BullMQ on Redis, pg-boss on PGlite (a Postgres that runs in your process, no Redis), and the outbox (a row in your own database that commits with your transaction). Handlers see the same `ctx` on every lane.
+
 - Input is checked by any Standard Schema (Zod, Valibot, ArkType). Bad input comes back as a failure value, not a throw.
-- Retries are one `Backoff` from `@arki/resilience`. Expected refusals are returned, not thrown. A thrown error follows the retry; a returned failure does not unless `.while(...)` selects it.
-- Schedules, flows, middleware, and a Dot adapter (`@arki/queue/dot`).
+- Retries are one `backoff` value. A thrown error follows the retry. A returned failure does not, unless `.while(...)` selects it.
+- It also has cron schedules, flows, middleware, and a Dot adapter (`@arki/queue/dot`).
 
 ## Install
 
 ```sh
-bun add @arki/queue
+bun add @arki/queue @arki/failure zod @electric-sql/pglite
+# or
+npm install @arki/queue @arki/failure zod @electric-sql/pglite
 ```
 
-`@arki/dot` and `@arki/admin` are optional peers. Install `@arki/dot` for `@arki/queue/dot`, and `@arki/admin` for `@arki/queue/foreman`. The BullMQ lane needs a Redis server. The outbox lane needs a database with the `@arki/journal` tables.
+The Quick start uses `zod` for the input schema and `@electric-sql/pglite` for the in-process lane. `@arki/dot` and `@arki/admin` are optional: install `@arki/dot` for `@arki/queue/dot`, and `@arki/admin` for `@arki/queue/foreman` (Foreman is the admin screen for failed jobs). The BullMQ lane needs a Redis server. The outbox lane needs a database with the `@arki/journal` tables.
 
 ## Quick start
+
+This runs a job on the `runtime-local` lane: pg-boss on an in-memory PGlite database. It needs no Redis and no Docker.
 
 This runs a job on the `runtime-local` lane: pg-boss on an in-memory PGlite database. It needs no Redis and no Docker.
 
@@ -53,8 +60,6 @@ await pglite.close();
 Welcome to Analytical Pizza, usr_ada
 ```
 
-To run the same job on Redis, build the queue with `q.createQueue({ connection: 'redis://localhost:6379', createContext })` instead. The job does not change.
-
 ## When not to use this
 
 - You need a job to start only if your database write commits, and you do not want Redis. Use the outbox lane (`@arki/queue/outbox`). It is part of this package.
@@ -64,62 +69,50 @@ To run the same job on Redis, build the queue with `q.createQueue({ connection: 
 
 ## Runtime support
 
-`@arki/queue` ships TypeScript source, so it needs Bun or a bundler. It does not run as plain Node from `node_modules`.
+Node 22.12 or newer, Bun and Deno. The package ships compiled JavaScript. The full table, and what each lane needs, are in [docs/runtimes.md](./docs/runtimes.md).
 
-| Lane                        | Needs                                                                |
-| --------------------------- | -------------------------------------------------------------------- |
-| `q.createQueue` (BullMQ)    | A Redis server that BullMQ supports, and Node 22.12 or newer, or Bun |
-| `@arki/queue/runtime-local` | Node 22.12 or newer, or Bun. PGlite holds the data                   |
-| `@arki/queue/outbox`        | The `@arki/journal` tables in Postgres or PGlite                     |
+## Common tasks
 
-Debug logs use the `arki:queue` category. Show them with `DEBUG=arki:queue`.
+### Send a job to a worker
 
-<!-- runtimes:start -->
-| Runtime | Result | Version tested | Date (UTC) |
-| --- | --- | --- | --- |
-| node | pass | v22.13.1 | 2026-11-05 |
-| bun | pass | 1.4.2 | 2026-11-05 |
-| deno | pass | 2.9.8 | 2026-11-05 |
-| browser | n/a | - | 2026-11-05 |
-| hermes | n/a | - | 2026-11-05 |
-<!-- runtimes:end -->
+That is the quick start: `welcome.trigger({ userId })` returns a job id, or a failure value you can check.
 
-## Steps and arounds
+### Retry with a backoff
 
-`.use(step(fn))` and `.use(around(fn))` run plain functions around a job's handler. A step reads the context and returns keys to add, or a failure to refuse the job. An around wraps everything after it.
+Give the job a `retry` option. This one waits 1 second, then 2, up to 30 seconds, and tries 5 times in all.
 
 ```ts
 import { z } from 'zod';
 
-import { defineFailure, isFailure } from '@arki/failure';
-import { around, initQueue, step } from '@arki/queue';
+import { backoff } from '@arki/queue';
+import { initQueue } from '@arki/queue/runtime-local';
 
-const Paused = defineFailure('billing.paused', { status: 409, message: 'billing is paused' });
+const q = initQueue.context<Record<string, never>>().create();
 
-const q = initQueue.context<{ paused: boolean }>().create();
-
-const unlessPaused = (ctx: { paused: boolean }) => (ctx.paused ? Paused() : { billing: 'on' as const });
-let refusals = 0;
-const countRefusals = async <T>(_ctx: object, next: () => Promise<T>) => {
-  const result = await next();
-  if (isFailure<unknown>(result)) refusals += 1; // a refusal arrives as a value, not a throw
-  return result;
-};
-
-export const charge = q.job
-  .use(step(unlessPaused))
-  .use(around(countRefusals))
-  .name('billing.charge.v1')
-  .input(z.object({ invoiceId: z.string() }))
-  .handler(async (data, ctx) => ({ invoiceId: data.invoiceId, billing: ctx.billing }));
+export const syncCalendar = q.job
+  .name('calendar.sync.v1')
+  .input(z.object({ userId: z.string() }))
+  .options({ retry: backoff.exponential({ base: 1_000, max: 30_000 }).upTo(4) }) // 5 tries in all
+  .handler(async data => ({ synced: data.userId }));
 ```
 
-- **Order matters.** Each one runs in the order you write it. A step sees the keys added before it.
-- **A refusal is the job's outcome,** as if the handler had returned that failure. The handler does not run.
-- **Inside an around, a refusal is the value `next()` resolves to.** Nothing throws, so nothing rolls back on its own. Check `isFailure`. A thrown error rejects `next()`.
-- **The old standard middleware is gone:** `timingMiddleware`, `loggingMiddleware`, `errorHandlingMiddleware`, `validationMiddleware`. Timing and logging are `logHandlers()` from `@arki/dot`. Error reports are `reportErrors()` from `@arki/dot`. Validation is `.input(schema)`. A time limit is `options.timeoutMs`. A per-job logger is a `step`.
+### Run the same job on Redis
 
-See [Steps and arounds](../dot/docs/middleware.md) for the full model, shared by every transport.
+Build the queue with `q.createQueue` instead of `createRuntimeLocalQueueInstance`. The job does not change.
+
+```ts
+import { initQueue } from '@arki/queue';
+
+const q = initQueue.context<{ greeting: string }>().create();
+
+export const queue = q.createQueue({
+  connection: 'redis://localhost:6379',
+  createContext: () => ({ greeting: 'Welcome to Analytical Pizza' }),
+});
+// then: await queue.register(q.registry({ welcome })); await queue.start();
+```
+
+For a worker that dies mid-job, see [Recover jobs](./docs/recipes/recover-jobs.md).
 
 ## Choose a lane
 
@@ -131,37 +124,17 @@ See [Steps and arounds](../dot/docs/middleware.md) for the full model, shared by
 | Flows                      | yes                                   | no                                | no                                  |
 | Runs on                    | `queueWorker`                         | `createRuntimeLocalQueueInstance` | `journalWorker` or `journal.worker` |
 
-## Public imports
+## Steps and arounds
 
-- `@arki/queue`: the core. `initQueue`, `step`, `around`, `QUEUE_PRIORITIES`, `backoff`, `CronPatterns`, `queueJobId`, `JOB_TRIGGER_FAILURES`, `FLOW_ENQUEUE_FAILURES`, `createDurableScheduler`, and the types.
-- `@arki/queue/types`: the types only.
-- `@arki/queue/errors`: browser-safe failures. `JOB_TRIGGER_FAILURES`, `QueueUnavailable`, `QueueAcceptanceUnknown` and the declaration error codes.
-- `@arki/queue/contract`: browser-safe, for oRPC contracts. `JOB_TRIGGER_FAILURES`, the two trigger failures, `queueJobId`, and the types `JobTriggerFailure`, `JobTriggerResult`, `QueueJobId`.
-- `@arki/queue/runtime-local`: the same builders on pg-boss and PGlite. `initQueue`, `createRuntimeLocalQueueInstance`.
-- `@arki/queue/dot`: Dot adapters. `queue`, `queueWorker`, `jobs`, `durableScheduler`, `outboxPlugin`, `outboxJobs`.
-- `@arki/queue/outbox`: jobs as database rows. `outbox`, `outboxRunner`, `isOutboxError`, `OUTBOX_ERROR_CODES`.
-- `@arki/queue/projection`: `project(manifest)` builds a queue topology document from an app manifest.
-- `@arki/queue/foreman`: `queueForemanModule`, the admin module for failed jobs and retry. Needs `@arki/admin`.
+`.use(step(fn))` and `.use(around(fn))` run plain functions around a job's handler. A step reads the context and returns keys to add, or a failure to refuse the job. An around wraps everything after it.
 
-`llms.txt` lists every export per entry point.
+- **The old standard middleware is gone:** `timingMiddleware`, `loggingMiddleware`, `errorHandlingMiddleware`, `validationMiddleware`. Timing and logging are `logHandlers()` from `@arki/dot`. Error reports are `reportErrors()` from `@arki/dot`. Validation is `.input(schema)`. A time limit is `options.timeoutMs`. A per-job logger is a `step`.
 
-## Failure behaviour
+The full model is in [Jobs, middleware and retries](./docs/reference/jobs.md).
 
-A refusal you expect is a returned value. A bug in your declaration is a thrown error with a code.
+## Recover a worker that dies
 
-| Where                        | Result                                                                                                                   |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `trigger()`, job `enqueue()` | A job id, or a `JobTriggerFailure` from `JOB_TRIGGER_FAILURES`. Bad input is `InvalidInput`.                             |
-| Flow `enqueue()`             | `{ jobIds }`, or a failure from `FLOW_ENQUEUE_FAILURES`.                                                                 |
-| No queue started             | `QueueUnavailable`.                                                                                                      |
-| Acknowledgement lost         | `QueueAcceptanceUnknown`. The job may be queued. Look it up by its key before you send again.                            |
-| Handler returns a failure    | The job fails. The failure's code, status and data are stored. It is not retried unless `.while(Definition)` selects it. |
-| Handler or middleware throws | Reported as `UnexpectedDefect`. The throw follows the job's retry: `upTo(2)` runs it up to 3 times.                      |
-| Handler passes `timeoutMs`   | `Deadline`. `ctx.signal` aborts, and settlement waits for the handler.                                                   |
-| Wrong declaration            | `QueueDefinitionError` with a code `ARKI_QUEUE_E006` to `E013`, `E017` or `E020`. Thrown at build or register time.      |
-| Outbox misuse                | An error with a code `OUTBOX_E001` to `OUTBOX_E007` and a `.remediation`. Test with `isOutboxError`.                     |
-
-Each error code has a fix and a check command in its JSDoc. [Recover jobs](docs/recipes/recover-jobs.md) shows a worker dying mid-job:
+[Recover jobs](./docs/recipes/recover-jobs.md) shows a worker dying mid-job:
 
 ```ts from="examples/recover-jobs.ts#recover"
 import { PGlite } from '@electric-sql/pglite';
@@ -222,6 +195,48 @@ Metrics: none. Use your backend's own queue metrics (BullMQ, pg-boss) for depth 
 
 Not instrumented: job and flow builders and cron patterns — pure declarations with no I/O. The Bull Board UI (`createBoard`) — an operator screen whose HTTP requests the host server spans.
 
+Debug logs use the `arki:queue` category. Show them with `DEBUG=arki:queue`.
+
+## Failure behaviour
+
+A refusal you expect is a returned value. A bug in your declaration is a thrown error with a code. Never match on the message.
+
+| Where | Failure | When | What you do |
+| --- | --- | --- | --- |
+| `trigger()`, job `enqueue()` | `JobTriggerFailure` (from `JOB_TRIGGER_FAILURES`); bad input is `InvalidInput` | A refusal you can expect. | Read the failure's `code` and `remediation`. |
+| Flow `enqueue()` | A failure from `FLOW_ENQUEUE_FAILURES` | A refusal you can expect. | Read the failure's `code` and `remediation`. |
+| `trigger()` | `QueueUnavailable` | No queue was started. | Register and start the queue first. |
+| `trigger()` | `QueueAcceptanceUnknown` | The acknowledgement was lost. The job may be queued. | Look the job up by its key before you send it again. |
+| Handler returns a failure | its own code | The job fails. Code, status and data are stored. | It is not retried unless `.while(Definition)` selects it. |
+| Handler or middleware throws | `UnexpectedDefect` | A bug in the handler. | The throw follows the retry: `upTo(2)` runs it up to 3 times. |
+| Handler passes `timeoutMs` | `Deadline` | `ctx.signal` aborts. | Honour the signal in the handler. |
+| Declaration (thrown) | `ARKI_QUEUE_E001` | The worker did not start within its timeout. | Check Redis and the context factory. |
+| Declaration (thrown) | `ARKI_QUEUE_E002` | The queue was started twice. | Start it once. |
+| Declaration (thrown) | `ARKI_QUEUE_E003` | The queue was stopped before it started. | Start it first. |
+| Declaration (thrown) | `ARKI_QUEUE_E006` | A job, schedule or flow has no name. | Give it a non-empty name. |
+| Declaration (thrown) | `ARKI_QUEUE_E007` | A handler came before its input schema. | Call `.input(schema)` first. |
+| Declaration (thrown) | `ARKI_QUEUE_E008` | A flow has no steps. | Add at least one `.step(...)`. |
+| Declaration (thrown) | `ARKI_QUEUE_E009` | A flow step depends on a step that is not declared. | Use only step ids from the same flow. |
+| Declaration (thrown) | `ARKI_QUEUE_E010` | Flow steps depend on each other in a circle. | Remove the cycle. |
+| Declaration (thrown) | `ARKI_QUEUE_E011` | A cron interval or time is out of range. | Pass values within the helper limits in the message. |
+| Declaration (thrown) | `ARKI_QUEUE_E012` | A schedule that wraps a job has its own `.use()`. | Put the middleware on the job. |
+| Declaration (thrown) | `ARKI_QUEUE_E013` | Two schedules have the same name. | Give each a distinct `.name(...)`. |
+| Declaration (thrown) | `ARKI_QUEUE_E017` | A flow step has more than one dependent. | Reshape the flow into a tree. |
+| Declaration (thrown) | `ARKI_QUEUE_E018` | The flow `enqueue` input does not match the flow schema. | Pass input the flow schema accepts. |
+| Declaration (thrown) | `ARKI_QUEUE_E019` | The queue client is missing. | Mount the queue unit before the one that uses it. |
+| Declaration (thrown) | `ARKI_QUEUE_E020` | A job name has a character the backend refuses (such as `:`). | Use letters, digits and `_ - . /`, for example `orders.process`. |
+| Foreman retry | `ARKI_QUEUE_E014` | The job changed after the preview was approved. | Refresh the preview and approve again. |
+| Foreman retry | `ARKI_QUEUE_E015` | The job is no longer failed. | Refresh and pick a job that is still failed. |
+| Foreman retry | `ARKI_QUEUE_E016` | The module has no queue under that key. | Use a registered queue key. |
+| Outbox (thrown) | `OUTBOX_E001` | A write outside the business transaction. | Call `runAfter` or `runAt` inside `db.transaction`. |
+| Outbox (thrown) | `OUTBOX_E002` | The args do not match the job input schema. | Pass args the schema accepts. |
+| Outbox (thrown) | `OUTBOX_E004` | The delay, time or priority is invalid. | Use a non-negative integer delay, a valid `Date` and a `QUEUE_PRIORITIES` value. |
+| Outbox (thrown) | `OUTBOX_E005` | Stored args do not match the registered schema. | Repair the row, or restore the old schema. Version job names when inputs change. |
+| Outbox (thrown) | `OUTBOX_E006` | A row names a job the runner does not know. | Register the job in the runner's registry. |
+| Outbox (thrown) | `OUTBOX_E007` | Two jobs in the outbox registry share a name. | Give each a unique name. |
+
+Test an outbox error with `isOutboxError`. Codes not in the table are not used.
+
 ## Limits
 
 - **Delivery is at least once.** After a worker dies, the job runs again from the start with `ctx.job.attemptsMade` one higher. Boundary: a handler that sends mail and then crashes before it settles sends the mail twice unless it passes `ctx.job.id` as the idempotency key.
@@ -234,6 +249,22 @@ Not instrumented: job and flow builders and cron patterns — pure declarations 
 - **Recovery time depends on the lane.** BullMQ needs 30 to 60 seconds by default. pg-boss needs `expireInSeconds` (15 minutes by default) plus a supervise pass. See [Recover jobs](docs/recipes/recover-jobs.md).
 - **Polling can delay a job** beyond its due time on `runtime-local`. Workers poll every 500 ms.
 
+## Public imports
+
+| Import | What it holds |
+| --- | --- |
+| `@arki/queue` | The core: `initQueue`, steps, `backoff`, cron helpers, job ids and the failure lists. |
+| `@arki/queue/types` | The types only. |
+| `@arki/queue/errors` | Failures that are safe in a browser, and the declaration error codes. |
+| `@arki/queue/contract` | The trigger failures and job ids for oRPC contracts. Safe in a browser. |
+| `@arki/queue/runtime-local` | The same builders on pg-boss and PGlite, with no Redis. |
+| `@arki/queue/dot` | The adapters for `@arki/dot`. |
+| `@arki/queue/outbox` | Jobs stored as database rows that commit with your transaction. |
+| `@arki/queue/projection` | Builds a queue topology document from an app manifest. |
+| `@arki/queue/foreman` | The `@arki/admin` module for failed jobs and retry. |
+
+`llms.txt` lists every export per entry point.
+
 ## Documentation
 
 - [Recover jobs after a worker dies](docs/recipes/recover-jobs.md): what recovers a job on each lane, with a runnable example.
@@ -243,6 +274,7 @@ Not instrumented: job and flow builders and cron patterns — pure declarations 
 - [Dot](docs/reference/dot.md): `queue()`, `queueWorker()` and `jobs()`.
 - [Builder API and job identity](docs/reference/api.md): the builder surface and how job keys work.
 - [Upgrading queue outcomes](docs/upgrades/0.1.0-to-0.2.0.md)
+- [Runtime support](docs/runtimes.md)
 - [Agent guide](docs/agent-guide.md) and [llms.txt](llms.txt) for coding agents.
 
 ## Support

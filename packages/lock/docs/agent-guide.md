@@ -20,7 +20,8 @@ The long form of [llms.txt](../llms.txt). When they disagree, `src/index.ts` win
 2. Call `mutex(key).tryRun(fn)`.
 3. Check `LockHeld.is(result)` before using the value.
 
-```ts from="examples/nightly.ts#run-once"
+```ts from="examples/nightly.ts#quick-start"
+import { isFailure } from '@arki/failure';
 import { createLocks, LockHeld } from '@arki/lock';
 import { memoryStore } from '@arki/lock/memory';
 
@@ -36,6 +37,18 @@ export async function grabLastSlice(grab: () => Promise<number>) {
   if (isFailure(result)) return result;
   return `sent ${result}`;
 }
+
+/** Two callers at once: one runs, the other is told the lock is busy. */
+export async function overlap() {
+  const first = grabLastSlice(async () => {
+    await new Promise(resolve => setTimeout(resolve, 20)); // the first caller is slow
+    return 3;
+  });
+  await Promise.resolve();
+  const second = await grabLastSlice(async () => 3);
+  return [await first, second] as const;
+}
+// `await overlap()` gives ['sent 3', 'skipped: someone else already has the last slice']
 ```
 
 ### Wait for the lock
