@@ -40,6 +40,10 @@ export const DOC_RULES = {
   DOC_E019: 'banned word in README, docs or llms.txt',
   DOC_W001: 'forward-looking language',
   DOC_W002: 'llms.txt over 60 lines',
+  DOC_W003: 'internal reference in a shipped doc',
+  DOC_W004: 'dead link in a shipped doc',
+  DOC_W005: 'README imports table differs from exports',
+  DOC_W006: 'README shape',
 } as const;
 export type DocRule = keyof typeof DOC_RULES;
 
@@ -340,6 +344,145 @@ export function isShipped(files: readonly string[] | undefined, file: string): b
   return shipped;
 }
 
+/**
+ * DOC_W003: references a public reader cannot follow. One entry per kind; add a
+ * pattern here to extend the rule. Decision ids need a known prefix (A, C, D, F),
+ * and a bare id needs two digits so `D1`, `F1` and `A4` are not read as decisions.
+ */
+export const INTERNAL_REFERENCES = [
+  { kind: 'monorepo path', pattern: /(?<![\w/.@-])(?:packages\/[\w.-]+\/|tooling\/|apps\/|docs\/(?:rfcs|arki|plans)\/)/g },
+  { kind: 'decision id', pattern: /(?<![\w-])(?!C(?:89|99|11|17|23)\b)[ACDF](?:-\d{1,3}|\d{2,3})(?![\w-])/g },
+  { kind: 'task or plan word', pattern: /\bslice \d|\bT\d+\.\d+\b|\bTask \d|\blesson-\d+ plan|Plan §|RFC §/g },
+  { kind: 'private name', pattern: /\b(?:Storyjamas|avocabo|games-platform|PodHop)\b|@fleet\/|fork\.works/g },
+] as const;
+
+function internalReferences(file: string, markdown: string): string[] {
+  return splitLines(markdown).flatMap((text, index) =>
+    INTERNAL_REFERENCES.flatMap(({ kind, pattern }) =>
+      [...text.matchAll(pattern)].map(match =>
+        message('DOC_W003', `: ${file} line ${String(index + 1)} ${kind} "${match[0]}"; a public reader cannot follow it`),
+      ),
+    ),
+  );
+}
+
+/** Folders never read: they are not part of what a reader gets. */
+const SKIPPED_DIRS = new Set(['node_modules', 'dist', '.git', '.work']);
+/** npm packs these whatever `files` says. */
+const ALWAYS_PACKED = /^(?:README|CHANGELOG|LICENSE|LICENCE)(?:\.[a-z]+)?$/i;
+
+/** True when npm would pack `file` (package-relative): always-packed root files, or `files` says so. */
+function packs(manifest: Manifest, file: string): boolean {
+  return (!file.includes('/') && ALWAYS_PACKED.test(file)) || isShipped(manifest.files, file);
+}
+
+/** The Markdown files and `llms.txt` this package ships, package-relative with `/`. */
+function shippedDocs(dir: string, manifest: Manifest): string[] {
+  return readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter(entry => entry.isFile() && (/\.md$/i.test(entry.name) || entry.name === LLMS))
+    .map(entry => path.relative(dir, path.join(entry.parentPath, entry.name)).split(path.sep).join('/'))
+    .filter(file => !file.split('/').some(part => SKIPPED_DIRS.has(part)) && packs(manifest, file))
+    .toSorted();
+}
+
+/** A path written in code spans: has a `/` and ends in `.md` or `.txt`. */
+const PATH_REFERENCE = /^(?:\.{1,2}\/)?(?:[\w.-]+\/)+[\w.-]+\.(?:md|txt)(?:#\S*)?$/;
+
+/** DOC_W004. Links are skipped in llms.txt and the guide: DOC_E008, E009 and E012 already cover them. */
+function deadLinks(dir: string, manifest: Manifest, file: string, markdown: string): string[] {
+  const fileDir = path.dirname(path.join(dir, file));
+  const dead = (resolved: string): boolean => {
+    const relative = path.relative(dir, resolved).split(path.sep).join('/');
+    if (relative.startsWith('..') || path.isAbsolute(relative)) return true;
+    return !(existsSync(resolved) && statSync(resolved).isFile() && packs(manifest, relative));
+  };
+  const report = (line: number, kind: string, ref: string): string =>
+    message('DOC_W004', `: ${file} line ${String(line)} ${kind} ${ref}; npm does not ship the target`);
+  const out: string[] = [];
+  if (file !== LLMS && file !== GUIDE) {
+    for (const { href, line } of localLinks(markdown)) {
+      const target = decoded(href.split('#')[0] ?? '');
+      if (target === '') continue;
+      const resolved = target.startsWith('/') ? path.join(dir, target) : path.resolve(fileDir, target);
+      if (target.startsWith('/') || dead(resolved)) out.push(report(line, 'links', href));
+    }
+  }
+  // A fence's from= source is not checked: renderers hide the info string and inline the code, so a reader never follows it.
+  const { prose } = scanFences(markdown);
+  for (const { text, line } of prose) {
+    for (const match of text.matchAll(/`([^`]+)`/g)) {
+      const ref = match[1] ?? '';
+      if (!PATH_REFERENCE.test(ref)) continue;
+      const target = ref.split('#')[0] ?? ref;
+      if (dead(path.resolve(dir, target)) && dead(path.resolve(fileDir, target))) out.push(report(line, 'names', ref));
+    }
+  }
+  return out;
+}
+
+/** The import paths a table row or list item names: the code spans before its first ` | `, ` — ` or ` - ` separator. */
+function importsOnLine(line: string): string[] {
+  const body = line.replace(/^\s*(?:\||[-*])\s*/, '');
+  const head = body.split(/ [|—–-] /)[0] ?? body;
+  return [...head.matchAll(/`([^`]+)`/g)].map(match => match[1] ?? '');
+}
+
+/** DOC_W005: the README imports table and `exports` list the same subpaths. */
+function importsTable(manifest: Manifest, readme: string): string[] {
+  const heading = headings(readme).find(item => item.level === 2 && /\bimports?\b/i.test(item.text));
+  if (heading === undefined) return [];
+  const lines = h2Sections(readme).get(heading.text) ?? [];
+  const listed = new Set(lines.flatMap(importsOnLine).filter(spec => spec === manifest.name || spec.startsWith(`${manifest.name}/`)));
+  const exported = Object.keys(manifest.exports).filter(key => key !== './package.json' && !key.includes('*'));
+  const specOf = (key: string): string => (key === '.' ? manifest.name : `${manifest.name}/${key.slice(2)}`);
+  const exportedSpecs = new Set(exported.map(specOf));
+  const missing = exported.map(specOf).filter(spec => !listed.has(spec));
+  const extra = [...listed].filter(spec => !exportedSpecs.has(spec));
+  const where = `README.md line ${String(heading.line)} "${heading.text}"`;
+  return [
+    ...(missing.length > 0 ? [message('DOC_W005', `: ${where} lacks ${missing.toSorted().join(', ')}`)] : []),
+    ...(extra.length > 0 ? [message('DOC_W005', `: ${where} lists ${extra.toSorted().join(', ')}, which exports does not have`)] : []),
+  ];
+}
+
+const README_CONTENTS_LINES = 40;
+const README_LONG = 300;
+const INSTALL_COMMAND = /\b(?:(?:bun|npm|pnpm|yarn) (?:add|install|i)|deno add|npx jsr add)\b/;
+
+/** DOC_W006: License last, a contents list on a long README, install before the first example. */
+function readmeShape(readme: string): string[] {
+  const out: string[] = [];
+  const h2s = headings(readme).filter(item => item.level === 2);
+  const license = h2s.findIndex(item => item.text.trim().toLowerCase() === 'license');
+  const after = license === -1 ? [] : h2s.slice(license + 1);
+  if (after.length > 0) {
+    const names = after.map(item => `"${item.text}" line ${String(item.line)}`).join(', ');
+    out.push(message('DOC_W006', `: README.md has ${names} after "License"; only the footer may follow it`));
+  }
+  const lines = splitLines(readme);
+  const count = readme.endsWith('\n') ? lines.length - 1 : lines.length;
+  if (count > README_LONG) {
+    const anchors = lines.slice(0, README_CONTENTS_LINES).filter(text => /\]\(#[^)]+\)/.test(text)).length;
+    if (anchors < 2) {
+      out.push(message('DOC_W006', `: README.md is ${String(count)} lines and has no contents list in its first ${String(README_CONTENTS_LINES)}`));
+    }
+  }
+  const first = h2s[0];
+  if (first !== undefined && !/^install/i.test(first.text.trim())) {
+    const section = (h2Sections(readme).get(first.text) ?? []).join('\n');
+    const { fences, prose } = scanFences(section);
+    const marks = [
+      ...prose.map(item => ({ line: item.line, installs: INSTALL_COMMAND.test(item.text), fence: false })),
+      ...fences.map(item => ({ line: item.line, installs: item.body.some(text => INSTALL_COMMAND.test(text)), fence: true })),
+    ].toSorted((a, b) => a.line - b.line);
+    const decisive = marks.find(item => item.installs || item.fence);
+    if (decisive?.installs !== true) {
+      out.push(message('DOC_W006', `: README.md first H2 "${first.text}" (line ${String(first.line)}) is not Install and shows no install command before its first example`));
+    }
+  }
+  return out;
+}
+
 function readIfExists(file: string): string | undefined {
   return existsSync(file) ? readFileSync(file, 'utf8') : undefined;
 }
@@ -426,11 +569,17 @@ export function checkDocs(dir: string, manifest: Manifest): CheckResult {
     .toSorted();
   if (unshipped.length > 0) errors.push(message('DOC_E012', `: ${unshipped.join(', ')}`));
 
+  if (readme !== undefined) warnings.push(...importsTable(manifest, readme), ...readmeShape(readme));
+  for (const file of shippedDocs(dir, manifest)) {
+    const text = readFileSync(path.join(dir, file), 'utf8');
+    warnings.push(...internalReferences(file, text), ...deadLinks(dir, manifest, file, text));
+  }
+
   const script = manifest.scripts['test:docs'];
   if (script === undefined) errors.push(message('DOC_E013', ': add "test:docs": "arki-doc-examples"'));
   else if (!script.startsWith('arki-doc-examples')) errors.push(message('DOC_E013', ': it must run arki-doc-examples'));
 
-  return { errors: [...new Set(errors)], warnings };
+  return { errors: [...new Set(errors)], warnings: [...new Set(warnings)] };
 }
 
 const versionSchema = z.object({ version: z.string().min(1) });

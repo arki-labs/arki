@@ -294,3 +294,52 @@ describe('Now-tier doc rules', () => {
     expect(checkSource(dir).errors).toEqual([expect.stringMatching(/^SRC_E001 .*: src\/index\.ts line 1$/)]);
   });
 });
+
+describe('shipped-doc warnings', () => {
+  const readme = readFileSync(path.join(FIXTURE, 'README.md'), 'utf8');
+  const warningsOf = (dir: string, rule: string): string[] =>
+    checkDocs(dir, readManifest(dir)).warnings.filter(warning => warning.startsWith(rule));
+
+  it('DOC_W003 names an internal reference, and a decision-id lookalike does not hit', () => {
+    const dirty = `${readme}\nSee packages/db/src and decision A-05 (Task 4, RFC §3) from the PodHop team.\n`;
+    const hits = warningsOf(docPackage({ 'README.md': dirty }), 'DOC_W003');
+    expect(hits.map(hit => /"([^"]+)"/.exec(hit)?.[1])).toEqual(['packages/db/', 'A-05', 'Task 4', 'RFC §', 'PodHop']);
+    expect(hits[0]).toContain('a public reader cannot follow it');
+    const clean = `${readme}\nThe code ARKI_DOT_E001 targets ES2022, UTF-8, H1 and D1 (Cloudflare).\n`;
+    expect(warningsOf(docPackage({ 'README.md': clean }), 'DOC_W003')).toEqual([]);
+  });
+
+  it('DOC_W004 reports a link and a path whose target npm does not ship, not a fence from= source', () => {
+    const body = `${readme}\n[plan](notes/plan.md)\n\n\`\`\`ts from="examples/a.ts#a"\n\`\`\`\n\nSee \`notes/plan.md\`.\n`;
+    const dir = docPackage({ 'README.md': body });
+    mkdirSync(path.join(dir, 'notes'));
+    writeFileSync(path.join(dir, 'notes/plan.md'), '# Plan\n');
+    const hits = warningsOf(dir, 'DOC_W004');
+    expect(hits).toHaveLength(2);
+    expect(hits.every(hit => hit.endsWith('npm does not ship the target'))).toBe(true);
+    expect(warningsOf(docPackage({ 'README.md': `${readme}\n[guide](docs/agent-guide.md)\n` }), 'DOC_W004')).toEqual([]);
+  });
+
+  it('DOC_W005 compares the imports table with exports, and reads . as the package name', () => {
+    const table = (rows: string): string => `# @arki/doc-package\n\n## Install\n\n## Public imports\n\n| Import | What |\n| --- | --- |\n${rows}\n`;
+    const bad = warningsOf(docPackage({ 'README.md': table('| `@arki/doc-package` | all |\n| `@arki/doc-package/gone` | x |') }), 'DOC_W005');
+    expect(bad).toHaveLength(2);
+    expect(bad[0]).toContain('lacks @arki/doc-package/pg');
+    expect(bad[1]).toContain('lists @arki/doc-package/gone');
+    const good = table('| `@arki/doc-package` | all |\n| `@arki/doc-package/pg` | `@arki/doc-package/other` is not an import here |');
+    expect(warningsOf(docPackage({ 'README.md': good }), 'DOC_W005')).toEqual([]);
+  });
+
+  it('DOC_W006 wants License last, a contents list on a long README, and install first', () => {
+    const lateH2 = warningsOf(docPackage({ 'README.md': `${readme}\n## License\n\nMIT\n\n## Extras\n\nmore\n` }), 'DOC_W006');
+    expect(lateH2).toHaveLength(1);
+    expect(lateH2[0]).toContain('"Extras"');
+    const long = `${readme}\n${'filler line\n'.repeat(300)}`;
+    expect(warningsOf(docPackage({ 'README.md': long }), 'DOC_W006')[0]).toContain('no contents list');
+    const withContents = long.replace('\n', '\n\n- [Install](#install)\n- [Quick start](#quick-start)\n\n');
+    expect(warningsOf(docPackage({ 'README.md': withContents }), 'DOC_W006')).toEqual([]);
+    const noInstall = readme.replace(/^## Install\n/m, '## Why\n');
+    expect(warningsOf(docPackage({ 'README.md': noInstall }), 'DOC_W006')[0]).toContain('first H2 "Why"');
+    expect(warningsOf(docPackage(), 'DOC_W006')).toEqual([]);
+  });
+});
