@@ -68,7 +68,7 @@ Set `SKIP_ENV_VALIDATION=1` in the build stage only. Do not set it in the run st
 
 ### Validate at boot in a Dot app
 
-```ts skip="needs a Dot app; see the adapter tests in packages/dot/src/env.test.ts"
+```ts skip="needs a Dot app; see the @arki/dot/env docs"
 import { z } from 'zod';
 
 import { defineApp } from '@arki/dot';

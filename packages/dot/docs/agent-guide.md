@@ -46,8 +46,8 @@ in `src/cli/json.ts`, exported from `@arki/dot/cli`.
 1. Preview. No files are written:
 
    ```sh
-   npx dot new pizzeria --dry-run --json
-   npx dot new pizzeria --template minimal --dry-run --json
+   npx @arki/dot new pizzeria --dry-run --json
+   npx @arki/dot new pizzeria --template minimal --dry-run --json
    ```
 
 2. Read `.data.operations[]`. Each entry has `path`, `action` (`create`,
@@ -55,7 +55,7 @@ in `src/cli/json.ts`, exported from `@arki/dot/cli`.
 3. Write the files:
 
    ```sh
-   npx dot new pizzeria --json
+   npx @arki/dot new pizzeria --json
    ```
 
    The real run returns the same `.data`. Pass `--target <dir>` to pick the

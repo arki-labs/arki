@@ -30,7 +30,7 @@ Create `src/app.ts`. Start with a database. It is an `infra` unit that
 provides one service, `db`. Here the tables are arrays in memory, so the
 tutorial needs no Postgres:
 
-```ts from="docs/examples/quickstart.ts#database"
+```ts skip="a step of one file; the whole file is docs/examples/quickstart.ts"
 type Order = { readonly id: number; readonly cents: number };
 
 export const database = infra({
@@ -52,7 +52,7 @@ export const database = infra({
 A session store is infra too, and it is built on the database. It
 **needs** `db` and **provides** `sessions`:
 
-```ts from="docs/examples/quickstart.ts#sessions"
+```ts skip="a step of one file; the whole file is docs/examples/quickstart.ts"
 export const sessions = infra({
   name: 'sessions',
   needs: { db: database.provides.db }, // the handle, not a string: a typo cannot compile
@@ -72,7 +72,7 @@ feature. The smallest feature needs `db`, builds a usecase from it, and
 provides it. A `provides` factory sees only the usecases. The empty
 `.entrypoints()` finishes it:
 
-```ts from="docs/examples/quickstart.ts#orders"
+```ts skip="a step of one file; the whole file is docs/examples/quickstart.ts"
 export const orders = defineFeature('orders')
   .needs({ db: database.provides.db })
   .usecases({
@@ -91,7 +91,7 @@ export const orders = defineFeature('orders')
 Mount the infra in boot order, provider first, then the feature, and
 export the builder:
 
-```ts from="docs/examples/quickstart.ts#app"
+```ts skip="a step of one file; the whole file is docs/examples/quickstart.ts"
 export default defineApp('shop').infra(database, sessions).features([orders]);
 ```
 
@@ -103,7 +103,7 @@ it.
 
 Swap the two infra units, so `sessions` comes before the `database` it needs:
 
-```js from="docs/examples/quickstart-wrong-order.mjs#wrong-order"
+```js skip="a step of one file; the whole file is docs/examples/quickstart-wrong-order.mjs"
 export default defineApp('shop').infra(sessions, database).features([orders]);
 ```
 

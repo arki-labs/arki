@@ -182,8 +182,7 @@ What this principle _forbids_:
 - A type declared next to its schema instead of inferred from it.
 
 Preconditions on values that are already typed use `invariant`, and
-exhaustive switches use `unreachable` (both from `@arki/failure`). Arki
-decision A-39 records this principle for every `@arki/*` package.
+exhaustive switches use `unreachable` (both from `@arki/failure`). Every `@arki/*` package follows this principle.
 
 ---
 

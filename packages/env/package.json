@@ -70,6 +70,8 @@
     "CHANGELOG.md",
     "llms.txt",
     "docs/agent-guide.md",
+    "docs/runtimes.md",
+    "docs/benchmarks.md",
     "docs/upgrades/**",
     "package.json"
   ],

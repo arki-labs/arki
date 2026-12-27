@@ -113,7 +113,6 @@ A release is only stamped stable once:
   except `agent-native-gates` (which is informational).
 - The internal consumer migration has covered every production app.
 
-See `tooling/arki-release` for the gate implementations.
 
 ## See also
 

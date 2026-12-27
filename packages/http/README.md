@@ -1,14 +1,20 @@
 # @arki/http
 
-Typed HTTP for ARKI — route contracts as data, handlers validated by any
-Standard Schema (zod, valibot, arktype, your own),
-request-scope steps, SSE streaming, and deterministic OpenAPI
-generation. Ships a DOT adapter (`@arki/http/dot`) whose `http()` entrypoint unit
-turns a composed app into a running server with correct drain-on-shutdown
-semantics.
+> Typed HTTP routes, validation, streaming and OpenAPI for Arki apps.
 
-No decorators, no controller scanning, no runtime DI container. Contracts
-are plain values; wiring is checked at compile time.
+Declare each route once as a plain value, and Arki turns it into a validated handler, a typed client and an OpenAPI document. Use it when you want an HTTP server where the compiler checks the wiring. Handlers are validated by any Standard Schema library (Zod, Valibot, ArkType).
+
+Terms used below. A route contract is the plain value that describes one route. A step is a small function that checks a request and adds keys to the context. Dot is the Arki app kernel (`@arki/dot`); you need it only for the `http()` unit.
+
+- [Install](#install)
+- [Quick start](#quick-start)
+- [Common tasks](#common-tasks)
+- [The model](#the-model)
+- [Typed client](#typed-client)
+- [OpenAPI](#openapi)
+- [Failure behaviour](#failure-behaviour)
+- [Public imports](#public-imports)
+- [Documentation](#documentation)
 
 ## Install
 
@@ -18,7 +24,7 @@ bun add @arki/http
 npm install @arki/http
 ```
 
-Dependencies: `zod`, `hono`, `@hono/node-server`. `@arki/http/dot` has the peer `@arki/dot`. Install it only for the Dot adapter.
+The quick start uses Zod, so install it too: `bun add zod` (or `npm install zod`). The other dependencies come with the package. Only `@arki/http/dot` needs the peer `@arki/dot`; install it for the Dot adapter.
 
 ## Quick start
 
@@ -48,7 +54,7 @@ console.log(JSON.stringify(await response.json()));
 {"id":"ord_1","total":12}
 ```
 
-To serve it, pass the engine to `listen`. See [Without DOT](#without-dot).
+To serve it, pass the engine to `listen`. See [Without Dot](#without-dot).
 
 ## When not to use this
 
@@ -60,30 +66,21 @@ To serve it, pass the engine to `listen`. See [Without DOT](#without-dot).
 
 ## Runtime support
 
-| Entry | Node | Bun | Deno | Browser | Hermes |
-| --- | --- | --- | --- | --- | --- |
-| `@arki/http/client` | yes | yes | yes | yes | yes (needs `AbortController` and `fetch`) |
-| `@arki/http` (server) | yes | yes | no | no | no |
-| `@arki/http/dot` | yes | yes | no | no | no |
+The client runs on Node, Bun, Deno, browsers and Hermes. The server and the Dot adapter run on Node and Bun. See [Runtime support](./docs/runtimes.md) for the table.
 
-`listen` uses `Bun.serve` under Bun (with the engine's route table, so Bun matches those routes natively) and `@hono/node-server` under Node. The server entry loads `node:async_hooks`. `bun run test:runtimes` runs the client smoke test on every runtime, and `scripts/server-smoke.mjs` runs the engine on Node and Bun.
+## Common tasks
 
-<!-- runtimes:start -->
-| Runtime | Result | Version tested | Date (UTC) |
-| --- | --- | --- | --- |
-| node | pass | v22.13.1 | 2026-11-05 |
-| bun | pass | 1.4.2 | 2026-11-05 |
-| deno | pass | 2.9.8 | 2026-11-05 |
-| browser | pass | Chromium 156.0.8078.4 | 2026-11-05 |
-| hermes | pass | V1 250829098.0.17 | 2026-11-05 |
-<!-- runtimes:end -->
+1. **Add a route.** Declare it with `route.get(...)` and bind a handler, as in the quick start. See [The model](#the-model).
+2. **Validate input.** Give the route `params`, `query` or `body` schemas. A bad request answers 400 with `schema.invalid_input`. See [The model](#the-model).
+3. **Return a failure.** List the failures a route may return in `failures`, and return one from the handler. See [Failure behaviour](#failure-behaviour).
+4. **Call it from a client.** See [Typed client](#typed-client).
 
 ## The model
 
 A route is split in two:
 
 - **Contract** — pure data at module scope: method + path + Standard Schemas +
-  a stable id. Registerable in the DOT manifest (sync `configure`),
+  a stable id. Registerable in the Dot manifest (sync `configure`),
   renderable as OpenAPI without booting, and the source of the handler's
   inferred signature.
 - **Binding** — the handler, attached inside a unit's `provides` factory (or `boot`) where the
@@ -230,7 +227,7 @@ if (moved.status !== 409 || moved.headers.get('retry-after') !== '1') throw new 
 
 ### Returning failures
 
-A contract lists the [`@arki/failure`](../failure) failures its handler may
+A contract lists the [`@arki/failure`](https://www.npmjs.com/package/@arki/failure) failures its handler may
 return. The handler returns a failure like any value; the engine answers
 with the failure's status and the same envelope (`code`, `message`,
 `remediation`, `data`). The output schema never runs on a failure.
@@ -258,7 +255,7 @@ error. Add its definition to `failures`. `RouteFailure<typeof getOrder>` is
 the union of the listed failures. Failure `data` is sent as plain JSON, so
 its schema must be JSON-safe: a `Date` field fails `revive` on the client.
 
-## Inside a DOT app
+## Inside a Dot app
 
 A feature declares its HTTP surface with `endpoints(core, build, { contracts })`
 from `@arki/http/dot`, in `.entrypoints(...)`. `build` runs once at boot. It
@@ -548,7 +545,7 @@ the output side, and a `codec()` by its `decode` input, the wire string.
 `$defs` become `components.schemas`, so references still resolve. A schema
 with no converter (valibot, a hand-written one) or a failed conversion throws
 `ARKI_HTTP_E013` naming the route and the field; give it one with
-`withJsonSchema(schema, jsonSchema)` from `@arki/schema`. Inside a DOT app,
+`withJsonSchema(schema, jsonSchema)` from `@arki/schema`. Inside a Dot app,
 contract actions put the JSON Schemas into the manifest, so
 `dot explain --as openapi` renders the document from the static manifest
 without booting anything.
@@ -644,7 +641,7 @@ const partner = createClient(partnerRoutes, {
   `headers`, `Authorization` included, are still dropped on a redirect to another
   origin; the agent names the caller and is no secret.
 
-## Without DOT
+## Without Dot
 
 The core is framework-agnostic:
 
@@ -753,7 +750,7 @@ Stable API — match on codes, never parse messages.
 | `ARKI_HTTP_E510` | a `Response` without `output: raw()`, or a plain value from a `raw()` route (answers 500) |
 | `ARKI_HTTP_E511` | a result that does not fit the contract: undeclared `reply` status, or a value on a no-output route (answers 500) |
 
-`E0NN` codes surface through the DOT lifecycle into `app.diagnostics`;
+`E0NN` codes surface through the Dot lifecycle into `app.diagnostics`;
 `E4xx`/`E5xx` codes surface on the wire in the error envelope (`E510` and
 `E511` answer 500). Unexpected
 error messages are redacted unless `NODE_ENV=development`.
@@ -786,73 +783,7 @@ Not instrumented: the typed client and `public-fetch` — they call `fetch`, whi
 - **OpenAPI.** A schema without a JSON Schema form throws `ARKI_HTTP_E013`. Wrap it with `withJsonSchema`.
 - **Outbound URLs.** `public-fetch` refuses private, loopback and link-local addresses, also after DNS and redirects.
 
-## Documentation
-
-The [agent guide](docs/agent-guide.md) has the model, a task map and the rules. The Dot docs (`packages/dot/docs/`) cover unit authoring and lifecycle.
-
-## Support
-
-Questions and bugs: <https://github.com/arki-labs/arki/issues>. Include the package version, your runtime and the error `code`.
-
-<!-- bench:start -->
-## Benchmarks
-
-Each router receives a real `Request` and returns a `Response`, in process, with no network. `@arki/http` is built on hono, so hono is the direct reference; itty-router is the small, hand-wired alternative. All three serve the same 20 routes and validate bodies with the same zod schema.
-
-Node v22.13.1 on Apple M2 Max, 2026-10-13. Median time per operation, lower is better.
-
-### Static GET (one of 20 routes)
-
-| Library | Time / op | vs fastest |
-| --- | ---: | ---: |
-| @arki/http (route contracts) | 46.83 µs | 1.41× |
-| hono (+ @hono/zod-validator for bodies) | 33.17 µs | fastest |
-| itty-router v5 (hand-written validation) | 35.46 µs | 1.07× |
-
-### GET with a path parameter
-
-| Library | Time / op | vs fastest |
-| --- | ---: | ---: |
-| @arki/http (route contracts) | 28.75 µs | 1.33× |
-| hono (+ @hono/zod-validator for bodies) | 21.54 µs | fastest |
-| itty-router v5 (hand-written validation) | 26.25 µs | 1.22× |
-
-### POST with a valid JSON body
-
-Body parsed and checked with the same zod schema in all three. `@arki/http` also checks the output.
-
-| Library | Time / op | vs fastest |
-| --- | ---: | ---: |
-| @arki/http (route contracts) | 40.54 µs | 1.12× |
-| hono (+ @hono/zod-validator for bodies) | 36.54 µs | 1.01× |
-| itty-router v5 (hand-written validation) | 36.21 µs | fastest |
-
-### POST with an invalid body (400)
-
-The failure path. `@arki/http` builds its typed error envelope; hono returns its validator error; itty returns a hand-written JSON error.
-
-| Library | Time / op | vs fastest |
-| --- | ---: | ---: |
-| @arki/http (route contracts) | 55.17 µs | 1.23× |
-| hono (+ @hono/zod-validator for bodies) | 53.08 µs | 1.18× |
-| itty-router v5 (hand-written validation) | 44.96 µs | fastest |
-
-Read the rows with the contracts in mind:
-
-- `@arki/http` runs on hono. The gap to plain hono is the price of the contract layer: every handler input (params, query, body) is validated against its contract, and every handler output is validated against the contract output schema, so a wrong response fails loudly instead of leaving the process.
-- The hono and itty-router rows do not validate handler output and have no route ids, no error envelope and no OpenAPI generation. Their `Request` and `Response` work is the same.
-- itty-router has no validation hook, so its rows parse the JSON and run the zod schema by hand, the way its docs suggest.
-
-Reproduce with `bun run bench` in the package directory; regenerate this section with `bun run bench --write-readme`.
-<!-- bench:end -->
-
-### Over a socket
-
-`bun run bench:server` runs the same three routes end to end, on Bun and on Node, against hand-written `Bun.serve` and `node:http` ceilings and against hono, elysia, h3, srvx and fastify, and reports server CPU microseconds per request next to requests per second (see `bench/server/README.md`). On a 12-core M2 Max, Bun 1.4.2 and Node 26.11, the default engine costs about 0.5 µs of CPU per request over a bare `Response.json` on Bun (1.0 µs on a route with a path parameter, 1.0 µs on a validated POST) and about 1.3 µs over `@hono/node-server`'s own floor on Node 26; the Hono engine is 10 % to 20 % behind it on routes with parameters or a body.
-
-## License
-
-MIT
+## Failures and request ids in detail
 
 Client calls return success, exactly the failures in `route.failures`, or `HttpClientFailure`
 (inferred from `HTTP_CLIENT_FAILURES` and `HTTP_SERVER_FAILURES`). They resolve canonical failures for network errors,
@@ -880,7 +811,7 @@ Idempotency `routes` accepts canonical descriptors, not method/path strings, and
 definitions in `IDEMPOTENCY_FAILURES` on every descriptor. Foreign fetch middleware remains an untyped
 transport edge.
 
-### Request identities and tracing
+### Request ids and tracing
 
 `BaseRequestCtx.requestId` is `RequestId`, inferred from the exported `requestId`
 definition. Every present `x-request-id` string, including an empty string, keeps
@@ -903,3 +834,18 @@ request IDs, URLs, keys, bodies or private causes. Configure the SDK and context
 manager in the application. Handlers and units can use the active span or
 create their own children. Reporting failures cannot repeat or suppress the
 owned execution. See the [identity upgrade guide](docs/upgrade-identities.md).
+
+## Documentation
+
+Benchmarks: [docs/benchmarks.md](./docs/benchmarks.md).
+
+The [agent guide](docs/agent-guide.md) has the model, a task map and the rules. The `@arki/dot` docs cover unit authoring and lifecycle.
+
+## Support
+
+Questions and bugs: <https://github.com/arki-labs/arki/issues>. Include the package version, your runtime and the error `code`.
+
+
+## License
+
+MIT

@@ -1,12 +1,31 @@
 # @arki/env
 
-Type-safe environment variables for ARKI. `defineEnv()` wraps [`@t3-oss/env-core`](https://env.t3.gg/). It validates on the first read and returns a typed object. Any [Standard Schema](https://standardschema.dev) works: Zod, Valibot, ArkType or a hand-written `~standard` object.
+> Validate environment variables once and read them as typed values.
+
+`defineEnv()` checks your environment variables against schemas and gives you a typed object. It wraps [`@t3-oss/env-core`](https://env.t3.gg/). It validates on the first read. Use it when a missing or malformed variable should stop the app with a clear message. Any [Standard Schema](https://standardschema.dev) works: Zod, Valibot, ArkType or a hand-written `~standard` object.
+
+- [Install](#install)
+- [Quick start](#quick-start)
+- [When not to use this](#when-not-to-use-this)
+- [Runtime support](#runtime-support)
+- [Common tasks](#common-tasks)
+- [Public imports](#public-imports)
+- [Secrets](#secrets)
+- [Encrypted env files](#encrypted-env-files)
+- [Presets](#presets)
+- [Failure behaviour](#failure-behaviour)
+- [Limits](#limits)
+- [Documentation](#documentation)
 
 ## Install
 
 ```sh
 bun add @arki/env
+# or
+npm install @arki/env
 ```
+
+Import `defineEnv` from `@arki/env/core` and the validators from `@arki/env/presets`. The root `@arki/env` exports only `presets`.
 
 ## Quick start
 
@@ -43,19 +62,13 @@ Leave out `runtimeEnv` in a server app. `defineEnv` then reads `globalThis.proce
 
 ## Runtime support
 
-`@arki/env/core` and `@arki/env/presets` run on Node, Bun, Deno, browsers and React Native (Hermes). Nothing reads the environment at import. On an engine with no `process`, pass `runtimeEnv`. A browser cannot read server keys, so declare client keys (`clientPrefix`) for code that ships to it. The Dot adapter lives in `@arki/dot/env`. `bun run test:runtimes` runs a smoke test of the built package on each runtime. The Hermes leg needs `HERMES_BIN`.
+`@arki/env/core` and `@arki/env/presets` run on Node, Bun, Deno, browsers and React Native (Hermes). See [Runtime support](./docs/runtimes.md) for the full table.
 
-`@arki/env/node` (encrypted env files) runs on Node, Bun and Deno only. It reads files and starts provider CLIs.
+## Common tasks
 
-<!-- runtimes:start -->
-| Runtime | Result | Version tested | Date (UTC) |
-| --- | --- | --- | --- |
-| node | pass | v22.13.1 | 2026-11-05 |
-| bun | pass | 1.4.2 | 2026-11-05 |
-| deno | pass | 2.9.8 | 2026-11-05 |
-| browser | pass | Chromium 156.0.8078.4 | 2026-11-05 |
-| hermes | pass | V1 250829098.0.17 | 2026-11-05 |
-<!-- runtimes:end -->
+1. **Read a typed value.** Declare it in `server` with a preset, as in the quick start, then read `env.PORT`.
+2. **Hide a secret in logs.** Wrap the schema with `secret()`. See [Secrets](#secrets).
+3. **Keep secrets in an encrypted file.** See [Encrypted env files](#encrypted-env-files).
 
 ## Public imports
 
@@ -94,7 +107,7 @@ sk_live_123
 
 Commit `.env.<environment>` files with their secrets encrypted. The format is dotenvx 2.x, so the `dotenvx` CLI reads the same files. Each file holds a public key, so anyone can add a value. Only a holder of the private key can read one. The private key lives in `DOTENV_PRIVATE_KEY_<ENV>` (for `.env.production`: `DOTENV_PRIVATE_KEY_PRODUCTION`) or in the gitignored `.env.keys` file.
 
-Edit the files with `dot env` from `@arki/dot`:
+Edit the files with the `dot env` command from `@arki/dot`. Install it with `bun add -D @arki/dot` (or run `bunx @arki/dot env ...` once):
 
 ```sh
 dot env init                     # public key header + private key for .env.development
@@ -197,7 +210,7 @@ console.log(env.FEATURES);
 
 ## Failure behaviour
 
-`defineEnv` throws an `Error` on the first read of a bad environment. The message starts with your `name` and lists one `path: message` line per issue. The thrown error is an `UnexpectedFailure` that carries the `InvalidEnvironment` failure (code `env.invalid_environment`, exported from `@arki/env/core`), so a catcher can match on the code. Set `options.onValidationError` to throw something else.
+`defineEnv` throws on the first read of a bad environment. It cannot return a failure value, because a read is a plain property access such as `env.PORT`. To fail at boot instead of on the first read, mount the `env` unit from `@arki/dot/env`; it reads every variable during `boot`. `defineEnv` throws an `Error` on that first read. The message starts with your `name` and lists one `path: message` line per issue. The thrown error is an `UnexpectedFailure` that carries the `InvalidEnvironment` failure (code `env.invalid_environment`, exported from `@arki/env/core`), so a catcher can match on the code. Set `options.onValidationError` to throw something else.
 
 ```ts run expect
 import { defineEnv } from '@arki/env/core';
@@ -260,6 +273,8 @@ Not instrumented: `createEnv`, schemas, presets and the local text and crypto tr
 
 ## Documentation
 
+Benchmarks: [docs/benchmarks.md](./docs/benchmarks.md).
+
 - [Agent guide](docs/agent-guide.md): tasks and rules for agents.
 - [Upgrade 0.0.11 to 0.1.0](docs/upgrades/0.0.11-to-0.1.0.md): what broke and how to migrate.
 - [Upgrade 0.1.0 to 0.2.0](docs/upgrades/0.1.0-to-0.2.0.md): the Dot adapter moved to `@arki/dot/env`.
@@ -269,56 +284,6 @@ Not instrumented: `createEnv`, schemas, presets and the local text and crypto tr
 
 Report bugs at [github.com/arki-labs/arki/issues](https://github.com/arki-labs/arki/issues).
 
-<!-- bench:start -->
-
-## Benchmarks
-
-Defining and validating a 15-variable server environment with `defineEnv()`, against `@t3-oss/env-core` (which it wraps), envalid, and a plain zod object parse.
-
-Node v22.13.1 on Apple M2 Max, 2026-10-13. Median time per operation, lower is better.
-
-### Define + validate 15 variables + read one value
-
-Each call builds a fresh environment from scratch, validates every variable, then reads `PORT`.
-
-| Library                                      | Time / op | vs fastest |
-| -------------------------------------------- | --------: | ---------: |
-| @arki/env defineEnv()                        |  25.03 µs |    fastest |
-| @t3-oss/env-core createEnv() (used directly) | 306.02 µs |     12.22× |
-| envalid cleanEnv()                           |  59.23 µs |      2.37× |
-| zod z.object().parse(process.env)            | 177.92 µs |      7.11× |
-
-### Define only (no read)
-
-Declare the environment and never read it. `defineEnv()` defers all work to the first read; the others validate immediately.
-
-| Library                                           | Time / op | vs fastest |
-| ------------------------------------------------- | --------: | ---------: |
-| @arki/env defineEnv() (lazy, no validation yet)   |  126.8 ns |    fastest |
-| @t3-oss/env-core createEnv() (validates now)      | 519.07 µs |   4094.95× |
-| envalid cleanEnv() (validates now)                | 115.66 µs |    912.46× |
-| zod z.object().parse(process.env) (validates now) | 431.26 µs |   3402.26× |
-
-### Read one value from an already-validated environment
-
-The hot path: `env.PORT` after the environment exists.
-
-| Library                                | Time / op | vs fastest |
-| -------------------------------------- | --------: | ---------: |
-| @arki/env (lazy object over createEnv) |  229.1 ns |     28.25× |
-| @t3-oss/env-core createEnv()           |   50.3 ns |      6.20× |
-| envalid cleanEnv()                     |   83.8 ns |     10.34× |
-| zod parsed plain object                |    8.1 ns |    fastest |
-
-Read the rows with the presets in mind:
-
-- `defineEnv()` is lazy: it builds and validates the environment on the first property read, so "define + first read" is the fair row for it. The "define only" group shows what declaring an env costs before anything reads it.
-- Validation is forced on (`skipValidation: false`) for `defineEnv()` and `createEnv`, so the numbers do not depend on `SKIP_ENV_VALIDATION`.
-- `defineEnv()` and `createEnv` share the same zod schemas, so the gap between them is the wrapper alone: building `runtimeEnv` from `process.env`, a labelled error handler, and the lazy object. envalid uses its own validators, and the plain zod parse does no env-specific work (no empty-string handling, no frozen result).
-- `createEnv`, envalid and the zod parse are given the whole `process.env`, as their docs show, so their cost grows with how many variables the process has. `defineEnv()` reads only the keys it declares. The gap therefore depends on the size of the environment it runs in.
-
-Reproduce with `bun run bench` in the package directory; regenerate this section with `bun run bench --write-readme`.
-<!-- bench:end -->
 
 ## License
 

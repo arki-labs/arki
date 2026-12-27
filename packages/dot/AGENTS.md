@@ -27,7 +27,7 @@ reasons behind them.
    `@arki/env`, `@arki/kv`, `@arki/journal` or any other adapter. Adapters
    take `@arki/dot` as an optional peer and live in their own packages
    (principle 5). `@orpc/server` is loaded only by `@arki/dot/orpc`.
-6. **Error codes are API.** Managed configure/boot/start/stop/dispose return inferred typed failures under A-33; unmanaged static declarations may throw. Owned resources and child tasks must settle before finalization. Kernel-generated defects preserve stable `ARKI_DOT_E*`
+6. **Error codes are API.** Managed configure/boot/start/stop/dispose return inferred typed failures as typed failures; unmanaged static declarations may throw. Owned resources and child tasks must settle before finalization. Kernel-generated defects preserve stable `ARKI_DOT_E*`
    metadata inside canonical `UnexpectedDefect.cause`; owned provider/boot
    defects retain their original cause. Diagnostics expose phase, owner,
    legacy ID, `remediation` and `docsUrl`. Codes are never renumbered or
@@ -48,8 +48,7 @@ reasons behind them.
 - Docs follow the Dot style: small files, a diagram where it helps, every
   decision with its reason. Command output comes from `ts run expect`
   blocks or `from=` regions, never pasted by hand.
-- `docs/plans/**` is internal and does not ship (`!docs/plans/**` in
-  `files`).
+- Internal planning notes do not ship (the `files` list leaves them out).
 
 ## Consuming it
 

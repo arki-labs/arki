@@ -56,7 +56,7 @@ Request cancellation is checked between awaited stages. Pending crypto and
 custom scheme callbacks remain cooperative; no deadline is introduced.
 Private causes are retained locally and excluded from failure envelopes and
 telemetry. Static invalid scheme definitions still throw `HttpConfigError`
-(`E012`); owned application boot supervises them under A-33.
+(`E012`); owned application boot supervises them.
 
 The `@arki/http` tracer emits `http.webhook.sign`, `http.webhook.verify` and
 `http.webhook.request`. Configure the SDK/context manager in the application.

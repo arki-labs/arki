@@ -1,6 +1,8 @@
 # @arki/cli
 
-Typed command-line programs from one `defineCommand({...})`. The input schema drives the flags, their coercion and their help. A run writes a JSON envelope when stdout is a pipe and text on a terminal. Exit codes are stable. Help and `--version` never run a command, and import at most one lazy level of the tree.
+> Typed command-line programs from one `defineCommand({...})`.
+
+Describe a command with a schema, and `@arki/cli` builds its flags, help and exit codes. The "envelope" is a small JSON object (`arki.cli/1`) with the result or the failure; a run prints it when stdout is a pipe and prints text on a terminal. Use it for command-line tools that both people and scripts will call. Help and `--version` never run a command.
 
 It runs on Node, Bun and Deno. It is not a prompt or color library, and it does not configure logging: the bin file does that.
 
@@ -11,10 +13,26 @@ It runs on Node, Bun and Deno. It is not a prompt or color library, and it does 
         pipe:     JSON envelope (arki.cli/1) + exit code ◀────┘
 ```
 
+- [Install](#install)
+- [Quick start](#quick-start)
+- [When not to use this](#when-not-to-use-this)
+- [Runtime support](#runtime-support)
+- [Public imports](#public-imports)
+- [Commands](#commands)
+- [Steps and arounds](#steps-and-arounds)
+- [Programs](#programs)
+- [Output](#output)
+- [Exit codes](#exit-codes)
+- [Failure behaviour](#failure-behaviour)
+- [Limits](#limits)
+- [Documentation](#documentation)
+
 ## Install
 
 ```sh
-bun add @arki/cli
+bun add @arki/cli zod
+# or
+npm install @arki/cli zod
 ```
 
 Bring any Standard Schema validator that can produce JSON Schema (Zod 4, Valibot with its JSON Schema bridge, ArkType). The examples use Zod.
@@ -56,6 +74,23 @@ if (exitCode !== 0 || !JSON.stringify(envelope).includes('Hello, Ada')) throw ne
 `main(argv, io)` never exits the process. `run(program)` is the only process
 boundary (see [Programs](#programs)).
 
+To run it as a real program, put the same program in `bin.ts` and end the file with `await run(program)`:
+
+```ts skip="a bin entry: it calls process.exit"
+import { run } from '@arki/cli';
+
+import { program } from './program.js';
+
+await run(program);
+```
+
+```text
+$ bun bin.ts greet --name Ada
+{"ok":true,"data":{"greeting":"Hello, Ada"},"meta":{"schema":"arki.cli/1"}}
+```
+
+On a terminal the same command prints `Hello, Ada` as text.
+
 ## When not to use this
 
 - **You need prompts, colors or spinners.** This package parses, validates,
@@ -69,23 +104,7 @@ boundary (see [Programs](#programs)).
 
 ## Runtime support
 
-It runs on Node, Bun and Deno. `main(argv, io)` writes only to the `io`
-functions you pass and never exits the process. `run(program)` reads
-`process.argv`, wires stdout, stderr, the terminal and `SIGINT`/`SIGTERM`,
-and exits with the code. `bun run test:runtimes` checks the built `dist/` on
-each runtime.
-
-<!-- runtimes:start -->
-
-| Runtime | Result | Version tested | Date (UTC) |
-| ------- | ------ | -------------- | ---------- |
-| node    | pass   | v22.13.1       | 2026-11-05 |
-| bun     | pass   | 1.4.2          | 2026-11-05 |
-| deno    | pass   | 2.9.8          | 2026-11-05 |
-| browser | n/a    | -              | 2026-11-05 |
-| hermes  | n/a    | -              | 2026-11-05 |
-
-<!-- runtimes:end -->
+It runs on Node, Bun and Deno. See [Runtime support](./docs/runtimes.md) for the full table.
 
 ## Public imports
 
@@ -158,7 +177,7 @@ export default defineCommand({
 - **A step and an around are told apart by `fn.length >= 2`.** An around declares `next` as a plain second parameter. Do not give it a default value or a rest parameter, or it runs as a step.
 - **Order matters.** Each element sees the keys added before it.
 
-See [Steps and arounds](../dot/docs/middleware.md) for the full model, shared by every transport.
+See Steps and arounds in the `@arki/dot` docs for the full model, shared by every transport.
 
 ## Programs
 

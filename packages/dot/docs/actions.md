@@ -92,7 +92,4 @@ Exposure, principal and approval checks apply before implementation execution.
 An undeclared business failure is a compile error. Untyped callers returning one
 are classified as `UnexpectedDefect` by the owner.
 
-Sources: [descriptor](../src/action.ts), [execution](../src/execute.ts),
-[RPC A/B fixture](../src/tests/action-rpc.test.ts),
-[HTTP A/B fixture](../../http/src/tests/action-adapters.test.ts).
 See [migration](./upgrade-actions.md) and [telemetry](./observability.md).

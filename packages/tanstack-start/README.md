@@ -1,6 +1,18 @@
 # @arki/tanstack-start
 
-Shared TanStack Start wiring for Arki apps (router, server entry, error reporting, PWA, devtools) and the typed oRPC client layer.
+> Router, server entry, error reporting, PWA and typed oRPC client for TanStack Start apps.
+
+This package saves you from writing the same TanStack Start setup in every app: the router, the server entry, Sentry error reporting, the PWA setup and a typed oRPC client with query hooks. Use it when your app runs on TanStack Start and talks to an oRPC backend.
+
+- [Install](#install)
+- [Quick start](#quick-start)
+- [When not to use this](#when-not-to-use-this)
+- [Runtime support](#runtime-support)
+- [Common tasks](#common-tasks)
+- [Public imports](#public-imports)
+- [Failure behaviour](#failure-behaviour)
+- [Limits](#limits)
+- [Documentation](#documentation)
 
 ## Install
 
@@ -8,7 +20,20 @@ Shared TanStack Start wiring for Arki apps (router, server entry, error reportin
 bun add @arki/tanstack-start
 ```
 
-Install the peers the entries you use need: `react`, `react-dom`, `@arki/dot`, `@arki/schedule`, `@orpc/openapi`, `nitro`, `@sentry/node`, `@sentry/react`, `@sentry/tanstackstart-react`. The `@arki/dot`, `@arki/schedule`, `@orpc/openapi`, `nitro` and Sentry peers are optional.
+`react` and `react-dom` are required. Install the optional peers only for the entries you use:
+
+| Entry | Peer to install |
+| --- | --- |
+| `/dot` | `@arki/dot`, `@arki/schedule` |
+| `/orpc/*` | `@orpc/openapi` |
+| `/vite`, `/pwa` | `nitro` |
+| `/error-reporting/*` | `@sentry/node`, `@sentry/react`, `@sentry/tanstackstart-react` |
+
+```sh
+bun add @arki/tanstack-start react react-dom
+# or
+npm install @arki/tanstack-start react react-dom
+```
 
 ## Quick start
 
@@ -33,32 +58,13 @@ The other entries are below: the oRPC client, the query hooks, the Vite plugins,
 
 ## Runtime support
 
-The entries are split by where they run, as the `exports` map says.
+The entries are split by where they run, as the `exports` map says. See [Runtime support](./docs/runtimes.md) for the full table.
 
-| Runs in           | Entries                                                                                                                                                                     |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| browser           | `.`, `./router`, `./orpc/client`, `./orpc/query`, `./scripts`, `./error`, `./devtools`, `./error-reporting/client`, `./error-reporting/browser`, `./pwa/sw`, `./pwa/client` |
-| Node server       | `./config`, `./server`, `./dot`, `./orpc/server`, `./error-reporting/server`, `./server-error-overlay`                                                                      |
-| build time (Vite) | `./vite`, `./pwa`                                                                                                                                                           |
-| anywhere          | `./error-reporting/bridge`                                                                                                                                                  |
+## Common tasks
 
-`./error`, `./devtools` and `./pwa/sw` load only inside a bundler or a service worker. `package.json` lists them in `arki.bundlerOnly`, so the release smoke checks them with a Vite build, not a plain Node import. The root entry does not re-export `RootErrorComponent` or `DevTools`, so `@arki/tanstack-start` imports in plain Node. Import them from `./error` and `./devtools`.
-
-The devtools render nothing in production. `useKeysetQuery` and `useOptimisticMutation` need React and TanStack Query.
-
-<!-- runtimes:start -->
-
-| Runtime | Result | Version tested | Date (UTC) |
-| ------- | ------ | -------------- | ---------- |
-| node    | pass   | v22.13.1       | 2026-11-05 |
-| bun     | pass   | 1.4.2          | 2026-11-05 |
-| deno    | pass   | 2.9.8          | 2026-11-05 |
-| browser | n/a    | -              | 2026-11-05 |
-| hermes  | n/a    | -              | 2026-11-05 |
-
-- `./error` runs on node, bun, deno, bundled (bundler-only entry) (`scripts/smoke/error.mjs`).
-
-<!-- runtimes:end -->
+1. **Set up the router and server.** Use `createRouter` and `startServer`. See [An app built at boot](#an-app-built-at-boot-startserver--app).
+2. **Call the backend with types.** Use the oRPC client. See [oRPC client](#orpc-client-arkitanstack-startorpcclient).
+3. **Fix a proxy that ends TLS.** Use `withForwardedProto`, as in the quick start.
 
 ## Public imports
 

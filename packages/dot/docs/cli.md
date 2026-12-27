@@ -11,9 +11,10 @@ terminal. For a guided first run, see the [Quickstart](./quickstart.md).
 | `dot new`     | Writes files under the target directory. `--dry-run` writes nothing.                       |
 | `dot dev`     | Starts a database, applies migrations, runs the app, watches files.                        |
 
-`@arki/dot` ships a small CLI for scaffolding and inspecting apps:
+`@arki/dot` ships a small CLI for scaffolding and inspecting apps. To start from nothing, run it without installing. Write `@arki/dot`: plain `npx dot` fetches a different package.
 
 ```bash
+# bunx @arki/dot new pizzeria   (or: npx @arki/dot new pizzeria)
 # Scaffold a full-stack app: TanStack Start + oRPC + Postgres (@arki/db)
 # + @arki/journal + @arki/ui, with Dockerfile, migrations and tests.
 dot new pizzeria
@@ -163,8 +164,7 @@ to inspect the exact file operations (path, action, contentHash,
 contentBytes, reason) before committing them to disk; `--force`
 overwrites pre-existing files in the target directory.
 
-Templates live in [`templates/`](../templates) and ship with the published
-tarball. Generated apps depend only on published `@arki/*` packages.
+Templates ship with the published tarball, in its `templates/` folder. Generated apps depend only on published `@arki/*` packages.
 
 ## `dot env`
 

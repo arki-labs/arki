@@ -3,7 +3,7 @@
 A Dot app configures without opening anything: `configure()` builds the manifest, `boot()` opens the infra. The Vite plugin runs the first step while Vite builds, so the build tells you about a mistake that would otherwise wait for the first production request.
 
 ```ts
-// apps/shop/start/vite.config.ts
+// vite.config.ts
 import { defineConfig } from 'vite';
 
 import { dotVite } from '@arki/dot/vite';

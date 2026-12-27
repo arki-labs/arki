@@ -9,8 +9,7 @@ import { LocaleProvider } from './context.js';
  *
  * Given a `locale`, selects the matching built-in dictionary from `@arki/intl`
  * and mounts the underlying {@link LocaleProvider}, so shared components that
- * call `useTranslations()`/`useLocale()` (e.g. `@fleet/sitekit`'s `ComingSoon`,
- * `LocaleSwitcher`, feedback templates) work without each app re-wiring intl.
+ * call `useTranslations()`/`useLocale()` work without each app re-wiring intl.
  *
  * Apps that define their own feature-level messages can merge them via the
  * optional `messages` prop; they're shallow-merged on top of the built-in bag,

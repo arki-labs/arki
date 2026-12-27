@@ -162,7 +162,7 @@ rejects `next()` on every transport.
 oRPC is the exception. Its middleware chain has no channel for a returned
 failure: the only way to reach the client as a typed error is to throw the
 declared `ORPCError`. So on oRPC a refusal rejects `next()`, and an around sees
-it as a throw (decision D10 below).
+it as a throw (see "What an around sees on a refusal" below).
 
 ## Typing rules
 
@@ -272,20 +272,20 @@ decisions made it one thing.
 
 | #   | Question                                   | Decision and reason                                                                                                                                                                                              |
 | --- | ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| D1  | What a step is                             | **A plain function.** It needs no Arki import, and its types come from its own signature.                                                                                                                        |
-| D2  | How a step adds to the context             | **It returns an object.** The keyed shortcut `derive('principal', fn)` is gone: write `isFailure(p) ? p : { principal: p }`. One shape, no second way.                                                           |
-| D3  | How a piece attaches                       | **One explicit adapter per transport.** Each transport turns a refusal into its own kind of error, so each owns the attaching.                                                                                   |
-| D4  | Watching every handler                     | **Dot handler events.** App-wide concerns are registered once, not attached to every handler.                                                                                                                    |
-| D5  | Adapter names                              | **`step()` and `around()`** in every transport package. The import path names the transport.                                                                                                                     |
-| D6  | `http({ middleware })` fetch wrappers      | **Left as is.** CORS and tracking work on the raw request, outside any route.                                                                                                                                    |
-| D7  | Schedules and CLI commands                 | **`with: [...]`** takes steps and arounds. They had no wrapping before.                                                                                                                                          |
-| D8  | Where a shared `Step` type lives           | **Nowhere.** `@arki/dot` would make a cycle with `@arki/cli` and break the layer rules for schedule and auth; `@arki/failure/step` was turned down; a new package is not needed once a step is a plain function. |
-| D9  | Wrapping that does not read the result     | **`around`**, the same on every transport. An event cannot run a handler inside a transaction or retry it.                                                                                                       |
-| D10 | What an around sees on a refusal           | **A value** that `next()` resolves to; check `isFailure`. A throw still rejects. oRPC is the exception: there a refusal is a thrown `ORPCError`.                                                                 |
-| D11 | How an event reports an outcome            | **`starting` / `completed` / `failed`**, reused. A refusal is `completed` with `outcome: 'refused'`; `failed` means thrown. An error reporter watches one status.                                                |
-| D12 | Names                                      | `transport` on the event, `$handlers` on the kernel context, `reportErrors({ report })` and `logHandlers()`.                                                                                                     |
-| D13 | Per-handler logging                        | **Opt-in**, through `logHandlers()`. No observer, no cost.                                                                                                                                                       |
-| D14 | Schedules declared outside a feature slice | **They emit too**, as the unit that declared them.                                                                                                                                                               |
+| 1  | What a step is                             | **A plain function.** It needs no Arki import, and its types come from its own signature.                                                                                                                        |
+| 2  | How a step adds to the context             | **It returns an object.** The keyed shortcut `derive('principal', fn)` is gone: write `isFailure(p) ? p : { principal: p }`. One shape, no second way.                                                           |
+| 3  | How a piece attaches                       | **One explicit adapter per transport.** Each transport turns a refusal into its own kind of error, so each owns the attaching.                                                                                   |
+| 4  | Watching every handler                     | **Dot handler events.** App-wide concerns are registered once, not attached to every handler.                                                                                                                    |
+| 5  | Adapter names                              | **`step()` and `around()`** in every transport package. The import path names the transport.                                                                                                                     |
+| 6  | `http({ middleware })` fetch wrappers      | **Left as is.** CORS and tracking work on the raw request, outside any route.                                                                                                                                    |
+| 7  | Schedules and CLI commands                 | **`with: [...]`** takes steps and arounds. They had no wrapping before.                                                                                                                                          |
+| 8  | Where a shared `Step` type lives           | **Nowhere.** `@arki/dot` would make a cycle with `@arki/cli` and break the layer rules for schedule and auth; `@arki/failure/step` was turned down; a new package is not needed once a step is a plain function. |
+| 9  | Wrapping that does not read the result     | **`around`**, the same on every transport. An event cannot run a handler inside a transaction or retry it.                                                                                                       |
+| 10 | What an around sees on a refusal           | **A value** that `next()` resolves to; check `isFailure`. A throw still rejects. oRPC is the exception: there a refusal is a thrown `ORPCError`.                                                                 |
+| 11 | How an event reports an outcome            | **`starting` / `completed` / `failed`**, reused. A refusal is `completed` with `outcome: 'refused'`; `failed` means thrown. An error reporter watches one status.                                                |
+| 12 | Names                                      | `transport` on the event, `$handlers` on the kernel context, `reportErrors({ report })` and `logHandlers()`.                                                                                                     |
+| 13 | Per-handler logging                        | **Opt-in**, through `logHandlers()`. No observer, no cost.                                                                                                                                                       |
+| 14 | Schedules declared outside a feature slice | **They emit too**, as the unit that declared them.                                                                                                                                                               |
 
 Options we turned down:
 
@@ -293,9 +293,7 @@ Options we turned down:
   spike had one. It added an import and a type to learn, and gave nothing a
   plain function does not. It was replaced before anything shipped.
 - **A shared home for `Step`** in `@arki/dot`, `@arki/failure/step` or a new
-  package. Nothing is shared at runtime, so there is nothing to house (D8).
+  package. Nothing is shared at runtime, so there is nothing to house.
 - **Handler events instead of arounds.** Events only watch. They cannot open a
-  transaction around a handler, retry it, or time it out (D9).
+  transaction around a handler, retry it, or time it out.
 
-The full design and what each step built are in the RFC,
-`docs/rfcs/2026-10-21-dot-middleware.md` in the monorepo.

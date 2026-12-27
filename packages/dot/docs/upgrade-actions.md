@@ -23,4 +23,4 @@
 
 For executable authoring and exact source fixtures, see [actions](./actions.md).
 The MCP `asTool` annotation reuses contracts but does not execute them; its runtime
-adapter remains outside this slice. See [MCP contracts](../../mcp/docs/contracts.md).
+adapter remains outside this slice.

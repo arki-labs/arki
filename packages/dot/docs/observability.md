@@ -447,10 +447,10 @@ serialised app state from another process).
 
 ## See also
 
-- [`packages/dot/docs/principles.md`](./principles.md) — principle 5
+- [Principles](./principles.md) — principle 5
   (zero optional deps) is the reason we don't bundle an SDK; principle
   4 (agent-discoverable) is the reason every signal carries stable IDs.
-- [`packages/dot/docs/lifecycle.md`](./lifecycle.md) — what each phase
+- [Lifecycle](./lifecycle.md) — what each phase
   actually does and when each hook fires.
 - [OpenTelemetry JS docs](https://opentelemetry.io/docs/languages/js/) —
   for the SDK side, which the kernel deliberately leaves to you.

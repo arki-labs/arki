@@ -1,6 +1,8 @@
 # @arki/intl
 
-Locale helpers for web apps. ISO language lookups, a bidirectional slug registry for localized URLs, message dictionary loading, and a TanStack Start locale provider built on [`use-intl`](https://next-intl.dev/docs/usage/configuration).
+> Locale helpers for web apps: language names, localized URLs, message dictionaries and a TanStack Start locale provider.
+
+This package helps a web app serve more than one language. It looks up language names, maps a page to its localized URL, loads message dictionaries and mounts a [`use-intl`](https://next-intl.dev/docs/usage/configuration) provider. Built-in messages exist for `en` and `de` only; pass your own for other locales.
 
 ## Install
 
@@ -16,7 +18,7 @@ bun add @arki/intl
 
 Look up a language, then resolve a localized URL.
 
-```ts
+```ts run expect
 import { getEnglishName } from '@arki/intl/language';
 import { SlugRegistry } from '@arki/intl/slug-registry';
 
@@ -25,10 +27,18 @@ const registry = new SlugRegistry([
   { resourceId: 'bmi-calculator', resourceKind: 'tool', locale: 'de', slug: 'bmi-rechner' },
 ]);
 
-export const german = getEnglishName('de'); // 'German'
-export const localized = registry.getLocalizedUrl('bmi-calculator', 'de', 'en', '/health/bmi-calculator/'); // '/de/health/bmi-rechner/'
-export const resourceId = registry.getResourceId('bmi-rechner', 'de'); // 'bmi-calculator'
+console.log(getEnglishName('de'));
+console.log(registry.getLocalizedUrl('bmi-calculator', 'de', 'en', '/health/bmi-calculator/'));
+console.log(registry.getResourceId('bmi-rechner', 'de'));
 ```
+
+```text
+German
+/de/health/bmi-rechner/
+bmi-calculator
+```
+
+The arguments of `getLocalizedUrl` are, in order: resource id, target locale, default locale, English URL.
 
 ## When not to use this
 
@@ -37,17 +47,22 @@ export const resourceId = registry.getResourceId('bmi-rechner', 'de'); // 'bmi-c
 
 ## Runtime support
 
-The language, slug registry and dictionary entries run on Node, Bun, Deno and browsers. The `tanstack-start` entry needs React.
+The language, slug registry and dictionary entries run on Node, Bun, Deno and browsers. See [Runtime support](./docs/runtimes.md) for the full table.
 
-<!-- runtimes:start -->
-| Runtime | Result | Version tested | Date (UTC) |
-| --- | --- | --- | --- |
-| node | pass | v22.13.1 | 2026-11-05 |
-| bun | pass | 1.4.2 | 2026-11-05 |
-| deno | pass | 2.9.8 | 2026-11-05 |
-| browser | pass | Chromium 156.0.8078.4 | 2026-11-05 |
-| hermes | pass | V1 250829098.0.17 | 2026-11-05 |
-<!-- runtimes:end -->
+## Common tasks
+
+**Mount the locale provider** in your root route. `AppLocaleProvider` picks the built-in messages for `locale` and merges your own `messages` on top. `timeZone` defaults to `'UTC'`. Components below it call `useLocale()`.
+
+```tsx skip="needs a TanStack Start app"
+import { AppLocaleProvider } from '@arki/intl/tanstack-start';
+import { Outlet } from '@tanstack/react-router';
+
+export const RootLayout = () => (
+  <AppLocaleProvider locale="de" messages={{ shop: { title: 'Pizzeria' } }}>
+    <Outlet />
+  </AppLocaleProvider>
+);
+```
 
 ## Public imports
 
@@ -76,7 +91,6 @@ Built-in messages exist for `en` and `de` only.
 
 - [Agent guide](docs/agent-guide.md): the model, the task map, the rules that bite, the errors and how to verify.
 - [`llms.txt`](llms.txt): the short map an agent reads first.
-- [`AGENTS.md`](AGENTS.md): the laws for changing this package.
 
 ## Support
 

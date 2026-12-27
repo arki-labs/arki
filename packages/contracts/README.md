@@ -1,6 +1,20 @@
 # @arki/contracts
 
-Shared Zod schemas and Drizzle contract helpers — branded ID-aware select / insert / update schemas with auto-applied column refinements.
+> Prefixed IDs, keyset pagination and Zod schemas derived from Drizzle tables.
+
+This package gives you typed, prefixed IDs such as `sty_...`, a cursor-based ("keyset") page input, and Zod schemas generated from your Drizzle tables. Use it to define a contract once and share it between your database, API and forms.
+
+- [Install](#install)
+- [Quick start](#quick-start)
+- [When not to use this](#when-not-to-use-this)
+- [Runtime support](#runtime-support)
+- [Common tasks](#common-tasks)
+- [Usage](#usage)
+- [Public imports](#public-imports)
+- [Failure behaviour](#failure-behaviour)
+- [Why](#why)
+- [Limits](#limits)
+- [Documentation](#documentation)
 
 ## Install
 
@@ -12,7 +26,7 @@ bun add @arki/contracts
 pnpm add @arki/contracts
 ```
 
-Dependencies: `zod` (v4) and `zod-form-data`.
+`zod` (v4) and `zod-form-data` are installed for you.
 
 The `@arki/contracts/drizzle` entry needs `drizzle-orm` (an optional peer dependency). The main entry never loads it.
 
@@ -40,7 +54,7 @@ false
 20
 ```
 
-`'pod_123'` fails because its prefix is not `sty_`. An empty page input gets the default limit of 20.
+`create()` returns a failure instead of throwing when the runtime has no secure random source. `'pod_123'` fails because its prefix is not `sty_`. An empty page input gets the default limit of 20.
 
 ## When not to use this
 
@@ -52,21 +66,13 @@ false
 
 ## Runtime support
 
-The main entry and `@arki/contracts/orpc` run on Node, Bun, Deno, browsers and React Native (Hermes). `@arki/contracts/drizzle` needs `drizzle-orm`; `@arki/contracts/orpc` needs `@orpc/contract`. Cursors use `btoa`, `atob` and URI coding, not `TextDecoder`, which Hermes lacks. Default ID generation needs `crypto.getRandomValues`; UUID generation prefers `crypto.randomUUID` and otherwise uses secure random bytes. Plain Hermes has neither. Applications on runtimes without Web Crypto must initialize a provider backed by secure platform entropy that fails closed in every supported mode, including debugging. Contracts cannot certify entropy quality from returned bytes. `zod-form-data` loads on every runtime; plain Hermes has no `FormData` class (React Native adds one). `bun run test:runtimes` runs a smoke test of the built package on each runtime; the Hermes leg needs `HERMES_BIN`.
+The main entry and `@arki/contracts/orpc` run on Node, Bun, Deno, browsers and React Native (Hermes). See [Runtime support](./docs/runtimes.md) for the full table.
 
-<!-- runtimes:start -->
-| Runtime | Result | Version tested | Date (UTC) |
-| --- | --- | --- | --- |
-| node | pass | v22.13.1 | 2026-11-05 |
-| bun | pass | 1.4.2 | 2026-11-05 |
-| deno | pass | 2.9.8 | 2026-11-05 |
-| browser | pass | Chromium 156.0.8078.4 | 2026-11-05 |
-| hermes | pass | V1 250829098.0.17 | 2026-11-05 |
-<!-- runtimes:end -->
+## Common tasks
 
-## Why
-
-Drizzle's `$type<T>()` changes TypeScript types without validating values. Table validators therefore infer only what their runtime schemas check. `jsonColumn(name, schema)` declares JSONB storage from one stable schema and applies it at runtime. Explicit refinements reuse that schema to preserve precise validator types, because Drizzle does not retain schema types on built columns. Existing ID column metadata still checks prefixes at runtime.
+1. **Make a prefixed ID.** Use `defineId`, as in the quick start.
+2. **Page through rows.** Use `keyset` and `pageInput`, as in the quick start.
+3. **Derive schemas from a Drizzle table.** See [Usage](#usage).
 
 ## Usage
 
@@ -338,6 +344,10 @@ Cursor codecs return `contracts.invalid_cursor` or `contracts.invalid_cursor_val
 
 Pure computation: it builds schemas and column definitions and runs no I/O, so no spans or metrics.
 
+## Why
+
+Drizzle's `$type<T>()` changes TypeScript types without validating values. Table validators therefore infer only what their runtime schemas check. `jsonColumn(name, schema)` declares JSONB storage from one stable schema and applies it at runtime. Explicit refinements reuse that schema to preserve precise validator types, because Drizzle does not retain schema types on built columns. Existing ID column metadata still checks prefixes at runtime.
+
 ## Limits
 
 - **Limit per page.** `pageInput` accepts 1 to 100 rows. The default is 20. Change both with `defaultLimit` and `maxLimit`.
@@ -363,56 +373,17 @@ Pure computation: it builds schemas and column definitions and runs no I/O, so n
 
 ## Documentation
 
+Benchmarks: [docs/benchmarks.md](./docs/benchmarks.md).
+
 `@arki/contracts` is framework-agnostic and works on its own. When you
 compose it with the [`@arki/dot`](https://www.npmjs.com/package/@arki/dot)
-application framework, see `packages/dot/docs/` for plugin authoring,
+application framework, read the `@arki/dot` docs for unit authoring,
 lifecycle, and diagnostics.
 
 ## Support
 
 Questions and bugs: <https://github.com/arki-labs/arki/issues>. Include the package version, your runtime and the error `code`.
 
-<!-- bench:start -->
-
-## Benchmarks
-
-Building and using Zod schemas from a 15-column Drizzle table, compared with drizzle-orm/zod (which @arki/contracts wraps) and a hand-written Zod object.
-
-Node v22.13.1 on Apple M2 Max, 2026-10-13. Median time per operation, lower is better.
-
-### Build select schema (15 columns)
-
-Usually done once at startup.
-
-| Library                       | Time / op | vs fastest |
-| ----------------------------- | --------: | ---------: |
-| @arki/contracts createSelectSchema | 193.66 µs |      1.26× |
-| drizzle-orm/zod createSelectSchema | 153.73 µs |    fastest |
-
-### Build insert schema (15 columns)
-
-| Library                       | Time / op | vs fastest |
-| ----------------------------- | --------: | ---------: |
-| @arki/contracts createInsertSchema | 148.37 µs |      1.60× |
-| drizzle-orm/zod createInsertSchema |  92.97 µs |    fastest |
-
-### Parse one valid row
-
-@arki/contracts and the hand-written schema check the id prefix "usr_"; plain drizzle-orm/zod only checks that id is a string.
-
-| Library                       | Time / op | vs fastest |
-| ----------------------------- | --------: | ---------: |
-| @arki/contracts select schema |   2.71 µs |      3.43× |
-| drizzle-orm/zod select schema |   2.82 µs |      3.57× |
-| hand-written z.object         |  790.4 ns |    fastest |
-
-Read the rows with the contracts in mind:
-
-- @arki/contracts calls drizzle-orm/zod and then adds branded types and the per-column runtime schemas stashed by ID factories; that extra work is the cost shown in the build rows.
-- The hand-written schema does not read the table at all, so it only shows the floor for parsing.
-
-Reproduce with `bun run bench` in the package directory; regenerate this section with `bun run bench --write-readme`.
-<!-- bench:end -->
 
 ## License
 

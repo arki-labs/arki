@@ -146,8 +146,7 @@ A feature is one chain; each step has its folder (`model/` has no step).
 The order is `.needs()`, `.infra()`, `.domainServices()`, `.features()` (children),
 `.usecases()`, `.provides()`, `.entrypoints()`. Each step's type offers only the
 later steps. Each step's input is typed from the steps above it, and only from
-them (RFC `docs/rfcs/2026-10-15-dot-feature-builder.md`, RFC
-`docs/rfcs/2026-10-22-dot-usecase-boundary.md`). `.domainServices()` and
+them. `.domainServices()` and
 `.features()` are optional.
 
 ```ts skip="the app wiring uses log(config), schedule() and a gateway from other @arki packages; the oRPC example below compiles the same chain"

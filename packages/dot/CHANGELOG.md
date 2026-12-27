@@ -140,7 +140,7 @@
 
   demo impact: none (neither demo imports `Lazy` or `resolveLazy`).
 
-- 818fd9c: The Dot adapter moved from `@arki/env/dot` to `@arki/dot/env`. `@arki/env` drops its `@arki/dot` peer; `@arki/dot` depends on `@arki/env`. `@arki/env/core` exports `formatIssues`. Migration: `packages/env/docs/upgrades/0.1.0-to-0.2.0.md`.
+- 818fd9c: The Dot adapter moved from `@arki/env/dot` to `@arki/dot/env`. `@arki/env` drops its `@arki/dot` peer; `@arki/dot` depends on `@arki/env`. `@arki/env/core` exports `formatIssues`. Migration: see the `@arki/env` 0.1.0 to 0.2.0 upgrade note.
 - 440c75f: Dot's kernel atom is now a **unit**, and its constructor says its role. Breaking (0.x, so a minor):
 
   - The builder has three steps, always in this order: `defineApp(name).infra(...).features([...]).entrypoints(...)`. `.use()`, `.useAll()` and `.serve()` are removed: write `.use(x)` as `.infra(x)`, `.useAll(list)` as `.infra(...list)`, and `.serve(x)` as `.entrypoints(x)`. `.infra(a, b)` checks the list in order, like separate calls.
@@ -171,11 +171,11 @@
   - `@arki/schedule`: `schedule(...)` exposes `provides.scheduler`.
   - `@arki/queue` (`queueWorker`) and `@arki/http` (`http`) keep their per-app runtime in `$state`. No change for their callers.
 
-  docs: `packages/dot/docs/unit-authoring.md` (Units built from the features), `composition-doctrine.md`, `di.md`, the upgrade note; `@arki/journal` README; `@arki/schedule` `docs/reference/dot.md`.
+  docs: the Dot unit-authoring page (Units built from the features), `composition-doctrine.md`, `di.md`, the upgrade note; `@arki/journal` README; the `@arki/schedule` Dot reference.
   no demo impact: no demo calls `fromFeatures` directly.
 
 - c3e63ba: Entrypoint handlers are now typed with what they really receive at every builder stage. `EntrypointServicesOf<typeof core>` is new in `@arki/dot`: a feature's `entrypointOnly` needs plus its `usecases`. `endpoints(core, build)` and `schedules(core, defs)` use it, so a feature with no `.usecases()` can now read its `entrypointOnly` needs in a route or schedule, and can no longer read plain needs that never arrive. A rebound `entrypointOnly` lazy need (`feature.instance(name, rebind)`) now stays entrypoint-only.
-- a905468: One way to write middleware (RFC `docs/rfcs/2026-10-21-dot-middleware.md`, steps 1 and 2):
+- a905468: One way to write middleware (steps 1 and 2):
 
   - A step is a plain function: `(ctx) => object | Failure`. It reads the least context it needs, adds the keys of the object it returns, or refuses the call with a typed failure.
   - An around is a plain function: `<T>(ctx, next: () => Promise<T>) => Promise<T>`. It wraps everything declared after it and the handler, for a transaction, a retry or a span. It adds nothing to the context.
@@ -210,7 +210,7 @@
 
 - f3e3cd5: `@arki/dot/vite`: a Vite plugin that configures the app while Vite builds. An app that does not configure fails `vite build` instead of the first production request; the manifest and every registered projection document (for example `openapi.json`) are written into the server output. `vite dev` re-checks on every change to the app's module graph. `createAppRuntime` gains `eager`: start the app when the module loads instead of on the first `get()`, for production servers that should boot before they serve.
 - 41e8f08: `servicesOf(ctx, units)` now rejects a `provides` factory context at compile time instead of throwing ARKI_DOT_E026 at boot, and `feature.instance(name, rebind)` keeps `entrypointOnly` on a rebound need.
-- 1a897f8: Handler events (RFC `docs/rfcs/2026-10-21-dot-middleware.md`, step 3). Every handler a Dot app mounts — an oRPC procedure through `bind`, an HTTP route or `rpc()` mount, a queue job, a schedule run — now reports to the app's lifecycle observers:
+- 1a897f8: Handler events (step 3). Every handler a Dot app mounts — an oRPC procedure through `bind`, an HTTP route or `rpc()` mount, a queue job, a schedule run — now reports to the app's lifecycle observers:
 
   - A handler event has `kind: 'handler'`, `transport` (`'rpc' | 'http' | 'job' | 'schedule'`), `feature` (the owning unit) and `name` (the oRPC path, `METHOD /path`, the job or schedule name). Its `status` is `starting`, then `completed` (with `durationMs` and `outcome: 'ok' | 'refused'`; a refusal carries its `failure`) or `failed` (a throw, with `error`). A returned failure or a step's refusal is `completed/refused`, never `failed`. On oRPC, a thrown error below 500 is a refusal.
   - `@arki/dot` adds two observers for `defineApp(name, { observers })`: `reportErrors({ report })` calls `report(error, { transport, feature, name })` for every `failed` handler, and `logHandlers()` writes one DEBUG line per handler on `arki:dot:handlers`. With no observer registered, a handler call costs nothing extra.
@@ -235,7 +235,7 @@
 
   `@arki/payments` moves its commands to the new form; its API does not change. The `@arki/dot` app-stack template and the `@arki/db` README show the new form.
 
-  See `docs/upgrades/0.3.0-to-0.4.0.md`, step 12.
+  See the 0.3.0 to 0.4.0 upgrade note, step 12.
 
   docs: README (Quick start, Commands, Idempotent commands, Failures, Workflows, Dot), `docs/agent-guide.md` (model, write a command, rules that bite, errors, shared packages), `llms.txt`.
   demo impact: `demos/faultline` (commands and lesson 02) moves to the new form.
@@ -252,7 +252,7 @@
   no demo impact: the drop-studio and faultline `dot doctor` captures boot cleanly, so no issue text changes there.
 
 - ff85471: Go to Definition works on mapped keys again. Handle maps (`unit.provides.x`, feature handles), `PolicyTree`, `SessionValues`, `CronPolicy.respond`, `ChartConfig.theme`, `Operations` and the oRPC utils tree now map `[K in keyof T as K & string]` instead of `[K in keyof T & string]`. The old form cut the link from each key back to its declaration, so the editor found no definition. Types are otherwise unchanged.
-- 8c331b7: Hand-written object guards now come from `@arki/schema` (`is(value, recordSchema)` or `plainObjectSchema`), per A-39. Replaced: the `isRecord`/`isPlainObject`/`isObject` helpers in `dot`, `cli`, `http`, `expr`, `lock`, `mail`, `embeddings` (its internal `isRecord`, not a public export), `testing` and `payments`, plus inline `typeof x === 'object' && x !== null` checks on unknown values. Behaviour is the same, except that the inline checks and `lock`'s guard no longer let arrays through. `@arki/expr` and `@arki/lock` now depend on `@arki/schema`.
+- 8c331b7: Hand-written object guards now come from `@arki/schema` (`is(value, recordSchema)` or `plainObjectSchema`). Replaced: the `isRecord`/`isPlainObject`/`isObject` helpers in `dot`, `cli`, `http`, `expr`, `lock`, `mail`, `embeddings` (its internal `isRecord`, not a public export), `testing` and `payments`, plus inline `typeof x === 'object' && x !== null` checks on unknown values. Behaviour is the same, except that the inline checks and `lock`'s guard no longer let arrays through. `@arki/expr` and `@arki/lock` now depend on `@arki/schema`.
 - fa643f4: Units built by another package now mount in apps that turn on `exactOptionalPropertyTypes`. A package's emitted `.d.ts` wrote an authored unit's `boot` member out as `boot?: Fn | undefined`, so `.infra(...)` refused `log()`, `db()` and `dbMigrations()` with TS2345 in such apps. The member is now the exported `BootSlot` type, which the emitted declarations name instead.
 - 49517e2: The build no longer compiles type tests (`*.test-d.ts`). They stay in `typecheck`, but a type test can no longer fail the build, and the published `dist` no longer holds compiled type tests.
 
@@ -293,7 +293,7 @@
   - Removed exports: `DotCliError`, `DotCliErrorCode`, `dotCliDocsUrl`, `DotCliEnvelope`, `DotCliEnvelopeStatus`, `DotNewEnvelope`, `main`, `parseArgs`. `runExplain`, `runDoctor` and `runNew` return their data or a failure and print nothing; `program` is the CLI.
 
 - 5bc6390: Breaking: `plugin()` publishes through `provides` factories, exactly like `feature()` (`provides: { db: () => openDb() }`). Each factory gets the plugin's needs plus `$app`/`$plugin`/`$config` and may be async; the kernel awaits them in key order. `boot` is side effects only: a value-returning plugin `boot` no longer compiles, and `InferredProvides` is removed. Every plugin now carries typed handles before boot: `database.provides.db` is a `Handle<T, 'db'>` (a `Token` plus `provider` and `.lazy`), so consumers write `needs: { db: database.provides.db }` and name the type once with `Provided<typeof database.provides.db>`. `Handle`, `LazyHandle`, `Handles`, `Provided` and `ProvidesFactories` now live in the plugin contract (re-exported from `@arki/dot`, `@arki/dot/plugin` and `@arki/dot/feature`). `Plugin.provides` is required (wire-keyed handles) and `Plugin.factories` holds the factories. `rename()` rebuilds the handles on the new keys and name; a handle taken before the rename keeps the old key and fails the builder guard. The kernel checks every plugin's needs against every plugin's static provides at `configure()`: `DOT_LIFECYCLE_E020` names a provider mounted after its consumer, with a role-aware fix ("Move X before Y in .features([...])" or "Mount X with .use() before Y"), and a ring through adapters is `DOT_LIFECYCLE_E019`; `E012` remains only for needs no plugin declares. `dot explain` prints one labelled edge per capability for adapters too, without booting. A feature's slice record is one of its plugin's provides entries. `providesOf()` accepts plugins as well as features. `handle.lazy` needs receive a `Lazy<T>` in `resolveNeeds()` as in hook contexts. New `fake(handle, value)` in `@arki/dot/test-harness` mounts a fake under a real handle, type-checked against it.
-- 899d0a9: Adds the chain form of a feature and contract-first composition, next to the existing API (RFC `docs/rfcs/2026-10-15-dot-feature-builder.md`). The old `feature()`, `.use()`, `.serve()`, `plug`, `composeRouter` and `composeRepos` stay for now; a later changeset removes them.
+- 899d0a9: Adds the chain form of a feature and contract-first composition, next to the existing API (the feature builder). The old `feature()`, `.use()`, `.serve()`, `plug`, `composeRouter` and `composeRepos` stay for now; a later changeset removes them.
 
   - `defineFeature(name).needs().infra().usecases().provides().entrypoints()` in `@arki/dot/feature`. Stage order is a compile error; usecases get `{ ...needs, ...infra }`; provides factories and entrypoints also get `usecases`, built once per boot. Feature infra is private: keys are published as `<feature>.<key>` from units named `<feature>/<plugin>`, and sibling needs follow the qualified key. `session`, `headers`, `services` and `usecases` are reserved; infra/need and entrypoint/provides collisions are compile errors and `FEATURE_E006` at runtime.
   - A finished feature has `plugins()` (a typed tuple the app builder guard checks), `override(values)` (swaps infra services in place, keeps entrypoints; `FEATURE_E007` for an unknown key), `handles`, `provides`, `entrypoints`, and `contract` / `router` from its `rpc` entrypoint.
@@ -351,7 +351,7 @@
 
   Database, mail, queue, resilience and Journal adapters retain their authored factory and lifecycle return types, including driver-specific service types.
 
-- 932c9e4: Adds `@arki/dot/orpc` and lets adapters read `defineFeature` features directly (RFC `docs/rfcs/2026-10-15-dot-feature-builder.md`, phase 1b).
+- 932c9e4: Adds `@arki/dot/orpc` and lets adapters read `defineFeature` features directly (phase 1b).
 
   - `@arki/dot/orpc` (optional peer `@orpc/server`): `needsMiddleware<RequestContext>()` makes the app's `bind`; `bind(core)` puts a feature's needs, private infra and `usecases` on the handler context from `context.services` (an alias that shadows a request-context key does not compile). `rpc(contract, router)` is the oRPC entrypoint descriptor; the router must implement the contract (`Router<C, never>`), so a bare router, a missing procedure or another contract's router do not compile.
   - Breaking for adapter authors: `driver(...)` / `driven(...)` now receive `MountedFeature[]` — object-form and chain features as mounted, no longer an object-form view of chain features. Read declarations with the new `entrypointsOf(f)` (chain `entrypoints` or object-form `use`), slice records with `sliceOf(ctx, f)` as before, and a chain feature's units with `f.plugins()`.
@@ -391,7 +391,7 @@
 
 ### Patch Changes
 
-- dcf2cef: Docs standard: the README now opens with install, quick start, when not to use Dot, runtime support, public imports, failure behaviour and limits. The dependency-injection material moved to `docs/di.md`, the complex setup to `docs/complex-setup.md`, and the CLI, testing and operations sections to their own pages. The quickstart is a task-first tutorial whose command output is checked by the doc tests. New: `AGENTS.md`, `docs/recipes/deploy.md`, `docs/recipes/upgrade.md`, `@fix`/`@verify` on every error code. Internal plans under `docs/plans/` no longer ship in the tarball.
+- dcf2cef: Docs standard: the README now opens with install, quick start, when not to use Dot, runtime support, public imports, failure behaviour and limits. The dependency-injection material moved to `docs/di.md`, the complex setup to `docs/complex-setup.md`, and the CLI, testing and operations sections to their own pages. The quickstart is a task-first tutorial whose command output is checked by the doc tests. New: `AGENTS.md`, `docs/recipes/deploy.md`, `docs/recipes/upgrade.md`, `@fix`/`@verify` on every error code. Internal plans no longer ship in the tarball.
 
   The `dot.app_lifecycle_failed` remediation now says to read `error.data.underlyingCode` and apply that code's remediation. It used to blame a `configure` hook that throws or returns a Promise, which was wrong when the cause is `ARKI_DOT_E020` (a provider mounted after its consumer).
 

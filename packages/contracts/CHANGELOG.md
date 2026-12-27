@@ -139,7 +139,7 @@
 
   Breaking: replace AI `SearchOptionsType` with `SearchSettings`, and `AIServiceConfigType` with `RAGServiceConfig`. The `@arki/ai/types` aliases use those same distinct names. Provider configuration and sanitizer patterns now share their actual validation schemas, preserving custom `RegExp` rules.
 
-  See `docs/features/arki-framework/migrations/defined-once.md` for migration examples and compatibility notes.
+  See the defined-once migration note for migration examples and compatibility notes.
 
 - 232d3e8: Return exact ID generation failures from `defineId` and Auth generators, preserving
   successful prefixes and schema types. Validate and bound the entropy provider
@@ -174,7 +174,7 @@
   scheduling outcome.
 
   See Contracts' `docs/upgrades/domain-ids.md` and Journal's
-  `docs/upgrades/id-generation-failures.md` for migration details and remaining
+  the id-generation failures upgrade note for migration details and remaining
   identity-branding scope.
 
 - b3cd0cc: Share bounded Web Crypto generation across modern and legacy IDs. Legacy
@@ -206,7 +206,7 @@
   their UUID format; explicit keys and pg-boss's durable duplicate mapping retain
   their stored values.
 
-- 8b3cc80: Adds prefixed ids declared once and keyset pagination schemas (RFC `docs/rfcs/2026-10-15-dot-feature-builder.md`, phase 1c). Both are browser-safe (zod only).
+- 8b3cc80: Adds prefixed ids declared once and keyset pagination schemas (the feature-builder design, phase 1c). Both are browser-safe (zod only).
 
   - `defineId('sty_')` returns `{ prefix, schema, create, is }`; `IdOf<typeof storyId>` is `` `sty_${string}` ``. The schema is a zod template literal (it exports a JSON Schema pattern); `create()` makes `prefix + 24` cuid2-shaped characters with Web Crypto. Prefixes are kept exactly as given, so stored ids stay valid. `assertUniqueIdPrefixes(...ids)` rejects a repeated prefix at compile time and runtime, and a prefix that starts another at runtime.
   - `keyset({ createdAt: 'desc', id: 'desc' })` declares a list order and its opaque base64url cursor (`encode`, `decode`, `cursor` schema; dates round-trip as dates). `pageInput(keyset, { defaultLimit, maxLimit })` and `page(itemSchema)` are the contract's input and output; `@arki/db/pagination` builds the query from the same declaration.

@@ -131,8 +131,7 @@ forget.
 
 ### The app spine: `.infra()` → `.features()` → `.entrypoints()`
 
-The same three steps under their final names (RFC
-`docs/rfcs/2026-10-15-dot-feature-builder.md`). Each step takes a list in boot order. A list is checked in order, like
+The same three steps under their final names. Each step takes a list in boot order. A list is checked in order, like
 separate calls:
 
 ```ts run
