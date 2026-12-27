@@ -16,7 +16,7 @@
     },
     "packages/admin": {
       "name": "@arki/admin",
-      "version": "0.3.4",
+      "version": "0.3.5",
       "dependencies": {
         "@arki/clock": "workspace:*",
         "@arki/contracts": "workspace:*",
@@ -162,7 +162,7 @@
     },
     "packages/auth": {
       "name": "@arki/auth",
-      "version": "0.9.0",
+      "version": "0.10.0",
       "dependencies": {
         "@arki/contracts": "workspace:*",
         "@arki/db": "workspace:*",
@@ -963,7 +963,7 @@
     },
     "packages/http": {
       "name": "@arki/http",
-      "version": "0.6.0",
+      "version": "0.6.1",
       "dependencies": {
         "@arki/contracts": "workspace:*",
         "@arki/failure": "workspace:*",
@@ -1066,7 +1066,7 @@
     },
     "packages/journal": {
       "name": "@arki/journal",
-      "version": "0.6.1",
+      "version": "0.6.2",
       "dependencies": {
         "@arki/async": "workspace:*",
         "@arki/contracts": "workspace:*",
@@ -1124,7 +1124,7 @@
     },
     "packages/kv": {
       "name": "@arki/kv",
-      "version": "0.7.0",
+      "version": "0.7.1",
       "dependencies": {
         "@arki/contracts": "workspace:*",
         "@arki/env": "workspace:*",
@@ -1325,7 +1325,7 @@
     },
     "packages/mail": {
       "name": "@arki/mail",
-      "version": "0.6.3",
+      "version": "0.6.4",
       "dependencies": {
         "@arki/failure": "workspace:*",
         "@arki/log": "workspace:*",
@@ -2061,7 +2061,7 @@
     },
     "packages/ui": {
       "name": "@arki/ui",
-      "version": "0.3.1",
+      "version": "0.3.2",
       "dependencies": {
         "@arki/date": "workspace:*",
         "@arki/failure": "workspace:*",
