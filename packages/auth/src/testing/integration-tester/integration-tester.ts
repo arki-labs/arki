@@ -393,7 +393,7 @@ export class IntegrationTester<
 
     this.redisNamespace = useUniqueRedisNamespace ? `test:${crypto.randomBytes(8).toString('hex')}` : 'test';
     debugTester.debug('[tester] Creating KV instance (namespace: {namespace})', { namespace: this.redisNamespace });
-    this._kv = new KV(redisUrl, this.redisNamespace);
+    this._kv = new KV({ url: redisUrl, namespace: this.redisNamespace });
     debugTester.debug('[tester] KV instance created');
 
     const baseContext = this.buildBaseContext();

@@ -14,8 +14,14 @@ import { debugKV, debugLimiter } from './debug.js';
 import { KvCancelled, KvCloseFailed, KvUnavailable, KvValueInvalid } from './errors.js';
 import { observeKv } from './telemetry.js';
 
-/** Options for {@link KV} beyond the URL, namespace and rate limit prefix. */
+/** Options for {@link KV}: where Redis is, how keys are named, and how the connection behaves. */
 export type KvOptions = {
+  /** The Redis URL. `rediss://` turns TLS on, with certificate checks. */
+  readonly url: string;
+  /** Put before every key, so apps can share one Redis (default: no namespace). */
+  readonly namespace?: string;
+  /** Put before rate-limiter keys, after the namespace (default `rl`). */
+  readonly rateLimitPrefix?: string;
   /**
    * Skip TLS certificate checks for a `rediss://` URL (default `false`: the certificate is verified).
    * Turn it on only for a server with a self-signed certificate that you trust, such as a local test Redis.
@@ -78,16 +84,17 @@ export class KV {
   #limiterClosed = false;
   readonly #commandTimeoutMs: number;
 
-  constructor(
-    redisUrl: string,
-    private readonly namespace?: string, // Keyv namespace
-    private readonly rateLimitPrefix = 'rl', // Prefix for rate limiter keys
-    options: KvOptions = {},
-  ) {
+  private readonly namespace: string | undefined;
+  private readonly rateLimitPrefix: string;
+
+  constructor(options: KvOptions) {
+    const redisUrl = options.url;
+    this.namespace = options.namespace;
+    this.rateLimitPrefix = options.rateLimitPrefix ?? 'rl';
     this.#commandTimeoutMs = options.commandTimeoutMs ?? 5000;
     debugKV.debug('[kv] Initializing KV instance (namespace: {namespace}, rateLimitPrefix: {rateLimitPrefix})', {
-      namespace: namespace || 'default',
-      rateLimitPrefix,
+      namespace: this.namespace || 'default',
+      rateLimitPrefix: this.rateLimitPrefix,
     });
 
     // `rediss://` turns TLS on in both clients, with certificate checks. Checks come off only by name.
@@ -660,4 +667,4 @@ export { RateLimiterRes } from 'rate-limiter-flexible';
 export { KvCancelled, KvCloseFailed, KvUnavailable, KvValueInvalid } from './errors.js';
 
 // Re-export factory functions
-export { createKV, createRateLimitKV } from './factory.js';
+export { createKV } from './factory.js';

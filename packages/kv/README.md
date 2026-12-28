@@ -23,7 +23,7 @@ import { z } from '@arki/contracts';
 import { isFailure } from '@arki/failure';
 import { KV } from '@arki/kv';
 
-const kv = new KV('redis://localhost:6379', 'pizzeria');
+const kv = new KV({ url: 'redis://localhost:6379', namespace: 'pizzeria' });
 await kv.set('oven:temperature', '240', 60); // forgotten after 60 seconds
 // `get` checks the stored value with the schema. A failure means Redis was down or the value did not match.
 const value = await kv.get('oven:temperature', z.string());
@@ -31,7 +31,7 @@ await kv.close();
 console.log(isFailure(value) ? 'failed' : value); // '240'
 ```
 
-This needs a Redis at that URL, so the block is compiled and not run. In an app, read the URL from `KV_URL` with `createKV('pizzeria')`.
+This needs a Redis at that URL, so the block is compiled and not run. In an app, read the URL from `KV_URL` with `createKV({ namespace: 'pizzeria' })`.
 
 ## When not to use this
 
@@ -49,22 +49,24 @@ Node, Bun and Deno on a server. It does not run in a browser or Hermes. The full
 
 ### Read the URL from the environment
 
-`createKV` reads `KV_URL` and throws if it is missing.
+`createKV` reads `KV_URL`. It takes the same options as `new KV`, without the `url`. An option you leave out comes from the environment (`KV_NAMESPACE`, `RATE_LIMIT_PREFIX`, `KV_ALLOW_UNVERIFIED_TLS`). Without `KV_URL` it returns `null` in development and tests, and throws a `KVInitializationError` in production.
 
 ```ts
 import { createKV } from '@arki/kv';
 
-const kv = createKV('pizzeria'); // needs KV_URL, for example redis://localhost:6379
-await kv.set('oven:temperature', '240', 60);
-await kv.close();
+const kv = createKV({ namespace: 'pizzeria' }); // reads KV_URL, for example redis://localhost:6379
+if (kv) {
+  await kv.set('oven:temperature', '240', 60);
+  await kv.close();
+}
 ```
 
 ### Stop a user hitting an action too often
 
 ```ts
-import { createKV, RateLimiterRes } from '@arki/kv';
+import { KV, RateLimiterRes } from '@arki/kv';
 
-const kv = createKV('pizzeria');
+const kv = new KV({ url: 'redis://localhost:6379', namespace: 'pizzeria' });
 const userId = 'usr_ada';
 const limiter = kv.getRateLimiter('login', { points: 5, duration: 60 }); // 5 tries a minute
 
@@ -85,13 +87,12 @@ Hold the limiter and reuse it. Creating a `KV` opens no connection: both Redis c
 
 | You want | Use |
 | --- | --- |
-| `KV_URL` required, fail fast without it | `createKV(namespace)` from `@arki/kv` |
-| No Redis in development or tests (`null` instead) | `createKVInstance(namespace)` from `@arki/kv/instance` |
-| Same, plus a connection test at start | `initializeKV(namespace)` from `@arki/kv/instance` |
-| A dedicated limiter Redis | `createRateLimitKV` from `@arki/kv` |
+| The URL from your own config | `new KV({ url, namespace })` |
+| The URL from `KV_URL`, no Redis in development or tests (`null` instead) | `createKV({ namespace })` |
+| A dedicated limiter Redis | `new KV({ url: env.RATE_LIMIT_REDIS_URL, namespace })` |
 | A Dot app | `kv()` or `kv.optional()` from `@arki/kv/dot` |
 
-`createKVInstance` returns `null` in development when `KV_URL` is missing. In production it throws a `KVInitializationError`.
+`createKV` returns `null` outside production when `KV_URL` is missing. In production it throws a `KVInitializationError`. To check the connection at start, send one command (`await kv.set('startup', 'ok', 5)`) and look at the failure, or use the Dot unit with `probe: true`.
 
 ## Redis streams
 
@@ -99,9 +100,9 @@ A stream keeps a short, ordered log that a late reader can catch up from. Each e
 
 ```ts
 import { z } from '@arki/contracts';
-import { createKV } from '@arki/kv';
+import { KV } from '@arki/kv';
 
-const kv = createKV();
+const kv = new KV({ url: 'redis://localhost:6379' });
 const alert = z.object({ level: z.string() });
 
 const id = await kv.streamAdd('app:alerts', { level: 'high' }, { maxLength: 1000 });
@@ -189,10 +190,9 @@ Not instrumented: the rate limiter's `consume` — `getRateLimiter()` returns `r
 
 | Import | What it holds |
 | --- | --- |
-| `@arki/kv` | The `KV` class, the `createKV` and `createRateLimitKV` factories, and `RateLimiterRes`. |
+| `@arki/kv` | The `KV` class, the `createKV` factory, and `RateLimiterRes`. |
 | `@arki/kv/env` | The validated environment variables. |
 | `@arki/kv/errors` | The failure values and the initialization error codes. |
-| `@arki/kv/instance` | Factories that read the environment and may return `null`. |
 | `@arki/kv/redis/idempotency` | The Redis response cache for `@arki/http/idempotency`. |
 | `@arki/kv/dot` | The Dot unit that opens and closes the client. |
 
@@ -206,10 +206,8 @@ A bug or bad setup throws. An expected problem (Redis down, a value in the wrong
 | `KvCancelled` | `kv.cancelled` | Your `AbortSignal` ended the command. | Stop waiting, or start again with a fresh signal. |
 | `KvCloseFailed` | `kv.close_failed` | `close()` could not disconnect a connection. | Check Redis and the network. The process can still end. |
 | `RateLimiterRes` (rejected) | none | The limit was hit. | Answer 429 and send `Retry-After` from `cause.msBeforeNext / 1000`. |
-| `KVInitializationError` (thrown) | `KV_INIT_E001` | `KV_URL` is missing in production (`createKVInstance`, `initializeKV`). | Set `KV_URL`. |
-| `KVInitializationError` (thrown) | `KV_INIT_E002` | The connection test failed in production (`initializeKV`). | Check that `KV_URL` points to a reachable server. |
-| `KVInitializationError` (thrown) | `KV_INIT_E003` | The instance could not be created in production. | Check that `KV_URL` is a valid URL. |
-| `KVInitializationError` (thrown) | `KV_INIT_E004` | `createKV` or `createRateLimitKV` ran without a Redis URL. | Set `KV_URL` (or `RATE_LIMIT_REDIS_URL`). |
+| `KVInitializationError` (thrown) | `KV_INIT_E001` | `createKV` ran in production without `KV_URL`. | Set `KV_URL`. |
+| `KVInitializationError` (thrown) | `KV_INIT_E003` | `createKV` could not create the client in production. | Check that `KV_URL` is a valid URL. |
 | Dot unit (boot fails) | `ARKI_KV_PLUGIN_E001` | No URL. | Set `KV_URL` or pass `url`. |
 | Dot unit (boot fails) | `ARKI_KV_PLUGIN_E002` | The probe failed. | Check the URL and that Redis answers. |
 

@@ -29,7 +29,7 @@ const handleCounts = () => {
 describe('lazy connection', () => {
   it('opens no socket and no timer when constructed, and works on first use', async () => {
     const before = handleCounts();
-    const kv = new KV(url, 'lazy-ns');
+    const kv = new KV({ url, namespace: 'lazy-ns' });
     // Give a client that connects at once time to open its socket.
     await new Promise(resolve => setTimeout(resolve, 200));
     const after = handleCounts();
@@ -45,7 +45,7 @@ describe('lazy connection', () => {
   });
 
   it('rate limiting starts on memory, then moves to Redis once the first-use connection is ready', async () => {
-    const kv = new KV(url, 'lazy-limiter-ns');
+    const kv = new KV({ url, namespace: 'lazy-limiter-ns' });
     // The first call starts the connection; until it is ready the limiter counts in this process only.
     kv.getRateLimiter('login', { points: 2, duration: 60 });
     expect(kv.degradedRateLimiters).toEqual(['login']);
@@ -65,7 +65,7 @@ describe('lazy connection', () => {
 
   it('closing a client that never connected succeeds and opens nothing', async () => {
     const before = handleCounts();
-    const kv = new KV(url, 'lazy-close-ns');
+    const kv = new KV({ url, namespace: 'lazy-close-ns' });
     expect(await kv.close()).toBeUndefined();
     expect(handleCounts().get('TCPSocketWrap') ?? 0).toBe(before.get('TCPSocketWrap') ?? 0);
   });

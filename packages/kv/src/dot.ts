@@ -45,6 +45,7 @@ import { DotUnitError, infra, resolveDeferred } from '@arki/dot/unit';
 import { z } from '@arki/contracts';
 import { isFailure, orThrow } from '@arki/failure';
 
+import type { KvOptions } from './index.js';
 import { KV } from './index.js';
 
 /**
@@ -71,24 +72,15 @@ export const KV_PLUGIN_ERROR_CODES = {
 /**
  * Options for the kv DOT adapter.
  */
-export type KvDotOptions = {
+export type KvDotOptions = Omit<KvOptions, 'url'> & {
   /**
    * Redis/Keyv URL. Use `rediss://` for TLS. If omitted, the plugin reads
-   * `KV_URL` from `process.env` (matching the `createKV` factory behaviour).
+   * `KV_URL` from `process.env` (like `createKV`).
    * To defer an env read to boot, prefer thunking the WHOLE options object
    * — `kv(() => ({ url: env.REDIS_URL }))` — over this per-field thunk
    * (kept for backwards compatibility).
    */
   readonly url?: string | (() => string | undefined);
-  /** Optional namespace prefix for all keys (defaults to no prefix). */
-  readonly namespace?: string;
-  /** Optional prefix for rate-limit keys (default `rl`). */
-  readonly rateLimitPrefix?: string;
-  /**
-   * Skip TLS certificate checks for a `rediss://` URL (default `false`: the certificate is verified).
-   * Turn it on only for a server with a self-signed certificate that you trust.
-   */
-  readonly allowUnverifiedTls?: boolean;
   /**
    * Prove the connection at boot with a set/get/delete round trip (default
    * `false`). A bad or unreachable URL then fails boot instead of the first
@@ -101,8 +93,6 @@ export type KvDotOptions = {
    * without this limit a bad URL would hang boot instead of failing it.
    */
   readonly probeTimeoutMs?: number;
-  /** How long one command may take before it returns `KvUnavailable`, in milliseconds (default `5000`). */
-  readonly commandTimeoutMs?: number;
 };
 
 /** Services published by the kv adapter. */
@@ -156,7 +146,10 @@ async function probe(client: KV, timeoutMs: number): Promise<KV> {
 
 /** Open the client for `url`; with `probe: true`, only once a round trip worked. */
 function open(url: string, config: KvDotOptions): KV | Promise<KV> {
-  const client = new KV(url, config.namespace, config.rateLimitPrefix, {
+  const client = new KV({
+    url,
+    namespace: config.namespace,
+    rateLimitPrefix: config.rateLimitPrefix,
     allowUnverifiedTls: config.allowUnverifiedTls,
     commandTimeoutMs: config.commandTimeoutMs,
   });

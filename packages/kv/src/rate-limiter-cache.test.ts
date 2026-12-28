@@ -15,7 +15,7 @@ import { KV, RateLimiterRes } from './index.js';
 let kv: KV;
 
 beforeAll(() => {
-  kv = new KV('redis://127.0.0.1:1', 'test', 'rl');
+  kv = new KV({ url: 'redis://127.0.0.1:1', namespace: 'test' });
 });
 
 afterAll(async () => {

@@ -43,11 +43,6 @@
       "import": "./dist/errors.js",
       "default": "./dist/errors.js"
     },
-    "./instance": {
-      "types": "./dist/instance.d.ts",
-      "import": "./dist/instance.js",
-      "default": "./dist/instance.js"
-    },
     "./redis/idempotency": {
       "types": "./dist/redis/idempotency.d.ts",
       "import": "./dist/redis/idempotency.js",

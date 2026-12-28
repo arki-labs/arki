@@ -31,7 +31,7 @@ let monitor: PaymentMonitoringService;
 beforeEach(async () => {
   ({ db, client } = await openDb());
   writes = typed.core.writes(runnerOn(db));
-  kv = new KV('redis://127.0.0.1:1');
+  kv = new KV({ url: 'redis://127.0.0.1:1' });
   monitor = new PaymentMonitoringService(kv, new PaymentRepository(db, core));
 });
 
@@ -81,7 +81,7 @@ describe('detectAnomalies', () => {
 /** A monitor whose KV is down: each write gives up after 50 ms with `kv.unavailable`. */
 let down: KV;
 function monitorWithKvDown(alertingService?: ConstructorParameters<typeof PaymentMonitoringService>[2]) {
-  down = new KV('redis://127.0.0.1:1', undefined, undefined, { commandTimeoutMs: 50 });
+  down = new KV({ url: 'redis://127.0.0.1:1', commandTimeoutMs: 50 });
   return new PaymentMonitoringService(down, new PaymentRepository(db, core), alertingService);
 }
 

@@ -75,30 +75,16 @@ export const KV_INITIALIZATION_ERROR_CODES = {
    * Production started without `KV_URL`, so no store can be opened.
    *
    * @fix Set `KV_URL` in the production environment.
-   * @verify bun run test -- src/instance.test.ts
+   * @verify bun run test -- src/factory.test.ts
    */
   urlRequiredInProduction: 'KV_INIT_E001',
-  /**
-   * The store did not accept the connection in production.
-   *
-   * @fix Check the URL, the network and the credentials, then restart.
-   * @verify bun run test -- src/instance.test.ts
-   */
-  connectionFailed: 'KV_INIT_E002',
   /**
    * Creating the KV client threw in production.
    *
    * @fix Read the error `cause`. It names the invalid option or the failing call.
-   * @verify bun run test -- src/instance.test.ts
-   */
-  creationFailed: 'KV_INIT_E003',
-  /**
-   * A factory (`createKV`, `createRateLimitKV`) ran without a Redis URL.
-   *
-   * @fix Set `KV_URL` (or `RATE_LIMIT_REDIS_URL` for `createRateLimitKV`).
    * @verify bun run test -- src/factory.test.ts
    */
-  urlNotConfigured: 'KV_INIT_E004',
+  creationFailed: 'KV_INIT_E003',
 } as const;
 
 /** The KV store could not be set up in production. The caller decides whether to end the program. */

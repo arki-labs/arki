@@ -25,7 +25,7 @@ const entriesOf = <Entry>(read: { readonly entries: readonly Entry[] }) => read.
 beforeAll(async () => {
   container = await new RedisContainer('redis:7-alpine').start();
   probe = new Redis(container.getConnectionUrl());
-  kv = new KV(container.getConnectionUrl());
+  kv = new KV({ url: container.getConnectionUrl() });
 }, 120_000);
 
 afterAll(async () => {
@@ -78,7 +78,7 @@ describe('streams', () => {
   });
 
   it('returns KvUnavailable and KvCancelled as values', async () => {
-    const down = new KV('redis://127.0.0.1:1', 'down', 'rl', { commandTimeoutMs: 200 });
+    const down = new KV({ url: 'redis://127.0.0.1:1', namespace: 'down', commandTimeoutMs: 200 });
     expect(KvUnavailable.is(await down.streamAdd('k', { n: 1 }, { maxLength: 10 }))).toBe(true);
     expect(KvUnavailable.is(await down.streamAfter('k', '0-0', note, { limit: 1 }))).toBe(true);
     expect(KvCancelled.is(await kv.streamAdd('k', { n: 1 }, { maxLength: 10, signal: AbortSignal.abort() }))).toBe(true);

@@ -324,7 +324,7 @@ export const coreServicesArea = area<Ctx>({
       reads: coreReads(db),
       writes: typed.core.writes(runnerOn(db)),
       repository: new PaymentRepository(db, core),
-      kv: new KV('redis://127.0.0.1:1', undefined, 'rl', { commandTimeoutMs: 20 }),
+      kv: new KV({ url: 'redis://127.0.0.1:1', commandTimeoutMs: 20 }),
     };
   },
   async close(ctx) {

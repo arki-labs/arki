@@ -10,14 +10,12 @@ import { isFailure } from '@arki/failure';
 
 import { kv as kvPlugin } from '../dist/dot.js';
 import { env } from '../dist/env.js';
-import { KV_INITIALIZATION_ERROR_CODES, KVInitializationError } from '../dist/errors.js';
-import { KV, KvUnavailable } from '../dist/index.js';
-import { createKVInstance } from '../dist/instance.js';
+import { createKV, KV, KvUnavailable } from '../dist/index.js';
 import { redisResponseCache } from '../dist/redis/idempotency.js';
 
 const DEAD_URL = 'redis://127.0.0.1:1';
 
-const store = new KV(DEAD_URL, 'smoke', 'rl', { commandTimeoutMs: 500 });
+const store = new KV({ url: DEAD_URL, namespace: 'smoke', commandTimeoutMs: 500 });
 const missing = await store.get('a', z.string());
 const limiter = store.getRateLimiter('smoke-limit', { points: 2, duration: 60 });
 const first = await limiter.consume('client');
@@ -44,14 +42,6 @@ if (!isFailure(optionalApp)) await optionalApp.dispose();
 const requiredApp = await defineApp('kv-required')
   .infra(kvPlugin(() => ({})))
   .start();
-let initError;
-try {
-  const { createKV } = await import('../dist/factory.js');
-  createKV('smoke');
-} catch (error) {
-  initError = error;
-}
-
 const checks = [
   ['unreachable redis get returns kv.unavailable', KvUnavailable.is(missing), true],
   ['rate limiter falls back to memory and counts', `${first.remainingPoints},${second.remainingPoints}`, '1,0'],
@@ -65,12 +55,7 @@ const checks = [
   ],
   ['idempotency finish refuses a zero ttl', badTtl?.code, 'http.idempotency_write_unconfirmed'],
   ['env default redis port', env.REDIS_PORT, 6379],
-  ['createKVInstance without KV_URL gives null', createKVInstance('smoke'), null],
-  [
-    'createKV without KV_URL throws the init error',
-    initError instanceof KVInitializationError && initError.code === KV_INITIALIZATION_ERROR_CODES.urlNotConfigured,
-    true,
-  ],
+  ['createKV without KV_URL gives null outside production', createKV({ namespace: 'smoke' }), null],
   ['optional dot plugin without a url publishes null', optionalValue, null],
   ['required dot plugin without a url fails the start', isFailure(requiredApp), true],
 ];

@@ -45,7 +45,7 @@ afterAll(async () => {
 
 describe('setIfNotExists writes what set writes', () => {
   it('is read back by get, lives in the same Redis key as set, and expires', async () => {
-    const kv = new KV(url, 'nx-ns');
+    const kv = new KV({ url, namespace: 'nx-ns' });
     const key = fresh('nx');
     expect(await kv.setIfNotExists(key, { owner: 'a' }, 100)).toBe(true);
     expect(await kv.setIfNotExists(key, { owner: 'b' }, 100)).toBe(false);
@@ -61,7 +61,7 @@ describe('setIfNotExists writes what set writes', () => {
   });
 
   it('works without a namespace', async () => {
-    const kv = new KV(url);
+    const kv = new KV({ url });
     const key = fresh('nx-bare');
     expect(await kv.setIfNotExists(key, 'v', 100)).toBe(true);
     expect(await kv.get(key, z.string())).toBe('v');
@@ -71,7 +71,7 @@ describe('setIfNotExists writes what set writes', () => {
 
 describe('mset', () => {
   it('applies the expiry to every pair', async () => {
-    const kv = new KV(url, 'mset-ns');
+    const kv = new KV({ url, namespace: 'mset-ns' });
     const a = fresh('a');
     const b = fresh('b');
     expect(
@@ -93,7 +93,7 @@ describe('mset', () => {
   });
 
   it('stores pairs without an expiry when none is given', async () => {
-    const kv = new KV(url, 'mset-ns');
+    const kv = new KV({ url, namespace: 'mset-ns' });
     const key = fresh('forever');
     expect(await kv.mset([[key, 1]])).toBeUndefined();
     const [redisKey = ''] = await probe.keys(`*${key}`);
@@ -104,13 +104,13 @@ describe('mset', () => {
 
 describe('close', () => {
   it('returns nothing when both connections close', async () => {
-    const kv = new KV(url, 'close-ns');
+    const kv = new KV({ url, namespace: 'close-ns' });
     expect(await kv.set(fresh('k'), 1)).toBe(true);
     await closeCleanly(kv);
   });
 
   it('returns a KvCloseFailed failure, not a console line, when a disconnect fails', async () => {
-    const kv = new KV(url, 'close-ns');
+    const kv = new KV({ url, namespace: 'close-ns' });
     expect(await kv.set(fresh('k'), 1)).toBe(true);
     // A refused disconnect cannot be provoked on a live connection, so it is injected.
     const refuse = vi.spyOn(KeyvRedis.prototype, 'disconnect').mockRejectedValueOnce(new Error('disconnect refused'));
@@ -122,7 +122,7 @@ describe('close', () => {
   });
 
   it('still closes the limiter connection when the store disconnect fails', async () => {
-    const kv = new KV(url, 'close-ns');
+    const kv = new KV({ url, namespace: 'close-ns' });
     expect(await kv.set(fresh('k'), 1)).toBe(true);
     const refuse = vi.spyOn(KeyvRedis.prototype, 'disconnect').mockRejectedValueOnce(new Error('disconnect refused'));
     expect(await kv.close()).toBeDefined();
@@ -134,7 +134,7 @@ describe('close', () => {
 
 describe('rate limiter degrade is visible and does not stick', () => {
   it('reports a memory limiter while Redis is not ready, then rebuilds it on Redis', async () => {
-    const kv = new KV(url, 'rl-ns');
+    const kv = new KV({ url, namespace: 'rl-ns' });
     const id = fresh('login');
     // Created at once: the Redis connection has not finished its handshake.
     const early = kv.getRateLimiter(id, { points: 3, duration: 60 });
@@ -190,7 +190,7 @@ describe('TLS certificate checking', () => {
   it('refuses a self-signed certificate by default', async () => {
     secureConnections = 0;
     rejectedHandshakes = 0;
-    const kv = new KV(`rediss://127.0.0.1:${port}`, 'tls');
+    const kv = new KV({ url: `rediss://127.0.0.1:${port}`, namespace: 'tls' });
     kv.getRateLimiter('tls', {}); // the first use starts the connection: a new KV opens none
     await sleep(1500);
     await closeCleanly(kv);
@@ -201,7 +201,7 @@ describe('TLS certificate checking', () => {
 
   it('completes the handshake only when allowUnverifiedTls is set by name', async () => {
     secureConnections = 0;
-    const kv = new KV(`rediss://127.0.0.1:${port}`, 'tls', 'rl', { allowUnverifiedTls: true });
+    const kv = new KV({ url: `rediss://127.0.0.1:${port}`, namespace: 'tls', allowUnverifiedTls: true });
     kv.getRateLimiter('tls', {}); // the first use starts the connection: a new KV opens none
     await sleep(1500);
     await closeCleanly(kv);
@@ -211,7 +211,7 @@ describe('TLS certificate checking', () => {
 
 describe('get checks the stored value against the schema', () => {
   it('returns the parsed value, undefined for a missing key, and KvValueInvalid for a wrong shape', async () => {
-    const kv = new KV(url, 'schema-ns');
+    const kv = new KV({ url, namespace: 'schema-ns' });
     const key = fresh('profile');
     const profile = z.object({ name: z.string(), age: z.number() });
     expect(await kv.get(key, profile)).toBeUndefined();
@@ -228,7 +228,7 @@ describe('get checks the stored value against the schema', () => {
   });
 
   it('mget returns the parsed values and fails on the first wrong shape', async () => {
-    const kv = new KV(url, 'schema-ns');
+    const kv = new KV({ url, namespace: 'schema-ns' });
     const [a, b, missing] = [fresh('a'), fresh('b'), fresh('missing')];
     expect(await kv.mset([[a, 1], [b, 'two']], 100)).toBeUndefined();
     expect(await kv.mget([a, missing], z.number())).toEqual([1, undefined]);
@@ -245,7 +245,7 @@ describe('a schema failure that is not a wrong shape is returned, never read as 
   };
 
   it('get and mget return the failure itself', async () => {
-    const kv = new KV(url, 'async-schema-ns');
+    const kv = new KV({ url, namespace: 'async-schema-ns' });
     const key = fresh('async');
     expect(await kv.set(key, 1, 100)).toBe(true);
     // Before the fix the failure was wrapped as the stored value and returned as if it were data.
@@ -259,7 +259,7 @@ describe('a schema failure that is not a wrong shape is returned, never read as 
 
 describe('an outage is a typed failure, not a driver error', () => {
   it('returns KvUnavailable from every data method when Redis is unreachable', async () => {
-    const kv = new KV('redis://127.0.0.1:1', 'down', 'rl', { commandTimeoutMs: 300 });
+    const kv = new KV({ url: 'redis://127.0.0.1:1', namespace: 'down', commandTimeoutMs: 300 });
     const results = [
       await kv.get('k', z.string()),
       await kv.set('k', 1, 5),
@@ -281,7 +281,7 @@ describe('an outage is a typed failure, not a driver error', () => {
 
   it('returns KvUnavailable, not a miss, when a running Redis goes away', async () => {
     const own = await new RedisContainer('redis:7-alpine').start();
-    const kv = new KV(own.getConnectionUrl(), 'gone', 'rl', { commandTimeoutMs: 1000 });
+    const kv = new KV({ url: own.getConnectionUrl(), namespace: 'gone', commandTimeoutMs: 1000 });
     expect(await kv.set('k', 'v', 100)).toBe(true);
     await own.stop();
     // Keyv alone would answer undefined (a cache miss) here.
@@ -291,7 +291,7 @@ describe('an outage is a typed failure, not a driver error', () => {
   }, 60_000);
 
   it('returns KvCancelled when the caller aborts, and does not call Redis for a signal already aborted', async () => {
-    const kv = new KV('redis://127.0.0.1:1', 'down', 'rl', { commandTimeoutMs: 10_000 });
+    const kv = new KV({ url: 'redis://127.0.0.1:1', namespace: 'down', commandTimeoutMs: 10_000 });
     const controller = new AbortController();
     const pending = kv.get('k', z.string(), { signal: controller.signal });
     controller.abort();

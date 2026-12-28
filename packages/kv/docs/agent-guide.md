@@ -5,7 +5,7 @@ Read `llms.txt` first for the map. This guide is the detail. When this guide and
 ## The model
 
 1. `KV` wraps Keyv on Redis for get, set and delete with a TTL. It also builds rate limiters on `rate-limiter-flexible`.
-2. `createKV(namespace)` reads `KV_URL` and throws without it. `createKVInstance(namespace)` returns `null` in development and fails in production.
+2. `new KV({ url, namespace })` takes one options object. `createKV({ namespace })` takes the same options without `url`: it reads `KV_URL`, returns `null` without it in development and tests, and throws in production.
 3. Creating a `KV` opens no connection; both Redis clients connect on first use. The first `getRateLimiter` call starts the connection and returns a memory limiter until it is ready.
 4. If the rate-limiter Redis client is not ready, the limiter falls back to memory, per process. A warning is logged and the id appears in `kv.degradedRateLimiters`. The next `getRateLimiter` call after Redis is ready returns a Redis limiter.
 5. `@arki/kv/redis/idempotency` is the Redis store for the `idempotent()` middleware of `@arki/http`.
@@ -16,7 +16,7 @@ Read `llms.txt` first for the map. This guide is the detail. When this guide and
 
 ### Store a value with a TTL
 
-1. `const kv = createKV('pizzeria')`.
+1. `const kv = new KV({ url: 'redis://localhost:6379', namespace: 'pizzeria' })`.
 2. `await kv.set('key', value, 60)`. The TTL is in seconds.
 3. `await kv.get<T>('key')` returns `undefined` when the key is missing or expired.
 
@@ -56,11 +56,11 @@ Read `llms.txt` first for the map. This guide is the detail. When this guide and
 - Hold the limiter returned by `getRateLimiter`. Each call serialises the options.
 - `kv.optional()` can give `null`. Never assume a store exists in a consumer.
 - Match on `error.code`, never on the message.
-- Use `rediss://` for TLS. The server certificate is verified. For a self-signed certificate you trust, pass `{ allowUnverifiedTls: true }` as the fourth argument of `new KV` (or set `KV_ALLOW_UNVERIFIED_TLS=true`, or the `allowUnverifiedTls` Dot option).
+- Use `rediss://` for TLS. The server certificate is verified. For a self-signed certificate you trust, pass `allowUnverifiedTls: true` to `new KV` or `createKV` (or set `KV_ALLOW_UNVERIFIED_TLS=true`, or the `allowUnverifiedTls` Dot option).
 - `close()` returns a `kv.close_failed` failure when a disconnect fails, and `undefined` when both connections closed. Check it.
 - Stream methods use the key as given, without the `KV` namespace. They need Redis 6.2 or newer. There is no blocking read; poll `streamAfter` or pair the stream with pub/sub.
 - `setIfNotExists` and `set` write the same key and format, so `get` reads either.
-- `@arki/kv/instance` builds nothing at import. Call `createKVInstance()` once in your app and export the result.
+- Nothing is built at import. Call `createKV()` once in your app (an app singleton) and export the result. It can be `null`: handle it.
 
 ## Errors
 
@@ -69,7 +69,6 @@ Read `llms.txt` first for the map. This guide is the detail. When this guide and
 | `ARKI_KV_PLUGIN_E001` | `kv()` booted without a URL.                    | Set `KV_URL`, pass `url`, or use `kv.optional()`. |
 | `ARKI_KV_PLUGIN_E002` | The boot probe failed.                          | Check the URL, network and credentials.           |
 | `KV_INIT_E001`        | Production started without `KV_URL`.            | Set `KV_URL`.                                     |
-| `KV_INIT_E002`        | The store refused the connection in production. | Check the URL and credentials.                    |
 | `KV_INIT_E003`        | Creating the client threw in production.        | Read the error `cause`.                           |
 
 ## Verify

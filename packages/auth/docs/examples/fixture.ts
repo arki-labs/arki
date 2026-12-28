@@ -25,7 +25,7 @@ export const env = {
   CLOUDFLARE_EMAIL_API_TOKEN: 'docs_fixture_token',
 };
 
-export const kv = new KV('redis://localhost:6379', 'notes');
+export const kv = new KV({ url: 'redis://localhost:6379', namespace: 'notes' });
 
 // The four auth tables, with a `plan` user column and an `appContext` session column.
 const c = pgColumns(pgSchema('notes'));

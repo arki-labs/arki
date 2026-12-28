@@ -1,7 +1,7 @@
 // Speed of the rate limiter in @arki/kv against rate-limiter-flexible.
 // Run: `bun run bench` (explore) or `bun run bench --profile publish --write-readme`.
 //
-// Scope: @arki/kv is Redis-only. `new KV(url)` always creates a Keyv Redis store and an ioredis client,
+// Scope: @arki/kv is Redis-only. `new KV({ url })` always creates a Keyv Redis store and an ioredis client,
 // so its get/set path cannot run without a server and is NOT measured. The rate limiter can: while the
 // ioredis client is not connected, `getRateLimiter()` returns a `RateLimiterMemory`. This suite points
 // the client at a closed local port (nothing is listening, no traffic leaves the machine) to get that
@@ -22,7 +22,7 @@ console.log =
       /* silence rival libraries' console noise while timing */
     };
 
-const kv = new KV('redis://127.0.0.1:1', 'bench', 'rl');
+const kv = new KV({ url: 'redis://127.0.0.1:1', namespace: 'bench' });
 const options = { points: 1_000_000_000, duration: 60 };
 // Each case uses its own limiter id, so no two cases share a counter.
 const held = kv.getRateLimiter('held', options);
