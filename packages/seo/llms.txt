@@ -7,7 +7,7 @@
 <!-- llms:start -->
 - `@arki/seo`: Portable SEO helpers and types: tool metadata, robots.txt, sitemap.xml and llms.txt builders. `createToolMetadata`, `generateLlmsFullTxt`, `generateLlmsTxt`, `renderRobotsTxt`, `renderSitemapIndex`, `renderUrlset`, `robotsTxtResponse`, `sitemapIndexResponse`, `sitemapResponse`; types `ActionableInsightsData`, `ArticleData`, `ArticleMetaData`; and 29 more.
 - `@arki/seo/react`: SEO structured data components for schema.org JSON-LD markup, reusable UI components for FAQ and related items sections, and SEO content sections. `ActionableInsights`, `ArticleSchema`, `BreadcrumbSchema`, `DeepDiveShowcase`, `EducationalContent`, `ExampleShowcase`, `FAQCompact`, `FAQSchema`, `FAQSection`, `FAQVisible`, `HowToSchema`, `ItemListSchema`; and 9 more.
-- `@arki/seo/tanstack-start`: SEO and Metadata Components for TanStack Start. `Head`, `Meta`, `Scripts`; types `HeadProps`, `MetaProps`, `ScriptsProps`.
+- `@arki/seo/tanstack-start`: SEO and Metadata Components for TanStack Start. `Head`, `Meta`; types `HeadProps`, `MetaProps`.
 <!-- llms:end -->
 
 ## Start here

@@ -215,26 +215,3 @@ export function Head(props: HeadProps): React.ReactElement {
     children,
   );
 }
-
-export type ScriptsProps = {
-  /**
-   * Defer script loading
-   * @default true
-   */
-  defer?: boolean;
-
-  /**
-   * Async script loading
-   * @default false
-   */
-  async?: boolean;
-}
-
-/**
- * Scripts component placeholder
- * TanStack Start handles script injection automatically
- */
-export function Scripts(_props: ScriptsProps): null {
-  // TanStack Start handles script injection automatically
-  return null;
-}

@@ -117,7 +117,6 @@ Nothing here throws for bad input, and nothing returns a failure value. The buil
 - One sitemap holds at most 50,000 URLs (the Google limit). `renderSitemapIndex` points at shard sitemaps.
 - `robotsTxtResponse` caches for one day by default. `sitemapResponse` caches for one hour by default.
 - `renderRobotsTxt` blocks `/api/` and `/auth/` for every crawler by default, and allows six AI crawlers by default. Pass `disallow` or `allowAiBots` to change them.
-- `Scripts` from `@arki/seo/tanstack-start` does nothing: it renders nothing. TanStack Start injects scripts itself, so do not use it.
 
 ## Public imports
 
@@ -125,7 +124,7 @@ Nothing here throws for bad input, and nothing returns a failure value. The buil
 | --- | --- |
 | `@arki/seo` | The builders for robots.txt, sitemaps and llms.txt, `createToolMetadata`, and the types. No React. |
 | `@arki/seo/react` | The JSON-LD components, `JsonLdScript` and the SEO content sections. |
-| `@arki/seo/tanstack-start` | `Meta` for `head().meta`, plus the `Head` and `Scripts` helpers. |
+| `@arki/seo/tanstack-start` | `Meta` for `head().meta`, plus the `Head` helper. |
 
 ## Documentation
 

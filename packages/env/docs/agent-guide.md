@@ -21,8 +21,7 @@ The long form of [llms.txt](../llms.txt). When they disagree, `src/index.ts` win
 3. Import `env` where you need a value.
 
 ```ts
-import { defineEnv } from '@arki/env/core';
-import { presets } from '@arki/env/presets';
+import { defineEnv, presets } from '@arki/env';
 
 export const env = defineEnv({
   server: {
@@ -37,7 +36,7 @@ export const env = defineEnv({
 ```ts
 import { z } from 'zod';
 
-import { defineEnv, reveal, secret } from '@arki/env/core';
+import { defineEnv, reveal, secret } from '@arki/env';
 
 const env = defineEnv({ server: { API_KEY: secret(z.string().min(1)) } });
 

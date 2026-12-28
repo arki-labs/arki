@@ -6,7 +6,7 @@ Read `llms.txt` first for the map. This guide is the detail. When this guide and
 
 1. `@arki/seo` is the portable entry: metadata, `robots.txt`, `sitemap.xml` and `llms.txt` builders. It has no React.
 2. `@arki/seo/react` holds JSON-LD (schema.org) components and SEO content sections such as `FAQSection` and `ToolSEOContent`.
-3. `@arki/seo/tanstack-start` has `Meta()`, which builds the `head().meta` array, and the `Head` and `Scripts` helpers.
+3. `@arki/seo/tanstack-start` has `Meta()`, which builds the `head().meta` array, and the `Head` helper.
 4. `render*` functions return a string. `*Response` functions return a complete `Response` with a cache header.
 5. The builders do not fetch or crawl. They format what you give them.
 

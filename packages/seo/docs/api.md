@@ -46,4 +46,3 @@ Content components:
 
 - `Head`: head component for document head management with TanStack Start head support.
 - `Meta`: generates meta tags for the document head.
-- `Scripts`: placeholder scripts component. TanStack Start handles script injection itself.

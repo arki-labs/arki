@@ -25,15 +25,14 @@ bun add @arki/env
 npm install @arki/env
 ```
 
-Import `defineEnv` from `@arki/env/core` and the validators from `@arki/env/presets`. The root `@arki/env` exports only `presets`.
+Import `defineEnv`, `secret`, `reveal` and `presets` from `@arki/env`. The `@arki/env/core` and `@arki/env/presets` subpaths still work.
 
 ## Quick start
 
 Declare the variables once. Read them anywhere. A bad value throws on the first read, never at import.
 
 ```ts run expect
-import { defineEnv } from '@arki/env/core';
-import { presets } from '@arki/env/presets';
+import { defineEnv, presets } from '@arki/env';
 
 const env = defineEnv({
   server: {
@@ -74,7 +73,7 @@ Leave out `runtimeEnv` in a server app. `defineEnv` then reads `globalThis.proce
 
 - `@arki/env/core`: `defineEnv`, `secret`, `reveal`, `Redacted`, `describeEnv`, `isSecretSchema`, `formatIssues`.
 - `@arki/env/presets`: `presets` and the per-category namespaces `commonPresets`, `urlPresets`, `parsePresets`.
-- `@arki/env`: re-exports `presets`.
+- `@arki/env`: `defineEnv`, `secret`, `reveal` and `presets`. Start here.
 - `@arki/env/node`: `loadEnvFiles`, `secretValues`, `formatEnvFilesErrors`, `ENV_FILES_ERROR_CODES`, the codec (`encryptValue`, `decryptValue`, `generateKeypair`, `parseEnv`, …), the file edits behind `dot env`, `findPrivateKey` and `DEFAULT_RESOLVERS`.
 - `@arki/env/node/register`: a side-effect import that loads the env files into `process.env`.
 
@@ -85,7 +84,7 @@ Wrap a secret's schema in `secret(...)`. The variable becomes a `Redacted` value
 ```ts run expect
 import { z } from 'zod';
 
-import { defineEnv, reveal, secret } from '@arki/env/core';
+import { defineEnv, reveal, secret } from '@arki/env';
 
 const env = defineEnv({
   server: { STRIPE_KEY: secret(z.string().min(1)) },
@@ -186,8 +185,7 @@ The `presets` namespace holds common variable shapes:
 ```ts run expect
 import { z } from 'zod';
 
-import { defineEnv } from '@arki/env/core';
-import { presets } from '@arki/env/presets';
+import { defineEnv, presets } from '@arki/env';
 
 const env = defineEnv({
   server: {
@@ -213,8 +211,7 @@ console.log(env.FEATURES);
 `defineEnv` throws on the first read of a bad environment. It cannot return a failure value, because a read is a plain property access such as `env.PORT`. To fail at boot instead of on the first read, mount the `env` unit from `@arki/dot/env`; it reads every variable during `boot`. `defineEnv` throws an `Error` on that first read. The message starts with your `name` and lists one `path: message` line per issue. The thrown error is an `UnexpectedFailure` that carries the `InvalidEnvironment` failure (code `env.invalid_environment`, exported from `@arki/env/core`), so a catcher can match on the code. Set `options.onValidationError` to throw something else.
 
 ```ts run expect
-import { defineEnv } from '@arki/env/core';
-import { presets } from '@arki/env/presets';
+import { defineEnv, presets } from '@arki/env';
 
 const env = defineEnv({
   server: { PORT: presets.port(), DATABASE_URL: presets.url() },
