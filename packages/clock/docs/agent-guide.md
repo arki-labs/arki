@@ -4,7 +4,7 @@ The long form of [llms.txt](../llms.txt). When they disagree, `src/index.ts` win
 
 ## The model
 
-1. A `Clock` has three methods: `now()`, `setTimer(callback, ms)` and `sleep(ms, signal?)`.
+1. A `Clock` has three methods: `now()`, `setTimer(callback, ms)` and `sleep(ms, { signal }?)`.
 2. `SystemClock` is the real one. `MockClock` is the test one: time moves only when you call `advance`, `advanceAsync` or `setNow`.
 3. Code that needs time takes a `Clock` parameter and defaults it to `new SystemClock()`.
 4. Both clocks apply the same delay rules and return the same cancellation definition and throw the same setup `ClockError` codes.
@@ -60,7 +60,7 @@ if ((await done) !== 3) throw new Error('expected three tries');
 
 ### Cancel a wait
 
-1. Pass an `AbortSignal` to `sleep`.
+1. Pass an `AbortSignal` to `sleep` as `{ signal }`.
 2. Await the outcome and check `SleepCancelled.is(outcome)`; cancellation is returned, never rejected.
 
 ## Rules that bite

@@ -14,6 +14,12 @@ export const MAX_TIMER_MS = 2_147_483_647;
  * swap in `MockClock` and run long waits (retry delays, cooling windows, daily
  * crons) instantly and deterministically.
  */
+/** Options of {@link Clock.sleep}. */
+export type ClockSleepOptions = {
+  /** Cuts the wait short: the sleep returns `SleepCancelled` with the private `cause` set to `signal.reason`. */
+  readonly signal?: AbortSignal;
+};
+
 export type Clock = {
   now(): Date;
   /**
@@ -24,12 +30,12 @@ export type Clock = {
    */
   setTimer(callback: () => void, ms: number): () => void;
   /**
-   * Resolves `ms` milliseconds from now. Aborting `signal` clears the timer and
+   * Resolves `ms` milliseconds from now. Aborting `options.signal` clears the timer and
    * returns `SleepCancelled` whose private `cause` is `signal.reason`;
    * an already-aborted signal returns it at once. An invalid `ms` rejects with
    * `ClockError` (`ARKI_CLOCK_E002`).
    */
-  sleep(ms: number, signal?: AbortSignal): Promise<void | SleepFailure>;
+  sleep(ms: number, options?: ClockSleepOptions): Promise<void | SleepFailure>;
 };
 
 function assertDelay(method: string, ms: number): void {
@@ -136,8 +142,8 @@ export class SystemClock implements Clock {
     };
   }
 
-  sleep(ms: number, signal?: AbortSignal): Promise<void | SleepFailure> {
-    return sleepOn(this, ms, signal);
+  sleep(ms: number, options?: ClockSleepOptions): Promise<void | SleepFailure> {
+    return sleepOn(this, ms, options?.signal);
   }
 }
 
@@ -181,8 +187,8 @@ export class MockClock implements Clock {
     };
   }
 
-  sleep(ms: number, signal?: AbortSignal): Promise<void | SleepFailure> {
-    return sleepOn(this, ms, signal);
+  sleep(ms: number, options?: ClockSleepOptions): Promise<void | SleepFailure> {
+    return sleepOn(this, ms, options?.signal);
   }
 
   /**

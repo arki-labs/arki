@@ -111,7 +111,7 @@ export function buildRetryPolicy(backoff: Backoff, clock: Clock): RetryPolicy {
         const sleepResult = await withPolicySpan('resilience.wait', async () => {
           const beforeWait = retryCancellation(signal);
           if (beforeWait !== undefined) return 'value' in failed ? failed.value : beforeWait;
-          const outcome: unknown = await clock.sleep(delay, signal);
+          const outcome: unknown = await clock.sleep(delay, { signal });
           return is(outcome, clockSleepOutcomeSchema) ? outcome : UnexpectedDefect({ cause: outcome });
         }, {
           'resilience.attempt': attempt + 1,

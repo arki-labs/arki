@@ -3,6 +3,7 @@ import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { isFailure, UnexpectedDefect } from '@arki/failure';
 
 import type { SleepFailure } from './errors.js';
+import type { ClockSleepOptions } from './clock.js';
 import { MAX_TIMER_MS, MockClock, SystemClock } from './clock.js';
 import { CLOCK_ERROR_CODES, ClockError, SLEEP_FAILURES, SleepCancelled } from './errors.js';
 
@@ -189,12 +190,12 @@ describe('MockClock timers', () => {
     const clock = new MockClock();
     const controller = new AbortController();
     const reason = new Error('stop');
-    const sleeping = clock.sleep(5000, controller.signal);
+    const sleeping = clock.sleep(5000, { signal: controller.signal });
     controller.abort(reason);
     await expect(sleeping).resolves.toMatchObject({ code: SleepCancelled.code, cause: reason });
     const already = new AbortController();
     already.abort(reason);
-    await expect(clock.sleep(10, already.signal)).resolves.toMatchObject({ code: SleepCancelled.code, cause: reason });
+    await expect(clock.sleep(10, { signal: already.signal })).resolves.toMatchObject({ code: SleepCancelled.code, cause: reason });
   });
 
   it('advanceAsync fires timers that async code sets after each await', async () => {
@@ -240,7 +241,7 @@ describe.each([SystemClock, MockClock])('%s cancellation ownership', ClockClass 
     const controller = new AbortController();
     const cancel = vi.fn();
     vi.spyOn(clock, 'setTimer').mockReturnValue(cancel);
-    const sleeping = clock.sleep(100, controller.signal);
+    const sleeping = clock.sleep(100, { signal: controller.signal });
     controller.abort('stop');
     expect(cancel).toHaveBeenCalledOnce();
     expect(SleepCancelled.is(await sleeping)).toBe(true);
@@ -252,10 +253,21 @@ describe.each([SystemClock, MockClock])('%s cancellation ownership', ClockClass 
     controller.abort('stop');
     const timer = vi.spyOn(clock, 'setTimer');
     const listener = vi.spyOn(controller.signal, 'addEventListener');
-    expect(SleepCancelled.is(await clock.sleep(100, controller.signal))).toBe(true);
+    expect(SleepCancelled.is(await clock.sleep(100, { signal: controller.signal }))).toBe(true);
     expect(timer).not.toHaveBeenCalled();
     expect(listener).not.toHaveBeenCalled();
   });
+});
+
+it('takes the signal inside an options object, the same shape as @arki/async sleep', async () => {
+  const clock = new MockClock();
+  const controller = new AbortController();
+  const reason = new Error('stop');
+  const waiting = clock.sleep(1000, { signal: controller.signal });
+  controller.abort(reason);
+  await expect(waiting).resolves.toMatchObject({ code: SleepCancelled.code, cause: reason });
+  expectTypeOf<Parameters<MockClock['sleep']>[1]>().toEqualTypeOf<ClockSleepOptions | undefined>();
+  expectTypeOf<Parameters<SystemClock['sleep']>[1]>().toEqualTypeOf<ClockSleepOptions | undefined>();
 });
 
 it('exposes exactly the canonical cancellation outcome alongside ordinary void success', () => {
@@ -277,7 +289,7 @@ it('supervises timer registration and cleanup defects without rejecting', async 
     throw cause;
   });
   const controller = new AbortController();
-  const sleeping = clock.sleep(1, controller.signal);
+  const sleeping = clock.sleep(1, { signal: controller.signal });
   controller.abort();
   await expect(sleeping).resolves.toMatchObject({ code: UnexpectedDefect.code, cause });
 });
@@ -289,7 +301,7 @@ it('settles when a foreign timer calls back synchronously and cleans the handle'
     callback();
     return cancel;
   });
-  await expect(clock.sleep(1, new AbortController().signal)).resolves.toBeUndefined();
+  await expect(clock.sleep(1, { signal: new AbortController().signal })).resolves.toBeUndefined();
   expect(cancel).toHaveBeenCalledOnce();
 });
 
@@ -297,7 +309,7 @@ it('removes the abort listener after a successful wait', async () => {
   const clock = new MockClock();
   const controller = new AbortController();
   const remove = vi.spyOn(controller.signal, 'removeEventListener');
-  const sleeping = clock.sleep(1, controller.signal);
+  const sleeping = clock.sleep(1, { signal: controller.signal });
   clock.advance(1);
   await expect(sleeping).resolves.toBeUndefined();
   expect(remove).toHaveBeenCalledOnce();
@@ -311,7 +323,7 @@ it('owns cancellation that happens while a foreign timer is registering', async 
     controller.abort('stop');
     return cancel;
   });
-  await expect(clock.sleep(1, controller.signal)).resolves.toMatchObject({ code: SleepCancelled.code });
+  await expect(clock.sleep(1, { signal: controller.signal })).resolves.toMatchObject({ code: SleepCancelled.code });
   expect(cancel).toHaveBeenCalledOnce();
 });
 
@@ -323,13 +335,13 @@ it('supervises abort listener registration and removal faults', async () => {
     throw cause;
   });
   const timer = vi.spyOn(clock, 'setTimer');
-  await expect(clock.sleep(1, registration.signal)).resolves.toMatchObject({ code: UnexpectedDefect.code, cause });
+  await expect(clock.sleep(1, { signal: registration.signal })).resolves.toMatchObject({ code: UnexpectedDefect.code, cause });
   expect(timer).not.toHaveBeenCalled();
   const cleanup = new AbortController();
   vi.spyOn(cleanup.signal, 'removeEventListener').mockImplementation(() => {
     throw cause;
   });
-  const sleeping = clock.sleep(1, cleanup.signal);
+  const sleeping = clock.sleep(1, { signal: cleanup.signal });
   clock.advance(1);
   await expect(sleeping).resolves.toMatchObject({ code: UnexpectedDefect.code, cause });
 });
@@ -360,7 +372,7 @@ it.each(['timer', 'listener'] as const)('waits for asynchronous %s cleanup and o
   if (provider === 'timer') Reflect.set(clock, 'setTimer', timerProvider);
   else Object.defineProperty(controller.signal, 'removeEventListener', { value: cancel });
   let settled = false;
-  const sleeping = clock.sleep(1, controller.signal).then(result => { settled = true; return result; });
+  const sleeping = clock.sleep(1, { signal: controller.signal }).then(result => { settled = true; return result; });
   controller.abort('stop');
   await Promise.resolve();
   expect(settled).toBe(false);
@@ -402,7 +414,7 @@ it('owns async listener registration rejection while the timer is pending', asyn
   const cause = new Error('listener registration rejected');
   const register = () => Promise.reject(cause);
   Object.defineProperty(controller.signal, 'addEventListener', { value: register });
-  const result = await clock.sleep(1000, controller.signal);
+  const result = await clock.sleep(1000, { signal: controller.signal });
   expect(UnexpectedDefect.is(result)).toBe(true);
   expect(result?.cause).toBe(cause);
   expect(JSON.stringify(result)).not.toContain(cause.message);
@@ -416,7 +428,7 @@ it('observes late async listener rejection without changing a completed sleep', 
   const registration = new Promise<void>((_resolve, reject) => { rejectRegistration = reject; });
   const register = () => registration;
   Object.defineProperty(controller.signal, 'addEventListener', { value: register });
-  const sleeping = clock.sleep(1, controller.signal);
+  const sleeping = clock.sleep(1, { signal: controller.signal });
   clock.advance(1);
   expect(await sleeping).toBeUndefined();
   if (rejectRegistration === undefined) throw new Error('missing registration gate');

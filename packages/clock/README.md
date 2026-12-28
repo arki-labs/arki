@@ -103,7 +103,7 @@ The type every clock implements:
 
 - `now(): Date` — return the current time as a `Date`.
 - `setTimer(callback, ms): () => void` — call `callback` once, `ms` milliseconds from now. Returns a function that cancels the timer. Throws `ARKI_CLOCK_E002` when `ms` is negative, not finite, or above `MAX_TIMER_MS`.
-- `sleep(ms, signal?): Promise<void | SleepFailure>` — resolve `ms` milliseconds from now. Aborting `signal` clears the timer and returns `SleepCancelled` (private `cause` is `signal.reason`).
+- `sleep(ms, { signal }?): Promise<void | SleepFailure>` — resolve `ms` milliseconds from now. Aborting `signal` clears the timer and returns `SleepCancelled` (private `cause` is `signal.reason`).
 
 `MAX_TIMER_MS` is 2^31 - 1 ms (about 24.8 days), the longest delay every runtime's `setTimeout` honors.
 
@@ -161,7 +161,7 @@ import { MockClock, SleepCancelled } from '@arki/clock';
 
 const clock = new MockClock();
 const controller = new AbortController();
-const waiting = clock.sleep(1000, controller.signal);
+const waiting = clock.sleep(1000, { signal: controller.signal });
 controller.abort('user cancelled');
 const outcome = await waiting;
 if (!SleepCancelled.is(outcome)) throw new Error('sleep should have returned cancellation');

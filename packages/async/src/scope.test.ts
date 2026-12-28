@@ -507,7 +507,7 @@ it('Clock.sleep owned cancellation uses trusted cause identity', async () => {
     {
       watcher: child(async signal => {
         started.resolve();
-        return await clock.sleep(1000, signal);
+        return await clock.sleep(1000, { signal: signal });
       }),
     },
     async () => {
@@ -536,7 +536,7 @@ it('quiesces children before a dispose hook, then runs registered finalizers', a
   const watcher = child(async signal => {
     started.resolve();
     try {
-      return await clock.sleep(1000, signal);
+      return await clock.sleep(1000, { signal: signal });
     } finally {
       order.push('child');
     }

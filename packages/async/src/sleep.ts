@@ -26,7 +26,7 @@ export function sleep(ms: number, options: SleepOptions = {}): Promise<void | Fa
 async function sleepRuntime(ms: number, options: SleepOptions) {
   assertWait('sleep', 'ms', ms);
   try {
-    const result = await (options.clock ?? systemClock).sleep(ms, options.signal);
+    const result = await (options.clock ?? systemClock).sleep(ms, { signal: options.signal });
     if (SleepCancelled.is(result)) return Cancelled({ cause: result.cause });
     if (UnexpectedDefect.is(result)) return result;
     if (result !== undefined) return UnexpectedDefect({ cause: result });
