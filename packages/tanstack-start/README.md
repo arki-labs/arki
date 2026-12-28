@@ -78,7 +78,7 @@ The entries are split by where they run, as the `exports` map says. See [Runtime
 | `@arki/tanstack-start/orpc/client`             | `createOrpcUtils`, `createORPCReact`, `getORPCUrl`, `createORPCClient`, `RPCLink`, `isomorphicRpcLink`. |
 | `@arki/tanstack-start/orpc/query`              | `useKeysetQuery`, `keysetOptions`, `keysetKey`, `useOptimisticMutation`.                                |
 | `@arki/tanstack-start/orpc/server`             | The oRPC server setup for TanStack Start.                                                               |
-| `@arki/tanstack-start/vite`                    | `zodCompiled`, `oneChunkPerRoute`, `fleetVite`.                                                         |
+| `@arki/tanstack-start/vite`                    | `zodCompiled`, `oneChunkPerRoute`, `startVite`.                                                         |
 | `@arki/tanstack-start/scripts`                 | `AnalyticsScript`.                                                                                      |
 | `@arki/tanstack-start/error`                   | `RootErrorComponent`, `DevDiagnostics`.                                                                 |
 | `@arki/tanstack-start/devtools`                | `DevTools`.                                                                                             |
@@ -243,7 +243,7 @@ import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact from "@vitejs/plugin-react";
 
 import {
-  fleetVite,
+  startVite,
   oneChunkPerRoute,
   zodCompiled,
 } from "@arki/tanstack-start/vite";
@@ -253,7 +253,7 @@ export default defineConfig({
     tanstackStart({ router: { codeSplittingOptions: oneChunkPerRoute } }),
     viteReact({ compiler: true }),
     zodCompiled(),
-    fleetVite(),
+    startVite(),
   ],
 });
 ```
@@ -264,7 +264,7 @@ React Compiler is not a helper here: it is `@vitejs/plugin-react`'s own option, 
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `zodCompiled()`    | Server bundle only: prepends `import 'zod/compile'` to the server entry, so every schema the server constructs (oRPC inputs, server function validators, env) parses through a compiled validator. Schemas the compiler cannot model fall back to the interpreter.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `oneChunkPerRoute` | `codeSplittingOptions` that keeps a route's loader in the route's own chunk. The default leaves every loader in the entry chunk, so the first page downloads every route's validators and server-function stubs.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `fleetVite()`      | Bundles every `@arki/*` package into the SSR build: some publish TypeScript source, which Node will not load from `node_modules`. Also excludes `@arki/admin` from the client dev dep-scan for apps that mount the `/api/fleet` snapshot route. Adds `src/start.ts` to the browser dependency scan: TanStack Start scans only `entry-client` and `router` there, so what `start.ts` imports was found mid-page, and the dev server rebuilt its deps and reloaded while pages were loading. In `vite dev`, each `server.port` prebuilds its deps into its own folder (`node_modules/.vite/port-<port>`), so a second dev server of the app (an e2e stack) never rewrites the chunks the first one serves. It also copies every line the dev server prints, without colours and with local times, to `.local/dev-<port>.log` next to the app's `vite.config.ts`, so the line that explains a browser error ("optimized dependencies changed. reloading") can be read after the terminal scrolls it away. |
+| `startVite()`      | Bundles every `@arki/*` package into the SSR build: some publish TypeScript source, which Node will not load from `node_modules`. Also excludes `@arki/admin` from the client dev dep-scan for apps that mount the `/api/fleet` snapshot route. Adds `src/start.ts` to the browser dependency scan: TanStack Start scans only `entry-client` and `router` there, so what `start.ts` imports was found mid-page, and the dev server rebuilt its deps and reloaded while pages were loading. In `vite dev`, each `server.port` prebuilds its deps into its own folder (`node_modules/.vite/port-<port>`), so a second dev server of the app (an e2e stack) never rewrites the chunks the first one serves. It also copies every line the dev server prints, without colours and with local times, to `.local/dev-<port>.log` next to the app's `vite.config.ts`, so the line that explains a browser error ("optimized dependencies changed. reloading") can be read after the terminal scrolls it away. |
 
 ## An app built at boot: `startServer(() => app)`
 

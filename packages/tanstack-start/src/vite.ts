@@ -18,7 +18,7 @@ import type { Logger, LogOptions, Plugin } from 'vite';
  * under browser conditions — aborting the scan ("Failed to run dependency
  * scan"). Excluding the package halts the crawl at the import boundary.
  */
-const FLEET_SERVER_ONLY_PACKAGES = ['@arki/admin'] as const;
+const SERVER_ONLY_PACKAGES = ['@arki/admin'] as const;
 
 /**
  * Every `@arki/*` package, bundled into the SSR build instead of left external.
@@ -65,12 +65,11 @@ const START_ENTRY = 'src/start.{ts,tsx}';
  * (`node_modules/.vite/port-<port>`), so two dev servers of one app never
  * rewrite each other's chunks. An app that sets `cacheDir` keeps it.
  *
- * Every TanStack Start app in the fleet adds it to `plugins`, and so does the
- * application template.
+ * Every TanStack Start app on Vite can add it to `plugins`.
  */
-export function fleetVite(): Plugin {
+export function startVite(): Plugin {
   return {
-    name: 'arki:tanstack-start:fleet',
+    name: 'arki:tanstack-start',
     config(userConfig, { command }) {
       // One prebuilt-deps folder per dev-server port. An e2e stack runs a second `vite` of the same
       // app on another port; with one shared folder, whichever server re-optimizes rewrites the
@@ -82,7 +81,7 @@ export function fleetVite(): Plugin {
       return {
         ...(ownCacheDir ? { cacheDir: `node_modules/.vite/port-${port}` } : {}),
         optimizeDeps: {
-          exclude: [...FLEET_SERVER_ONLY_PACKAGES],
+          exclude: [...SERVER_ONLY_PACKAGES],
         },
         environments: {
           client: { optimizeDeps: { entries: [START_ENTRY] } },

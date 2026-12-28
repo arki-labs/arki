@@ -6,7 +6,7 @@
 <!-- llms:start -->
 - `@arki/tanstack-start`: @arki/tanstack-start. `AnalyticsScript`, `createAppConfig`, `createRouter`; types `AnalyticsConfig`, `AppConfig`, `RouterConfig`.
 - `@arki/tanstack-start/config`: TanStack Start App Configuration. `createAppConfig`, `defineConfig`; types `AppConfig`.
-- `@arki/tanstack-start/vite`: `fleetVite`, `oneChunkPerRoute`, `zodCompiled`.
+- `@arki/tanstack-start/vite`: `startVite`, `oneChunkPerRoute`, `zodCompiled`.
 - `@arki/tanstack-start/server`: `startServer(app, { hot })` — the server entry of a Dot app on TanStack Start. `devTrace`, `startServer`, `withForwardedProto`; types `DevTrace`, `DevTraceOptions`, `DevTraceRecord`, `DevTraceRequest`, `StartHandler`, `StartServer`, `StartServerOptions`.
 - `@arki/tanstack-start/dot`: `TANSTACK_START_PLUGIN_ERROR_CODES`, `authHandlers`, `cronHandlers`, `healthHandlers`, `rpcHandlers`, `tanstackStart`; types `CorsOptions`, `CronRouter`, `MountOptions`, `RequestContextOf`, `TanstackStartOptions`.
 - `@arki/tanstack-start/router`: TanStack Router Configuration. `createQueryClient`, `createRouter`, `createTanStackRouter`; types `RouterConfig`.

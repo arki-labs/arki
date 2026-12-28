@@ -12,7 +12,7 @@ import type { InlineConfig } from 'vite';
 import { build, createServer, resolveConfig } from 'vite';
 import { describe, expect, it } from 'vitest';
 
-import { fleetVite, oneChunkPerRoute, zodCompiled } from './vite';
+import { oneChunkPerRoute, startVite, zodCompiled } from './vite';
 
 const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), '__fixtures__', 'vite');
 
@@ -32,13 +32,13 @@ async function builtCode(config: InlineConfig): Promise<string> {
     .join('\n');
 }
 
-/** A silent dev server of an empty project at `root`, with `fleetVite()`, on port 5287 (no socket opened). */
+/** A silent dev server of an empty project at `root`, with `startVite()`, on port 5287 (no socket opened). */
 function startServer(root: string) {
   return createServer({
     root,
     configFile: false,
     logLevel: 'silent',
-    plugins: [fleetVite()],
+    plugins: [startVite()],
     server: { port: 5287, middlewareMode: true, ws: false },
   });
 }
@@ -98,13 +98,18 @@ describe('oneChunkPerRoute', () => {
   });
 });
 
-describe('fleetVite', () => {
+describe('startVite', () => {
+  // Vite reports plugin names in errors and logs; a name that says "fleet" points at the wrong package.
+  it('is named after the package, not a fleet', () => {
+    expect(startVite().name).toBe('arki:tanstack-start');
+  });
+
   // An @arki package left external is imported from node_modules at prerender, where Node will not
   // strip the TypeScript some of them publish: the SSR build must bundle every one, and still bundle
   // what the app lists itself.
   it('SSR bundles every @arki package next to the app’s own noExternal entries', async () => {
     const config = await resolveConfig(
-      { root: fixtures, configFile: false, logLevel: 'silent', plugins: [fleetVite()], ssr: { noExternal: ['react-tweet'] } },
+      { root: fixtures, configFile: false, logLevel: 'silent', plugins: [startVite()], ssr: { noExternal: ['react-tweet'] } },
       'build',
     );
     const noExternal = config.environments['ssr']?.resolve.noExternal;
@@ -124,7 +129,7 @@ describe('fleetVite', () => {
   it('dev server: each port prebuilds its deps into its own cache folder', async () => {
     const cacheDirFor = async (port: number) => {
       const config = await resolveConfig(
-        { root: fixtures, configFile: false, logLevel: 'silent', plugins: [fleetVite()], server: { port } },
+        { root: fixtures, configFile: false, logLevel: 'silent', plugins: [startVite()], server: { port } },
         'serve',
       );
       return config.cacheDir;
@@ -144,7 +149,7 @@ describe('fleetVite', () => {
         root: fixtures,
         configFile: false,
         logLevel: 'silent',
-        plugins: [fleetVite()],
+        plugins: [startVite()],
         // Stands in for the entries TanStack Start's plugin sets; Vite merges the lists.
         environments: { client: { optimizeDeps: { entries: ['src/entry-client.tsx', 'src/router.tsx'] } } },
       },
@@ -157,7 +162,7 @@ describe('fleetVite', () => {
 
   it('dev server: an app’s own cacheDir wins', async () => {
     const config = await resolveConfig(
-      { root: fixtures, configFile: false, logLevel: 'silent', plugins: [fleetVite()], server: { port: 5200 }, cacheDir: '.cache/vite' },
+      { root: fixtures, configFile: false, logLevel: 'silent', plugins: [startVite()], server: { port: 5200 }, cacheDir: '.cache/vite' },
       'serve',
     );
     expect(config.cacheDir).toBe(path.join(fixtures, '.cache/vite'));
