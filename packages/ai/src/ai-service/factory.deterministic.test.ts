@@ -43,8 +43,8 @@ describe.skipIf(ollamaUnreachable)('deterministic mode on a real local model (ne
     const service = new OllamaService({ model, deterministicSeed: 7 });
     const schema = z.object({ sentence: z.string() });
 
-    const first = orThrow(await service.generateStructuredData(prompt, schema, { temperature: 1.5 }));
-    const second = await service.generateStructuredData(prompt, schema, { temperature: 1.5 });
+    const first = orThrow(await service.generateStructuredResult(prompt, schema, { temperature: 1.5 })).value;
+    const second = orThrow(await service.generateStructuredResult(prompt, schema, { temperature: 1.5 })).value;
 
     expect(first.sentence.trim().length, `no answer from Ollama model ${model}; is the daemon running?`).toBeGreaterThan(0);
     expect(second).toEqual(first);

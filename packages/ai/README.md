@@ -31,20 +31,20 @@ Ask a model for typed JSON. The schema (zod here, but any Standard Schema works)
 import { z } from 'zod';
 
 import { createLLMProvider } from '@arki/ai';
+import { isFailure } from '@arki/failure';
 
 // Reads LLM_PROVIDER (default `ollama`) and LLM_MODEL (default `qwen4:latest`).
 const llm = createLLMProvider();
-const planet = await llm.generateStructuredData('Name one planet.', z.object({ planet: z.string() }));
-console.log(planet); // { planet: 'Mars' }
+const answer = await llm.generateStructuredResult('Name one planet.', z.object({ planet: z.string() }));
+if (isFailure(answer)) throw new Error(answer.code); // e.g. `ai.rate_limited`
+console.log(answer.value); // { planet: 'Mars' }
 ```
 
 Nothing leaves your machine until you call a model. Vectors come from `@arki/embeddings`, not from this package. Next: [Set up AI](docs/recipes/set-up-ai.md) takes you from nothing to a first model call.
 
 ### Which call to use
 
-- `generateStructuredData(prompt, schema)`: you want the typed value. A provider fault throws `GenerationError`.
-- `generateStructuredResult(prompt, schema)`: you also want token counts. It returns `{ value, usage, provider, model }`, or a failure value such as `RateLimited`. Check it with `isFailure`.
-- `StructuredGenerator`: ready-made helpers for a summary, a question, a class, entities and sentiment.
+- `generateStructuredResult(prompt, schema)`: the one call for typed JSON. It returns `{ value, usage, provider, model }`, or a failure value: `RateLimited` (`ai.rate_limited`), `InvalidOutput` for JSON that is broken or does not fit the schema (`ai.invalid_output`), `IncompleteGeneration` for a cut-off answer (`ai.incomplete`), `ProviderFailed` for an outage (`ai.provider_failed`), and the rest of `ProviderFailure`. Check it with `isFailure`. Ready-made schemas for a summary, a question, a class, entities and sentiment are `CommonSchemas` in `@arki/ai/zod`.
 
 ## When not to use this
 
@@ -231,7 +231,7 @@ Start with `@arki/ai` and `@arki/ai/testing`. Add `@arki/ai/cost` and `@arki/ai/
 
 | Import | What it gives you |
 | --- | --- |
-| `@arki/ai` | Providers (`createLLMProvider`, Ollama, OpenAI, Anthropic and more), `generateStructuredData`, token usage, `probeLLMProvider`, the vector index, semantic search and `createFlow`. |
+| `@arki/ai` | Providers (`createLLMProvider`, Ollama, OpenAI, Anthropic and more), `generateStructuredResult`, token usage, `probeLLMProvider`, the vector index, semantic search and `createFlow`. |
 | `@arki/ai/testing` | `createFakeLLMProvider`: scripted answers and usage with no network, for tests. |
 | `@arki/ai/cost` | Budgets, a circuit breaker and cost estimates. |
 | `@arki/ai/safety` | Prompt-injection checks, PII redaction and output filtering. |
@@ -254,7 +254,6 @@ Start with `@arki/ai` and `@arki/ai/testing`. Add `@arki/ai/cost` and `@arki/ai/
 | `@arki/ai/zod` | The Zod schemas of the package: request bodies, stored documents and config. |
 | `@arki/ai/runtime/index` | The tool-loop runtime on its own. |
 | `@arki/ai/ai-service/types` | Service types. |
-| `@arki/ai/ai-service/structured-generation` | `StructuredGenerator`: summary, question answering, classification, entities and sentiment. |
 | `@arki/ai/capabilities/ask` | A ready-made capability: answer a question over a transcript. |
 | `@arki/ai/capabilities/episode-analysis` | A ready-made capability: analyse an episode transcript. |
 | `@arki/ai/capabilities/pips` | A ready-made capability: find candidate intervals in a transcript. |

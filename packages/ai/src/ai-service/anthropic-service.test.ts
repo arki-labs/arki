@@ -262,7 +262,7 @@ describe('AnthropicService — failures are returned, not thrown', () => {
   it('a 5xx from structured generation is ProviderFailed', async () => {
     useModel(throwing(apiError(503)));
 
-    const result = await new AnthropicService({ maxRetries: 0 }).generateStructuredData('hi', z.object({ ok: z.boolean() }));
+    const result = await new AnthropicService({ maxRetries: 0 }).generateStructuredResult('hi', z.object({ ok: z.boolean() }));
 
     expect(isFailure(result) && result.code).toBe('ai.provider_failed');
   });
@@ -278,7 +278,7 @@ describe('AnthropicService — failures are returned, not thrown', () => {
   it('a cut-off structured answer is IncompleteGeneration', async () => {
     useModel(answering('{"ok":true}', 'length'));
 
-    const result = await new AnthropicService().generateStructuredData('hi', z.object({ ok: z.boolean() }));
+    const result = await new AnthropicService().generateStructuredResult('hi', z.object({ ok: z.boolean() }));
 
     expect(isFailure(result) && result.code).toBe('ai.incomplete');
   });
@@ -287,11 +287,11 @@ describe('AnthropicService — failures are returned, not thrown', () => {
     useModel(answering('{"ok":true}'));
     const svc = new AnthropicService();
 
-    await orThrow(svc.generateStructuredData('hi', z.object({ ok: z.boolean() })));
+    await orThrow(svc.generateStructuredResult('hi', z.object({ ok: z.boolean() })));
     await orThrow(svc.generateText('hi'));
 
     const functionIds = mockedGenerateText.mock.calls.map(([options]) => options.telemetry?.functionId);
-    expect(functionIds).toEqual(['anthropic.generateStructuredData', 'anthropic.generateText']);
+    expect(functionIds).toEqual(['anthropic.generateStructuredResult', 'anthropic.generateText']);
   });
 });
 
@@ -309,9 +309,9 @@ describe('AnthropicService — usage of each answered call', () => {
     useModel(answering('{"ok":true}'));
     const calls: CallUsage[] = [];
 
-    const result = await new AnthropicService().generateStructuredData('hi', schema, { onUsage: call => calls.push(call) });
+    const result = await new AnthropicService().generateStructuredResult('hi', schema, { onUsage: call => calls.push(call) });
 
-    expect(result).toEqual({ ok: true });
+    expect(result).toMatchObject({ value: { ok: true }, usage: { inputTokens: 1 } });
     expect(calls).toHaveLength(1);
     expect(calls[0]?.model).toBe('mock-model-id');
     expect(calls[0]?.responseId).toEqual(expect.any(String));
@@ -336,7 +336,7 @@ describe('AnthropicService — usage of each answered call', () => {
     useModel(throwing(apiError(503)));
     const calls: CallUsage[] = [];
 
-    const result = await new AnthropicService({ maxRetries: 0 }).generateStructuredData('hi', schema, { onUsage: call => calls.push(call) });
+    const result = await new AnthropicService({ maxRetries: 0 }).generateStructuredResult('hi', schema, { onUsage: call => calls.push(call) });
 
     expect(isFailure(result) && result.code).toBe('ai.provider_failed');
     expect(calls).toEqual([]);

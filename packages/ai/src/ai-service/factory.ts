@@ -8,7 +8,9 @@
  *
  * Usage:
  *   const llm = createLLMProvider({ model: 'gpt-4o-mini', temperature: 0.3 });
- *   const result = await llm.generateStructuredData(prompt, schema);
+ *   const answer = await llm.generateStructuredResult(prompt, schema);
+ *   if (isFailure(answer)) return answer;
+ *   answer.value; // the schema's output
  *
  * To switch providers at runtime, set:
  *   LLM_PROVIDER=anthropic   LLM_MODEL=claude-sonnet-5-5
@@ -291,13 +293,13 @@ class LanguageModelAdapter implements LLMProviderWithUsage {
     const output = Output.object({ schema: modelSchema(schema, `${this.provider} structured generation`) });
     try {
       if (!tools) {
-        const result = await generateText({ ...this.callOptions(options, 'generateStructuredData'), prompt, output });
+        const result = await generateText({ ...this.callOptions(options, 'generateStructuredResult'), prompt, output });
         return finishFailure(result.finishReason, this.call(options)) ?? this.generation(result.output, result.totalUsage);
       }
       // A response format and tools cannot share a request: Ollama turns the format into a decoding
       // grammar, so a model bound to it can never call a tool. The tools run first in plain text.
       const loop = await generateText({
-        ...this.callOptions(options, 'generateStructuredData.tools'),
+        ...this.callOptions(options, 'generateStructuredResult.tools'),
         prompt,
         tools,
         stopWhen: isStepCount(options.maxSteps ?? DEFAULT_TOOL_STEPS),
@@ -311,7 +313,7 @@ class LanguageModelAdapter implements LLMProviderWithUsage {
       // Otherwise one more call writes the answer from the conversation, bound to the schema. The
       // tools stay declared, because some providers refuse tool results without them, but none run.
       const result = await generateText({
-        ...this.callOptions(options, 'generateStructuredData.answer'),
+        ...this.callOptions(options, 'generateStructuredResult.answer'),
         messages: [{ role: 'user', content: prompt }, ...loop.response.messages],
         tools,
         toolChoice: 'none',
@@ -321,15 +323,6 @@ class LanguageModelAdapter implements LLMProviderWithUsage {
     } catch (error) {
       return providerFailure(error, this.call(options));
     }
-  }
-
-  async generateStructuredData<S extends StandardSchemaV1>(
-    prompt: string,
-    schema: S,
-    options: GenerateOptions = {},
-  ): Promise<SchemaOutput<S> | ProviderFailure> {
-    const result = await this.generateStructuredResult(prompt, schema, options);
-    return isFailure(result) ? result : result.value;
   }
 
   async generateStructuredDataFromMessages<S extends StandardSchemaV1>(

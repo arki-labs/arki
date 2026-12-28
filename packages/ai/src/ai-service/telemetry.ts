@@ -70,7 +70,7 @@ function registeredIntegrations(): readonly Telemetry[] {
  * ```
  *
  * @param defaultFunctionId stable label for this generation, surfaced on the span so
- *   backends can group runs (e.g. `ollama.generateStructuredData`).
+ *   backends can group runs (e.g. `ollama.generateStructuredResult`).
  * @param telemetry the caller's `GenerateOptions.telemetry`; its `functionId` replaces the default.
  */
 export function aiTelemetry(

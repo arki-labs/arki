@@ -25,7 +25,13 @@ import {
 /** The provider's untyped JSON crosses the same schema boundary as a real model response. */
 function providerFor(output: unknown): StructuredLLMProvider {
   return {
-    generateStructuredData: (_prompt, schema) => Promise.resolve(orThrow(parse(schema, output))),
+    generateStructuredResult: (_prompt, schema) =>
+      Promise.resolve({
+        value: orThrow(parse(schema, output)),
+        usage: { inputTokens: 1, outputTokens: 1 },
+        provider: 'fake',
+        model: 'fake-model',
+      }),
     generateStructuredDataFromMessages: () => {
       throw new Error('Unexpected conversation generation');
     },

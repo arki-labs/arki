@@ -1,7 +1,6 @@
 /**
- * The runtime schemas `StructuredGenerator` asks the model for. Internal to `./structured-generation`, whose
- * method results are plain TS types; `@arki/ai/zod` offers `CommonSchemas` to callers, and `../zod.test.ts`
- * locks each schema to its method's result type.
+ * Ready-made schemas for common structured tasks (a summary, an answer, a class, entities, sentiment,
+ * a translation, code). `@arki/ai/zod` offers them as `CommonSchemas`; pass one to `generateStructuredResult`.
  */
 import { z } from '@arki/contracts';
 

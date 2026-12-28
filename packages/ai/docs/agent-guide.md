@@ -4,7 +4,7 @@ Read this before changing code that calls a model. The [README](../README.md) is
 
 ## The model
 
-- A **provider** is chosen by `LLM_PROVIDER`. Unset means Ollama. `createLLMProvider()` returns an `LLMProviderWithUsage`: a `StructuredLLMProvider` (`generateStructuredData`, `generateText` and friends) plus `generateStructuredResult` and `generateTextResult`, which return `{ value, usage, provider, model }`. The services (`OllamaService`, `OpenAIService`, `AnthropicService`, ...) share the `StructuredLLMProvider` method shapes.
+- A **provider** is chosen by `LLM_PROVIDER`. Unset means Ollama. `createLLMProvider()` returns an `LLMProviderWithUsage`: a `StructuredLLMProvider` (`generateStructuredResult`, `generateText` and friends) plus `generateTextResult`. `generateStructuredResult` is the one call for typed JSON: it returns `{ value, usage, provider, model }` or a returned failure. The services (`OllamaService`, `OpenAIService`, `AnthropicService`, ...) share the `StructuredLLMProvider` method shapes.
 - **`probeLLMProvider()`** says whether that provider can be called now. It returns `ProviderUnavailable` instead of throwing.
 - **`createFakeLLMProvider`** (`@arki/ai/testing`) is the test double: scripted answers, fixed usage, no HTTP.
 - **Embeddings** are not made here. Use `@arki/embeddings`; the vector index is sized from `embedder.space`.
@@ -23,7 +23,7 @@ import { z } from 'zod';
 import { createLLMProvider, RateLimited } from '@arki/ai';
 
 const llm = createLLMProvider();
-const result = await llm.generateStructuredData('Name one planet.', z.object({ planet: z.string() }));
+const result = await llm.generateStructuredResult('Name one planet.', z.object({ planet: z.string() }));
 ```
 
 The services (`OpenAIService`, `AnthropicService`, `OllamaService`, ...) return the same `ProviderFailure` values: a full rate limiter or a provider 429 is `RateLimited`, a cut-off answer `IncompleteGeneration`. `OpenAIService` with `sanitize` on also returns `InputBlocked` for a refused prompt. Check with `isFailure(result)`.
@@ -50,9 +50,9 @@ import { createFakeLLMProvider } from '@arki/ai/testing';
 import { isFailure } from '@arki/failure';
 
 const llm = createFakeLLMProvider({ answers: [{ planet: 'Mars' }] });
-const planet = await llm.generateStructuredData('Name one planet.', z.object({ planet: z.string() }));
+const planet = await llm.generateStructuredResult('Name one planet.', z.object({ planet: z.string() }));
 
-console.log(isFailure(planet) ? planet.code : planet.planet, llm.calls.length);
+console.log(isFailure(planet) ? planet.code : planet.value.planet, llm.calls.length);
 ```
 
 ```text
@@ -85,7 +85,7 @@ const llm = createModelRouter({
   regions: ['eu'], // the `us` route is never called
   afterCall: call => console.log(call.provider, call.price.usd),
 });
-if (!isFailure(llm)) await llm.generateStructuredData('Name one planet.', z.object({ planet: z.string() }));
+if (!isFailure(llm)) await llm.generateStructuredResult('Name one planet.', z.object({ planet: z.string() }));
 ```
 
 The router is an `LLMProviderWithUsage`, so code that takes a model takes it unchanged. The next route answers only when the one before is out (`RateLimited`, `ProviderFailed`, `ProviderUnauthorized`); any other failure is returned at once. `regions` filters routes when the router is built: none left returns `NoProviderConfigured`. `beforeCall` runs before each attempt and may throw to stop it (a spend allowance); `afterCall` gets the usage and `priceOf` of each answer. Message and stream calls report no usage, so `afterCall` does not run for them.

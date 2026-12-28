@@ -18,7 +18,7 @@ import { RateLimited } from '../failures.js';
 import { modelSchema } from './model-schema.js';
 import { finishFailure, providerFailure, readTextParts } from './provider-failure.js';
 import { aiTelemetry } from './telemetry.js';
-import type { GenerateOptions } from './types.js';
+import type { GenerateOptions, Generation } from './types.js';
 import { rateLimiters } from '../utils/rate-limiter.js';
 import { validateInput } from './validate-input.js';
 import { aiServiceConfigSchema } from '../validation-schemas.js';
@@ -63,7 +63,7 @@ export type CallUsage = {
   readonly responseId: string | null;
 };
 
-/** Options for {@link AnthropicService.generateStructuredData} and {@link AnthropicService.generateStructuredDataFromMessages}. */
+/** Options for {@link AnthropicService.generateStructuredResult} and {@link AnthropicService.generateStructuredDataFromMessages}. */
 export type AnthropicStructuredOptions = {
   temperature?: number;
   maxRetries?: number;
@@ -163,19 +163,15 @@ export class AnthropicService {
   }
 
   /**
-   * Generate structured data from a single text prompt.
-   *
-   * Convenience wrapper over {@link generateStructuredDataFromMessages} that
-   * mirrors the API surface of `OpenAIService.generateStructuredData`, so
-   * both services are interchangeable for callers that only need
-   * single-prompt structured generation.
+   * Generate structured data from a single text prompt, with the call's token usage:
+   * `{ value, usage, provider, model }`. Every way the call can fail is a returned `ProviderFailure`.
    */
-  async generateStructuredData<S extends StandardSchemaV1>(
+  async generateStructuredResult<S extends StandardSchemaV1>(
     prompt: string,
     schema: S,
     options: AnthropicStructuredOptions = {},
-  ): Promise<SchemaOutput<S> | ProviderFailure> {
-    return this.generateStructuredDataFromMessages([{ role: 'user', content: prompt }], schema, options);
+  ): Promise<Generation<SchemaOutput<S>> | ProviderFailure> {
+    return this.structured([{ role: 'user', content: prompt }], schema, options);
   }
 
   /**
@@ -186,6 +182,16 @@ export class AnthropicService {
     schema: S,
     options: AnthropicStructuredOptions = {},
   ): Promise<SchemaOutput<S> | ProviderFailure> {
+    const answer = await this.structured(messages, schema, options);
+    return isFailure(answer) ? answer : answer.value;
+  }
+
+  /** The one structured call both public methods make. */
+  private async structured<S extends StandardSchemaV1>(
+    messages: ChatMessage[],
+    schema: S,
+    options: AnthropicStructuredOptions,
+  ): Promise<Generation<SchemaOutput<S>> | ProviderFailure> {
     debugService.debug('[Anthropic] Generating structured data (messages: {messages}, temperature: {temperature})', {
       messages: messages.length,
       temperature: this.temperatureFor(options.temperature),
@@ -195,7 +201,7 @@ export class AnthropicService {
     // Filled inside the rate-limited call, read after it: the usage of the answer, when one came back.
     const billed: { call?: CallUsage } = {};
 
-    const result = await rateLimiters.anthropic.execute('generateStructuredDataFromMessages', async () => {
+    const result = await rateLimiters.anthropic.execute('generateStructuredResult', async () => {
       try {
         debugService.debug('[Anthropic] Calling Anthropic API for structured generation');
 
@@ -208,7 +214,7 @@ export class AnthropicService {
           temperature: this.temperatureFor(options.temperature),
           abortSignal: options.signal,
           providerOptions: options.effort ? { anthropic: { effort: options.effort } } : undefined,
-          ...aiTelemetry('anthropic.generateStructuredData', options.telemetry),
+          ...aiTelemetry('anthropic.generateStructuredResult', options.telemetry),
         });
         billed.call = { usage: response.totalUsage, model: response.response.modelId, responseId: response.response.id };
 
@@ -217,7 +223,15 @@ export class AnthropicService {
           read: response.usage.inputTokenDetails.cacheReadTokens ?? 0,
         });
 
-        return finishFailure(response.finishReason, this.call(options)) ?? response.output;
+        const { inputTokens, outputTokens } = response.totalUsage;
+        return (
+          finishFailure(response.finishReason, this.call(options)) ?? {
+            value: response.output,
+            usage: { inputTokens, outputTokens },
+            provider: this.name,
+            model: this.model,
+          }
+        );
       } catch (error) {
         billed.call = usageOfError(error, this.model);
         return providerFailure(error, this.call(options));
@@ -225,7 +239,7 @@ export class AnthropicService {
     });
 
     if (billed.call) options.onUsage?.(billed.call);
-    return this.logged('generateStructuredDataFromMessages', result);
+    return this.logged('generateStructuredResult', result);
   }
 
   /**

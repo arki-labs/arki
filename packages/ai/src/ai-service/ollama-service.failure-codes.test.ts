@@ -1,6 +1,6 @@
 /**
  * `generateStructuredDataFromMessages` is the body every Ollama structured call runs, so its
- * failures are checked on it directly, not only through the `generateStructuredData` wrapper.
+ * failures are checked on it directly, not only through the `generateStructuredResult` wrapper.
  */
 import { APICallError } from 'ai';
 import { MockLanguageModelV4 } from 'ai/test';

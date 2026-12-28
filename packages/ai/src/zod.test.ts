@@ -2,8 +2,6 @@ import { expectTypeOf, it } from 'vitest';
 
 import type { z } from '@arki/contracts';
 
-import type { StructuredGenerator } from './ai-service/structured-generation';
-import type { ProviderFailure } from './failures';
 import type { AskQuestion } from './capabilities/ask';
 import type { AnalysisDocument, TranscriptDocument } from './capabilities/episode-analysis';
 import type { HopSelection } from './capabilities/podhop';
@@ -22,13 +20,6 @@ import type {
   VectorProviderConfig,
 } from './validation';
 import type * as zodEntry from './zod';
-
-/** What one `StructuredGenerator` task resolves to. */
-type TaskResult<K extends keyof StructuredGenerator> = StructuredGenerator[K] extends (
-  ...args: never[]
-) => Promise<infer R>
-  ? Exclude<R, ProviderFailure>
-  : never;
 
 // Every public entry but `./zod` exposes plain TS types, written once as the source. The schema that parses the
 // same data lives in `./zod`. These exact two-way tests are what keeps the two equal: a field added to one side
@@ -60,14 +51,4 @@ it('the sanitizer schemas parse to exactly the safety types', () => {
   expectTypeOf<z.output<typeof detectionPatternSchema>>().toEqualTypeOf<DetectionPattern>();
   expectTypeOf<z.output<typeof piiPatternSchema>>().toEqualTypeOf<PIIPattern>();
   expectTypeOf<z.output<typeof sanitizerConfigSchema>>().toEqualTypeOf<SanitizerConfig>();
-});
-
-it('each StructuredGenerator task resolves to exactly what its CommonSchemas entry parses', () => {
-  expectTypeOf<TaskResult<'generateSummary'>>().toEqualTypeOf<z.output<typeof zodEntry.CommonSchemas.summary>>();
-  expectTypeOf<TaskResult<'answerQuestion'>>().toEqualTypeOf<z.output<typeof zodEntry.CommonSchemas.qa>>();
-  expectTypeOf<TaskResult<'classifyText'>>().toEqualTypeOf<z.output<typeof zodEntry.CommonSchemas.classification>>();
-  expectTypeOf<TaskResult<'extractEntities'>>().toEqualTypeOf<z.output<typeof zodEntry.CommonSchemas.entities>>();
-  expectTypeOf<TaskResult<'analyzeSentiment'>>().toEqualTypeOf<z.output<typeof zodEntry.CommonSchemas.sentiment>>();
-  expectTypeOf<TaskResult<'translateText'>>().toEqualTypeOf<z.output<typeof zodEntry.CommonSchemas.translation>>();
-  expectTypeOf<TaskResult<'generateCode'>>().toEqualTypeOf<z.output<typeof zodEntry.CommonSchemas.code>>();
 });

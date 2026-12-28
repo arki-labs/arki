@@ -36,7 +36,7 @@ test('with validation skipped (production), createLLMProvider still talks to Oll
   });
   const { createLLMProvider } = await import('./ai-service/factory');
   const { z } = await import('@arki/contracts');
-  const result = await createLLMProvider({ model: 'x', maxRetries: 0 }).generateStructuredData(
+  const result = await createLLMProvider({ model: 'x', maxRetries: 0 }).generateStructuredResult(
     'hi',
     z.object({ a: z.string() }),
   );

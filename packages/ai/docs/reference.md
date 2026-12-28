@@ -12,7 +12,7 @@ import { z } from 'zod';
 import { createLLMProvider } from '@arki/ai';
 
 const llm = createLLMProvider();
-const summary = await llm.generateStructuredData(
+const summary = await llm.generateStructuredResult(
   'Summarise: ...',
   z.object({ title: z.string(), points: z.array(z.string()) }),
 );
@@ -20,14 +20,14 @@ const summary = await llm.generateStructuredData(
 
 - `schema` is any Standard Schema (zod, valibot, arktype). The model is shown the schema's input JSON Schema. You get the schema's output type back, with transforms run.
 - A schema that cannot emit JSON Schema throws a `ConfigurationError` that names `withJsonSchema` from `@arki/schema`.
-- `OpenAIService` checks a local rate limiter first. With no free slot it returns `RateLimited` instead of calling the model. Provider faults throw `GenerationError`.
+- `OpenAIService` checks a local rate limiter first. With no free slot it returns `RateLimited` instead of calling the model. Every provider fault is a returned `ProviderFailure` too.
 - `OllamaService` uses Ollama's native `format` parameter for constrained decoding, so output matches the schema at the token level.
-- `generateStructuredResult` and `generateTextResult` make the same calls and return `{ value, usage, provider, model }`. `usage` has the AI SDK's `inputTokens` and `outputTokens` (summed over all steps; `undefined` when the provider does not report them). Price them with `priceOf` from `@arki/ai/cost`. `generateStructuredResult` also takes `tools` (`AgentTool[]`, as the tool-loop runtime uses) and `maxSteps` (default 8): the model may call the tools before it writes the answer, and `usage` covers every step.
+- `generateStructuredResult` (the one call for typed JSON) and `generateTextResult` return `{ value, usage, provider, model }`, or a returned failure: `RateLimited`, `InvalidOutput` (broken JSON or a schema mismatch), `IncompleteGeneration`, `ContentFiltered`, `ProviderFailed`, `Cancelled` and the rest of `ProviderFailure`, each with an `ai.*` code. `usage` has the AI SDK's `inputTokens` and `outputTokens` (summed over all steps; `undefined` when the provider does not report them). Price them with `priceOf` from `@arki/ai/cost`. `generateStructuredResult` also takes `tools` (`AgentTool[]`, as the tool-loop runtime uses) and `maxSteps` (default 8): the model may call the tools before it writes the answer, and `usage` covers every step.
 - With the Ollama provider, `createLLMProvider({ think, contextLength })` sets thinking (`think: false` stops a thinking model from reasoning before it answers) and the context window (`num_ctx`). Any other provider throws on either.
 - `probeLLMProvider()` checks the same provider and model before a call: Ollama answers and has the model, an OpenAI-compatible `baseURL` answers, or a cloud key is set. It returns `ProviderUnavailable` instead of throwing.
 - Spans: every call reports `gen_ai` spans to the registered OpenTelemetry tracer provider. With none registered nothing is recorded. The prompt and completion are left out unless `AI_TELEMETRY_RECORD_CONTENT=on`. `AI_TELEMETRY=off` turns the spans off.
 - Hooks: integrations registered with `registerTelemetry` (`@arki/ai/sdk`) see every call too. The span integration is passed per call, and the SDK uses a call's own list in place of the global one, so each call lists the registered integrations next to it, read at the call.
-- `StructuredGenerator` (import it from `@arki/ai/ai-service/structured-generation`) wraps a provider with `generateSummary`, `answerQuestion`, `classifyText`, `extractEntities` and `analyzeSentiment`.
+- `CommonSchemas` (import it from `@arki/ai/zod`) holds ready-made schemas for a summary, an answer, a class, entities, sentiment, a translation and code. Pass one to `generateStructuredResult`.
 
 ## Embeddings and the vector index
 

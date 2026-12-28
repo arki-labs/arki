@@ -24,7 +24,7 @@ describe('createFakeLLMProvider', () => {
     });
 
     const first = await llm.generateStructuredResult('Name one planet.', planet, { systemPrompt: 'Be brief.' });
-    const second = await llm.generateStructuredData('Another.', planet);
+    const second = await llm.generateStructuredResult('Another.', planet);
 
     expect(first).toEqual({
       value: { planet: 'Mars' },
@@ -32,7 +32,7 @@ describe('createFakeLLMProvider', () => {
       provider: 'fake',
       model: 'fake-model',
     });
-    expect(second).toEqual({ planet: 'Venus' });
+    expect(second).toMatchObject({ value: { planet: 'Venus' } });
     expect(llm.calls.map(call => [call.system, call.prompt])).toEqual([
       ['Be brief.', 'Name one planet.'],
       [undefined, 'Another.'],
@@ -45,7 +45,7 @@ describe('createFakeLLMProvider', () => {
     // skipped the schema check would let half-valid output reach the database in tests only.
     const llm = createFakeLLMProvider({ answers: [{ planet: 42 }] });
 
-    const result = await llm.generateStructuredData('Name one planet.', planet);
+    const result = await llm.generateStructuredResult('Name one planet.', planet);
     expect(InvalidOutput.is(result)).toBe(true);
   });
 
@@ -57,7 +57,7 @@ describe('createFakeLLMProvider', () => {
     });
 
     await expect(llm.generateText('hi')).resolves.toBe('echo: hi');
-    await expect(llm.generateStructuredData('x', planet)).resolves.toEqual({ planet: 'Mars' });
+    await expect(llm.generateStructuredResult('x', planet)).resolves.toMatchObject({ value: { planet: 'Mars' } });
     await expect(llm.generateTextResult('usage')).resolves.toMatchObject({
       usage: { inputTokens: 10, outputTokens: 5 },
     });

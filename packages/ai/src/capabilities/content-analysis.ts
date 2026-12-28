@@ -7,6 +7,7 @@
  * Designed for newsletters and articles but applicable to any dense prose.
  */
 
+import { isFailure } from '@arki/failure';
 import { z } from '@arki/contracts';
 
 import { createLLMProvider  } from '../ai-service/factory.js';
@@ -210,9 +211,10 @@ export async function analyzeContent(
   const llm = provider ?? createLLMProvider({ temperature: 0.3, ...config });
   const truncatedText = text.length > 40_000 ? text.slice(0, 40_000) : text;
 
-  return llm.generateStructuredData(
+  const answer = await llm.generateStructuredResult(
     buildPrompt({ title, contentText: truncatedText, wordCount }),
     ContentAnalysisSchema,
     { systemPrompt: SYSTEM_PROMPT, temperature: 0.3 },
   );
+  return isFailure(answer) ? answer : answer.value;
 }

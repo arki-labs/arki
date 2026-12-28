@@ -1,6 +1,6 @@
 /**
  * `generateStructuredDataFromMessages` is the body every Anthropic structured call runs, so its
- * failures are checked on it directly, not only through the `generateStructuredData` wrapper.
+ * failures are checked on it directly, not only through the `generateStructuredResult` wrapper.
  * `generateText` is checked for what it really does with the shared limiter: it takes no slot, so
  * a full limiter never refuses it (only a provider 429 does).
  */

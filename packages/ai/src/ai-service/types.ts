@@ -49,7 +49,7 @@ export type GenerateOptions = {
   /**
    * Names this call in OpenTelemetry traces. `functionId` becomes the span's
    * `gen_ai.agent.name`, so a trace can tell the summarizer from the cluster namer.
-   * Omitted, it is `<provider>.<operation>` (for example `ollama.generateStructuredData`).
+   * Omitted, it is `<provider>.<operation>` (for example `ollama.generateStructuredResult`).
    * The type is the AI SDK's own, so it follows the SDK.
    */
   telemetry?: Pick<TelemetryOptions, 'functionId'>;
@@ -187,17 +187,19 @@ export type LLMProviderFactory = (config?: {
  */
 export type StructuredLLMProvider = {
   /**
-   * Generate a structured object from a single prompt.
+   * Generate a structured object from a single prompt: the one call for typed JSON.
    * Any Standard Schema works (zod, valibot, arktype, ...). The model is shown the schema's input
-   * JSON Schema and writes raw JSON; the result is that JSON run through the schema, so it has
-   * the schema's OUTPUT type (a transform has already run). Output the schema rejects is returned
-   * as `InvalidOutput`; every other way the call can fail is a returned `ProviderFailure` too.
+   * JSON Schema and writes raw JSON; the value is that JSON run through the schema, so it has the
+   * schema's OUTPUT type (a transform has already run). It returns `{ value, usage, provider, model }`.
+   * Every way the call can fail is a returned `ProviderFailure`: output the schema rejects or that is
+   * not JSON is `InvalidOutput`, a 429 is `RateLimited`, a cut-off answer `IncompleteGeneration`, and so on.
+   * With `tools`, the model may call them before it answers; the usage then covers every step.
    */
-  generateStructuredData<S extends StandardSchemaV1>(
+  generateStructuredResult<S extends StandardSchemaV1>(
     prompt: string,
     schema: S,
-    options?: GenerateOptions,
-  ): Promise<SchemaOutput<S> | ProviderFailure>;
+    options?: StructuredResultOptions,
+  ): Promise<Generation<SchemaOutput<S>> | ProviderFailure>;
 
   /**
    * Generate a structured object from a conversation history.
@@ -250,8 +252,7 @@ export type Generation<T> = {
 
 /**
  * What `createLLMProvider` returns: a `StructuredLLMProvider` that also names its provider and
- * model, and has `...Result` methods that hand back token usage with the value. Code that only
- * needs the value keeps typing against `StructuredLLMProvider`.
+ * model, and has `generateTextResult`, which hands back token usage with the text.
  *
  * @example
  * ```ts
@@ -267,15 +268,6 @@ export type LLMProviderWithUsage = StructuredLLMProvider & {
   readonly provider: string;
   /** The model id every call uses. */
   readonly model: string;
-  /**
-   * `generateStructuredData`, with the token usage of the call next to the value. Fails as it does.
-   * With `tools`, the model may call them before it answers; the usage then covers every step.
-   */
-  generateStructuredResult<S extends StandardSchemaV1>(
-    prompt: string,
-    schema: S,
-    options?: StructuredResultOptions,
-  ): Promise<Generation<SchemaOutput<S>> | ProviderFailure>;
   /** `generateText`, with the token usage of the call next to the text. Fails as it does. */
   generateTextResult(prompt: string, options?: GenerateOptions): Promise<Generation<string> | ProviderFailure>;
 };

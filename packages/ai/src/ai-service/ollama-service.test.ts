@@ -217,7 +217,7 @@ describe('Ollama structured generation', () => {
   it('the onToken path returns a mid-stream provider error as a failure, not a parsed object', async () => {
     useModel(streamingError(apiError(503)));
 
-    const result = await new OllamaService().generateStructuredData('extract', z.object({ title: z.string() }), {
+    const result = await new OllamaService().generateStructuredResult('extract', z.object({ title: z.string() }), {
       onToken: vi.fn(),
     });
 
@@ -227,7 +227,7 @@ describe('Ollama structured generation', () => {
   it('the onToken path returns a cut-off answer as IncompleteGeneration', async () => {
     useModel(streamingText(['{"title":', '"x"}'], 'length'));
 
-    const result = await new OllamaService().generateStructuredData('extract', z.object({ title: z.string() }), {
+    const result = await new OllamaService().generateStructuredResult('extract', z.object({ title: z.string() }), {
       onToken: vi.fn(),
     });
 
@@ -237,17 +237,17 @@ describe('Ollama structured generation', () => {
   it('the onToken path returns the parsed object when the stream finishes', async () => {
     useModel(streamingText(['{"title":', '"x"}']));
 
-    const result = await new OllamaService().generateStructuredData('extract', z.object({ title: z.string() }), {
+    const result = await new OllamaService().generateStructuredResult('extract', z.object({ title: z.string() }), {
       onToken: vi.fn(),
     });
 
-    expect(result).toEqual({ title: 'x' });
+    expect(result).toMatchObject({ value: { title: 'x' } });
   });
 
   it('a cut-off non-streaming answer is IncompleteGeneration', async () => {
     useModel(answering('{"title":"x"}', 'length'));
 
-    const result = await new OllamaService().generateStructuredData('extract', z.object({ title: z.string() }));
+    const result = await new OllamaService().generateStructuredResult('extract', z.object({ title: z.string() }));
 
     expect(isFailure(result) && result.code).toBe('ai.incomplete');
   });
@@ -255,7 +255,7 @@ describe('Ollama structured generation', () => {
   it('passes latency and residency settings to non-streaming generation', async () => {
     mockedGenerateText.mockRejectedValueOnce(apiError(500));
     const service = new OllamaService({ model: 'qwen4', think: false, keepAlive: '2m', contextLength: 16_384 });
-    expect(isFailure(await service.generateStructuredData('extract', z.object({ title: z.string() })))).toBe(true);
+    expect(isFailure(await service.generateStructuredResult('extract', z.object({ title: z.string() })))).toBe(true);
     const factory = vi.mocked(createOllama).mock.results.at(-1)?.value;
     expect(factory).toHaveBeenCalledWith('qwen4', { think: false, keep_alive: '2m', options: { num_ctx: 16_384 } });
   });

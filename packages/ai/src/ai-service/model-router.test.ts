@@ -38,8 +38,8 @@ describe('createModelRouter', () => {
     });
     if (isFailure(llm)) throw new Error('expected a router');
 
-    const answer = await llm.generateStructuredData('Name one planet.', planet);
-    expect(answer).toEqual({ planet: 'Venus' });
+    const answer = await llm.generateStructuredResult('Name one planet.', planet);
+    expect(answer).toMatchObject({ value: { planet: 'Venus' } });
     expect(planned).toEqual(['ollama:16', 'openai:16']);
     expect(spent).toHaveLength(1);
     expect(spent[0]?.provider).toBe('openai');

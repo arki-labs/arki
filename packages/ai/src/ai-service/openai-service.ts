@@ -19,7 +19,7 @@ import { InputBlocked, RateLimited } from '../failures.js';
 import { modelSchema } from './model-schema.js';
 import { finishFailure, providerFailure, readTextParts } from './provider-failure.js';
 import { aiTelemetry } from './telemetry.js';
-import type { GenerateOptions } from './types.js';
+import type { GenerateOptions, Generation } from './types.js';
 import { BaseInputSanitizer } from '../safety/input-sanitizer.js';
 import { rateLimiters } from '../utils/rate-limiter.js';
 import { validateInput } from './validate-input.js';
@@ -88,15 +88,16 @@ export class OpenAIService {
   }
 
   /**
-   * Generate structured data from a prompt. A blocked input is `InputBlocked`; every way the
-   * provider call can fail (rate limit, refusal, cut-off, outage, cancel) is a returned `ProviderFailure`.
+   * Generate structured data from a prompt, with the call's token usage: `{ value, usage, provider, model }`.
+   * A blocked input is `InputBlocked`; every way the provider call can fail (rate limit, refusal,
+   * cut-off, outage, cancel, an answer the schema rejects) is a returned `ProviderFailure`.
    */
-  async generateStructuredData<S extends StandardSchemaV1>(
+  async generateStructuredResult<S extends StandardSchemaV1>(
     prompt: string,
     schema: S,
     options: GenerationOptions = {},
-  ): Promise<SchemaOutput<S> | ProviderFailure | InputBlocked> {
-    return this.generateStructuredDataFromMessages([{ role: 'user', content: prompt }], schema, options);
+  ): Promise<Generation<SchemaOutput<S>> | ProviderFailure | InputBlocked> {
+    return this.structured([{ role: 'user', content: prompt }], schema, options);
   }
 
   /**
@@ -108,6 +109,16 @@ export class OpenAIService {
     schema: S,
     options: GenerationOptions = {},
   ): Promise<SchemaOutput<S> | ProviderFailure | InputBlocked> {
+    const answer = await this.structured(messages, schema, options);
+    return isFailure(answer) ? answer : answer.value;
+  }
+
+  /** The one structured call both public methods make. */
+  private async structured<S extends StandardSchemaV1>(
+    messages: ChatMessage[],
+    schema: S,
+    options: GenerationOptions,
+  ): Promise<Generation<SchemaOutput<S>> | ProviderFailure | InputBlocked> {
     const sanitizedMessages = this.sanitizeMessages(messages);
     if (InputBlocked.is(sanitizedMessages)) return sanitizedMessages;
 
@@ -116,7 +127,7 @@ export class OpenAIService {
       temperature: options.temperature ?? this.defaultTemperature,
     });
 
-    return this.withRateLimit('generateStructuredData', async () => {
+    return this.withRateLimit('generateStructuredResult', async () => {
       try {
         debugService.debug('[OpenAI] Calling OpenAI API for structured generation');
 
@@ -128,9 +139,17 @@ export class OpenAIService {
           maxRetries: options.maxRetries ?? this.defaultMaxRetries,
           temperature: options.temperature ?? this.defaultTemperature,
           abortSignal: options.signal,
-          ...aiTelemetry('openai.generateStructuredData', options.telemetry),
+          ...aiTelemetry('openai.generateStructuredResult', options.telemetry),
         });
-        return finishFailure(result.finishReason, this.call(options)) ?? result.output;
+        const { inputTokens, outputTokens } = result.totalUsage;
+        return (
+          finishFailure(result.finishReason, this.call(options)) ?? {
+            value: result.output,
+            usage: { inputTokens, outputTokens },
+            provider: this.name,
+            model: this.model,
+          }
+        );
       } catch (error) {
         return providerFailure(error, this.call(options));
       }
@@ -293,7 +312,9 @@ export class OpenAIService {
 
     const results = await Promise.all(
       prompts.map(prompt =>
-        schema ? this.generateStructuredData(prompt, schema, options) : this.generateText(prompt, options),
+        schema
+          ? this.generateStructuredDataFromMessages([{ role: 'user', content: prompt }], schema, options)
+          : this.generateText(prompt, options),
       ),
     );
 

@@ -31,7 +31,6 @@ export { LLM_PROVIDERS, type LLMProviderName } from './provider-names.js';
 export { DEFAULT_PROBE_TIMEOUT_MS, probeLLMProvider, type ProbeOptions, type ReadyProvider } from './probe.js';
 
 // Utilities
-export * from './structured-generation.js';
 export * from './prompts.js';
 
 // One model over several routes: local first, fallback on outage, region filter, spend hooks

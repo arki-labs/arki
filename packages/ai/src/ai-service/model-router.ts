@@ -52,8 +52,8 @@ export type ModelRouterOptions = {
    */
   readonly beforeCall?: (call: PlannedModelCall) => Promise<void> | void;
   /**
-   * Runs after each answer that reports usage (`...Result`, `generateStructuredData`,
-   * `generateText`). Message and stream calls report no usage and do not call it.
+   * Runs after each answer that reports usage (`generateStructuredResult`,
+   * `generateTextResult`, `generateText`). Message and stream calls report no usage and do not call it.
    */
   readonly afterCall?: (call: SpentModelCall) => Promise<void> | void;
 };
@@ -148,14 +148,6 @@ export function createModelRouter(options: ModelRouterOptions): LLMProviderWithU
         llm => llm.generateTextResult(prompt, callOptions),
         answer => answer.usage,
       ),
-    async generateStructuredData(prompt, schema, callOptions) {
-      const answer = await attempt(
-        prompt.length + (callOptions?.systemPrompt?.length ?? 0),
-        llm => llm.generateStructuredResult(prompt, schema, callOptions),
-        result => result.usage,
-      );
-      return isProviderFailure(answer) ? answer : answer.value;
-    },
     async generateText(prompt, callOptions) {
       const answer = await attempt(
         prompt.length + (callOptions?.systemPrompt?.length ?? 0),

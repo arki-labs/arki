@@ -7,6 +7,7 @@
  * Reusable by any app that clusters content (newsletters, documents, notes).
  */
 
+import { isFailure } from '@arki/failure';
 import { z } from '@arki/contracts';
 
 import { createLLMProvider  } from '../ai-service/factory.js';
@@ -127,8 +128,9 @@ export async function nameCluster(
 
   const prompt = `${contextBlock}Article titles:\n\n${titlesBlock}\n\nGenerate a cluster name, description, emoji, clusterType, and suggestedDepth.`;
 
-  return llm.generateStructuredData(prompt, ClusterNameSchema, {
+  const answer = await llm.generateStructuredResult(prompt, ClusterNameSchema, {
     systemPrompt: SYSTEM_PROMPT,
     temperature: 0.4,
   });
+  return isFailure(answer) ? answer : answer.value;
 }

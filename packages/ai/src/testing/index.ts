@@ -2,7 +2,7 @@
  * `@arki/ai/testing`: a deterministic fake model provider for tests. No HTTP, no model.
  *
  * The fake answers at the AI SDK model boundary, so everything above it runs for real: the
- * schema check of `generateStructuredData`, usage reporting, telemetry spans. Its answers are
+ * schema check of `generateStructuredResult`, usage reporting, telemetry spans. Its answers are
  * scripted, never generated: a test that needs the model to reason passes or fails for the
  * wrong reason with this fake.
  */
@@ -91,7 +91,7 @@ function callOf(options: CallOptions): FakeCall {
 }
 
 /**
- * A provider that answers from a script and reports fixed usage. `generateStructuredData` still
+ * A provider that answers from a script and reports fixed usage. `generateStructuredResult` still
  * parses the answer with your schema, so an answer that does not fit returns `InvalidOutput`
  * exactly as a real model's would.
  *

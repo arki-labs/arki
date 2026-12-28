@@ -45,7 +45,7 @@ import { deterministicSeedSchema } from '../setting-schemas.js';
 import { modelSchema } from './model-schema.js';
 import { finishFailure, providerFailure, readTextParts } from './provider-failure.js';
 import { aiTelemetry } from './telemetry.js';
-import type { GenerateOptions } from './types.js';
+import type { GenerateOptions, Generation } from './types.js';
 
 type ChatMessage = ModelMessage;
 
@@ -225,6 +225,11 @@ export class OllamaService {
   }
 
   /** Log a failed call at DEBUG; the result passes through unchanged. */
+  /** The value with the call's usage and this service's names. */
+  private generation<T>(value: T, usage: Generation<T>['usage']): Generation<T> {
+    return { value, usage, provider: this.name, model: this.model };
+  }
+
   private logged<T>(operation: string, result: T | ProviderFailure): T | ProviderFailure {
     const value: unknown = result;
     if (isFailure(value)) {
@@ -247,15 +252,15 @@ export class OllamaService {
   }
 
   /**
-   * Single-prompt structured generation. Convenience wrapper around
-   * {@link generateStructuredDataFromMessages}.
+   * Single-prompt structured generation, with the call's token usage: `{ value, usage, provider, model }`.
+   * Every way the call can fail is a returned `ProviderFailure`.
    */
-  async generateStructuredData<S extends StandardSchemaV1>(
+  async generateStructuredResult<S extends StandardSchemaV1>(
     prompt: string,
     schema: S,
     options: OllamaGenerationOptions = {},
-  ): Promise<SchemaOutput<S> | ProviderFailure> {
-    return this.generateStructuredDataFromMessages([{ role: 'user', content: prompt }], schema, options);
+  ): Promise<Generation<SchemaOutput<S>> | ProviderFailure> {
+    return this.structured([{ role: 'user', content: prompt }], schema, options);
   }
 
   /**
@@ -270,6 +275,16 @@ export class OllamaService {
     schema: S,
     options: OllamaGenerationOptions = {},
   ): Promise<SchemaOutput<S> | ProviderFailure> {
+    const answer = await this.structured(messages, schema, options);
+    return isFailure(answer) ? answer : answer.value;
+  }
+
+  /** The one structured call both public methods make. */
+  private async structured<S extends StandardSchemaV1>(
+    messages: ChatMessage[],
+    schema: S,
+    options: OllamaGenerationOptions,
+  ): Promise<Generation<SchemaOutput<S>> | ProviderFailure> {
     const { temperature, seed } = this.sampling(options);
     const maxRetries = options.maxRetries ?? this.defaultMaxRetries;
     const output = Output.object({ schema: modelSchema(schema, 'Ollama structured generation') });
@@ -293,15 +308,17 @@ export class OllamaService {
           seed,
           maxRetries,
           abortSignal: options.signal,
-          ...aiTelemetry('ollama.generateStructuredData', options.telemetry),
+          ...aiTelemetry('ollama.generateStructuredResult', options.telemetry),
         });
 
         for await (const chunk of readTextParts(result.fullStream, this.call(options))) {
-          if (isFailure(chunk)) return this.logged('generateStructuredData', chunk);
+          if (isFailure(chunk)) return this.logged('generateStructuredResult', chunk);
           options.onToken(chunk);
         }
 
-        return await result.output;
+        const value = await result.output;
+        const { inputTokens, outputTokens } = await result.totalUsage;
+        return this.generation(value, { inputTokens, outputTokens });
       }
 
       // Non-streaming path — single round-trip, full structured output
@@ -315,12 +332,16 @@ export class OllamaService {
         seed,
         maxRetries,
         abortSignal: options.signal,
-        ...aiTelemetry('ollama.generateStructuredData', options.telemetry),
+        ...aiTelemetry('ollama.generateStructuredResult', options.telemetry),
       });
 
-      return this.logged('generateStructuredData', finishFailure(result.finishReason, this.call(options)) ?? result.output);
+      const { inputTokens, outputTokens } = result.totalUsage;
+      return this.logged(
+        'generateStructuredResult',
+        finishFailure(result.finishReason, this.call(options)) ?? this.generation(result.output, { inputTokens, outputTokens }),
+      );
     } catch (error) {
-      return this.logged('generateStructuredData', providerFailure(error, this.call(options)));
+      return this.logged('generateStructuredResult', providerFailure(error, this.call(options)));
     }
   }
 

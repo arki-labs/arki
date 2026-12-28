@@ -7,6 +7,7 @@
  * Reusable by any app that stores pairwise relationships between content nodes.
  */
 
+import { isFailure } from '@arki/failure';
 import { z } from '@arki/contracts';
 
 import { createLLMProvider  } from '../ai-service/factory.js';
@@ -85,9 +86,10 @@ export async function classifyConnection(
 ): Promise<ConnectionClassification | ProviderFailure> {
   const llm = provider ?? createLLMProvider({ temperature: 0.2, ...config });
 
-  return llm.generateStructuredData(buildPrompt(textA, textB), ConnectionClassificationSchema, {
+  const answer = await llm.generateStructuredResult(buildPrompt(textA, textB), ConnectionClassificationSchema, {
     systemPrompt: SYSTEM_PROMPT,
     temperature: 0.2,
     telemetry: options?.telemetry,
   });
+  return isFailure(answer) ? answer : answer.value;
 }

@@ -2,6 +2,7 @@ import { MockLanguageModelV4 } from 'ai/test';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { z } from '@arki/contracts';
+import { orThrow } from '@arki/failure';
 
 import { Cancelled } from '../failures';
 import { defineAgentTool } from '../runtime/tool';
@@ -37,8 +38,8 @@ test('native Ollama uses /api/chat and constrained schema decoding', async () =>
     baseURL: 'http://localhost:11434/v1',
     maxRetries: 0,
   });
-  expect(await provider.generateStructuredData('input', schema, { signal: new AbortController().signal })).toEqual({
-    summary: 'source',
+  expect(await provider.generateStructuredResult('input', schema, { signal: new AbortController().signal })).toMatchObject({
+    value: { summary: 'source' },
   });
   expect(fetch).toHaveBeenCalledOnce();
 });
@@ -55,7 +56,7 @@ test('native Ollama sends think and the context window when asked, and other pro
     );
   });
   const provider = createLLMProvider({ provider: 'ollama', model: 'test', maxRetries: 0, think: false, contextLength: 16_384 });
-  expect(await provider.generateStructuredData('input', schema)).toEqual({ summary: 'source' });
+  expect(await provider.generateStructuredResult('input', schema)).toMatchObject({ value: { summary: 'source' } });
   expect(fetch).toHaveBeenCalledOnce();
   expect(() => createLLMProvider({ provider: 'openai', model: 'gpt-4o-mini', think: false })).toThrow(/Ollama settings/);
 });
@@ -84,7 +85,7 @@ test('explicit OpenAI-compatible endpoint uses chat completions and token limit'
     baseURL: 'https://compatible.test/v1',
     maxRetries: 0,
   });
-  expect(await provider.generateStructuredData('input', schema, { maxTokens: 4000 })).toEqual({ summary: 'source' });
+  expect(await provider.generateStructuredResult('input', schema, { maxTokens: 4000 })).toMatchObject({ value: { summary: 'source' } });
 });
 
 test('native Ollama passes caller cancellation to the HTTP transport', async () => {
@@ -101,7 +102,7 @@ test('native Ollama passes caller cancellation to the HTTP transport', async () 
     baseURL: 'http://localhost:11434/v1',
     maxRetries: 0,
   });
-  const result = await provider.generateStructuredData('input', schema, { signal: controller.signal });
+  const result = await provider.generateStructuredResult('input', schema, { signal: controller.signal });
   expect(Cancelled.is(result)).toBe(true);
 });
 
@@ -138,7 +139,7 @@ for (const mode of ['prompt', 'messages'] as const)
     });
     const output =
       mode === 'prompt'
-        ? await provider.generateStructuredData('input', transformed)
+        ? orThrow(await provider.generateStructuredResult('input', transformed)).value
         : await provider.generateStructuredDataFromMessages([{ role: 'user', content: 'input' }], transformed);
     expect(output).toEqual({ summary: 'source!', count: 4 });
   });

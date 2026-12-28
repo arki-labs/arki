@@ -161,14 +161,14 @@ describe('the adapter returns failures instead of looking successful (F1, F3, F4
     expect(await adapted(answering('done', 'stop')).generateText('go')).toBe('done');
   });
 
-  it('generateStructuredData: a provider 429 is RateLimited, not a thrown GenerationError', async () => {
+  it('generateStructuredResult: a provider 429 is RateLimited, not a thrown error', async () => {
     const model = new MockLanguageModelV4({ doGenerate: () => Promise.reject(apiError(429, { 'retry-after': '1' })) });
-    const result = await adapted(model).generateStructuredData('go', z.object({ a: z.string() }));
+    const result = await adapted(model).generateStructuredResult('go', z.object({ a: z.string() }));
     expect(RateLimited.is(result) && result.data.retryAfterMs).toBe(1000);
   });
 
-  it('generateStructuredData: JSON the schema rejects is InvalidOutput', async () => {
-    const result = await adapted(answering('{"a":1}', 'stop')).generateStructuredData('go', z.object({ a: z.string() }));
+  it('generateStructuredResult: JSON the schema rejects is InvalidOutput', async () => {
+    const result = await adapted(answering('{"a":1}', 'stop')).generateStructuredResult('go', z.object({ a: z.string() }));
     expect(InvalidOutput.is(result)).toBe(true);
   });
 

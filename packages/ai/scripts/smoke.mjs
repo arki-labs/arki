@@ -47,7 +47,6 @@ import '../dist/src/drizzle/sqlite.js';
 import '../dist/src/react/index.js';
 import '../dist/src/react/md.js';
 import '../dist/src/ai-service/types.js';
-import '../dist/src/ai-service/structured-generation.js';
 import '../dist/src/capabilities/ask.js';
 import '../dist/src/capabilities/episode-analysis.js';
 import '../dist/src/capabilities/pips.js';
@@ -61,7 +60,7 @@ const llm = createFakeLLMProvider({
   usage: { inputTokens: 7, outputTokens: 3 },
 });
 const good = await llm.generateStructuredResult('Name one planet.', planet, { systemPrompt: 'Be brief.' });
-const bad = await llm.generateStructuredData('Name one planet.', planet);
+const bad = await llm.generateStructuredResult('Name one planet.', planet);
 
 // Tool loop on the SDK mock model: the model asks for a tool, the tool answers, the model finishes.
 const usage = {

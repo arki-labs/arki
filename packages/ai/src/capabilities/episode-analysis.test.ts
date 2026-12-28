@@ -26,13 +26,13 @@ const output = {
 };
 const answering = (answer: unknown): StructuredLLMProvider => ({
   ...provider,
-  async generateStructuredData<S extends StandardSchemaV1>(_prompt: string, schema: S) {
-    return orThrow(parseAsync(schema, answer));
+  async generateStructuredResult<S extends StandardSchemaV1>(_prompt: string, schema: S) {
+    return { value: orThrow(await parseAsync(schema, answer)), usage: { inputTokens: 1, outputTokens: 1 }, provider: 'fake', model: 'fake-model' };
   },
 });
 const provider: StructuredLLMProvider = {
-  async generateStructuredData<S extends StandardSchemaV1>(_prompt: string, schema: S) {
-    return orThrow(parseAsync(schema, output));
+  async generateStructuredResult<S extends StandardSchemaV1>(_prompt: string, schema: S) {
+    return { value: orThrow(await parseAsync(schema, output)), usage: { inputTokens: 1, outputTokens: 1 }, provider: 'fake', model: 'fake-model' };
   },
   async generateStructuredDataFromMessages() {
     throw new Error('Unexpected call');
@@ -73,7 +73,7 @@ test('a summary that is not an exact source excerpt is UngroundedOutput', async 
   expect(isFailure(result) && result.code).toBe('ai.ungrounded_output');
 });
 test('a provider failure is returned as it came', async () => {
-  const limited: StructuredLLMProvider = { ...provider, generateStructuredData: async () => RateLimited({}) };
+  const limited: StructuredLLMProvider = { ...provider, generateStructuredResult: async () => RateLimited({}) };
   const result = await analyzeEpisode(transcript, 'revision', {}, limited);
   expect(isFailure(result) && result.code).toBe('ai.rate_limited');
 });

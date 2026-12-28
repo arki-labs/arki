@@ -126,11 +126,6 @@
       "import": "./dist/src/ai-service/types.js",
       "default": "./dist/src/ai-service/types.js"
     },
-    "./ai-service/structured-generation": {
-      "types": "./dist/src/ai-service/structured-generation.d.ts",
-      "import": "./dist/src/ai-service/structured-generation.js",
-      "default": "./dist/src/ai-service/structured-generation.js"
-    },
     "./capabilities/ask": {
       "types": "./dist/src/capabilities/ask.d.ts",
       "import": "./dist/src/capabilities/ask.js",
@@ -285,6 +280,7 @@
     "docs/reference.md",
     "docs/runtimes.md",
     "docs/recipes/**",
+    "docs/upgrades/**",
     "llms.txt",
     "README.md",
     "LICENSE",

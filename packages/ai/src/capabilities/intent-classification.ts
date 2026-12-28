@@ -7,6 +7,7 @@
  * Reusable by any app that routes user queries through an LLM copilot.
  */
 
+import { isFailure } from '@arki/failure';
 import { z } from '@arki/contracts';
 
 import { createLLMProvider  } from '../ai-service/factory.js';
@@ -66,8 +67,9 @@ export async function classifyIntent(
   config?: LLMProviderConfig,
 ): Promise<ClassifiedIntent | ProviderFailure> {
   const llm = provider ?? createLLMProvider({ temperature: 0, ...config });
-  return llm.generateStructuredData(message, IntentSchema, {
+  const answer = await llm.generateStructuredResult(message, IntentSchema, {
     systemPrompt: SYSTEM_PROMPT,
     temperature: 0,
   });
+  return isFailure(answer) ? answer : answer.value;
 }
