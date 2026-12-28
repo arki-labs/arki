@@ -39,7 +39,7 @@ async function waitFor(done: () => Promise<boolean>): Promise<void> {
 
 /** Starts a queue whose job always fails, and returns the id of the failed job. */
 async function startWithFailedJob(): Promise<{ jobId: string; runs: () => number; release: () => void }> {
-  const q = initQueue.context<{ userId: string }>().create();
+  const q = initQueue.context((context: { userId: string }) => context).create();
   let runs = 0;
   // `upTo(0)` allows no retry, so the first throw is final. The operator retry waits here, so it stays in flight.
   let release = () => {

@@ -20,7 +20,7 @@ import { initQueue } from '../init.ts';
 import { outbox } from './outbox.ts';
 import { outboxRunner } from './runner.ts';
 
-const q = initQueue.context<{ readonly tag: string }>().create();
+const q = initQueue.context((context: { readonly tag: string }) => context).create();
 const welcome = q.job
   .name('mail.welcome.v1')
   .input(z.object({ userId: z.string(), locale: z.enum(['en', 'ro']).optional() }))

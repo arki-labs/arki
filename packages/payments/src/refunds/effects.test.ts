@@ -16,7 +16,8 @@ import { money } from '@arki/money';
 
 import type { NotificationService } from '../core/notifications/service.js';
 import { NotificationFailed } from '../core/failures.js';
-import type { AppDb, AppTx } from '../test-support.js';
+import type { AppDb } from '../test-support.js';
+import { appDb } from '../test-support.js';
 import { createCoreJournal } from '../core/journal.js';
 import { coreReads, refundReads, refundServiceOf, seedPayment } from '../service-test-support.js';
 import { adminId, core, journalTablesInSchema, meta, metaSchema, openDb, refundsTables, userId } from '../test-support.js';
@@ -48,7 +49,7 @@ const notifications: NotificationService = {
 };
 
 /** The app as it boots: the payments and refunds definitions, and one compose that lists the refund effects. */
-const j = initJournal.tx<AppTx>().db<AppDb>().create({ tables: journalTablesInSchema, meta: metaSchema });
+const j = initJournal({ tables: journalTablesInSchema, meta: metaSchema, db: appDb });
 const payments = createCoreJournal(j, core);
 const refunds = createRefundsJournal(j, { refunds: refundsTables.refunds, payments: core.payments });
 const journal = j.compose({ effects: [...createRefundEffects(j, refunds)], services: { notifications } });

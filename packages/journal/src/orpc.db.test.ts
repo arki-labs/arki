@@ -41,7 +41,7 @@ const tables = journalTables();
 type Db = PgliteDatabase;
 type Transaction = Parameters<Parameters<Db['transaction']>[0]>[0];
 
-const j = initJournal.tx<Transaction>().create({ tables, meta: z.object({ actorId: z.string().min(1) }) });
+const j = initJournal({ tables, meta: z.object({ actorId: z.string().min(1) }), db: () => db });
 const Opened = j.event('Opened', z.object({ balance: z.int().nonnegative() }));
 const Deposited = j.event('Deposited', z.object({ amount: z.int().positive() }));
 const account = j

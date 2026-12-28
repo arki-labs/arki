@@ -62,7 +62,7 @@ afterAll(async () => {
 describe('CRON Schedules', () => {
   describe('Basic CRON schedules', () => {
     it('should create CRON schedule with existing job', async () => {
-      const q = initQueue.context<TestContext>().create();
+      const q = initQueue.context((context: TestContext) => context).create();
 
       const executionCount = { value: 0 };
 
@@ -99,7 +99,7 @@ describe('CRON Schedules', () => {
     }, 20_000);
 
     it('should create CRON schedule with inline handler', async () => {
-      const q = initQueue.context<TestContext>().create();
+      const q = initQueue.context((context: TestContext) => context).create();
 
       const executions: string[] = [];
 
@@ -132,7 +132,7 @@ describe('CRON Schedules', () => {
     }, 20_000);
 
     it('should respect timezone option in CRON schedule', async () => {
-      const q = initQueue.context<TestContext>().create();
+      const q = initQueue.context((context: TestContext) => context).create();
 
       const job = q.job
         .name('test-tz-job')
@@ -154,7 +154,7 @@ describe('CRON Schedules', () => {
 
   describe('CRON helper methods', () => {
     it('should use everySeconds helper', async () => {
-      const q = initQueue.context<TestContext>().create();
+      const q = initQueue.context((context: TestContext) => context).create();
 
       const executions: number[] = [];
 
@@ -190,7 +190,7 @@ describe('CRON Schedules', () => {
     }, 20_000);
 
     it('should use everyMinutes helper', () => {
-      const q = initQueue.context<TestContext>().create();
+      const q = initQueue.context((context: TestContext) => context).create();
 
       const job = q.job
         .name('test-every-minutes')
@@ -204,7 +204,7 @@ describe('CRON Schedules', () => {
     });
 
     it('should use daily helper', () => {
-      const q = initQueue.context<TestContext>().create();
+      const q = initQueue.context((context: TestContext) => context).create();
 
       const job = q.job
         .name('test-daily')
@@ -218,7 +218,7 @@ describe('CRON Schedules', () => {
     });
 
     it('should use weekdays helper', () => {
-      const q = initQueue.context<TestContext>().create();
+      const q = initQueue.context((context: TestContext) => context).create();
 
       const job = q.job
         .name('test-weekdays')
@@ -232,7 +232,7 @@ describe('CRON Schedules', () => {
     });
 
     it('should use weekly helper', () => {
-      const q = initQueue.context<TestContext>().create();
+      const q = initQueue.context((context: TestContext) => context).create();
 
       const job = q.job
         .name('test-weekly')
@@ -246,7 +246,7 @@ describe('CRON Schedules', () => {
     });
 
     it('should use monthly helper', () => {
-      const q = initQueue.context<TestContext>().create();
+      const q = initQueue.context((context: TestContext) => context).create();
 
       const job = q.job
         .name('test-monthly')
@@ -267,7 +267,7 @@ describe('CRON Schedules', () => {
 
 describe('INTERVAL Schedules', () => {
   it('should create interval schedule with existing job', async () => {
-    const q = initQueue.context<TestContext>().create();
+    const q = initQueue.context((context: TestContext) => context).create();
 
     const executionTimestamps: number[] = [];
 
@@ -316,7 +316,7 @@ describe('INTERVAL Schedules', () => {
   }, 20_000);
 
   it('should create interval schedule with inline handler', async () => {
-    const q = initQueue.context<TestContext>().create();
+    const q = initQueue.context((context: TestContext) => context).create();
 
     const executions: string[] = [];
 
@@ -351,7 +351,7 @@ describe('INTERVAL Schedules', () => {
   // BullMQ 5 stored a schedule under an md5 key. BullMQ 6 keeps running such an
   // entry next to the one registered now, so every tick would execute twice.
   it('should replace a stale scheduler entry instead of running twice', async () => {
-    const q = initQueue.context<TestContext>().create();
+    const q = initQueue.context((context: TestContext) => context).create();
 
     const name = 'test-stale-interval';
     const executions: number[] = [];
@@ -401,7 +401,7 @@ describe('INTERVAL Schedules', () => {
   }, 20_000);
 
   it('should handle fast intervals correctly', async () => {
-    const q = initQueue.context<TestContext>().create();
+    const q = initQueue.context((context: TestContext) => context).create();
 
     const executionCount = { value: 0 };
 
@@ -443,7 +443,7 @@ describe('INTERVAL Schedules', () => {
 
 describe('TIMEOUT Schedules', () => {
   it('should execute job once after timeout delay', async () => {
-    const q = initQueue.context<TestContext>().create();
+    const q = initQueue.context((context: TestContext) => context).create();
 
     const executionCount = { value: 0 };
     const executionTime = { value: 0 };
@@ -497,7 +497,7 @@ describe('TIMEOUT Schedules', () => {
   }, 20_000);
 
   it('should execute timeout schedule with inline handler', async () => {
-    const q = initQueue.context<TestContext>().create();
+    const q = initQueue.context((context: TestContext) => context).create();
 
     const executed = { value: false };
     const executedAt = { value: 0 };
@@ -539,7 +539,7 @@ describe('TIMEOUT Schedules', () => {
   }, 20_000);
 
   it('should not repeat timeout execution', async () => {
-    const q = initQueue.context<TestContext>().create();
+    const q = initQueue.context((context: TestContext) => context).create();
 
     const executionCount = { value: 0 };
 
@@ -580,7 +580,7 @@ describe('TIMEOUT Schedules', () => {
 
 describe('Schedules with Middleware', () => {
   it('should execute middleware with scheduled jobs', async () => {
-    const q = initQueue.context<TestContext>().create();
+    const q = initQueue.context((context: TestContext) => context).create();
 
     const executionOrder: string[] = [];
 
@@ -624,7 +624,7 @@ describe('Schedules with Middleware', () => {
   }, 20_000);
 
   it('should apply middleware to inline schedule handlers', async () => {
-    const q = initQueue.context<TestContext>().create();
+    const q = initQueue.context((context: TestContext) => context).create();
 
     const middlewareExecuted = { value: false };
     const handlerExecuted = { value: false };
@@ -670,7 +670,7 @@ describe('Schedules with Middleware', () => {
 
 describe('Schedule Name Generation', () => {
   it('should auto-generate name from job when not provided', () => {
-    const q = initQueue.context<TestContext>().create();
+    const q = initQueue.context((context: TestContext) => context).create();
 
     const job = q.job
       .name('test-auto-name-job')
@@ -683,7 +683,7 @@ describe('Schedule Name Generation', () => {
   });
 
   it('should use explicit name when provided for inline handler', () => {
-    const q = initQueue.context<TestContext>().create();
+    const q = initQueue.context((context: TestContext) => context).create();
 
     const schedule = q.schedule
       .cron('0 0 * * *')
@@ -695,7 +695,7 @@ describe('Schedule Name Generation', () => {
   });
 
   it('should throw error if inline handler missing name', () => {
-    const q = initQueue.context<TestContext>().create();
+    const q = initQueue.context((context: TestContext) => context).create();
 
     // The unnamed schedule builder has no .input() or .handler(), at runtime
     // too, so an inline handler without a name cannot be built.
@@ -705,7 +705,7 @@ describe('Schedule Name Generation', () => {
   });
 
   it('should throw error if inline handler missing input schema', () => {
-    const q = initQueue.context<TestContext>().create();
+    const q = initQueue.context((context: TestContext) => context).create();
 
     expect(() => {
       // @ts-expect-error - Testing runtime validation
@@ -723,7 +723,7 @@ describe('Schedule Name Generation', () => {
 
 describe('Real-World Schedule Scenarios', () => {
   it('should implement daily report generation', async () => {
-    const q = initQueue.context<TestContext>().create();
+    const q = initQueue.context((context: TestContext) => context).create();
 
     const reportsGenerated: string[] = [];
 
@@ -764,7 +764,7 @@ describe('Real-World Schedule Scenarios', () => {
   }, 20_000);
 
   it('should implement health check with interval', async () => {
-    const q = initQueue.context<TestContext>().create();
+    const q = initQueue.context((context: TestContext) => context).create();
 
     const healthChecks: { timestamp: number; status: string }[] = [];
 
@@ -812,7 +812,7 @@ describe('Real-World Schedule Scenarios', () => {
   }, 20_000);
 
   it('should implement reminder email with timeout', async () => {
-    const q = initQueue.context<TestContext>().create();
+    const q = initQueue.context((context: TestContext) => context).create();
 
     const reminderSent = { value: false };
     const sentAt = { value: 0 };

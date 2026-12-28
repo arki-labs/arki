@@ -45,7 +45,7 @@ const databaseEu = rename(regionDb('eu'), { db: 'dbEu' }, 'databaseEu');
 
 /** What the feature's jobs see as `ctx.services`. */
 type ReportServices = { readonly db: Region };
-const q = initQueue.context<FeatureJobContext<ReportServices>>().create();
+const q = initQueue.context((context: FeatureJobContext<ReportServices>) => context).create();
 
 /** Every handler run, as `<region>:<job name>:<input>`. */
 const ran: string[] = [];

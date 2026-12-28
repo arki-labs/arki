@@ -31,7 +31,7 @@ The word `create` has two meanings. Neither one builds the journal. `j.compose(.
 
 | You see                                                        | It means                                                          | Defined in       |
 | -------------------------------------------------------------- | ----------------------------------------------------------------- | ---------------- |
-| `initJournal.tx<AppTx>().db<AppDb>().create({ tables, meta })` | Finish the setup chain. Returns `j`.                              | `src/journal.ts` |
+| `initJournal({ tables, meta, db })`                            | Set up the journal. Returns `j`.                                  | `src/journal.ts` |
 | `.create(Event, reducer)` on an entity builder                 | Declare a create reducer. It builds the first row from the event. | `src/entity.ts`  |
 
 ## Setup
@@ -45,17 +45,19 @@ export const tables = journalTables(); // or journalTables(pgSchema('app'))
 
 // journal.ts: once per app. `meta` is the schema of the metadata every event records.
 // `retention` (optional) is the one policy for finished jobs and finished workflow runs.
-export const j = initJournal
-  .tx<AppTx>()
-  .db<AppDb>()
-  .create({ tables, meta: z.object({ actorId: z.string().min(1) }), retention: { workflows: { completed: '30d' } } });
+export const j = initJournal({
+  tables,
+  meta: z.object({ actorId: z.string().min(1) }),
+  db: database.provides.db, // or the database itself, or `getDb`
+  retention: { workflows: { completed: '30d' } },
+});
 
 // journal.root.ts: the one place that lists handlers.
 // `services` gives each effect and workflow step what it needs, by name.
 export const journal = j.compose({ projections: [customerStats], effects: [orderMail], services: { mailer } });
 ```
 
-`.tx<AppTx>()` types `tx` in commands and projections. `.db<AppDb>()` types `db` in effects. Both steps are optional and type-only. `initJournal({ tables, meta })` alone also returns `j`. `tables` is required: the journal's own entities (such as `workflow.run`) are declared on them. `AppDb` is the app's Drizzle database type. `AppTx` is its transaction type: `Parameters<Parameters<AppDb['transaction']>[0]>[0]`.
+`db` gives the journal the app's Drizzle database type: effects get it as `ctx.db`, and `tx` in commands and projections is its transaction type. It is the database, a function that returns it, or the Dot handle `database.provides.db`, and is read for its type only. `db` is optional: `initJournal({ tables, meta })` alone also returns `j`, typed with the structural `DbHandle`. `tables` is required: the journal's own entities (such as `workflow.run`) are declared on them.
 
 drizzle-kit migrates only the schema module's top-level exports. Export each `journalTables()` table on its own, never only the object. Keep `export type JournalTablesCheck = ExportsEveryJournalTable<typeof thisModule>;` in that module (`import type * as thisModule` from the file itself): it stops compiling and names the table when a journal upgrade adds one you have not exported. Export it, then run `drizzle-kit generate`.
 

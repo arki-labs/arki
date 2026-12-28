@@ -33,7 +33,6 @@ import type { JobRetention } from './retention.js';
 import type {
   AnyEntity,
   CommandHookContext,
-  DbHandle,
   Effect,
   EffectHookContext,
   EntityTable,
@@ -92,36 +91,39 @@ const emptyMeta: StandardSchemaV1<Record<string, never>, Record<string, never>> 
 };
 type EmptyMeta = typeof emptyMeta;
 
-/** `initJournal` options other than `meta`. `events` is the journal default; each entity may override it. */
+/** `initJournal` options other than `meta` and `db`. `events` is the journal default; each entity may override it. */
 type InitOptions = {
   readonly tables: JournalTables;
   readonly retention?: JobRetention;
   readonly events?: EventStorage;
 };
 
-function initFor<Tx extends TransactionSource<Tx>, AppDb extends RootDb>() {
-  function init(options: InitOptions): JournalDefinitions<EmptyMeta, Tx, AppDb>;
-  function init<Meta extends StandardSchemaV1<unknown, Record<string, unknown>>>(
-    options: InitOptions & { readonly meta: Meta },
-  ): JournalDefinitions<Meta, Tx, AppDb>;
-  function init<Meta extends StandardSchemaV1<unknown, Record<string, unknown>>>(
-    options: InitOptions & { readonly meta?: Meta },
-  ): JournalDefinitions<Meta, Tx, AppDb> | JournalDefinitions<EmptyMeta, Tx, AppDb> {
-    const eventStorage = options.events ?? 'stored';
-    return options.meta === undefined
-      ? createInit<EmptyMeta, Tx, AppDb>(emptyMeta, options.tables, options.retention, eventStorage)
-      : createInit<Meta, Tx, AppDb>(options.meta, options.tables, options.retention, eventStorage);
-  }
-  return init;
-}
+/**
+ * Where `initJournal` reads the app's database type from: the root database itself, a
+ * function that returns it (`getDb`), or a Dot service handle for it
+ * (`database.provides.db`). Read for its type only: the journal never calls or opens it.
+ */
+export type DbTypeSource = RootDb | (() => RootDb) | { readonly [handle: symbol]: RootDb | undefined };
+
+/** The root database type a {@link DbTypeSource} names. */
+export type DbOf<Source extends DbTypeSource> = Source extends RootDb
+  ? Source
+  : Source extends () => infer Db
+    ? Db
+    : Source extends { readonly [handle: symbol]: infer Db extends RootDb | undefined }
+      ? Exclude<Db, undefined>
+      : never;
+
+/** The transaction type of a root database: what its `transaction(run)` hands to `run`. */
+export type TxOf<Db extends RootDb> = Parameters<Parameters<Db['transaction']>[0]>[0];
 
 /**
  * `initJournal({ tables, meta })` types `write`'s `tx`, `events`' `{ tx }` and
- * projection handlers with the structural `DbHandle`. `initJournal.tx<AppTx>()
- * .create({ tables, meta })` uses the app's own Drizzle transaction type instead, so
- * repositories typed against it fit. `initJournal.db<AppDb>()` names the
- * app's root database type: effects get it as `ctx.db`, and `drain` and
- * `worker` then need it. Both are type-only steps and chain in either order.
+ * projection handlers with the structural `DbHandle`, and effects' `ctx.db` with `RootDb`.
+ * `initJournal({ tables, meta, db })` reads the app's own database type from `db` (the
+ * database, a function that returns it, or the Dot handle `database.provides.db`): effects
+ * get it as `ctx.db`, `drain` and `worker` then need it, and `tx` everywhere is its Drizzle
+ * transaction type, so repositories typed against it fit. `db` is read for its type only.
  * `retention` says how long finished jobs are kept, where they go and how often the sweeper runs. It is the one
  * place for it: archive at ack, the job operations, the sweeper, Foreman and workflow timers all read it.
  * Defaults: completed 7 days, dead 90 days.
@@ -129,16 +131,28 @@ function initFor<Tx extends TransactionSource<Tx>, AppDb extends RootDb>() {
  * default) or only passed through the write (`'transient'`); `j.entity(kind, table, { events })`
  * overrides it per entity. Workflow runs always store their events.
  */
-export const initJournal = Object.assign(initFor<DbHandle, RootDb>(), {
-  tx: <Tx extends TransactionSource<Tx>>() => ({
-    create: initFor<Tx, RootDb>(),
-    db: <AppDb extends RootDb>() => ({ create: initFor<Tx, AppDb>() }),
-  }),
-  db: <AppDb extends RootDb>() => ({
-    create: initFor<DbHandle, AppDb>(),
-    tx: <Tx extends TransactionSource<Tx>>() => ({ create: initFor<Tx, AppDb>() }),
-  }),
-});
+export function initJournal<const Source extends DbTypeSource = RootDb>(
+  options: InitOptions & { readonly db?: Source },
+): JournalDefinitions<EmptyMeta, TxOf<DbOf<Source>>, DbOf<Source>>;
+export function initJournal<
+  Meta extends StandardSchemaV1<unknown, Record<string, unknown>>,
+  const Source extends DbTypeSource = RootDb,
+>(
+  options: InitOptions & { readonly meta: Meta; readonly db?: Source },
+): JournalDefinitions<Meta, TxOf<DbOf<Source>>, DbOf<Source>>;
+export function initJournal<
+  Meta extends StandardSchemaV1<unknown, Record<string, unknown>>,
+  const Source extends DbTypeSource = RootDb,
+>(
+  options: InitOptions & { readonly meta?: Meta; readonly db?: Source },
+):
+  | JournalDefinitions<Meta, TxOf<DbOf<Source>>, DbOf<Source>>
+  | JournalDefinitions<EmptyMeta, TxOf<DbOf<Source>>, DbOf<Source>> {
+  const eventStorage = options.events ?? 'stored';
+  return options.meta === undefined
+    ? createInit<EmptyMeta, TxOf<DbOf<Source>>, DbOf<Source>>(emptyMeta, options.tables, options.retention, eventStorage)
+    : createInit<Meta, TxOf<DbOf<Source>>, DbOf<Source>>(options.meta, options.tables, options.retention, eventStorage);
+}
 
 /** A table with a column called `id`. The check is real; the guard narrows to `IdTable`. */
 function hasIdColumn<Tbl extends EntityTable>(table: Tbl): table is Tbl & IdTable {

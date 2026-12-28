@@ -8,7 +8,7 @@ Entry point for creating a queue builder.
 
 ```ts skip="excerpt: it uses names this page does not define"
 // With context
-initQueue.context<TContext>().create(config?)
+initQueue.context(createContext).create(config?) // context type = awaited return type of createContext
 
 // Without context
 initQueue.create(config?)

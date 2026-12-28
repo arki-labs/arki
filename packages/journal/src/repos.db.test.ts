@@ -4,14 +4,15 @@
  * `tx` the journal hands it, then writes its events with `write`.
  *
  * The one setup rule this pins: create the journal with
- * `initJournal.tx<Transaction>()`, so `tx` has the app's own Drizzle
+ * `initJournal({ tables, meta, db })`, so `tx` has the app's own Drizzle
  * transaction type. With plain `initJournal({ tables, meta })`, `tx` is the journal's
  * structural `DbHandle`, which the repository factories do not accept.
  */
-import type { PGlite } from '@electric-sql/pglite';
 import type { PgliteDatabase } from 'drizzle-orm/pglite';
+import { PGlite } from '@electric-sql/pglite';
 import { eq } from 'drizzle-orm';
 import { integer, pgTable, varchar } from 'drizzle-orm/pg-core';
+import { drizzle } from 'drizzle-orm/pglite';
 import { afterAll, beforeAll, describe, expect, expectTypeOf, it } from 'vitest';
 import { z } from 'zod';
 
@@ -48,8 +49,10 @@ class AccountRepository {
   }
 }
 
-// The fix that makes the two fit: the journal's `tx` is the app's `Transaction`.
-const j = initJournal.tx<Transaction>().create({ tables, meta: z.object({ actorId: z.string().min(1) }) });
+// The fix that makes the two fit: `db` gives the journal the app's database, so `tx` is the app's `Transaction`.
+/** The test database. The journal reads only its type; the tests below open their own. */
+const openDb = (): Db => drizzle({ client: new PGlite('memory://') });
+const j = initJournal({ tables, meta: z.object({ actorId: z.string().min(1) }), db: openDb });
 const Opened = j.event('Opened', z.object({ balance: z.int().nonnegative() }));
 const Deposited = j.event('Deposited', z.object({ amount: z.int().positive() }));
 const account = j
@@ -123,7 +126,7 @@ describe('repos() in a journal command', () => {
     }
   });
 
-  it('without initJournal.tx<Transaction>(), tx is the structural DbHandle and does not fit', () => {
+  it('without db, tx is the structural DbHandle and does not fit', () => {
     const plain = initJournal({ tables, meta: z.object({ actorId: z.string() }) });
     // Defined, never run: the check is the compiler's.
     plain.command('peek', z.object({}), { writes: [] }, (_input, { tx }) => {

@@ -56,7 +56,7 @@ const createContext = (): AppContext => ({
 // 2. Initialize Queue
 // ============================================
 
-const q = initQueue.context<AppContext>().create({
+const q = initQueue.context((context: AppContext) => context).create({
   // Optional: Add custom transformer, error formatter, etc.
 });
 

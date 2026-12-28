@@ -2,7 +2,7 @@
  * The queue on pg-boss and PGlite, with no Redis.
  *
  * A pg-boss-on-PGlite implementation of the @arki/queue DSL.
- * Same `initQueue.context<TContext>().create()` entry point; same job, schedule,
+ * Same `initQueue.context(createContext).create()` entry point; same job, schedule,
  * middleware, and registry builders. No flow support. No Redis.
  *
  * Usage:
@@ -10,7 +10,7 @@
  * import { initQueue } from '@arki/queue/runtime-local';
  * import { createRuntimeLocalQueueInstance } from '@arki/queue/runtime-local';
  *
- * const q = initQueue.context<MyContext>().create();
+ * const q = initQueue.context((context: MyContext) => context).create();
  * const myJob = q.job.name('my-job').input(schema).handler(handler);
  *
  * const queue = createRuntimeLocalQueueInstance({ pglite, createContext });

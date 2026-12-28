@@ -56,7 +56,7 @@ const input = z.object({ id: z.string() });
 
 function setup(principal: Principal | null) {
   const events: string[] = [];
-  const q = initQueue.context<AppContext>().create();
+  const q = initQueue.context((context: AppContext) => context).create();
   return { events, q, context: () => ({ principal, events }) };
 }
 

@@ -140,11 +140,11 @@ export const accountsProcedures = (impl: typeof rpcImplementer) => ({
 ### Journal-backed features
 
 Repositories are the read side; events are written with `write`. Create the
-journal with the app's transaction type, so the `tx` a command receives is
-one the repositories accept:
+journal with the app's database, so the `tx` a command receives is the app's
+transaction type, one the repositories accept:
 
 ```ts skip="a fragment of a journal-backed oRPC procedure; @arki/journal is not a dependency of this package"
-const j = initJournal.tx<Transaction>().create({ tables, meta });
+const j = initJournal({ tables, meta, db: database.provides.db });
 const deposit = j.command('deposit', input, { writes: [Deposited] }, async (data, { write, tx }) => {
   const limit = await repos.withTx(tx).limits.forAccount(data.accountId); // reads see this command's writes
   return write(account, data.accountId, row => /* events */ []);

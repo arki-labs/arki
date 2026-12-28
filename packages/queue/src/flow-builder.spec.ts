@@ -62,7 +62,7 @@ afterAll(async () => {
 
 describe('Basic Flow Creation', () => {
   it('should create flow with multiple sequential steps', () => {
-    const q = initQueue.context<TestContext>().create();
+    const q = initQueue.context((context: TestContext) => context).create();
 
     const step1Job = q.job
       .name('test-flow-step1')
@@ -99,7 +99,7 @@ describe('Basic Flow Creation', () => {
   });
 
   it('should create flow with parallel steps', () => {
-    const q = initQueue.context<TestContext>().create();
+    const q = initQueue.context((context: TestContext) => context).create();
 
     const jobA = q.job
       .name('test-parallel-a')
@@ -142,7 +142,7 @@ describe('Basic Flow Creation', () => {
   });
 
   it('should create flow with multiple dependencies per step', () => {
-    const q = initQueue.context<TestContext>().create();
+    const q = initQueue.context((context: TestContext) => context).create();
 
     const job = q.job
       .name('test-multi-dep-job')
@@ -173,7 +173,7 @@ describe('Basic Flow Creation', () => {
   });
 
   it('should throw error if flow has no steps', () => {
-    const q = initQueue.context<TestContext>().create();
+    const q = initQueue.context((context: TestContext) => context).create();
 
     expect(() => {
       q.flow
@@ -184,7 +184,7 @@ describe('Basic Flow Creation', () => {
   });
 
   it('should throw error if flow has no input schema', () => {
-    const q = initQueue.context<TestContext>().create();
+    const q = initQueue.context((context: TestContext) => context).create();
 
     // A flow with no input cannot add steps at all: the builder after .name()
     // only offers .input(), at runtime too, so .build() is unreachable.
@@ -200,7 +200,7 @@ describe('Basic Flow Creation', () => {
 
 describe('Dependency Validation', () => {
   it('should validate that dependencies reference existing steps', () => {
-    const q = initQueue.context<TestContext>().create();
+    const q = initQueue.context((context: TestContext) => context).create();
 
     const job = q.job
       .name('test-validation-job')
@@ -225,7 +225,7 @@ describe('Dependency Validation', () => {
   });
 
   it('should detect circular dependencies', () => {
-    const q = initQueue.context<TestContext>().create();
+    const q = initQueue.context((context: TestContext) => context).create();
 
     const _job = q.job
       .name('test-circular-job')
@@ -239,7 +239,7 @@ describe('Dependency Validation', () => {
   });
 
   it('should allow valid dependency chains', () => {
-    const q = initQueue.context<TestContext>().create();
+    const q = initQueue.context((context: TestContext) => context).create();
 
     const job = q.job
       .name('test-chain-job')
@@ -282,7 +282,7 @@ describe('Dependency Validation', () => {
 
 describe('Flow Execution', () => {
   it('should execute flow steps in order', async () => {
-    const q = initQueue.context<TestContext>().create();
+    const q = initQueue.context((context: TestContext) => context).create();
 
     const executionOrder: string[] = [];
 
@@ -349,7 +349,7 @@ describe('Flow Execution', () => {
   }, 15_000);
 
   it('should execute parallel steps concurrently', async () => {
-    const q = initQueue.context<TestContext>().create();
+    const q = initQueue.context((context: TestContext) => context).create();
 
     const executionTimes: Record<string, number> = {};
 
@@ -396,7 +396,7 @@ describe('Flow Execution', () => {
 
 describe('Data Flow Between Steps', () => {
   it('should transform data for each step', () => {
-    const q = initQueue.context<TestContext>().create();
+    const q = initQueue.context((context: TestContext) => context).create();
 
     const step1Job = q.job
       .name('test-transform-step1')
@@ -431,7 +431,7 @@ describe('Data Flow Between Steps', () => {
   });
 
   it('should allow complex data transformations', () => {
-    const q = initQueue.context<TestContext>().create();
+    const q = initQueue.context((context: TestContext) => context).create();
 
     const validateUserJob = q.job
       .name('test-validate-user')
@@ -487,7 +487,7 @@ describe('Data Flow Between Steps', () => {
 
 describe('Middleware with Flows', () => {
   it('has no flow .use(): each step runs with its own job middleware', () => {
-    const q = initQueue.context<TestContext>().create();
+    const q = initQueue.context((context: TestContext) => context).create();
 
     const loggingMiddleware = q.middleware<JobContext<TestContext>, JobContext<TestContext>>(opts => {
       return opts.next({ ctx: opts.ctx });
@@ -523,7 +523,7 @@ describe('Middleware with Flows', () => {
 
 describe('Real-World Flow Scenarios', () => {
   it('should implement order processing workflow', () => {
-    const q = initQueue.context<TestContext>().create();
+    const q = initQueue.context((context: TestContext) => context).create();
 
     const validateOrderJob = q.job
       .name('test-validate-order')
@@ -586,7 +586,7 @@ describe('Real-World Flow Scenarios', () => {
   });
 
   it('should implement data processing pipeline', () => {
-    const q = initQueue.context<TestContext>().create();
+    const q = initQueue.context((context: TestContext) => context).create();
 
     const fetchDataJob = q.job
       .name('test-fetch-data')
@@ -639,7 +639,7 @@ describe('Real-World Flow Scenarios', () => {
 
   // Fan-out (one step waited on by several) is not a tree, so it is rejected (see flow-jobs.spec.ts)
   it('should implement fan-in pattern', () => {
-    const q = initQueue.context<TestContext>().create();
+    const q = initQueue.context((context: TestContext) => context).create();
 
     const processAJob = q.job
       .name('test-process-a')
@@ -698,7 +698,7 @@ describe('Real-World Flow Scenarios', () => {
 
 describe('Flow Configuration', () => {
   it('should support step-specific options', () => {
-    const q = initQueue.context<TestContext>().create();
+    const q = initQueue.context((context: TestContext) => context).create();
 
     const job = q.job
       .name('test-opts-step')

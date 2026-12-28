@@ -15,7 +15,7 @@ it.each(['missing', 'throws'] as const)(
   async lookup => {
     const db = new PGlite();
     const instance = createRuntimeLocalQueueInstance({ pglite: db, createContext: () => ({}) });
-    const q = initQueue.context<Record<string, never>>().create();
+    const q = initQueue.create();
     const job = q.job
       .name('unconfirmed-ack')
       .input(z.object({ n: z.number() }))

@@ -8,7 +8,7 @@
  *
  * Two journals over the same tables: `plain` is built from the untyped
  * `initJournal({ meta })`, `typed` from the form an app uses,
- * `initJournal.tx<AppTx>().db<AppDb>().create({ meta })`. Both must be
+ * `initJournal({ meta, db })`. Both must be
  * accepted by the package's factories.
  */
 import type { PgliteDatabase } from 'drizzle-orm/pglite';
@@ -62,10 +62,10 @@ export const plain = {
 export type AppDb = PgliteDatabase;
 export type AppTx = Parameters<Parameters<AppDb['transaction']>[0]>[0];
 
-const typedDefinitions = initJournal
-  .tx<AppTx>()
-  .db<AppDb>()
-  .create({ tables: journalTablesInSchema, meta: metaSchema });
+/** The app's database, for `initJournal({ db: appDb })`. The journal reads its type and never calls it. */
+export const appDb = (): AppDb => drizzle({ client: new PGlite('memory://') });
+
+const typedDefinitions = initJournal({ tables: journalTablesInSchema, meta: metaSchema, db: appDb });
 
 export const typed = {
   j: typedDefinitions,

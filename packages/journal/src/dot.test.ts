@@ -136,10 +136,7 @@ const placedCount = async (customerId: string) => {
   return rows[0]?.placed ?? 0;
 };
 
-const typed = initJournal
-  .tx<AppTx>()
-  .db<PgliteDatabase>()
-  .create({ tables, meta: z.object({ actorId: z.string().min(1) }) });
+const typed = initJournal({ tables, meta: z.object({ actorId: z.string().min(1) }), db: () => db });
 const typedJournal = typed.compose({});
 
 describe('journal(...) in direct mode', () => {
@@ -180,10 +177,8 @@ describe('journal(...) in direct mode', () => {
     withTx.infra(journal({ journal: typedJournal }));
 
     type ReportsDb = PgliteDatabase & { readonly reports: true };
-    const reports = initJournal
-      .db<ReportsDb>()
-      .create({ tables, meta: z.object({ actorId: z.string() }) })
-      .compose({});
+    const reportsDb = (): ReportsDb => Object.assign(db, { reports: true as const });
+    const reports = initJournal({ tables, meta: z.object({ actorId: z.string() }), db: reportsDb }).compose({});
     const withPlainDb = defineApp('plain').infra(dbPlugin());
     // @ts-expect-error -- this journal's effects read `ctx.db` as a `ReportsDb`; the app publishes another database type.
     withPlainDb.infra(journal({ journal: reports }));

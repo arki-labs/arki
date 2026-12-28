@@ -10,7 +10,8 @@ import type { CoreWrites } from '../core/journal.js';
 import type { PaymentId } from '../core/types.js';
 import type { RefundWrites } from '../refunds/journal.js';
 import type { RefundId } from '../refunds/primitives.js';
-import type { AppDb, AppTx } from '../test-support.js';
+import type { AppDb } from '../test-support.js';
+import { appDb } from '../test-support.js';
 import { PaymentRepository } from '../core/repository.js';
 import { createRefundEffects } from '../refunds/effects.js';
 import { createRefundsJournal } from '../refunds/journal.js';
@@ -51,7 +52,7 @@ let counter = 0;
 
 /** Fresh journal definitions and the refunds journal on them, the way an app boots. */
 function freshJournal() {
-  const j = initJournal.tx<AppTx>().db<AppDb>().create({ tables: journalTablesInSchema, meta: metaSchema });
+  const j = initJournal({ tables: journalTablesInSchema, meta: metaSchema, db: appDb });
   const refunds = createRefundsJournal(j, { refunds: refundsTables.refunds, payments: core.payments });
   return { j, refunds };
 }

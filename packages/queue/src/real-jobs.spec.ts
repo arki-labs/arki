@@ -21,7 +21,7 @@ import { initQueue } from './init.ts';
 
 type TestContext = { userId: string };
 
-const q = initQueue.context<TestContext>().create();
+const q = initQueue.context((context: TestContext) => context).create();
 
 /** A real job: typed input, typed output, and a handler that reads the queue context. */
 const sendEmail = q.job

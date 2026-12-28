@@ -18,7 +18,7 @@ import { initQueue } from './init.ts';
 
 type TestContext = { userId: string };
 
-const q = initQueue.context<TestContext>().create();
+const q = initQueue.context((context: TestContext) => context).create();
 
 /** Run `fn`, and return the error it threw (fails the test when nothing throws). */
 function thrown(fn: () => unknown): unknown {

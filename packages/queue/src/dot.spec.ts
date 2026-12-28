@@ -110,7 +110,7 @@ function fakeBuilder(instance: QueueInstance) {
     keyPrefix?: string;
     createContext?: () => QueueCtx | Promise<QueueCtx>;
   } = {};
-  const real = initQueue.context<QueueCtx>().create();
+  const real = initQueue.context((context: QueueCtx) => context).create();
   const fakeQ: QueueBuilder<QueueCtx, QueueMeta> = {
     ...real,
     createQueue(options) {

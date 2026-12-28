@@ -33,7 +33,7 @@ import { z } from 'zod';
 import { orThrow } from '@arki/failure';
 import { createRuntimeLocalQueueInstance, initQueue } from '@arki/queue/runtime-local';
 
-const q = initQueue.context<{ greeting: string }>().create();
+const q = initQueue.context((context: { greeting: string }) => context).create();
 const done = Promise.withResolvers<void>();
 
 const welcome = q.job
@@ -87,7 +87,7 @@ import { z } from 'zod';
 import { backoff } from '@arki/queue';
 import { initQueue } from '@arki/queue/runtime-local';
 
-const q = initQueue.context<Record<string, never>>().create();
+const q = initQueue.create();
 
 export const syncCalendar = q.job
   .name('calendar.sync.v1')
@@ -103,7 +103,7 @@ Build the queue with `q.createQueue` instead of `createRuntimeLocalQueueInstance
 ```ts
 import { initQueue } from '@arki/queue';
 
-const q = initQueue.context<{ greeting: string }>().create();
+const q = initQueue.context((context: { greeting: string }) => context).create();
 
 export const queue = q.createQueue({
   connection: 'redis://localhost:6379',
@@ -143,7 +143,7 @@ import { z } from 'zod';
 import { orThrow } from '@arki/failure';
 import { createRuntimeLocalQueueInstance, initQueue } from '@arki/queue/runtime-local';
 
-const q = initQueue.context<Record<string, never>>().create();
+const q = initQueue.create();
 const finished = Promise.withResolvers<void>();
 
 const ship = q.job

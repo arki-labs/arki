@@ -17,7 +17,7 @@
  *
  * // 2. Initialize queue
  * const q = initQueue
- *   .context<typeof createContext>()
+ *   .context(createContext)
  *   .create({
  *     transformer: superjson,
  *   });

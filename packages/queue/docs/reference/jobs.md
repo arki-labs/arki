@@ -10,7 +10,7 @@ Similar to tRPC's `initTRPC`, `initQueue` is the starting point:
 
 ```ts skip="excerpt: it uses names this page does not define"
 // With context type
-const q = initQueue.context<AppContext>().create({
+const q = initQueue.context((context: AppContext) => context).create({
   transformer: superjson,
   errorFormatter: error => error,
   isDev: process.env.NODE_ENV === 'development',

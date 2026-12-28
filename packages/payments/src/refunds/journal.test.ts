@@ -13,7 +13,7 @@ import { idColumns } from '@arki/db/id';
  * replay), and that the provider's refund id arrives with completion (the live
  * service has it only then).
  *
- * This file runs on the typed journal, `initJournal.tx<AppTx>().db<AppDb>()`,
+ * This file runs on the typed journal, `initJournal({ meta, db })`,
  * the form an app uses.
  */
 import type { PGlite } from '@electric-sql/pglite';

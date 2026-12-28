@@ -10,9 +10,9 @@
  *   kv: kvStore,
  * });
  *
- * // 2. Initialize queue
+ * // 2. Initialize queue: the context type is createContext's return type
  * const q = initQueue
- *   .context<typeof createContext>()
+ *   .context(createContext)
  *   .create({
  *     transformer: superjson,
  *   });
@@ -39,15 +39,22 @@ import { createFlowBuilder } from './flow-builder.ts';
 import { createJobBuilder } from './job-builder.ts';
 import { createScheduleBuilder } from './schedule-builder.ts';
 
+/** The context of a queue built with `initQueue.create()`: no keys. */
+const emptyContext = (): Record<string, never> => ({});
+
 /**
  * Initialize queue system
  * This is the entry point, similar to tRPC's initTRPC
  */
 export const initQueue = {
   /**
-   * Configure context type for the queue
+   * The context every job handler gets. Its type is what `createContext` returns (awaited):
+   * pass the factory the worker builds the context with, or one that names it,
+   * `(context: { db: Db }) => context`. Read for its type only: it is never called here.
    */
-  context<TContext>() {
+  context<CreateContext extends (...args: never) => unknown>(createContext: CreateContext) {
+    type TContext = Awaited<ReturnType<CreateContext>>;
+    observeQueue(() => debugBuilder.debug('Queue context from {factory}', { factory: createContext.name }));
     return {
       /**
        * Configure metadata type for the queue
@@ -85,8 +92,8 @@ export const initQueue = {
   /**
    * Create the queue builder without context or metadata
    */
-  create<TContext = Record<string, never>>(config?: Partial<QueueConfig>): QueueBuilder<TContext, QueueMeta> {
-    return this.context<TContext>().create(config);
+  create(config?: Partial<QueueConfig>): QueueBuilder<Record<string, never>, QueueMeta> {
+    return this.context(emptyContext).create(config);
   },
 };
 

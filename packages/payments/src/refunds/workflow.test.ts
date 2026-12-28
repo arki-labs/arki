@@ -17,7 +17,7 @@ import { workflowHarness } from '@arki/journal/testing';
 import { money } from '@arki/money';
 
 import type { NotificationService } from '../core/notifications/service.js';
-import type { AppDb, AppTx } from '../test-support.js';
+import { appDb } from '../test-support.js';
 import type { RefundStripe } from './workflow.js';
 import { NotificationFailed } from '../core/failures.js';
 import { createCoreJournal } from '../core/journal.js';
@@ -109,7 +109,7 @@ const notifications: NotificationService = {
 
 /** The app as it boots: one `initJournal`, the payments and refunds definitions, and one compose. Again after a crash. */
 function setup() {
-  const j = initJournal.tx<AppTx>().db<AppDb>().create({ tables: journalTablesInSchema, meta: metaSchema });
+  const j = initJournal({ tables: journalTablesInSchema, meta: metaSchema, db: appDb });
   const payments = createCoreJournal(j, core);
   const refunds = createRefundsJournal(j, { refunds: refundsTables.refunds, payments: core.payments });
   const refund = createRefundWorkflow(j, refunds);

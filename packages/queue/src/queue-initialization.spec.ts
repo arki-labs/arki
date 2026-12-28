@@ -61,7 +61,7 @@ afterAll(async () => {
 describe('Queue Initialization', () => {
   describe('Basic initialization', () => {
     it('should create queue with default configuration', () => {
-      const q = initQueue.context<TestContext>().create();
+      const q = initQueue.context((context: TestContext) => context).create();
 
       expect(q).toBeDefined();
       expect(q.job).toBeDefined();
@@ -78,7 +78,7 @@ describe('Queue Initialization', () => {
         deserialize: (data: unknown) => JSON.parse(data as string),
       };
 
-      const q = initQueue.context<TestContext>().create({
+      const q = initQueue.context((context: TestContext) => context).create({
         transformer: customTransformer,
       });
 
@@ -95,7 +95,7 @@ describe('Queue Initialization', () => {
 
   describe('Job builder', () => {
     it('should create job with builder pattern', () => {
-      const q = initQueue.context<TestContext>().create();
+      const q = initQueue.context((context: TestContext) => context).create();
 
       const job = q.job
         .name('test-simple-job')
@@ -111,7 +111,7 @@ describe('Queue Initialization', () => {
     });
 
     it('should create job with middleware', () => {
-      const q = initQueue.context<TestContext>().create();
+      const q = initQueue.context((context: TestContext) => context).create();
 
       const middleware = q.middleware<JobContext<TestContext>, JobContext<TestContext>>(opts =>
         opts.next({ ctx: opts.ctx }),
@@ -129,7 +129,7 @@ describe('Queue Initialization', () => {
     });
 
     it('should create job with options', () => {
-      const q = initQueue.context<TestContext>().create();
+      const q = initQueue.context((context: TestContext) => context).create();
 
       const job = q.job
         .name('test-job-with-options')
@@ -147,7 +147,7 @@ describe('Queue Initialization', () => {
     });
 
     it('should throw error if name is missing', () => {
-      const q = initQueue.context<TestContext>().create();
+      const q = initQueue.context((context: TestContext) => context).create();
 
       // The unnamed job builder only offers .use() and .name(), at runtime too,
       // so a job without a name cannot be built.
@@ -156,7 +156,7 @@ describe('Queue Initialization', () => {
     });
 
     it('should throw error if input schema is missing', () => {
-      const q = initQueue.context<TestContext>().create();
+      const q = initQueue.context((context: TestContext) => context).create();
 
       expect(() => {
         const builder = q.job.name('test-missing-input') as any;
@@ -173,7 +173,7 @@ describe('Queue Initialization', () => {
 describe('Job Registration and Execution', () => {
   describe('Single job registration', () => {
     it('should register and execute a simple job', async () => {
-      const q = initQueue.context<TestContext>().create();
+      const q = initQueue.context((context: TestContext) => context).create();
 
       const processedMessages: string[] = [];
 
@@ -212,7 +212,7 @@ describe('Job Registration and Execution', () => {
     }, 15_000);
 
     it('should validate job input with Zod schema', async () => {
-      const q = initQueue.context<TestContext>().create();
+      const q = initQueue.context((context: TestContext) => context).create();
 
       const job = q.job
         .name('test-validation-job')
@@ -271,7 +271,7 @@ describe('Job Registration and Execution', () => {
 
   describe('Multiple job registration', () => {
     it('should register multiple jobs at once', async () => {
-      const q = initQueue.context<TestContext>().create();
+      const q = initQueue.context((context: TestContext) => context).create();
 
       const results: Record<string, string[]> = {
         job1: [],
@@ -337,7 +337,7 @@ describe('Job Registration and Execution', () => {
     }, 15_000);
 
     it('should register nested job registries', async () => {
-      const q = initQueue.context<TestContext>().create();
+      const q = initQueue.context((context: TestContext) => context).create();
 
       const results: string[] = [];
 
@@ -391,7 +391,7 @@ describe('Job Registration and Execution', () => {
 
   describe('Job context', () => {
     it('should provide job context with utilities', async () => {
-      const q = initQueue.context<TestContext>().create();
+      const q = initQueue.context((context: TestContext) => context).create();
 
       const progressUpdates: number[] = [];
       const logMessages: string[] = [];
@@ -437,7 +437,7 @@ describe('Job Registration and Execution', () => {
     }, 15_000);
 
     it('should provide custom context to job handlers', async () => {
-      const q = initQueue.context<TestContext>().create();
+      const q = initQueue.context((context: TestContext) => context).create();
 
       let capturedUserId: string | undefined;
       let capturedTimestamp: Date | undefined;
@@ -485,7 +485,7 @@ describe('Job Registration and Execution', () => {
 
 describe('Middleware Integration', () => {
   it('should execute middleware before handler', async () => {
-    const q = initQueue.context<TestContext>().create();
+    const q = initQueue.context((context: TestContext) => context).create();
 
     const executionOrder: string[] = [];
 
@@ -528,7 +528,7 @@ describe('Middleware Integration', () => {
   }, 15_000);
 
   it('should chain multiple middleware', async () => {
-    const q = initQueue.context<TestContext>().create();
+    const q = initQueue.context((context: TestContext) => context).create();
 
     const executionOrder: string[] = [];
 
@@ -592,7 +592,7 @@ describe('Middleware Integration', () => {
       startTime: number;
     };
 
-    const q = initQueue.context<TestContext>().create();
+    const q = initQueue.context((context: TestContext) => context).create();
 
     let capturedRequestId: string | undefined;
     let capturedStartTime: number | undefined;
@@ -652,7 +652,7 @@ const RetryableJobFailure = defineFailure('queue.initialization_transient', { st
 
 describe('Retry and Error Handling', () => {
   it('should retry failed jobs according to retry config', async () => {
-    const q = initQueue.context<TestContext>().create();
+    const q = initQueue.context((context: TestContext) => context).create();
 
     let attemptCount = 0;
     const attemptTimestamps: number[] = [];
@@ -705,7 +705,7 @@ describe('Retry and Error Handling', () => {
   }, 15_000);
 
   it('should respect maxDelay cap in retry config', async () => {
-    const q = initQueue.context<TestContext>().create();
+    const q = initQueue.context((context: TestContext) => context).create();
 
     let attemptCount = 0;
 
@@ -747,7 +747,7 @@ describe('Retry and Error Handling', () => {
   }, 15_000);
 
   it('should handle job failures gracefully', async () => {
-    const q = initQueue.context<TestContext>().create();
+    const q = initQueue.context((context: TestContext) => context).create();
 
     const failedJobIds: string[] = [];
 
@@ -803,7 +803,7 @@ describe('Retry and Error Handling', () => {
 
 describe('Graceful Shutdown', () => {
   it('should stop workers and close connections gracefully', async () => {
-    const q = initQueue.context<TestContext>().create();
+    const q = initQueue.context((context: TestContext) => context).create();
 
     const job = q.job
       .name('test-shutdown-job')
@@ -839,7 +839,7 @@ describe('Graceful Shutdown', () => {
   }, 15_000);
 
   it('should complete in-flight jobs before shutdown', async () => {
-    const q = initQueue.context<TestContext>().create();
+    const q = initQueue.context((context: TestContext) => context).create();
 
     const processedIds: string[] = [];
 
@@ -892,7 +892,7 @@ describe('Graceful Shutdown', () => {
 
 describe('Real-World Scenarios', () => {
   it('should handle high-throughput job processing', async () => {
-    const q = initQueue.context<TestContext>().create();
+    const q = initQueue.context((context: TestContext) => context).create();
 
     const processedCount = { value: 0 };
     const JOB_COUNT = 50;
@@ -937,7 +937,7 @@ describe('Real-World Scenarios', () => {
   }, 20_000);
 
   it('should handle job with external API call simulation', async () => {
-    const q = initQueue.context<TestContext>().create();
+    const q = initQueue.context((context: TestContext) => context).create();
 
     // Mock external API
     const mockApiCall = vi.fn(async (userId: string) => {
@@ -998,7 +998,7 @@ describe('Schedules trigger their job', () => {
   }
 
   it("runs the job's own middleware on a scheduled tick", async () => {
-    const q = initQueue.context<TestContext>().create();
+    const q = initQueue.context((context: TestContext) => context).create();
     const runs: { traceId: string; value: number }[] = [];
 
     const withTrace = q.middleware<JobContext<TestContext>, JobContext<TestContext> & { traceId: string }>(
@@ -1029,7 +1029,7 @@ describe('Schedules trigger their job', () => {
   }, 15_000);
 
   it('creates no queue of its own for a schedule that wraps a job', async () => {
-    const q = initQueue.context<TestContext>().create();
+    const q = initQueue.context((context: TestContext) => context).create();
 
     const job = q.job
       .name('sched-target')
@@ -1066,7 +1066,7 @@ describe('Schedules trigger their job', () => {
         });
 
     // First deploy: schedules A and B on one job.
-    const before = initQueue.context<TestContext>().create();
+    const before = initQueue.context((context: TestContext) => context).create();
     const beforeJob = job(before);
     const a = before.schedule.cron('0 8 * * *').name('sched-shared-a').job(beforeJob).data({ slot: 'am' });
     const b = before.schedule.cron('0 20 * * *').name('sched-shared-b').job(beforeJob).data({ slot: 'pm' });
@@ -1091,7 +1091,7 @@ describe('Schedules trigger their job', () => {
     ]);
 
     // Next deploy: B was deleted from code.
-    const after = initQueue.context<TestContext>().create();
+    const after = initQueue.context((context: TestContext) => context).create();
     const afterJob = job(after);
     const aAgain = after.schedule.cron('0 8 * * *').name('sched-shared-a').job(afterJob).data({ slot: 'am' });
     const second = after.createQueue({ connection: redisUrl, createContext });
@@ -1110,7 +1110,7 @@ describe('Schedules trigger their job', () => {
   }, 15_000);
 
   it('throws a coded error for a duplicate schedule name', async () => {
-    const q = initQueue.context<TestContext>().create();
+    const q = initQueue.context((context: TestContext) => context).create();
 
     const job = q.job
       .name('sched-dupe')

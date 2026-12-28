@@ -19,7 +19,7 @@ import { addFlow, toFlowJobs } from './flow-jobs.ts';
 import { initQueue } from './init.ts';
 import { createQueueClient } from './queue-client.ts';
 
-const q = initQueue.context<{ readonly app: string }>().create();
+const q = initQueue.context((context: { readonly app: string }) => context).create();
 const orderInput = z.object({ orderId: z.string() });
 
 const validateJob = q.job

@@ -38,7 +38,7 @@ const schemas = {
   arktype: type('string').pipe(text => text.length),
 };
 
-const q = initQueue.context<{ readonly userId: string }>().create();
+const q = initQueue.context((context: { readonly userId: string }) => context).create();
 
 describe.each(Object.entries(schemas))('job input from a %s schema', (_vendor, schema) => {
   it('infers the handler data from the schema output and parses with it', async () => {

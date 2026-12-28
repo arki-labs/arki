@@ -23,7 +23,7 @@ const config = z
   })
   .parse(process.env);
 const local = config.QUEUE_BACKEND === 'pg-boss' ? new PGlite(config.QUEUE_DB_PATH) : undefined;
-const q = initQueue.context<Record<string, never>>().create();
+const q = initQueue.create();
 const job = q.job
   .name(config.QUEUE_NAME)
   .input(z.object({ n: z.number() }))

@@ -33,8 +33,8 @@ const traced = (ctx: { readonly headers: Headers }) =>
 const inTransaction = <T>(ctx: { readonly db: Db }, next: () => Promise<T>) => ctx.db.transaction(next);
 
 const input = z.object({ id: z.string() });
-const q = initQueue.context<AppContext>().create();
-const withDb = initQueue.context<AppContext & { readonly db: Db }>().create();
+const q = initQueue.context((context: AppContext) => context).create();
+const withDb = initQueue.context((context: AppContext & { readonly db: Db }) => context).create();
 
 // A step adds the keys it returns; the handler sees the principal non-null, exactly, and keeps the rest.
 const _signedIn = q.job
@@ -97,7 +97,7 @@ q.job.use(step(admin));
 
 // A context without the key the step reads does not compile.
 // @ts-expect-error — the job context has no `principal`
-initQueue.context<{ readonly headers: Headers }>().create().job.use(step(authed));
+initQueue.context((context: { readonly headers: Headers }) => context).create().job.use(step(authed));
 
 // An around reading a key the context lacks does not compile.
 // @ts-expect-error — the job context has no `db`

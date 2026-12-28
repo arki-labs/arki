@@ -177,7 +177,7 @@ export function queueActions(registry: QueueRegistry): readonly QueueDotAction[]
  * What a job declared in a feature's `jobs(...)` runs with, on top of the worker's `context` and
  * the job: `services`, the services of the feature that registered it — its needs (an instance's
  * rebound ones), infra, children's provides and `usecases`, without the kernel's `$` keys. Type the
- * feature's jobs with it: `initQueue.context<WorkerContext & FeatureJobContext<Services>>().create()`.
+ * feature's jobs with it: `initQueue.context((context: WorkerContext & FeatureJobContext<Services>) => context).create()`.
  *
  * Both workers hand it over (`queueWorker`, `outboxJobs`). A job registered outside a feature
  * (`q.createQueue(...).register(...)`) runs without it. A job two plain features list is one job:

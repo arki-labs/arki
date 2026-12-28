@@ -58,8 +58,7 @@ bus, stream, aggregate.
 import { initJournal, need } from '@arki/journal';
 
 export const j = initJournal({ meta: z.object({ actorId: userId.schema }) });
-// Or: initJournal.tx<AppTx>().create({ meta }) — types `tx` everywhere with the app's transaction type.
-// Or: initJournal.tx<AppTx>().db<AppDb>().create({ meta }) — also types `db` inside effects.
+// Or: initJournal({ meta, db }) — types `db` inside effects and `tx` everywhere with the app's own types.
 
 // src/features/orders/tables.ts — a normal table with `id` and `version`.
 // A table keyed by another column: j.entity('profile', profiles, { key: 'accountId' }).
@@ -147,11 +146,9 @@ Sketch of intent. The current signatures are in `src/api.ts`.
 
 ```ts
 function initJournal<Meta extends z.ZodObject>(options?: { meta?: Meta }): JournalDefinitions<Meta, DbHandle, RootDb>;
-// Type-only step: the app's Drizzle transaction type. `Tx` is `DbHandle` without it.
-initJournal.tx<Tx>().create<Meta>(options?: { meta?: Meta }): JournalDefinitions<Meta, Tx, RootDb>;
-// Type-only step: the app's root database type. Effects get it as `ctx.db`; `drain` and `worker` need it. `AppDb` is `RootDb` without it.
-initJournal.db<AppDb>().create<Meta>(options?: { meta?: Meta }): JournalDefinitions<Meta, DbHandle, AppDb>;
-// The two steps chain in either order: initJournal.tx<Tx>().db<AppDb>().create({ meta }).
+// `db` (the database, a function returning it, or a Dot handle) is read for its type only.
+// Effects get `DbOf<Source>` as `ctx.db`; `drain` and `worker` need it; `tx` is its transaction type.
+function initJournal<Meta, Source extends DbTypeSource>(options: { meta?: Meta; db: Source }): JournalDefinitions<Meta, TxOf<DbOf<Source>>, DbOf<Source>>;
 
 // `MetaOut` below is `z.output<Meta>`.
 type JournalDefinitions<Meta, Tx = DbHandle, AppDb = RootDb> = {

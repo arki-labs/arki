@@ -48,7 +48,7 @@ async function waitFor(done: () => boolean): Promise<void> {
 
 describe('queue() client + queueWorker() in separate apps', () => {
   it('does not open a producer queue on entropy failure and honors the effective explicit BullMQ key', async () => {
-    const q = initQueue.context<Record<string, never>>().create();
+    const q = initQueue.create();
     const job = q.job
       .name(`client-entropy-${crypto.randomUUID()}`)
       .input(z.object({ n: z.number() }))
@@ -82,7 +82,7 @@ describe('queue() client + queueWorker() in separate apps', () => {
   });
 
   it('a job enqueued by the API app runs in the worker app, with the job retry defaults', async () => {
-    const q = initQueue.context<{ readonly worker: string }>().create();
+    const q = initQueue.context((context: { readonly worker: string }) => context).create();
     const received: string[] = [];
     const sendMail = q.job
       .name(`send-mail-${crypto.randomUUID()}`)
@@ -140,7 +140,7 @@ describe('queue() client + queueWorker() in separate apps', () => {
   // child finished. Before flows were wired, enqueue had no flow path at all
   // and nothing ever ran.
   it('a flow started by the API app runs in the worker app, the child step before its parent', async () => {
-    const q = initQueue.context<{ readonly worker: string }>().create();
+    const q = initQueue.context((context: { readonly worker: string }) => context).create();
     const finished: string[] = [];
     const reserve = q.job
       .name(`reserve-${crypto.randomUUID()}`)

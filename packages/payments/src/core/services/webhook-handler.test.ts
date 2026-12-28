@@ -25,7 +25,8 @@ import { FAILURE_ERROR_CODES, InvalidInput, isFailure, orThrow } from '@arki/fai
 import { UnknownCurrency } from '@arki/money';
 import { CommandConflict, initJournal } from '@arki/journal';
 
-import type { AppDb, AppTx } from '../../test-support.js';
+import type { AppDb } from '../../test-support.js';
+import { appDb } from '../../test-support.js';
 import type { WebhookEvent, WebhookEventType } from '../types.js';
 import type { WebhookEventStore, WebhookRefunds, WebhookValidator, WebhookWrites } from './webhook-handler.js';
 import type { WebhookValidationOptions } from './webhook-security.js';
@@ -685,7 +686,7 @@ describe('WebhookHandler: webhooks change subscriptions and payments', () => {
    * `initJournal` on the same tables, because a journal composes workflows once. No step runs here.
    */
   const refundRuntime = (() => {
-    const j = initJournal.tx<AppTx>().db<AppDb>().create({ tables: journalTablesInSchema, meta: metaSchema });
+    const j = initJournal({ tables: journalTablesInSchema, meta: metaSchema, db: appDb });
     const refund = createRefundWorkflow(
       j,
       createRefundsJournal(j, { refunds: refundsTables.refunds, payments: core.payments }),

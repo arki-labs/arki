@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { orThrow } from '@arki/failure';
 import { createRuntimeLocalQueueInstance, initQueue } from '@arki/queue/runtime-local';
 
-const q = initQueue.context<Record<string, never>>().create();
+const q = initQueue.create();
 const finished = Promise.withResolvers<void>();
 
 const ship = q.job

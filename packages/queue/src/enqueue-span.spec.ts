@@ -122,7 +122,7 @@ afterEach(async () => {
 });
 
 const schema = z.object({ n: z.number() });
-const q = initQueue.context<Record<string, never>>().create();
+const q = initQueue.create();
 function job() {
   return q.job
     .name('declared-job')

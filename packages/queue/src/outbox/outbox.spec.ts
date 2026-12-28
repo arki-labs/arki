@@ -29,7 +29,7 @@ const journal = initJournal({ tables, meta: z.object({}) }).compose({});
 const schedule = outbox({ tables });
 
 type Ctx = { readonly tag: string };
-const q = initQueue.context<Ctx>().create();
+const q = initQueue.context((context: Ctx) => context).create();
 
 const handled: { readonly name: string; readonly data: unknown; readonly jobId: string | undefined }[] = [];
 const order: string[] = [];

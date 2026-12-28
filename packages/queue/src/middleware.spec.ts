@@ -70,7 +70,7 @@ afterAll(async () => {
 
 describe('Basic Middleware Execution', () => {
   it('should execute single middleware', async () => {
-    const q = initQueue.context<BaseContext>().create();
+    const q = initQueue.context((context: BaseContext) => context).create();
 
     const executionLog: string[] = [];
 
@@ -113,7 +113,7 @@ describe('Basic Middleware Execution', () => {
   }, 15_000);
 
   it('should execute middleware chain in order', async () => {
-    const q = initQueue.context<BaseContext>().create();
+    const q = initQueue.context((context: BaseContext) => context).create();
 
     const executionOrder: string[] = [];
 
@@ -172,7 +172,7 @@ describe('Basic Middleware Execution', () => {
   }, 15_000);
 
   it('should execute middleware without calling next (early return)', async () => {
-    const q = initQueue.context<BaseContext>().create();
+    const q = initQueue.context((context: BaseContext) => context).create();
 
     const executionLog: string[] = [];
 
@@ -229,7 +229,7 @@ describe('Basic Middleware Execution', () => {
 
 describe('Context Transformation', () => {
   it('should transform context through middleware', async () => {
-    const q = initQueue.context<BaseContext>().create();
+    const q = initQueue.context((context: BaseContext) => context).create();
 
     let capturedRequestId: string | undefined;
     let capturedStartTime: number | undefined;
@@ -285,7 +285,7 @@ describe('Context Transformation', () => {
     type Step2Context = Step1Context & { step2: number };
     type Step3Context = Step2Context & { step3: boolean };
 
-    const q = initQueue.context<BaseContext>().create();
+    const q = initQueue.context((context: BaseContext) => context).create();
 
     let capturedContext: Partial<Step3Context> = {};
 
@@ -337,7 +337,7 @@ describe('Context Transformation', () => {
   }, 15_000);
 
   it('should access original context in middleware', async () => {
-    const q = initQueue.context<BaseContext>().create();
+    const q = initQueue.context((context: BaseContext) => context).create();
 
     let capturedUserId: string | undefined;
     let capturedTimestamp: Date | undefined;
@@ -387,7 +387,7 @@ describe('Context Transformation', () => {
 
 describe('Async Middleware Operations', () => {
   it('should handle async middleware operations', async () => {
-    const q = initQueue.context<BaseContext>().create();
+    const q = initQueue.context((context: BaseContext) => context).create();
 
     const mockAsyncOperation = vi.fn(async () => {
       await new Promise(resolve => setTimeout(resolve, 100));
@@ -442,7 +442,7 @@ describe('Async Middleware Operations', () => {
   }, 15_000);
 
   it('should handle multiple async middleware in sequence', async () => {
-    const q = initQueue.context<BaseContext>().create();
+    const q = initQueue.context((context: BaseContext) => context).create();
 
     const executionOrder: string[] = [];
 
@@ -511,7 +511,7 @@ describe('Async Middleware Operations', () => {
 
 describe('Real-World Middleware Patterns', () => {
   it('should implement logging middleware', async () => {
-    const q = initQueue.context<BaseContext>().create();
+    const q = initQueue.context((context: BaseContext) => context).create();
 
     const logs: { level: string; message: string; data?: unknown }[] = [];
 
@@ -578,7 +578,7 @@ describe('Real-World Middleware Patterns', () => {
   }, 15_000);
 
   it('should implement timing middleware', async () => {
-    const q = initQueue.context<BaseContext>().create();
+    const q = initQueue.context((context: BaseContext) => context).create();
 
     const timings: { jobName: string; duration: number }[] = [];
 
@@ -629,7 +629,7 @@ describe('Real-World Middleware Patterns', () => {
   }, 15_000);
 
   it('should implement authentication middleware', async () => {
-    const q = initQueue.context<BaseContext>().create();
+    const q = initQueue.context((context: BaseContext) => context).create();
 
     let wasAuthenticated = false;
     let capturedPermissions: string[] = [];
@@ -679,7 +679,7 @@ describe('Real-World Middleware Patterns', () => {
   }, 15_000);
 
   it('should implement validation middleware', async () => {
-    const q = initQueue.context<BaseContext>().create();
+    const q = initQueue.context((context: BaseContext) => context).create();
 
     const validationErrors: string[] = [];
     const processedValues: number[] = [];
@@ -746,7 +746,7 @@ describe('Real-World Middleware Patterns', () => {
 
 describe('Error Handling in Middleware', () => {
   it('should propagate errors from middleware', async () => {
-    const q = initQueue.context<BaseContext>().create();
+    const q = initQueue.context((context: BaseContext) => context).create();
 
     const errorMiddleware = q.middleware<JobContext<BaseContext>, JobContext<BaseContext>>(async () => {
       throw new Error('Middleware error');
@@ -787,7 +787,7 @@ describe('Error Handling in Middleware', () => {
   }, 15_000);
 
   it('should handle errors gracefully in middleware try-catch', async () => {
-    const q = initQueue.context<BaseContext>().create();
+    const q = initQueue.context((context: BaseContext) => context).create();
 
     const errorLog: string[] = [];
     let handlerExecuted = false;
@@ -858,7 +858,7 @@ describe('Onion order (middleware wraps the handler)', () => {
   const createContext = () => ({ userId: 'onion-user', timestamp: new Date() });
 
   it('runs mw1-before, mw2-before, handler, mw2-after, mw1-after', async () => {
-    const q = initQueue.context<BaseContext>().create();
+    const q = initQueue.context((context: BaseContext) => context).create();
     const order: string[] = [];
 
     const tracing = (label: string) =>
@@ -895,7 +895,7 @@ describe('Onion order (middleware wraps the handler)', () => {
   }, 15_000);
 
   it('rejects a middleware next() with the handler error, so its catch sees it', async () => {
-    const q = initQueue.context<BaseContext>().create();
+    const q = initQueue.context((context: BaseContext) => context).create();
     const caught: string[] = [];
 
     const catching = q.middleware(async ({ next }) => {
@@ -929,7 +929,7 @@ describe('Onion order (middleware wraps the handler)', () => {
   }, 15_000);
 
   it('lets a middleware see the handler result, and the job returns it', async () => {
-    const q = initQueue.context<BaseContext>().create();
+    const q = initQueue.context((context: BaseContext) => context).create();
     const seen: unknown[] = [];
 
     const observing = q.middleware(async ({ next }) => {
@@ -957,7 +957,7 @@ describe('Onion order (middleware wraps the handler)', () => {
   }, 15_000);
 
   it('passes the context from next({ ctx }) to the handler', async () => {
-    const q = initQueue.context<BaseContext>().create();
+    const q = initQueue.context((context: BaseContext) => context).create();
     const handlerTraceIds: string[] = [];
 
     const withTrace = q.middleware<JobContext<BaseContext>, JobContext<BaseContext> & { traceId: string }>(

@@ -31,7 +31,7 @@ import { pgBossJobId } from './runtime-local/identity.ts';
 const Refused = defineFailure('queue.test_refused', { status: 409, data: z.object({ key: z.string() }) });
 const Transient = defineFailure('queue.test_transient', { status: 503 });
 const schema = z.object({ n: z.number().min(0) });
-const q = initQueue.context<Record<string, never>>().create();
+const q = initQueue.create();
 let redis: StartedTestContainer;
 let redisUrl: string;
 

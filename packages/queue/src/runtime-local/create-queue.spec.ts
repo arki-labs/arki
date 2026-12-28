@@ -64,7 +64,7 @@ async function scheduleRows(): Promise<{ name: string; key: string; data: unknow
 
 describe('runtime-local schedules trigger their job', () => {
   it("sends to the job's own queue, one keyed entry per schedule, and runs the job's middleware", async () => {
-    const q = initQueue.context<TestContext>().create();
+    const q = initQueue.context((context: TestContext) => context).create();
     const order: string[] = [];
 
     const tracing = q.middleware(async ({ next }) => {
@@ -103,7 +103,7 @@ describe('runtime-local schedules trigger their job', () => {
   }, 15_000);
 
   it('runs an inline schedule as a job, with its .use() middleware around the handler', async () => {
-    const q = initQueue.context<TestContext>().create();
+    const q = initQueue.context((context: TestContext) => context).create();
     const order: string[] = [];
 
     const tracing = q.middleware(async ({ next }) => {
@@ -141,7 +141,7 @@ describe('runtime-local schedules trigger their job', () => {
 
   it('prunes a keyed schedule removed from code at start, and leaves unkeyed entries', async () => {
     const build = () => {
-      const q = initQueue.context<TestContext>().create();
+      const q = initQueue.context((context: TestContext) => context).create();
       const job = q.job
         .name('local-pruned')
         .input(z.object({ slot: z.string() }))
@@ -174,7 +174,7 @@ describe('runtime-local schedules trigger their job', () => {
   }, 15_000);
 
   it('throws a coded error for a duplicate schedule name', async () => {
-    const q = initQueue.context<TestContext>().create();
+    const q = initQueue.context((context: TestContext) => context).create();
 
     const job = q.job
       .name('local-dupe')

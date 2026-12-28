@@ -45,7 +45,7 @@ const database = infra({ name: 'db', provides: { db: (): PgliteDatabase => db } 
 const scheduling = outboxPlugin({ tables });
 
 const Declined = defineFailure('queue.handlers_test_declined', { status: 402 });
-const q = initQueue.context<Record<string, never>>().create();
+const q = initQueue.create();
 
 const attemptsOf = new Map<string, number>();
 const ranKeys: string[] = [];

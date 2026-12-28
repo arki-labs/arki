@@ -13,10 +13,9 @@ import { journalTables } from '@arki/journal/pg';
 export const tables = journalTables(); // or journalTables(pgSchema('app'))
 
 export const j = initJournal({ tables, meta: z.object({ actorId: z.string() }) });
-// Or, to type `tx` everywhere with the app's own Drizzle transaction type:
-// export const j = initJournal.tx<AppTx>().create({ tables, meta: ... });
-// And to type `db` inside effects with the app's own database type:
-// export const j = initJournal.tx<AppTx>().db<AppDb>().create({ tables, meta: ... });
+// Or, to type `db` inside effects and `tx` everywhere with the app's own Drizzle types, pass the
+// database (or `getDb`, or the Dot handle `database.provides.db`); it is read for its type only:
+// export const j = initJournal({ tables, meta: ..., db: database.provides.db });
 
 // src/features/orders/tables.ts — a normal table with `id` and `version`.
 // A table keyed by another column: j.entity('profile', profiles, { key: 'accountId' }).

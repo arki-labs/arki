@@ -191,7 +191,9 @@ void keyedIds;
 // --- Change 2: events gets the transaction; the app names its transaction type
 
 type AppTx = Parameters<Parameters<PgliteDatabase['transaction']>[0]>[0];
-const jt = initJournal.tx<AppTx>().create({ tables, meta: z.object({ actorId: z.string() }) });
+/** A PGlite database. The journal reads only its type. */
+const openDb = (): PgliteDatabase => drizzle({ client: new PGlite('memory://') });
+const jt = initJournal({ tables, meta: z.object({ actorId: z.string() }), db: openDb });
 const txOrder = jt
   .entity('tx-order', orders)
   .create(OrderPlaced, e => ({ total: e.data.total, status: 'placed' }))
@@ -292,10 +294,7 @@ expectTypeOf(onFirst).not.toHaveProperty('create');
 // Only the database fits `RootDb`: `drain` and `worker` must not run inside a transaction.
 // --- The app names its root database type: effects get it, drain and worker need it
 
-const jd = initJournal
-  .tx<AppTx>()
-  .db<PgliteDatabase>()
-  .create({ tables, meta: z.object({ actorId: z.string() }) });
+const jd = initJournal({ tables, meta: z.object({ actorId: z.string() }), db: openDb });
 const dbOrder = jd
   .entity('db-order', orders)
   .create(OrderPlaced, e => ({ total: e.data.total, status: 'placed' }))
@@ -307,14 +306,8 @@ const dbEffect = jd.effect('db-typed', dbOrder, {
     expectTypeOf(ctx.db.query).toEqualTypeOf<PgliteDatabase['query']>();
   },
 });
-// Either order names the same two types.
-const jdSwapped = initJournal
-  .db<PgliteDatabase>()
-  .tx<AppTx>()
-  .create({ tables, meta: z.object({ actorId: z.string() }) });
-expectTypeOf(jdSwapped).toEqualTypeOf<typeof jd>();
-// Without `.db<…>()` an effect sees the library's `RootDb`.
-const plainEffect = jt.effect('plain-db', txOrder, {
+// Without `db` an effect sees the library's `RootDb`.
+const plainEffect = j.effect('plain-db', onFirst, {
   OrderPaid: (_e, ctx) => {
     expectTypeOf(ctx.db).toEqualTypeOf<RootDb>();
   },
@@ -331,16 +324,10 @@ async function typedDb(db: PgliteDatabase, tx: AppTx, structural: RootDb) {
   await journal.drain(structural).then(result => orThrow(result));
   // @ts-expect-error -- the structural `RootDb` is not the app's database type
   journal.worker(structural);
-  // A journal without `.db<…>()` takes any root database that opens its transaction type.
-  const plain = jt.compose({ effects: [plainEffect] });
+  // A journal without `db` takes every root database.
+  const plain = j.compose({ effects: [plainEffect] });
   await plain.drain(db).then(result => orThrow(result));
-  // @ts-expect-error -- the structural `RootDb` opens `DbHandle` transactions: a command run by an effect needs an `AppTx`
   await plain.drain(structural).then(result => orThrow(result));
-  // Without `.tx<…>()` too, every root database fits.
-  await j
-    .compose({})
-    .drain(structural)
-    .then(result => orThrow(result));
 }
 void typedDb;
 

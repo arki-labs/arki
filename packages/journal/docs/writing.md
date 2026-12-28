@@ -200,7 +200,7 @@ Savepoints are a stack. Two `write` or `run` calls open on one transaction at th
 
 ### The app's transaction type
 
-`initJournal({ tables, meta })` types the command's `tx`, `write`'s `tx`, `events`' `{ tx }` and projection handlers' `tx` with the structural `DbHandle`. To use the app's own Drizzle transaction type instead, so repositories typed against it fit, declare it once: `initJournal.tx<AppTx>().create({ tables, meta })`. `tx` is a type-only step. `run` and `rerun` then take any database that opens `AppTx` transactions; `drain` and `worker` keep taking the root database. To name the root database type as well, see Effects.
+`initJournal({ tables, meta })` types the command's `tx`, `write`'s `tx`, `events`' `{ tx }` and projection handlers' `tx` with the structural `DbHandle`. To use the app's own Drizzle transaction type instead, so repositories typed against it fit, pass the app's database once: `initJournal({ tables, meta, db })`. `tx` is then that database's transaction type. `db` is read for its type only (see Effects for the forms it takes). `run` and `rerun` then take any database that opens those transactions; `drain` and `worker` take the app's root database.
 
 ### Reducers
 

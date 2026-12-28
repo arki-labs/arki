@@ -54,7 +54,7 @@ let delivered: () => void = () => {
   // replaced by each test before it schedules
 };
 
-const q = initQueue.context<{ readonly tag: string }>().create();
+const q = initQueue.context((context: { readonly tag: string }) => context).create();
 const welcome = q.job
   .name('mail.welcome.v1')
   .input(z.object({ userId: z.string() }))
@@ -79,7 +79,7 @@ const signup = defineFeature('signup')
 const regionOf = (region: string) => infra({ name: 'region', provides: { region: () => region } });
 const regionUs = regionOf('us');
 const regionEu = rename(regionOf('eu'), { region: 'regionEu' }, 'regionEu');
-const rq = initQueue.context<FeatureJobContext<{ readonly region: string }>>().create();
+const rq = initQueue.context((context: FeatureJobContext<{ readonly region: string }>) => context).create();
 const reminded: string[] = [];
 let remindedOne: () => void = () => {
   // replaced by the test before it schedules

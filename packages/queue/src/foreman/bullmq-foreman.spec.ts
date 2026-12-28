@@ -48,7 +48,7 @@ async function waitFor(done: () => Promise<boolean> | boolean): Promise<void> {
 
 /** Two queues. `send-mail` fails on every run until `release()`; `other` is an unrelated queue. */
 async function start() {
-  const q = initQueue.context<{ userId: string }>().create();
+  const q = initQueue.context((context: { userId: string }) => context).create();
   let runs = 0;
   let open = false;
   const sendMail = q.job

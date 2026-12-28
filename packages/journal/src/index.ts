@@ -1,4 +1,5 @@
 export { initJournal } from './journal.js';
+export type { DbOf, DbTypeSource, TxOf } from './journal.js';
 export { need } from './handlers.js';
 // Retry schedules for `EffectSchedule.retry`, from @arki/resilience
 export { backoff } from '@arki/resilience';

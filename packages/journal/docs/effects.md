@@ -39,7 +39,7 @@ export const journal = j.compose({ effects: [orderMail], services: { mailer } })
 - A need cannot be named `jobId`, `signal`, `db` or `run`. `j.effect` throws.
 - An effect that needs nothing has three arguments: `j.effect(name, entity, on)`.
 
-`db` has the library's `RootDb` type unless the app names its own database type once: `initJournal.db<AppDb>().create({ tables, meta })`. Then `ctx.db.query.orders` is typed, and `drain` and `worker` need an `AppDb`. They still refuse a transaction. With `.tx<AppTx>()` they also need a database that opens `AppTx` transactions, because effects run commands on it. The app's own Drizzle database does. `.tx<AppTx>()` and `.db<AppDb>()` are both optional type-only steps and chain in either order: `initJournal.tx<AppTx>().db<AppDb>().create({ tables, meta })`.
+`db` has the library's `RootDb` type unless the app passes its database once: `initJournal({ tables, meta, db })`. `db` is the database itself, a function that returns it (such as `getDb`), or the Dot handle `database.provides.db`. The journal reads its type only and never calls or opens it. Then `ctx.db.query.orders` is typed, and `drain` and `worker` need that database. They still refuse a transaction.
 
 ### When a job runs
 

@@ -10,7 +10,8 @@ import { money } from '@arki/money';
 import type { CoreWrites } from '../core/journal.js';
 import type { NewWebhookEvent } from '../core/types.js';
 import type { UserId } from '../core/user-id.js';
-import type { AppDb, AppTx } from '../test-support.js';
+import type { AppDb } from '../test-support.js';
+import { appDb } from '../test-support.js';
 import { createCoreDerivedSchemas } from '../core/derived-schemas.js';
 import { createCoreJournal } from '../core/journal.js';
 import { createPaymentJournal } from '../core/journal/payment.js';
@@ -67,7 +68,7 @@ function nextNumber(): number {
 
 /** Journal definitions nobody registered events on yet (a second `createPaymentJournal` on one set would clash). */
 function freshJournalDefinitions() {
-  return initJournal.tx<AppTx>().db<AppDb>().create({ tables: journalTablesInSchema, meta: metaSchema });
+  return initJournal({ tables: journalTablesInSchema, meta: metaSchema, db: appDb });
 }
 
 const earlier = () => instant('2020-01-01T00:00:00.000Z');
