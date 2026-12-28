@@ -5,7 +5,7 @@
 ## Import paths
 
 <!-- llms:start -->
-- `@arki/pubsub`: the contract, its limits and its errors. `CHANNEL_PATTERN`, `MAX_PAYLOAD_BYTES`, `PUBSUB_ERROR_CODES`, `PubSubError`; types `OnMessage`, `PubSub`, `PubSubErrorCode`, `TransactionalPubSub`, `Unsubscribe`.
+- `@arki/pubsub`: the contract, its limits and its failures. `CHANNEL_PATTERN`, `InvalidChannel`, `MAX_PAYLOAD_BYTES`, `PUBLISH_FAILURES`, `PayloadTooLarge`, `PublishFailed`, `SUBSCRIBE_FAILURES`, `SubscribeFailed`; types `OnMessage`, `PubSub`, `PublishFailure`, `SubscribeFailure`; and 2 more.
 - `@arki/pubsub/memory`: in-process fan-out, for tests and one-process apps. `memoryPubSub`.
 - `@arki/pubsub/pg`: Postgres LISTEN/NOTIFY. `pgPubSub`; types `PgPubSubOptions`, `PgPubSubPool`, `PgTransaction`.
 - `@arki/pubsub/redis`: Redis `PUBLISH`, and `SUBSCRIBE` on a second connection (`client.duplicate()`), since a subscribed Redis connection can run nothing else. `redisPubSub`; types `RedisPubSubOptions`.

@@ -16,10 +16,12 @@ import { sql } from 'drizzle-orm';
 
 import type { ListenOptions, ListenPool } from '@arki/db/pg';
 import { listenOnPool, ListenUnavailable } from '@arki/db/pg';
+import { attempt } from '@arki/failure';
 import { getLogger } from '@arki/log';
 
 import type { OnMessage, TransactionalPubSub } from '../types.js';
 import { deliver } from '../deliver.js';
+import { PublishFailed, SubscribeFailed } from '../failures.js';
 import { checkChannel, checkMessage, checkOpen } from '../limits.js';
 import { observePublish } from '../telemetry.js';
 
@@ -45,12 +47,11 @@ type Channel = {
 };
 
 /**
- * A pubsub over Postgres LISTEN/NOTIFY. `subscribe` resolves to `db.listen_unavailable`
- * (`ListenUnavailable` from `@arki/db/pg`) when the channel's first connection or `LISTEN` fails.
+ * A pubsub over Postgres LISTEN/NOTIFY. `subscribe` resolves to `pubsub.subscribe_failed` (its
+ * private cause is `db.listen_unavailable` from `@arki/db/pg`) when the channel's first connection
+ * or `LISTEN` fails.
  */
-export function pgPubSub(
-  options: PgPubSubOptions,
-): TransactionalPubSub<PgTransaction, ReturnType<typeof ListenUnavailable>> {
+export function pgPubSub(options: PgPubSubOptions): TransactionalPubSub<PgTransaction> {
   const { pool } = options;
   const channels = new Map<string, Channel>();
   let closed = false;
@@ -69,23 +70,36 @@ export function pgPubSub(
   }
 
   return {
-    async publish(channel, payload) {
-      await observePublish('publish', 'pg', async () => {
+    publish(channel, payload) {
+      return observePublish('publish', 'pg', async () => {
         checkOpen(closed, 'pg');
-        checkMessage(channel, payload);
-        await pool.query('select pg_notify($1, $2)', [channel, payload]);
+        const refused = checkMessage(channel, payload);
+        if (refused !== undefined) return refused;
+        return attempt(
+          async () => {
+            await pool.query('select pg_notify($1, $2)', [channel, payload]);
+          },
+          cause => PublishFailed({ cause }),
+        );
       });
     },
-    async publishIn(tx, channel, payload) {
-      await observePublish('publish_in', 'pg', async () => {
+    publishIn(tx, channel, payload) {
+      return observePublish('publish_in', 'pg', async () => {
         checkOpen(closed, 'pg');
-        checkMessage(channel, payload);
-        await tx.execute(sql`select pg_notify(${channel}, ${payload})`);
+        const refused = checkMessage(channel, payload);
+        if (refused !== undefined) return refused;
+        return attempt(
+          async () => {
+            await tx.execute(sql`select pg_notify(${channel}, ${payload})`);
+          },
+          cause => PublishFailed({ cause }),
+        );
       });
     },
     async subscribe(name, onMessage) {
       checkOpen(closed, 'pg');
-      checkChannel(name);
+      const refused = checkChannel(name);
+      if (refused !== undefined) return refused;
       let channel = channels.get(name);
       if (channel === undefined) {
         log.debug('listening on {channel}', { channel: name });
@@ -114,12 +128,12 @@ export function pgPubSub(
         listened = await channel.listening;
       } catch (error) {
         await leave();
-        throw error;
+        return SubscribeFailed({ cause: error });
       }
       if (ListenUnavailable.is(listened)) {
         log.debug('{channel}: the listener could not start', { channel: name });
         await leave();
-        return listened;
+        return SubscribeFailed({ cause: listened });
       }
       return leave;
     },

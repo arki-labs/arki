@@ -15,8 +15,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { CapturedSpan } from '@arki/testing/otel';
 import { createLibsqlDb } from '@arki/db/libsql';
 import { captureSpans } from '@arki/testing/otel';
+import { FAILURE_ERROR_CODES, FailureError, orThrow } from '@arki/failure';
 
-import { PUBSUB_ERROR_CODES } from './errors.js';
 import { memoryPubSub } from './memory.js';
 import { pubsubTable, sqlitePubSub } from './sqlite/index.js';
 
@@ -40,10 +40,10 @@ describe('memory backend telemetry', () => {
     using spans = captureSpans();
     const pubsub = memoryPubSub();
     const got: string[] = [];
-    await pubsub.subscribe(CHANNEL, payload => {
+    await orThrow(pubsub.subscribe(CHANNEL, payload => {
       got.push(payload);
-    });
-    await pubsub.publish(CHANNEL, PAYLOAD);
+    }));
+    await orThrow(pubsub.publish(CHANNEL, PAYLOAD));
     await sleep(0);
     expect(got).toEqual([PAYLOAD]);
 
@@ -62,15 +62,15 @@ describe('memory backend telemetry', () => {
     using spans = captureSpans();
     const pubsub = memoryPubSub();
     const got: string[] = [];
-    await pubsub.subscribe(CHANNEL, () => {
+    await orThrow(pubsub.subscribe(CHANNEL, () => {
       throw new TypeError('subscriber bug');
-    });
+    }));
     // eslint-disable-next-line @typescript-eslint/no-misused-promises -- the case under test: an async callback where OnMessage returns void
-    await pubsub.subscribe(CHANNEL, () => Promise.reject(new RangeError('async subscriber bug')));
-    await pubsub.subscribe(CHANNEL, payload => {
+    await orThrow(pubsub.subscribe(CHANNEL, () => Promise.reject(new RangeError('async subscriber bug'))));
+    await orThrow(pubsub.subscribe(CHANNEL, payload => {
       got.push(payload);
-    });
-    await pubsub.publish(CHANNEL, PAYLOAD);
+    }));
+    await orThrow(pubsub.publish(CHANNEL, PAYLOAD));
     await sleep(5);
     expect(got).toEqual([PAYLOAD]);
 
@@ -91,14 +91,27 @@ describe('memory backend telemetry', () => {
     await pubsub.close();
   });
 
-  it('a publish that throws keeps its error and marks the span with the stable error id, not the message', async () => {
+  it('a publish after close throws a FailureError and marks the span with its stable code, not the message', async () => {
     using spans = captureSpans();
     const pubsub = memoryPubSub();
     await pubsub.close();
-    await expect(pubsub.publish(CHANNEL, PAYLOAD)).rejects.toMatchObject({ code: 'closed' });
+    await expect(pubsub.publish(CHANNEL, PAYLOAD)).rejects.toBeInstanceOf(FailureError);
     const publish = spans.named('pubsub.publish');
     expect(publish.status).toEqual({ code: SpanStatusCode.ERROR });
-    expect(publish.attributes['error.type']).toBe(PUBSUB_ERROR_CODES.closed);
+    expect(publish.attributes['error.type']).toBe(FAILURE_ERROR_CODES.invariant);
+    expect(publish.events).toEqual([]);
+    expectNoAppData(publish);
+  });
+
+  it('a refused publish returns its failure, names its code on the span, and is no fault', async () => {
+    // Why: a too-large payload is the caller's to fix (status 413). A dashboard that alerts on
+    // failed spans must not page an operator for it, yet the span must still say what happened.
+    using spans = captureSpans();
+    const pubsub = memoryPubSub();
+    expect(await pubsub.publish(CHANNEL, 'x'.repeat(8000))).toMatchObject({ code: 'pubsub.payload_too_large' });
+    const publish = spans.named('pubsub.publish');
+    expect(publish.status.code).toBe(SpanStatusCode.UNSET);
+    expect(publish.attributes['error.type']).toBe('pubsub.payload_too_large');
     expect(publish.events).toEqual([]);
     expectNoAppData(publish);
   });
@@ -124,14 +137,14 @@ describe('sqlite backend telemetry', () => {
     using spans = captureSpans();
     const pubsub = sqlitePubSub({ db, intervalMs: 10 });
     const got: string[] = [];
-    await pubsub.subscribe(CHANNEL, payload => {
+    await orThrow(pubsub.subscribe(CHANNEL, payload => {
       got.push(payload);
-    });
+    }));
     await sleep(40); // idle polls: counted, never spanned
     expect(spans.finished.filter(span => span.name === 'pubsub.sqlite.poll')).toEqual([]);
 
     await db.transaction(async tx => {
-      await pubsub.publishIn(tx, CHANNEL, PAYLOAD);
+      await orThrow(pubsub.publishIn(tx, CHANNEL, PAYLOAD));
     });
     await expect.poll(() => got, { timeout: 2000 }).toEqual([PAYLOAD]);
     await pubsub.close();
@@ -153,7 +166,7 @@ describe('sqlite backend telemetry', () => {
   it('a poll whose read fails is spanned as failed, and polling goes on', async () => {
     using spans = captureSpans();
     const working = sqlitePubSub({ db, intervalMs: 10 });
-    await working.subscribe(CHANNEL, () => null);
+    await orThrow(working.subscribe(CHANNEL, () => null));
     // The table goes away under a live subscriber: each poll's read throws until it is back.
     await db.run(sql`alter table arki_pubsub rename to arki_pubsub_away`);
     try {

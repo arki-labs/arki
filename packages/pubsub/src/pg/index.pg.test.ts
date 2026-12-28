@@ -10,7 +10,9 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { orThrow } from '@arki/failure';
+import { findCause } from '@arki/failure';
+
+import { ListenUnavailable } from '@arki/db/pg';
 
 import type { PgPubSubPool } from './index.js';
 import { describePubSubContract } from '../testing/index.js';
@@ -31,39 +33,57 @@ afterAll(async () => {
   await container.stop();
 });
 
-describePubSubContract('pg on Postgres 17', () => {
-  const pubsub = pgPubSub({ pool });
-  // The contract listens on a working database, so a subscribe failure there is a bug: `orThrow` throws it.
-  return Promise.resolve({
-    pubsub: { ...pubsub, subscribe: (channel, onMessage) => orThrow(pubsub.subscribe(channel, onMessage)) },
-    transaction: fn => db.transaction(fn),
-  });
+/** A pool on the right host with the wrong password: every connection is refused. */
+function refusedPool(): pg.Pool {
+  const refused = new URL(container.getConnectionUri());
+  refused.password = 'wrong-password';
+  const refusing = new pg.Pool({ connectionString: refused.toString(), max: 1 });
+  refusing.on('error', () => null);
+  return refusing;
+}
+
+let brokenPools: pg.Pool[] = [];
+
+afterAll(async () => {
+  await Promise.all(brokenPools.map(broken => broken.end()));
+  brokenPools = [];
 });
+
+describePubSubContract(
+  'pg on Postgres 17',
+  () => Promise.resolve({ pubsub: pgPubSub({ pool }), transaction: fn => db.transaction(fn) }),
+  {
+    broken: () => {
+      const refusing = refusedPool();
+      brokenPools.push(refusing);
+      return Promise.resolve(pgPubSub({ pool: refusing }));
+    },
+  },
+);
 
 describe('pg subscribe when Postgres refuses the listener', () => {
   // Why: a subscriber must learn that it hears nothing (a typed failure it can act on), and the
   // failed channel must not stay cached, or every later subscribe would share the dead listen.
-  it('resolves to db.listen_unavailable, keeps no channel, and tries again on the next subscribe', async () => {
-    const refused = new URL(container.getConnectionUri());
-    refused.password = 'wrong-password';
-    const refusedPool = new pg.Pool({ connectionString: refused.toString(), max: 1 });
-    refusedPool.on('error', () => null);
+  it('resolves to pubsub.subscribe_failed caused by db.listen_unavailable, keeps no channel, and tries again', async () => {
+    const refusing = refusedPool();
     let connects = 0;
     const counting: PgPubSubPool = {
       connect: () => {
         connects += 1;
-        return refusedPool.connect();
+        return refusing.connect();
       },
-      query: (text, values) => refusedPool.query(text, values),
+      query: (text, values) => refusing.query(text, values),
     };
     const pubsub = pgPubSub({ pool: counting });
     try {
-      expect(await pubsub.subscribe('refused', () => null)).toMatchObject({ code: 'db.listen_unavailable' });
-      expect(await pubsub.subscribe('refused', () => null)).toMatchObject({ code: 'db.listen_unavailable' });
+      const first = await pubsub.subscribe('refused', () => null);
+      expect(first).toMatchObject({ code: 'pubsub.subscribe_failed' });
+      expect(findCause(first, ListenUnavailable)).toMatchObject({ code: 'db.listen_unavailable' });
+      expect(await pubsub.subscribe('refused', () => null)).toMatchObject({ code: 'pubsub.subscribe_failed' });
       expect(connects).toBe(2);
     } finally {
       await pubsub.close();
-      await refusedPool.end();
+      await refusing.end();
     }
   });
 });

@@ -10,6 +10,8 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 
+import { orThrow } from '@arki/failure';
+
 import { captureSpans } from '@arki/testing/otel';
 
 import { pgPubSub } from './index.js';
@@ -35,9 +37,9 @@ it('spans publish, publishIn and the delivery; the listen is db.listen.start onl
     got.push(payload);
   });
   if (typeof unsubscribe !== 'function') throw new TypeError(`subscribe failed: ${unsubscribe.code}`);
-  await pubsub.publish('user_4711_orders', 'secret one');
+  await orThrow(pubsub.publish('user_4711_orders', 'secret one'));
   await drizzle({ client: pool }).transaction(async tx => {
-    await pubsub.publishIn(tx, 'user_4711_orders', 'secret two');
+    await orThrow(pubsub.publishIn(tx, 'user_4711_orders', 'secret two'));
   });
   await expect.poll(() => got.length, { timeout: 5000 }).toBe(2);
   await pubsub.close();

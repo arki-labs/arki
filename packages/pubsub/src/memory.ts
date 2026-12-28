@@ -21,10 +21,11 @@ export function memoryPubSub(): PubSub {
   let closed = false;
 
   return {
-    async publish(channel, payload) {
-      await observePublish('publish', 'memory', async () => {
+    publish(channel, payload) {
+      return observePublish('publish', 'memory', async () => {
         checkOpen(closed, 'memory');
-        checkMessage(channel, payload);
+        const refused = checkMessage(channel, payload);
+        if (refused !== undefined) return refused;
         // Taken now: a subscriber that joins before the microtask runs did not see this publish.
         const receivers = [...(channels.get(channel) ?? [])];
         queueMicrotask(() => {
@@ -33,11 +34,13 @@ export function memoryPubSub(): PubSub {
             deliver('memory', channel, onMessage, payload);
           }
         });
+        return undefined;
       });
     },
     async subscribe(channel, onMessage) {
       checkOpen(closed, 'memory');
-      checkChannel(channel);
+      const refused = checkChannel(channel);
+      if (refused !== undefined) return refused;
       // Wrapped, so the same function subscribed twice is two subscriptions.
       const subscription: OnMessage = payload => onMessage(payload);
       const set = channels.get(channel) ?? new Set();

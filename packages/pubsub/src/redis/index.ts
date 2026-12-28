@@ -5,10 +5,12 @@
  */
 import type { Redis } from 'ioredis';
 
+import { attempt } from '@arki/failure';
 import { getLogger } from '@arki/log';
 
 import type { OnMessage, PubSub } from '../types.js';
 import { deliver } from '../deliver.js';
+import { PublishFailed, SubscribeFailed } from '../failures.js';
 import { checkChannel, checkMessage, checkOpen } from '../limits.js';
 import { observePublish } from '../telemetry.js';
 
@@ -47,16 +49,23 @@ export function redisPubSub(options: RedisPubSubOptions): PubSub {
   }
 
   return {
-    async publish(channel, payload) {
-      await observePublish('publish', 'redis', async () => {
+    publish(channel, payload) {
+      return observePublish('publish', 'redis', async () => {
         checkOpen(closed, 'redis');
-        checkMessage(channel, payload);
-        await client.publish(channel, payload);
+        const refused = checkMessage(channel, payload);
+        if (refused !== undefined) return refused;
+        return attempt(
+          async () => {
+            await client.publish(channel, payload);
+          },
+          cause => PublishFailed({ cause }),
+        );
       });
     },
     async subscribe(name, onMessage) {
       checkOpen(closed, 'redis');
-      checkChannel(name);
+      const refused = checkChannel(name);
+      if (refused !== undefined) return refused;
       let channel = channels.get(name);
       if (channel === undefined) {
         channel = { callbacks: new Set(), subscribing: connection().subscribe(name) };
@@ -73,8 +82,11 @@ export function redisPubSub(options: RedisPubSubOptions): PubSub {
       try {
         await channel.subscribing;
       } catch (error) {
-        await leave();
-        throw error;
+        // The SUBSCRIBE never took, so there is nothing to UNSUBSCRIBE: forget the channel, and the next subscribe tries again.
+        log.debug('{channel}: SUBSCRIBE failed', { channel: name });
+        channel.callbacks.delete(subscription);
+        if (channel.callbacks.size === 0 && channels.get(name) === channel) channels.delete(name);
+        return SubscribeFailed({ cause: error });
       }
       return leave;
     },
@@ -83,7 +95,8 @@ export function redisPubSub(options: RedisPubSubOptions): PubSub {
       closed = true;
       for (const channel of channels.values()) channel.callbacks.clear();
       channels.clear();
-      if (subscriber) await subscriber.quit();
+      // QUIT needs a live connection; a subscriber connection that never connected or was lost is dropped instead.
+      if (subscriber) await subscriber.quit().catch(() => subscriber?.disconnect());
       log.debug('redis pubsub closed');
     },
   };

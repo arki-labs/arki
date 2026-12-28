@@ -8,6 +8,8 @@ import { Redis } from 'ioredis';
 import { GenericContainer, Wait } from 'testcontainers';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 
+import { orThrow } from '@arki/failure';
+
 import { captureSpans } from '@arki/testing/otel';
 
 import { redisPubSub } from './index.js';
@@ -32,10 +34,10 @@ it('spans the publish and the delivery, and records neither the channel nor the 
   using spans = captureSpans();
   const pubsub = redisPubSub({ client });
   const got: string[] = [];
-  await pubsub.subscribe('user_4711_orders', payload => {
+  await orThrow(pubsub.subscribe('user_4711_orders', payload => {
     got.push(payload);
-  });
-  await pubsub.publish('user_4711_orders', 'secret');
+  }));
+  await orThrow(pubsub.publish('user_4711_orders', 'secret'));
   await expect.poll(() => got, { timeout: 5000 }).toEqual(['secret']);
   await pubsub.close();
 

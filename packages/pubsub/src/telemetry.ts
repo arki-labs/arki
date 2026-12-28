@@ -8,7 +8,7 @@
 import type { Attributes, Span, TimeInput } from '@opentelemetry/api';
 import { context, metrics, SpanStatusCode, trace } from '@opentelemetry/api';
 
-import { PubSubError } from './errors.js';
+import { FailureError, isFailure, isFault } from '@arki/failure';
 
 const SCOPE = '@arki/pubsub';
 
@@ -35,9 +35,9 @@ function startSpan(name: string, attributes: Attributes, startTime?: TimeInput):
   return span;
 }
 
-/** A bounded name for a thrown error: the `ARKI_PUBSUB_E…` id, else the error class. Never the message. */
+/** A bounded name for a thrown error: the `FailureError` code, else the error class. Never the message. */
 function errorType(error: unknown): string {
-  if (error instanceof PubSubError) return error.errorCode;
+  if (error instanceof FailureError) return error.code;
   return error instanceof Error ? error.name : typeof error;
 }
 
@@ -74,16 +74,27 @@ function inSpan<T>(span: Span | undefined, run: () => T): T {
   return settled.value;
 }
 
-/** One `publish` or `publishIn` in a `pubsub.publish` / `pubsub.publish_in` span, counted by outcome. Errors pass through unchanged. */
-export async function observePublish(
+/**
+ * One `publish` or `publishIn` in a `pubsub.publish` / `pubsub.publish_in` span, counted by outcome.
+ * A returned failure is passed back unchanged: its `code` is the span's `error.type`, and the span is
+ * marked failed only for a fault (status 500 or more; a bad channel or payload is the caller's to fix).
+ * A throw (a call after `close()`) marks the span failed and passes through unchanged.
+ */
+export async function observePublish<Result>(
   operation: 'publish' | 'publish_in',
   backend: PubSubBackend,
-  execute: () => Promise<void>,
-): Promise<void> {
+  execute: () => Promise<Result>,
+): Promise<Result> {
   const span = startSpan(`pubsub.${operation}`, { 'pubsub.backend': backend });
   try {
-    await inSpan(span, execute);
-    count(operation, backend, 'success');
+    const result = await inSpan(span, execute);
+    const outcome: unknown = result; // read only, to see whether the backend returned a failure
+    if (isFailure(outcome)) {
+      quietly(() => span?.setAttribute('error.type', outcome.code));
+      if (isFault(outcome)) quietly(() => span?.setStatus({ code: SpanStatusCode.ERROR }));
+    }
+    count(operation, backend, isFailure(outcome) ? 'error' : 'success');
+    return result;
   } catch (error) {
     failSpan(span, error);
     count(operation, backend, 'error');

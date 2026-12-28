@@ -1,4 +1,5 @@
 /** The transaction capability is in the types: only backends that can join a transaction have `publishIn`. */
+/* eslint-disable failure/must-use -- type tests: nothing here runs, so no failure is ever dropped */
 import type { AnyRelations, EmptyRelations } from 'drizzle-orm';
 import type { LibSQLDatabase, LibSQLRunResult } from 'drizzle-orm/libsql';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
@@ -9,10 +10,9 @@ import { Redis } from 'ioredis';
 import pg from 'pg';
 import { expectTypeOf, test } from 'vitest';
 
-import type { ListenUnavailable } from '@arki/db/pg';
 import type { Failure } from '@arki/failure';
 
-import type { PubSub, Unsubscribe } from './index.js';
+import type { PublishFailure, PubSub, SubscribeFailure, Unsubscribe } from './index.js';
 import { memoryPubSub } from './memory.js';
 import { pgPubSub } from './pg/index.js';
 import { redisPubSub } from './redis/index.js';
@@ -36,7 +36,7 @@ test('memory has no publishIn', () => {
   void pubsub.publishIn;
 });
 
-test("subscribe fits @arki/journal's WakeListener with no adapter, pg's failure included", () => {
+test("subscribe fits @arki/journal's WakeListener with no adapter, its failures included", () => {
   // journal: `type WakeListener = (onMessage: (payload: string) => void) => Unlisten | Failure | Promise<Unlisten | Failure>`,
   // `type Unlisten = () => void | Promise<void>`.
   type Unlisten = () => void | Promise<void>;
@@ -44,12 +44,33 @@ test("subscribe fits @arki/journal's WakeListener with no adapter, pg's failure 
   const memory = memoryPubSub();
   const listen = (onMessage: (payload: string) => void) => memory.subscribe('wake', onMessage);
   expectTypeOf(listen).toExtend<WakeListener>();
-  expectTypeOf(listen).returns.resolves.toEqualTypeOf<Unsubscribe>();
-
   const pgBacked = pgPubSub({ pool: new pg.Pool() });
   const listenPg = (onMessage: (payload: string) => void) => pgBacked.subscribe('wake', onMessage);
   expectTypeOf(listenPg).toExtend<WakeListener>();
-  expectTypeOf(listenPg).returns.resolves.toEqualTypeOf<Unsubscribe | ReturnType<typeof ListenUnavailable>>();
+});
+
+test('every backend returns the same failure codes, inferred from the definitions', () => {
+  // Why: code that checks a pubsub result must move between backends unchanged.
+  expectTypeOf<PublishFailure['code']>().toEqualTypeOf<
+    'pubsub.invalid_channel' | 'pubsub.payload_too_large' | 'pubsub.publish_failed'
+  >();
+  expectTypeOf<SubscribeFailure['code']>().toEqualTypeOf<'pubsub.invalid_channel' | 'pubsub.subscribe_failed'>();
+  const pgBacked = pgPubSub({ pool: new pg.Pool() });
+  const sqliteBacked = sqlitePubSub({ db: sqliteDb });
+  const redisBacked = redisPubSub({ client: new Redis() });
+  const memory = memoryPubSub();
+  for (const pubsub of [pgBacked, sqliteBacked, redisBacked, memory]) {
+    expectTypeOf(pubsub.publish('wake', 'x')).resolves.toEqualTypeOf<void | PublishFailure>();
+    expectTypeOf(pubsub.subscribe('wake', () => null)).resolves.toEqualTypeOf<Unsubscribe | SubscribeFailure>();
+  }
+  void pgDb.transaction(tx => {
+    expectTypeOf(pgBacked.publishIn(tx, 'wake', 'x')).resolves.toEqualTypeOf<void | PublishFailure>();
+    return Promise.resolve();
+  });
+  void sqliteDb.transaction(tx => {
+    expectTypeOf(sqliteBacked.publishIn(tx, 'wake', 'x')).resolves.toEqualTypeOf<void | PublishFailure>();
+    return Promise.resolve();
+  });
 });
 
 test("sqlitePubSub's publishIn takes the database's own transaction type, inferred", () => {

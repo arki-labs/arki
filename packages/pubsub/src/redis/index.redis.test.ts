@@ -8,6 +8,8 @@ import { GenericContainer, Wait } from 'testcontainers';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
+import { orThrow } from '@arki/failure';
+
 import { describePubSubContract } from '../testing/index.js';
 import { redisPubSub } from './index.js';
 
@@ -27,13 +29,26 @@ afterAll(async () => {
   await container.stop();
 });
 
-describePubSubContract('redis on Redis 7', () => Promise.resolve({ pubsub: redisPubSub({ client }) }));
+describePubSubContract('redis on Redis 7', () => Promise.resolve({ pubsub: redisPubSub({ client }) }), {
+  // A client on a port nobody listens on, that never retries or queues: every command is refused.
+  broken: () =>
+    Promise.resolve(
+      redisPubSub({
+        client: new Redis(1, '127.0.0.1', {
+          lazyConnect: true,
+          enableOfflineQueue: false,
+          maxRetriesPerRequest: 0,
+          retryStrategy: () => null,
+        }),
+      }),
+    ),
+});
 
 describe('redis connections', () => {
   it('close() closes its subscriber connection and leaves the caller’s client open', async () => {
     const before = await client.client('LIST');
     const pubsub = redisPubSub({ client });
-    await pubsub.subscribe('connections_check', () => null);
+    await orThrow(pubsub.subscribe('connections_check', () => null));
     const during = await client.client('LIST');
     await pubsub.close();
     expect(await client.ping()).toBe('PONG');

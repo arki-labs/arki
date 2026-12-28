@@ -85,6 +85,7 @@
     "typecheck": "tsc --noEmit --emitDeclarationOnly false"
   },
   "dependencies": {
+    "@arki/failure": "workspace:*",
     "@arki/log": "workspace:*",
     "@opentelemetry/api": "catalog:opentelemetry",
     "zod": "catalog:"
@@ -92,7 +93,6 @@
   "devDependencies": {
     "@arki/db": "workspace:*",
     "@arki/eslint-config": "workspace:*",
-    "@arki/failure": "workspace:*",
     "@arki/library-tooling": "workspace:*",
     "@arki/testing": "workspace:*",
     "@arki/tsconfig": "workspace:*",

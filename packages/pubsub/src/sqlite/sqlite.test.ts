@@ -13,6 +13,7 @@ import { defineRelations, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createLibsqlDb } from '@arki/db/libsql';
+import { FailureError, orThrow } from '@arki/failure';
 
 import { describePubSubContract } from '../testing/index.js';
 import { pubsubTable, sqlitePubSub } from './index.js';
@@ -42,16 +43,24 @@ afterAll(() => {
 describePubSubContract(
   'sqlite on libSQL',
   () => Promise.resolve({ pubsub: sqlitePubSub({ db, intervalMs: 10 }), transaction: fn => db.transaction(fn) }),
-  { settleMs: 80 },
+  {
+    settleMs: 80,
+    // A database whose client is closed: every read and write is refused.
+    broken: () => {
+      const closedDb = createLibsqlDb({ url: `file:${path.join(folder, 'closed.db')}`, relations: defineRelations({}) });
+      closedDb.close();
+      return Promise.resolve(sqlitePubSub({ db: closedDb.db }));
+    },
+  },
 );
 
 describe('sqlite table and retention', () => {
   it('the next publisher deletes rows older than retainMs, and keeps younger ones', async () => {
     const pubsub = sqlitePubSub({ db, retainMs: 80 });
-    await pubsub.publish('retention', 'old');
+    await orThrow(pubsub.publish('retention', 'old'));
     await sleep(160);
-    await pubsub.publish('retention', 'new');
-    await pubsub.publish('retention', 'newer');
+    await orThrow(pubsub.publish('retention', 'new'));
+    await orThrow(pubsub.publish('retention', 'newer'));
     const rows = await db.select({ payload: table.payload }).from(table).where(eq(table.channel, 'retention'));
     expect(rows).toEqual([{ payload: 'new' }, { payload: 'newer' }]);
     await pubsub.close();
@@ -60,8 +69,8 @@ describe('sqlite table and retention', () => {
   it('uses the table it is given', async () => {
     const pubsub = sqlitePubSub({ db, table: other, intervalMs: 10 });
     const received: string[] = [];
-    await pubsub.subscribe('own_table', payload => received.push(payload));
-    await pubsub.publish('own_table', 'here');
+    await orThrow(pubsub.subscribe('own_table', payload => received.push(payload)));
+    await orThrow(pubsub.publish('own_table', 'here'));
     const rows = await db.select({ payload: other.payload }).from(other);
     expect(rows).toEqual([{ payload: 'here' }]);
     await sleep(80);
@@ -69,8 +78,8 @@ describe('sqlite table and retention', () => {
     await pubsub.close();
   });
 
-  it('refuses a non-positive interval or retention with a config error', () => {
-    expect(() => sqlitePubSub({ db, intervalMs: 0 })).toThrow(expect.objectContaining({ code: 'config' }));
-    expect(() => sqlitePubSub({ db, retainMs: Number.NaN })).toThrow(expect.objectContaining({ code: 'config' }));
+  it('throws a FailureError for a non-positive interval or retention: a bad option is a setup bug', () => {
+    expect(() => sqlitePubSub({ db, intervalMs: 0 })).toThrow(FailureError);
+    expect(() => sqlitePubSub({ db, retainMs: Number.NaN })).toThrow(FailureError);
   });
 });

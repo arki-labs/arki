@@ -5,8 +5,10 @@
  */
 import { describe, expect, it } from 'vitest';
 
+import { FailureError, orThrow } from '@arki/failure';
+
 import type { OnMessage, PubSub, TransactionalPubSub, Unsubscribe } from '../types.js';
-import { PubSubError } from '../errors.js';
+import { InvalidChannel, PayloadTooLarge, PublishFailed, SubscribeFailed } from '../failures.js';
 import { MAX_PAYLOAD_BYTES } from '../limits.js';
 
 /** A fresh pubsub for one case. The suite closes it. */
@@ -26,6 +28,12 @@ export type PubSubContractOptions = {
   readonly timeoutMs?: number;
   /** True when two `make()` results share one transport (a database or a server), so one hears the other. Default true. */
   readonly shared?: boolean;
+  /**
+   * A pubsub whose transport refuses every call (a closed database, a refused connection). Runs the
+   * case that a refused publish and subscribe resolve to `pubsub.publish_failed` and
+   * `pubsub.subscribe_failed`. Leave it out for a backend with no transport (memory).
+   */
+  readonly broken?: () => Promise<PubSub>;
 };
 
 const sleep = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms));
@@ -54,7 +62,8 @@ async function listen(
   const onMessage: OnMessage = payload => {
     messages.push(payload);
   };
-  const unsubscribe = await pubsub.subscribe(channel, onMessage);
+  // The suite listens on a working transport, so a failure here is a bug: `orThrow` throws it.
+  const unsubscribe = await orThrow(pubsub.subscribe(channel, onMessage));
   return { messages, unsubscribe };
 }
 
@@ -96,7 +105,7 @@ export function describePubSubContract<Tx>(
       withSubject(async ({ pubsub }) => {
         const channel = freshChannel();
         const { messages } = await listen(pubsub, channel);
-        await pubsub.publish(channel, 'hello');
+        await orThrow(pubsub.publish(channel, 'hello'));
         await until(() => messages.length === 1, 'the message');
         expect(messages).toEqual(['hello']);
       }));
@@ -106,8 +115,8 @@ export function describePubSubContract<Tx>(
         const mine = freshChannel();
         const other = freshChannel();
         const { messages } = await listen(pubsub, mine);
-        await pubsub.publish(other, 'not yours');
-        await pubsub.publish(mine, 'yours');
+        await orThrow(pubsub.publish(other, 'not yours'));
+        await orThrow(pubsub.publish(mine, 'yours'));
         await until(() => messages.includes('yours'), 'the message on my channel');
         await sleep(settleMs);
         expect(messages).toEqual(['yours']);
@@ -116,9 +125,9 @@ export function describePubSubContract<Tx>(
     it('does not replay messages published before subscribe', () =>
       withSubject(async ({ pubsub }) => {
         const channel = freshChannel();
-        await pubsub.publish(channel, 'early');
+        await orThrow(pubsub.publish(channel, 'early'));
         const { messages } = await listen(pubsub, channel);
-        await pubsub.publish(channel, 'late');
+        await orThrow(pubsub.publish(channel, 'late'));
         await until(() => messages.includes('late'), 'the late message');
         await sleep(settleMs);
         expect(messages).toEqual(['late']);
@@ -129,7 +138,7 @@ export function describePubSubContract<Tx>(
         const channel = freshChannel();
         const { messages } = await listen(pubsub, channel);
         const sent = Array.from({ length: 20 }, (_, index) => `m${index}`);
-        for (const payload of sent) await pubsub.publish(channel, payload);
+        for (const payload of sent) await orThrow(pubsub.publish(channel, payload));
         await until(() => messages.length === sent.length, 'all 20 messages');
         expect(messages).toEqual(sent);
       }));
@@ -139,7 +148,7 @@ export function describePubSubContract<Tx>(
         const channel = freshChannel();
         const first = await listen(pubsub, channel);
         const second = await listen(pubsub, channel);
-        await pubsub.publish(channel, 'both');
+        await orThrow(pubsub.publish(channel, 'both'));
         await until(() => first.messages.length === 1 && second.messages.length === 1, 'both subscribers');
         expect([first.messages, second.messages]).toEqual([['both'], ['both']]);
       }));
@@ -152,16 +161,20 @@ export function describePubSubContract<Tx>(
         process.on('unhandledRejection', onUnhandled);
         try {
           const channel = freshChannel();
-          await pubsub.subscribe(channel, () => {
-            throw new Error('sync subscriber bug');
-          });
-          // eslint-disable-next-line @typescript-eslint/no-misused-promises -- the case under test: an async callback where OnMessage returns void
-          await pubsub.subscribe(channel, async () => {
-            await Promise.resolve();
-            throw new Error('async subscriber bug');
-          });
+          await orThrow(
+            pubsub.subscribe(channel, () => {
+              throw new Error('sync subscriber bug');
+            }),
+          );
+          await orThrow(
+            // eslint-disable-next-line @typescript-eslint/no-misused-promises -- the case under test: an async callback where OnMessage returns void
+            pubsub.subscribe(channel, async () => {
+              await Promise.resolve();
+              throw new Error('async subscriber bug');
+            }),
+          );
           const good = await listen(pubsub, channel);
-          await pubsub.publish(channel, 'still delivered');
+          await orThrow(pubsub.publish(channel, 'still delivered'));
           await until(() => good.messages.length === 1, 'the healthy subscriber');
           await sleep(settleMs);
           expect(unhandled).toEqual([]);
@@ -177,14 +190,14 @@ export function describePubSubContract<Tx>(
         const kept = await listen(pubsub, channel);
         await gone.unsubscribe();
         await gone.unsubscribe();
-        await pubsub.publish(channel, 'after');
+        await orThrow(pubsub.publish(channel, 'after'));
         await until(() => kept.messages.length === 1, 'the kept subscriber');
         await sleep(settleMs);
         expect(gone.messages).toEqual([]);
         // The channel is heard again by a new subscription after its last one left.
         await kept.unsubscribe();
         const again = await listen(pubsub, channel);
-        await pubsub.publish(channel, 'again');
+        await orThrow(pubsub.publish(channel, 'again'));
         await until(() => again.messages.length === 1, 'the new subscriber');
         expect(again.messages).toEqual(['again']);
       }));
@@ -197,12 +210,13 @@ export function describePubSubContract<Tx>(
       await pubsub.close();
       await pubsub.close();
       await unsubscribe();
-      await expect(pubsub.publish(channel, 'x')).rejects.toMatchObject({ code: 'closed' });
-      await expect(pubsub.subscribe(channel, ignore)).rejects.toMatchObject({ code: 'closed' });
+      // A call after close() is a bug in the caller, so it throws instead of returning a failure.
+      await expect(pubsub.publish(channel, 'x')).rejects.toBeInstanceOf(FailureError);
+      await expect(pubsub.subscribe(channel, ignore)).rejects.toBeInstanceOf(FailureError);
       if (shared) {
         const other = await make();
         try {
-          await other.pubsub.publish(channel, 'from another instance');
+          await orThrow(other.pubsub.publish(channel, 'from another instance'));
           await sleep(settleMs);
         } finally {
           await other.pubsub.close();
@@ -218,7 +232,7 @@ export function describePubSubContract<Tx>(
         try {
           const channel = freshChannel();
           const { messages } = await listen(listener.pubsub, channel);
-          await publisher.pubsub.publish(channel, 'across');
+          await orThrow(publisher.pubsub.publish(channel, 'across'));
           await until(() => messages.length === 1, 'the message from the other instance');
           expect(messages).toEqual(['across']);
         } finally {
@@ -228,26 +242,30 @@ export function describePubSubContract<Tx>(
       });
     }
 
-    it('refuses bad channels and payloads that are too long', () =>
+    it('returns pubsub.invalid_channel and pubsub.payload_too_large, never a throw, with nothing sent', () =>
       withSubject(async ({ pubsub }) => {
+        // Why: every backend returns the same codes, so a caller's check moves between backends unchanged.
         for (const channel of ['', 'Upper', 'has-dash', 'has space', 'a'.repeat(64)]) {
-          await expect(pubsub.publish(channel, 'x')).rejects.toBeInstanceOf(PubSubError);
-          await expect(pubsub.publish(channel, 'x')).rejects.toMatchObject({ code: 'channel' });
-          await expect(pubsub.subscribe(channel, ignore)).rejects.toMatchObject({ code: 'channel' });
+          expect(InvalidChannel.is(await pubsub.publish(channel, 'x'))).toBe(true);
+          expect(await pubsub.subscribe(channel, ignore)).toMatchObject({ code: 'pubsub.invalid_channel' });
         }
         const channel = freshChannel();
-        await expect(pubsub.publish(channel, 'x'.repeat(MAX_PAYLOAD_BYTES + 1))).rejects.toMatchObject({
-          code: 'payload',
+        const refused = await listen(pubsub, channel);
+        expect(await pubsub.publish(channel, 'x'.repeat(MAX_PAYLOAD_BYTES + 1))).toMatchObject({
+          code: 'pubsub.payload_too_large',
+          data: { bytes: MAX_PAYLOAD_BYTES + 1 },
         });
         // Bytes, not characters: `é` is two bytes in UTF-8.
-        await expect(pubsub.publish(channel, 'é'.repeat(Math.floor(MAX_PAYLOAD_BYTES / 2) + 1))).rejects.toMatchObject({
-          code: 'payload',
-        });
+        expect(PayloadTooLarge.is(await pubsub.publish(channel, 'é'.repeat(Math.floor(MAX_PAYLOAD_BYTES / 2) + 1)))).toBe(
+          true,
+        );
+        await sleep(settleMs);
+        expect(refused.messages).toEqual([]);
         // The largest channel and payload go through.
         const longest = `${channel}_${'z'.repeat(63 - channel.length - 1)}`;
         const { messages } = await listen(pubsub, longest);
         const biggest = 'y'.repeat(MAX_PAYLOAD_BYTES);
-        await pubsub.publish(longest, biggest);
+        await orThrow(pubsub.publish(longest, biggest));
         await until(() => messages.length === 1, 'the largest message');
         expect(messages[0]).toBe(biggest);
       }));
@@ -259,7 +277,7 @@ export function describePubSubContract<Tx>(
         const channel = freshChannel();
         const { messages } = await listen(pubsub, channel);
         await transaction(async tx => {
-          await pubsub.publishIn(tx, channel, 'committed');
+          await orThrow(pubsub.publishIn(tx, channel, 'committed'));
           await sleep(settleMs);
           expect(messages).toEqual([]);
         });
@@ -275,11 +293,11 @@ export function describePubSubContract<Tx>(
         const { messages } = await listen(pubsub, channel);
         await expect(
           transaction(async tx => {
-            await pubsub.publishIn(tx, channel, 'rolled back');
+            await orThrow(pubsub.publishIn(tx, channel, 'rolled back'));
             throw new Rollback('roll back');
           }),
         ).rejects.toBeInstanceOf(Rollback);
-        await pubsub.publish(channel, 'after');
+        await orThrow(pubsub.publish(channel, 'after'));
         await until(() => messages.includes('after'), 'the message after the rollback');
         await sleep(settleMs);
         expect(messages).toEqual(['after']);
@@ -290,11 +308,28 @@ export function describePubSubContract<Tx>(
         if (!('transaction' in subject)) return context.skip('no publishIn on this backend');
         const { pubsub, transaction } = subject;
         await transaction(async tx => {
-          await expect(pubsub.publishIn(tx, 'Bad', 'x')).rejects.toMatchObject({ code: 'channel' });
-          await expect(pubsub.publishIn(tx, freshChannel(), 'x'.repeat(MAX_PAYLOAD_BYTES + 1))).rejects.toMatchObject({
-            code: 'payload',
+          expect(await pubsub.publishIn(tx, 'Bad', 'x')).toMatchObject({ code: 'pubsub.invalid_channel' });
+          expect(await pubsub.publishIn(tx, freshChannel(), 'x'.repeat(MAX_PAYLOAD_BYTES + 1))).toMatchObject({
+            code: 'pubsub.payload_too_large',
           });
         });
       }));
+
+    it('returns pubsub.publish_failed and pubsub.subscribe_failed when the transport refuses, never a throw', async context => {
+      // Why: a lost or refused connection is an expected outcome the caller must handle, with the
+      // same code on every backend; the raw driver error stays the private cause.
+      if (options.broken === undefined) return context.skip('no transport that can refuse on this backend');
+      const pubsub = await options.broken();
+      try {
+        const published = await pubsub.publish(freshChannel(), 'x');
+        expect(PublishFailed.is(published)).toBe(true);
+        expect(published).toHaveProperty('cause');
+        const subscribed = await pubsub.subscribe(freshChannel(), ignore);
+        expect(SubscribeFailed.is(subscribed)).toBe(true);
+        expect(subscribed).toHaveProperty('cause');
+      } finally {
+        await pubsub.close();
+      }
+    });
   });
 }

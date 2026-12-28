@@ -11,10 +11,10 @@ Publish and subscribe on named channels, with a dedicated integration per backen
 3. A channel is 1 to 63 characters of `[a-z0-9_]`. A payload is at most 7999 bytes in UTF-8. Every backend enforces both the same way.
 4. Only `pgPubSub` and `sqlitePubSub` have `publishIn`, and their types say so. A rolled-back `publishIn` is never delivered.
 5. `close()` never closes the caller's database, pool or Redis client.
-6. A bad call throws a `PubSubError` with a stable `code`. A Postgres `subscribe` that cannot open `LISTEN` resolves to `db.listen_unavailable` instead.
+6. Expected outcomes are returned failures with `pubsub.*` codes, the same set on every backend (`PUBLISH_FAILURES`, `SUBSCRIBE_FAILURES`). Only misuse throws a `FailureError`: a call after `close()`, a bad option.
 7. Every backend runs `describePubSubContract`. A new backend is not done until it passes.
 8. Spans and metrics never record channel names or payloads.
-9. Every error code has JSDoc with a summary, `@fix` and `@verify`.
+9. Every failure definition has JSDoc with a summary, `@fix` and `@verify`.
 10. Types are written once and inferred everywhere.
 11. A public export is never deleted because nothing uses it. Breaking changes are a minor changeset while the version is 0.x.
 
