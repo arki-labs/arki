@@ -18,7 +18,7 @@ The [README](../README.md) and the [agent guide](agent-guide.md) teach the journ
 
 ## Outgoing webhooks
 
-These come from `@arki/journal/http/webhooks`. See [Outgoing webhooks](../README.md#outgoing-webhooks) for the sender itself.
+These come from `@arki/journal/http/webhooks`. See [Outgoing webhooks](integrations.md#outgoing-webhooks) for the sender itself.
 
 - The webhook sender returns failures for outside input; match on `code`, never on messages.
   - `InvalidInput` (`schema.invalid_input`, from `@arki/failure`): `subscribe` or `dispatch` input failed its schema, a URL is not public https, or a payload is not JSON. The issues name the field.

@@ -174,7 +174,7 @@
 
   `@arki/payments` moves its commands to the new form; its API does not change. The `@arki/dot` app-stack template and the `@arki/db` README show the new form.
 
-  See `docs/upgrades/0.3.0-to-0.4.0.md`, step 12.
+  See the 0.3.0 to 0.4.0 upgrade notes, step 12.
 
   docs: README (Quick start, Commands, Idempotent commands, Failures, Workflows, Dot), `docs/agent-guide.md` (model, write a command, rules that bite, errors, shared packages), `llms.txt`.
   demo impact: `demos/faultline` (commands and lesson 02) moves to the new form.
@@ -198,7 +198,7 @@
 
   Breaking (0.x): two handles on one PGlite directory used to open (and corrupt the data); the second now throws.
 
-- 8b3cc80: First-class repositories, ids and keyset pagination (RFC `docs/rfcs/2026-10-15-dot-feature-builder.md`, phase 1c).
+- 8b3cc80: First-class repositories, ids and keyset pagination.
 
   - `@arki/db/dot`: `repos(database.provides.db, factories)` — a feature's repositories as one plugin, built once per boot and bound to the database the handle names (its type must be one the factories accept). `repos.withTx(tx)` rebinds the set to a transaction (a fresh set per call; nested transactions rebind the original set). `withTx` is a reserved name (compile error and `ARKI_DB_PLUGIN_E002`). `reader(repo, ['get'])` publishes bound methods for other features (`ARKI_DB_PLUGIN_E003` for a non-method).
   - `@arki/db/pagination` (new): `keysetQuery(keyset, columns)` — `orderBy`, `after(cursor)`, `take(limit)` (`limit + 1`) and `page(rows, limit)` for a `keyset()` from `@arki/contracts`.
@@ -230,8 +230,7 @@
   canonical server-error statuses. Dot outbox producers retain the complete
   scheduling outcome.
 
-  See Contracts' `docs/upgrades/domain-ids.md` and Journal's
-  `docs/upgrades/id-generation-failures.md` for migration details and remaining
+  See the upgrade notes of Contracts (domain ids) and Journal (id generation failures) for migration details and remaining
   identity-branding scope.
 
 - 232d3e8: Share bounded Web Crypto generation across modern and legacy IDs. Legacy
@@ -260,12 +259,12 @@
 
   Handle `isFailure(id)` before using a generated ID. Derive stored ID types from
   the declaration or schema, not the generator's `ReturnType`. See Contracts'
-  `docs/upgrades/typed-ids.md`. Legacy DB generators remain unchanged pending their
+  the typed ids upgrade notes. Legacy DB generators remain unchanged pending their
   separate consumer migration.
 
 - 71dea3e: Carry inferred failures through configure, boot, start, stop and dispose, with atomic service publication, rollback aggregation and supervised usecase invocation even without tracing. Configure now returns a typed outcome and remains synchronous with no I/O; logging activates during boot. Detached lifecycle callbacks must prove an undefined or concrete failure return rather than void.
 
-  Breaking: check configure before accessing the manifest, inspect stop/dispose outcomes, and handle managed CLI preflight failures under `dot.preflight_failed` in `.error.data.{app,migrations,report,failure}` (exit 3). Successful JSON paths remain unchanged. See `docs/upgrade-phases.md` for phase-specific outcomes and migration steps.
+  Breaking: check configure before accessing the manifest, inspect stop/dispose outcomes, and handle managed CLI preflight failures under `dot.preflight_failed` in `.error.data.{app,migrations,report,failure}` (exit 3). Successful JSON paths remain unchanged. See the phase upgrade notes for phase-specific outcomes and migration steps.
 
   Cron oRPC adapters route canonical supervised defects through the existing failure policy before success mapping; business refusals keep their explicit responders.
 
@@ -315,7 +314,7 @@
 
   Breaking: replace AI `SearchOptionsType` with `SearchSettings`, and `AIServiceConfigType` with `RAGServiceConfig`. The `@arki/ai/types` aliases use those same distinct names. Provider configuration and sanitizer patterns now share their actual validation schemas, preserving custom `RegExp` rules.
 
-  See `docs/features/arki-framework/migrations/defined-once.md` for migration examples and compatibility notes.
+  See the migrations upgrade notes for examples and compatibility.
 
 - 670554a: Return canonical failures from local PGlite initialization and expose typed
   owned cleanup. Generate a nominal UUID owner ID before filesystem mutation,

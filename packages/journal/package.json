@@ -121,8 +121,7 @@
     "!src/foreman/test-support.ts",
     "README.md",
     "llms.txt",
-    "docs/agent-guide.md",
-    "docs/api-reference.md",
+    "docs/*.md",
     "docs/upgrades/**",
     "LICENSE",
     "package.json"

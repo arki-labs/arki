@@ -71,7 +71,7 @@ Library files: `src/entity.ts` (the builder and reducer types), `src/handlers.ts
 4. In the projections file, add a handler under the event's type. It gets `(tx, e)`. Use `tx` for every query.
 5. A new projection must be listed: under `projections` in `journal.root.ts`, or in the feature's `journalProjections(...)` in its `.infra(...)` in a Dot app.
 
-A full projection, `customerStats`, is in the [README example](../README.md#quick-start).
+A full projection with an inline read model is in [the full app layout](app-layout.md).
 
 ### Add an entity with create and delete
 
@@ -186,7 +186,7 @@ export const publicProcedure = os.use(appErrors).use(commandErrors());
 - An oRPC app adds `commandErrors()` to its procedure builders once. Procedures then need no try/catch around a command, and a returned failure answers as an error. A procedure with an output schema, or a contract-first one, uses `orThrowRpc(context.run(cmd, input), errors)` with `errorMap(CommandNotFound, ...)` in the contract. Any other host reads the failure's `status`, or matches it with `CommandNotFound.is(result)` and the like.
 - `journal.run(source, command, input, meta)` is the long form. It parses the input and `meta`, opens the transaction, and returns what the handler returns.
 - From a task or a workflow step, call `ctx.run(command, input, meta)`. It is `journal.run` on the worker's root database. An effect cannot run a command.
-- In the games-platform backend, procedures call `context.runCommand`. `core/context.ts` binds it to the signed-in user. A job or a schedule binds its own runner: `journal.bind(db, { actorId: null })`. Do not call `journal.run` from a procedure there.
+- In an app that binds the signed-in user once, procedures call `context.runCommand`. `core/context.ts` binds it to the signed-in user. A job or a schedule binds its own runner: `journal.bind(db, { actorId: null })`. Do not call `journal.run` from a procedure there.
 
 ### Schedule a job in the same transaction
 
@@ -316,7 +316,7 @@ See [Workflows](#workflows): the rules, a five-step task, the traps and the [err
 
 Journal ID generation uses `@arki/contracts` declarations with the existing prefixes and 24-character bodies. `jobId`, writes, adopt, drain and job operation verbs return the exact `IdGenerationFailure` union. Commands and workflow doors include it through `COMMAND_FAILURES`; return refusals from handlers so the owning transaction rolls back. Workers log a refused claim without leasing or acknowledging a job. Webhook subscribe, dispatch and replay preserve these failures, and dispatch rolls back its message and jobs together.
 
-Command runners infer domain refusals plus `CommandFailure`, derived from `COMMAND_FAILURES`. See the [upgrade guide](../README.md#upgrading-command-and-durable-job-outcomes) for receipt, callback and durable-worker migrations. A throw in an effect or a step is retried by its `retry`, or the default (8 tries), as in `@arki/queue`; the `while` judges the error that was thrown, as is. A returned failure is final, unless that `while` accepts the exact failure value.
+Command runners infer domain refusals plus `CommandFailure`, derived from `COMMAND_FAILURES`. See the [upgrade guide](writing.md#upgrading-command-and-durable-job-outcomes) for receipt, callback and durable-worker migrations. A throw in an effect or a step is retried by its `retry`, or the default (8 tries), as in `@arki/queue`; the `while` judges the error that was thrown, as is. A returned failure is final, unless that `while` accepts the exact failure value.
 
 Two kinds of error have a code.
 
@@ -384,7 +384,7 @@ A command handler, its `authorize` or an `events` function returns a failure fro
 
 ## Workflows
 
-A workflow is a list of steps that survives process death. Each node runs as a `workflow.step` job. Its checkpoint (the result, and the next node scheduled) commits in one transaction. The [README, Workflows](../README.md#workflows) has the API and an example that runs. This section has the rules, the error codes and the traps.
+A workflow is a list of steps that survives process death. Each node runs as a `workflow.step` job. Its checkpoint (the result, and the next node scheduled) commits in one transaction. The [README, Workflows](workflows.md#workflows) has the API and an example that runs. This section has the rules, the error codes and the traps.
 
 ### Pick the tool
 
@@ -502,7 +502,7 @@ The Foreman module answers its refusals with `ARKI_JOURNAL_E010` to `E017` (`JOU
 | Where workflows are listed | `j.compose({ workflows, workflowMeta })`.             | `journalHandlers(core, { workflows })`; `workflowMeta` on `journal(...)`.                                   |
 | Where the door is bound    | The request context: `journal.bind(db, { actorId })`. | A procedure: `.use(actorRun(select))`, then `context.run(command, input)`. No command list.                 |
 
-The code for both wirings is in the [README, Dot](../README.md#dot).
+The code for both wirings is in the [README, Dot](dot.md#dot).
 
 ### Where each part lives in a feature
 

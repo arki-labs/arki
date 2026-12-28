@@ -192,8 +192,8 @@
   canonical server-error statuses. Dot outbox producers retain the complete
   scheduling outcome.
 
-  See Contracts' `docs/upgrades/domain-ids.md` and Journal's
-  `docs/upgrades/id-generation-failures.md` for migration details and remaining
+  See the upgrade notes of Contracts (domain ids) and Journal (id generation failures)
+  for migration details and remaining
   identity-branding scope.
 
 - a727e0b: New `@arki/admin/connections/coolify` entry: a read-only Coolify connection. `createCoolifyClient` is a typed, timeout-bound client (injected `fetch`, explicit base URL and token) with Zod-checked reads for applications, deployments, servers and the installed Coolify version (`probeVersion`). Webhooks are hints: `parseWebhookHint` extracts a hint, `confirmHint` re-reads the Coolify API and only that result becomes a `CoolifySignal` shaped for Foreman's `signals` table. An unverified or spoofed webhook yields no signal.

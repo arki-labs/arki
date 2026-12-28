@@ -1,5 +1,5 @@
 /**
- * The modules every Foreman target serves (RFC § 3.3): `core.health`,
+ * The modules every Foreman target serves: `core.health`,
  * `core.manifest`, and `core.receipts` when the app has a receipt store. They are ordinary modules, so a DOT app and a plain
  * TanStack app expose them the same way.
  *

@@ -14,7 +14,7 @@
 
 - [Agent guide](docs/agent-guide.md): the model, the three objects, the task map, the rules, the error table. Read it first.
 - [Verify](docs/agent-guide.md#verify): the commands to run after a change.
-- [README](README.md): the long overview and the examples.
+- [README](README.md): what the package is, a runnable quick start and three common tasks. Longer guides are in `docs/`.
 - [`examples/shop/`](https://github.com/arki-labs/arki/tree/main/packages/journal/examples/shop): a small shop whose orders change only through the journal, every file written to be read (in the repo, not the npm package).
 - [API reference](docs/api-reference.md): constants, error code tables, the webhook error class and the event graph helpers.
 
@@ -24,11 +24,11 @@
 - [Add an effect that runs after commit](docs/agent-guide.md#add-an-effect-that-runs-after-commit)
 - [Add a command and run it](docs/agent-guide.md#add-a-command-and-run-it)
 - [Schedule a job in the same transaction](docs/agent-guide.md#schedule-a-job-in-the-same-transaction)
-- Run jobs from `@arki/queue/outbox`: [Queue jobs in the jobs table](README.md#queue-jobs-in-the-jobs-table)
-- [Operate and retain jobs](docs/agent-guide.md#operate-and-retain-jobs); long form [Operating the jobs](README.md#operating-the-jobs), [Retention and archive](README.md#retention-and-archive)
-- Inbox and relay: [Inbox](README.md#inbox), [Relay recipe](README.md#relay-recipe)
-- [Add a durable workflow](docs/agent-guide.md#workflows); long form [Workflows](README.md#workflows). A run that must survive a restart is `j.workflow`; steps inside one request are `createFlow` from `@arki/ai`
-- Events in another store: [Events in another store](README.md#events-in-another-store). Row only, no events: [Transient events](README.md#transient-events)
+- Run jobs from `@arki/queue/outbox`: [Queue jobs in the jobs table](docs/operations.md#queue-jobs-in-the-jobs-table)
+- [Operate and retain jobs](docs/agent-guide.md#operate-and-retain-jobs); long form [Operating the jobs](docs/operations.md#operating-the-jobs), [Retention and archive](docs/operations.md#retention-and-archive)
+- Inbox and relay: [Inbox](docs/integrations.md#inbox), [Relay recipe](docs/integrations.md#relay-recipe)
+- [Add a durable workflow](docs/agent-guide.md#workflows); long form [Workflows](docs/workflows.md#workflows). A run that must survive a restart is `j.workflow`; steps inside one request are `createFlow` from `@arki/ai`
+- Events in another store: [Events in another store](docs/writing.md#events-in-another-store). Row only, no events: [Transient events](docs/writing.md#transient-events)
 - [Find out why a write failed](docs/agent-guide.md#find-out-why-a-write-failed), the [error table](docs/agent-guide.md#errors), the [recovery verbs](docs/agent-guide.md#recovery-verbs)
 - [Wire it in a Dot app](docs/agent-guide.md#dot), or [ship journal pieces from a shared package](docs/agent-guide.md#shared-packages)
 
@@ -53,4 +53,4 @@
 - `.parallel` runs branches as child runs; `'all'` gives an object by branch, `'any'` the first to complete.
 - A `.command` node commits its command with its checkpoint: exactly once.
 
-> The design spec (`docs/specs/2026-10-09-journal-design.md`) explains intent. `src/api.ts` defines the signatures. When they differ, `src/api.ts` is right.
+> `src/api.ts` defines the signatures. When a doc differs from it, `src/api.ts` is right.

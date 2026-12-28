@@ -254,7 +254,7 @@
 
   See `docs/upgrades/0.3.0-to-0.4.0.md`, step 10.
 
-- 8e5d9df: The public types of workflows no longer reach Zod, so the `.`, `./dot`, `./orpc` and `./foreman` declaration files pass `TYPES_E001` (A-43).
+- 8e5d9df: The public types of workflows no longer reach Zod, so the `.`, `./dot`, `./orpc` and `./foreman` declaration files pass `TYPES_E001`.
 
   - The types of starting and operating a run (`StartArgs`, `StartSchema`, `StartOutcome`, `StartBatchArgs`, `StartBatchSchema`, `StartBatchOutcome`, `WorkflowStarter`, `StarterOf`, `ReplayArgs`, `ReplayOverrides`, `RescheduleArgs`, `RescheduleOutcome`, `CancelArgs`, `CancelSchema`, `CancelOutcome`, `SignalArgs`, `SignalSchema`, `SignalOutcome`) moved from `workflow/runner.ts` to the new Zod-free `workflow/run-types.ts`. The schemas that check them stay in `runner.ts`, which no public declaration file reaches now.
   - The run field schemas (`runFieldsSchema`, `runTimingSchema`, `runOverridesSchema`, `delayAgeSchema`, `ttlAgeSchema`, `metadataChangeSchema`, `addedTagsSchema`) moved from `workflow/run-fields.ts` to the new internal `workflow/run-field-schemas.ts`. `run-fields.ts` keeps the types (`RunFields`, `RunTiming`, `RunOverrides`, `MetadataChange`, ...), the limits and the pure functions, and imports no Zod.
@@ -341,7 +341,7 @@
   - Breaking for the schema: the unique index `workflow_runs_concurrency_unique` becomes the plain partial index `workflow_runs_concurrency_idx`, so a `limit` above 1 can hold. Generate a migration (`drizzle-kit generate`) after upgrading.
   - Spans `journal.command`, `journal.effect` and `journal.step`, with the tracer `@arki/journal`. Outcomes are classified as `ok`, `failure` (with `failure.code`) or `defect`; no payload is an attribute. New dependency: `@opentelemetry/api`.
 
-- 88daaeb: `infra.fromFeatures` and `entrypoint.fromFeatures` take one declaration, the same one `infra()` and `entrypoint()` take, instead of a callback `features => unit({...})`. Breaking: rewrite each callback (`docs/upgrades/0.7.0-to-0.8.0.md`, step 6).
+- 88daaeb: `infra.fromFeatures` and `entrypoint.fromFeatures` take one declaration, the same one `infra()` and `entrypoint()` take, instead of a callback `features => unit({...})`. Breaking: rewrite each callback (see the 0.7.0 to 0.8.0 upgrade note, step 6).
 
   - Every `provides` factory and lifecycle hook also gets `$features`, the app's mounted features, and `$state`, what the declaration's new `state()` returned for this app. The builder calls `state()` once per app, so two apps built from one binder never share a worker, a timer or a server. Without `state`, `$state` is `undefined`.
   - `actions` may be a function of the mounted features.
@@ -351,7 +351,7 @@
   - `@arki/schedule`: `schedule(...)` exposes `provides.scheduler`.
   - `@arki/queue` (`queueWorker`) and `@arki/http` (`http`) keep their per-app runtime in `$state`. No change for their callers.
 
-  docs: `packages/dot/docs/unit-authoring.md` (Units built from the features), `composition-doctrine.md`, `di.md`, the upgrade note; `@arki/journal` README; `@arki/schedule` `docs/reference/dot.md`.
+  docs: the Dot guides on units built from the features, composition and DI, the upgrade note, the `@arki/journal` README and the `@arki/schedule` Dot reference.
   no demo impact: no demo calls `fromFeatures` directly.
 
 - cb5b666: Durable workflows. A workflow is a list of steps that runs to the end even when the process dies. Each step runs as a job in `journal_jobs`, and its checkpoint (the result, and the next step scheduled) commits in one transaction. Use it for work that must survive a restart or waits for hours or days. A loop of steps inside one request stays `createFlow` from `@arki/ai`, which is in memory and not durable. See the README chapter Workflows and the agent guide.
@@ -560,7 +560,7 @@
   canonical server-error statuses. Dot outbox producers retain the complete
   scheduling outcome.
 
-  See Contracts' `docs/upgrades/domain-ids.md` and Journal's
+  See Contracts' domain ids upgrade note and Journal's
   `docs/upgrades/id-generation-failures.md` for migration details and remaining
   identity-branding scope.
 
@@ -584,7 +584,7 @@
 
 - 71dea3e: Carry inferred failures through configure, boot, start, stop and dispose, with atomic service publication, rollback aggregation and supervised usecase invocation even without tracing. Configure now returns a typed outcome and remains synchronous with no I/O; logging activates during boot. Detached lifecycle callbacks must prove an undefined or concrete failure return rather than void.
 
-  Breaking: check configure before accessing the manifest, inspect stop/dispose outcomes, and handle managed CLI preflight failures under `dot.preflight_failed` in `.error.data.{app,migrations,report,failure}` (exit 3). Successful JSON paths remain unchanged. See `docs/upgrade-phases.md` for phase-specific outcomes and migration steps.
+  Breaking: check configure before accessing the manifest, inspect stop/dispose outcomes, and handle managed CLI preflight failures under `dot.preflight_failed` in `.error.data.{app,migrations,report,failure}` (exit 3). Successful JSON paths remain unchanged. See the phase upgrade notes for phase-specific outcomes and migration steps.
 
   Cron oRPC adapters route canonical supervised defects through the existing failure policy before success mapping; business refusals keep their explicit responders.
 

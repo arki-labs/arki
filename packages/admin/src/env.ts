@@ -1,5 +1,5 @@
 /**
- * The environment variables of a Foreman v2 target (RFC § 3.3), and how they
+ * The environment variables of a Foreman v2 target, and how they
  * become handler config. Foreman v2 is OFF until the keys are set: an app
  * created from a template boots without them and answers 404 on `/api/foreman`.
  */
