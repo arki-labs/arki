@@ -44,37 +44,37 @@ export type GeocodeResult = {
 };
 
 /**
- * Configuration for geocoding service
+ * Configuration for geocoding service. A provider you leave out is disabled.
  */
 export type GeocodingConfig = {
   provider: GeocodingProvider;
   fallbackProviders: GeocodingProvider[];
-  google: {
+  google?: {
     enabled: boolean;
     apiKey?: string;
   };
-  mapbox: {
+  mapbox?: {
     enabled: boolean;
     accessToken?: string;
   };
-  nominatim: {
+  nominatim?: {
     enabled: boolean;
     baseUrl?: string;
   };
-  locationiq: {
+  locationiq?: {
     enabled: boolean;
     apiKey?: string;
   };
-  here: {
+  here?: {
     enabled: boolean;
     apiKey?: string;
     appId?: string;
   };
-  opencage: {
+  opencage?: {
     enabled: boolean;
     apiKey?: string;
   };
-  geocodio: {
+  geocodio?: {
     enabled: boolean;
     apiKey?: string;
   };

@@ -11,13 +11,7 @@ const cache = { get: async key => store.get(key), set: async (key, value) => voi
 const config = {
   provider: 'nominatim',
   fallbackProviders: [],
-  google: { enabled: false },
-  mapbox: { enabled: false },
   nominatim: { enabled: true },
-  locationiq: { enabled: false },
-  here: { enabled: false },
-  opencage: { enabled: false },
-  geocodio: { enabled: false },
   cache: { enabled: true, ttl: 60, keyPrefix: 'smoke:' },
 };
 const service = createGeocodingService(config, cache);
@@ -28,8 +22,8 @@ await cache.set('smoke:reverse:48.8566,2.3522', {
   addressComponents: { locality: 'Paris', country: 'FR' },
   provider: 'nominatim',
 });
-const hit = await service.reverseGeocode(48.8566, 2.3522);
-const badReverse = await service.reverseGeocode(200, 0);
+const hit = await service.reverseGeocode({ lat: 48.8566, lng: 2.3522 });
+const badReverse = await service.reverseGeocode({ lat: 200, lng: 0 });
 const controller = new AbortController();
 controller.abort();
 const cancelled = await service.geocode('Paris', undefined, { signal: controller.signal });

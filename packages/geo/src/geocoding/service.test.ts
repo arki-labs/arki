@@ -154,7 +154,7 @@ describe('GeocodingService', () => {
       );
       const service = new GeocodingService(baseConfig({ cache: { enabled: false, ttl: 0, keyPrefix: '' } }));
 
-      const result = await service.reverseGeocode(38.8977, -77.0365);
+      const result = await service.reverseGeocode({ lat: 38.8977, lng: -77.0365 });
 
       expect(result).toMatchObject({ provider: 'nominatim', addressComponents: { locality: 'Washington' } });
     });
@@ -376,7 +376,7 @@ describe('GeocodingService', () => {
       );
       const service = new GeocodingService(baseConfig({ cache: noCache }));
 
-      const result = await service.reverseGeocode(51.5, -0.12);
+      const result = await service.reverseGeocode({ lat: 51.5, lng: -0.12 });
 
       expect(result).toMatchObject({ provider: 'google' });
     });
@@ -387,7 +387,7 @@ describe('GeocodingService', () => {
       server.use(http.get(`${NOMINATIM}/reverse`, () => HttpResponse.json([])));
       const service = new GeocodingService(baseConfig({ fallbackProviders: [], cache: noCache }));
 
-      const result = await service.reverseGeocode(0, -30);
+      const result = await service.reverseGeocode({ lat: 0, lng: -30 });
 
       expect(NoAddressAtLocation.is(result)).toBe(true);
       expect(result).toMatchObject({
@@ -406,7 +406,7 @@ describe('GeocodingService', () => {
         baseConfig({ provider: 'google', fallbackProviders: ['nominatim'], cache: noCache }),
       );
 
-      expect(NoAddressAtLocation.is(await service.reverseGeocode(0, -30))).toBe(true);
+      expect(NoAddressAtLocation.is(await service.reverseGeocode({ lat: 0, lng: -30 }))).toBe(true);
     });
 
     // node-geocoder throws for these "nothing here" bodies instead of returning an empty
@@ -416,14 +416,14 @@ describe('GeocodingService', () => {
       server.use(http.get(GOOGLE, () => HttpResponse.json({ status: 'ZERO_RESULTS', results: [] })));
       const service = new GeocodingService(baseConfig({ provider: 'google', fallbackProviders: [], cache: noCache }));
 
-      expect(NoAddressAtLocation.is(await service.reverseGeocode(0, -30))).toBe(true);
+      expect(NoAddressAtLocation.is(await service.reverseGeocode({ lat: 0, lng: -30 }))).toBe(true);
     });
 
     it('reverse geocoding returns NoAddressAtLocation for Nominatim\'s "Unable to geocode"', async () => {
       server.use(http.get(`${NOMINATIM}/reverse`, () => HttpResponse.json({ error: 'Unable to geocode' })));
       const service = new GeocodingService(baseConfig({ fallbackProviders: [], cache: noCache }));
 
-      expect(NoAddressAtLocation.is(await service.reverseGeocode(0, -30))).toBe(true);
+      expect(NoAddressAtLocation.is(await service.reverseGeocode({ lat: 0, lng: -30 }))).toBe(true);
     });
 
     it('reverse geocoding treats any other Google status or Nominatim error as a provider fault', async () => {
@@ -433,7 +433,7 @@ describe('GeocodingService', () => {
       );
       const service = new GeocodingService(baseConfig({ cache: noCache }));
 
-      expect(ProviderUnreachable.is(await service.reverseGeocode(0, -30))).toBe(false);
+      expect(ProviderUnreachable.is(await service.reverseGeocode({ lat: 0, lng: -30 }))).toBe(false);
     });
 
     it('reverse geocoding returns a provider failure when every provider fails', async () => {
@@ -443,7 +443,7 @@ describe('GeocodingService', () => {
       );
       const service = new GeocodingService(baseConfig({ cache: noCache }));
 
-      expect(ProviderUnreachable.is(await service.reverseGeocode(0, -30))).toBe(true);
+      expect(ProviderUnreachable.is(await service.reverseGeocode({ lat: 0, lng: -30 }))).toBe(true);
     });
   });
 
@@ -513,7 +513,7 @@ describe('GeocodingService', () => {
       const { cache, writes } = createFakeCache();
       const service = new GeocodingService(baseConfig(), cache);
 
-      expect(await service.reverseGeocode(38.8977, -77.0365)).toMatchObject({ provider: 'nominatim' });
+      expect(await service.reverseGeocode({ lat: 38.8977, lng: -77.0365 })).toMatchObject({ provider: 'nominatim' });
 
       expect(writes).toEqual([{ key: 'geo:reverse:38.8977,-77.0365', ttl: 3600 }]);
     });
@@ -546,7 +546,7 @@ describe('GeocodingService', () => {
       const { cache, writes } = createFakeCache();
       const service = new GeocodingService(baseConfig({ fallbackProviders: [] }), cache);
 
-      expect(NoAddressAtLocation.is(await service.reverseGeocode(0, -30))).toBe(true);
+      expect(NoAddressAtLocation.is(await service.reverseGeocode({ lat: 0, lng: -30 }))).toBe(true);
 
       expect(writes).toEqual([]);
     });
@@ -570,7 +570,7 @@ describe('GeocodingService', () => {
       const service = new GeocodingService(baseConfig({ cache: noCache }));
       const addresses = Array.from({ length: 9 }, (_, index) => `${index} Main St`);
 
-      const results = await service.batchGeocode(addresses, 3);
+      const results = await service.batchGeocode(addresses, { concurrency: 3 });
 
       if (GeocodingCancelled.is(results)) throw new Error('batch was cancelled');
       expect(results.size).toBe(9);
@@ -589,7 +589,7 @@ describe('GeocodingService', () => {
       );
       const service = new GeocodingService(baseConfig({ fallbackProviders: [], cache: noCache }));
 
-      const results = await service.batchGeocode(['good', 'missing', 'down', 'also good'], 2);
+      const results = await service.batchGeocode(['good', 'missing', 'down', 'also good'], { concurrency: 2 });
 
       if (GeocodingCancelled.is(results)) throw new Error('batch was cancelled');
       expect(results.get('good')).toMatchObject({ provider: 'nominatim' });
@@ -614,7 +614,7 @@ describe('GeocodingService', () => {
       const signal = AbortSignal.abort();
 
       expect(GeocodingCancelled.is(await service.geocode('1 Main St', undefined, { signal }))).toBe(true);
-      expect(GeocodingCancelled.is(await service.reverseGeocode(1, 2, undefined, { signal }))).toBe(true);
+      expect(GeocodingCancelled.is(await service.reverseGeocode({ lat: 1, lng: 2 }, undefined, { signal }))).toBe(true);
       expect(calls).toBe(0);
     });
 
@@ -652,7 +652,7 @@ describe('GeocodingService', () => {
       const service = new GeocodingService(baseConfig({ cache: noCache }));
       const addresses = Array.from({ length: 6 }, (_, index) => `${index} Main St`);
 
-      const results = await service.batchGeocode(addresses, 1, { signal: controller.signal });
+      const results = await service.batchGeocode(addresses, { concurrency: 1, signal: controller.signal });
 
       expect(GeocodingCancelled.is(results)).toBe(true);
       expect(calls).toBe(2);
@@ -666,7 +666,7 @@ describe('GeocodingService', () => {
       server.use(http.get(`${NOMINATIM}/search`, () => HttpResponse.json(nominatimHit('1', '2'))));
       const service = new GeocodingService(baseConfig({ cache: noCache }));
 
-      const results = await service.batchGeocode(['first', '', 'last'], 1);
+      const results = await service.batchGeocode(['first', '', 'last'], { concurrency: 1 });
 
       if (GeocodingCancelled.is(results)) throw new Error('batch was cancelled');
       expect([...results.keys()]).toEqual(['first', '', 'last']);
@@ -677,7 +677,27 @@ describe('GeocodingService', () => {
     it.each([0, -1, 1.5, Number.NaN])('batchGeocode refuses concurrency %s as a caller bug', async (concurrency) => {
       const service = new GeocodingService(baseConfig({ cache: noCache }));
 
-      await expect(service.batchGeocode(['a'], concurrency)).rejects.toThrow(/concurrency/);
+      await expect(service.batchGeocode(['a'], { concurrency })).rejects.toThrow(/concurrency/);
+    });
+
+    it('a provider left out of the config is disabled, so a caller lists only the ones it uses', async () => {
+      let googleCalls = 0;
+      server.use(
+        http.get(`${NOMINATIM}/search`, () => HttpResponse.json([])),
+        http.get(GOOGLE, () => {
+          googleCalls += 1;
+          return HttpResponse.json({ status: 'ZERO_RESULTS', results: [] });
+        }),
+      );
+      const service = new GeocodingService({
+        provider: 'nominatim',
+        fallbackProviders: ['google'],
+        nominatim: { enabled: true, baseUrl: NOMINATIM },
+        cache: noCache,
+      });
+
+      expect(AddressNotFound.is(await service.geocode('Nowhere'))).toBe(true);
+      expect(googleCalls).toBe(0);
     });
 
     it('reverseGeocode refuses coordinates that are not finite or out of range, before any request', async () => {
@@ -690,9 +710,9 @@ describe('GeocodingService', () => {
       );
       const service = new GeocodingService(baseConfig({ cache: noCache }));
 
-      expect(InvalidCoordinates.is(await service.reverseGeocode(Number.NaN, 0))).toBe(true);
-      expect(InvalidCoordinates.is(await service.reverseGeocode(91, 0))).toBe(true);
-      expect(InvalidCoordinates.is(await service.reverseGeocode(0, Number.POSITIVE_INFINITY))).toBe(true);
+      expect(InvalidCoordinates.is(await service.reverseGeocode({ lat: Number.NaN, lng: 0 }))).toBe(true);
+      expect(InvalidCoordinates.is(await service.reverseGeocode({ lat: 91, lng: 0 }))).toBe(true);
+      expect(InvalidCoordinates.is(await service.reverseGeocode({ lat: 0, lng: Number.POSITIVE_INFINITY }))).toBe(true);
       expect(calls).toBe(0);
     });
 

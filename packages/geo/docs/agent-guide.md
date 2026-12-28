@@ -26,7 +26,7 @@ Read `llms.txt` first for the map. This guide is the detail. When this guide and
 
 1. `createGeocodingService(config, cache?)` once at boot, on the server. `geocodingEnv` reads the environment variables.
 2. `await service.geocode(address)`. Check the result with the failure `.is` helpers.
-3. `reverseGeocode(lat, lon)` and `batchGeocode(addresses, concurrency)` follow the same rules.
+3. `reverseGeocode({ lat, lng })` and `batchGeocode(addresses, { concurrency })` follow the same rules.
 4. Pass a `signal` to cancel. A cancelled call returns `GeocodingCancelled`.
 
 ### Show a map

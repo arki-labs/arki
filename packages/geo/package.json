@@ -151,6 +151,7 @@
     "!dist/**/__tests__/**",
     "src/**",
     "!src/**/*.test.*",
+    "!src/**/*.test-d.ts",
     "!src/**/*.spec.*",
     "!src/**/__tests__/**",
     "README.md",

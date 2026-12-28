@@ -136,7 +136,7 @@ describe('geocoding spans', () => {
 
     spans.reset();
     server.use(http.get(`${NOMINATIM}/reverse`, () => new HttpResponse('Too Many Requests', { status: 429 })));
-    expect(isFailure(await service.reverseGeocode(38.8977, -77.0365))).toBe(true);
+    expect(isFailure(await service.reverseGeocode({ lat: 38.8977, lng: -77.0365 }))).toBe(true);
     for (const name of ['geo.reverse_geocode', 'geo.nominatim.reverse_geocode']) {
       expect(spans.named(name).attributes['failure.code']).toBe('geo.provider_rate_limited');
       expect(spans.named(name).status.code).toBe(SpanStatusCode.UNSET);
@@ -148,7 +148,7 @@ describe('geocoding spans', () => {
     using spans = captureSpans();
     server.use(http.get(`${NOMINATIM}/search`, () => new HttpResponse(null, { status: 503 })));
     server.use(http.get(GOOGLE, () => HttpResponse.json(googleHit)));
-    const results = await new GeocodingService(config(false)).batchGeocode([ADDRESS, `${ADDRESS} 2`], 2);
+    const results = await new GeocodingService(config(false)).batchGeocode([ADDRESS, `${ADDRESS} 2`], { concurrency: 2 });
 
     expect(isFailure(results)).toBe(false);
     const batch = spans.named('geo.batch_geocode');

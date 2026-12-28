@@ -59,23 +59,21 @@ export function decimalToDMS(decimal: number): {
  * Handles various input formats:
  * - {latitude, longitude}
  * - {lat, lng}
- * - {lat, lon}
  * @param coords - Coordinates in any common format
  * @returns Standardized coordinates {lat, lng}, or `InvalidCoordinates` when a value is missing
  */
 export function toStandardCoordinates(coords: {
   lat?: number;
   lng?: number;
-  lon?: number;
   latitude?: number;
   longitude?: number;
 }): Coordinates | InvalidCoordinates {
   const lat = coords.lat ?? coords.latitude;
-  const lng = coords.lng ?? coords.lon ?? coords.longitude;
+  const lng = coords.lng ?? coords.longitude;
 
   if (lat === undefined || lng === undefined) {
     return InvalidCoordinates({
-      reason: 'missing a value. Expected an object with lat/lng, latitude/longitude, or lat/lon properties.',
+      reason: 'missing a value. Expected an object with lat/lng or latitude/longitude properties.',
     });
   }
 
@@ -90,20 +88,16 @@ export function toStandardCoordinates(coords: {
  */
 export function fromStandardCoordinates(
   coords: Coordinates,
-  format: 'latLng' | 'latitudeLongitude' | 'latLon',
+  format: 'latLng' | 'latitudeLongitude',
 ):
   | { lat: number; lng: number }
-  | { latitude: number; longitude: number }
-  | { lat: number; lon: number } {
+  | { latitude: number; longitude: number } {
   switch (format) {
     case 'latLng': {
       return { lat: coords.lat, lng: coords.lng };
     }
     case 'latitudeLongitude': {
       return { latitude: coords.lat, longitude: coords.lng };
-    }
-    case 'latLon': {
-      return { lat: coords.lat, lon: coords.lng };
     }
     default: {
       return { lat: coords.lat, lng: coords.lng };

@@ -81,7 +81,7 @@ Turn an address into coordinates: see [Geocoding](#geocoding). Show a distance i
 
 ## Geocoding
 
-`createGeocodingService` takes a config and an optional cache. The cache needs `get` and `set`, so an `@arki/kv` instance fits. Every provider key in the config is required. Write `{ enabled: false }` for the ones you do not use.
+`createGeocodingService` takes a config and an optional cache. The cache needs `get` and `set`, so an `@arki/kv` instance fits. List only the providers you use. A provider you leave out is disabled.
 
 `geocodingEnv` reads the provider settings from environment variables:
 
@@ -106,13 +106,7 @@ import { createGeocodingService } from '@arki/geo/geocoding';
 const geocoding = createGeocodingService({
   provider: 'nominatim',
   fallbackProviders: [],
-  google: { enabled: false },
-  mapbox: { enabled: false },
   nominatim: { enabled: true },
-  locationiq: { enabled: false },
-  here: { enabled: false },
-  opencage: { enabled: false },
-  geocodio: { enabled: false },
   cache: { enabled: false, ttl: 2_592_000, keyPrefix: 'geo:' },
 });
 
@@ -134,7 +128,7 @@ Arguments that are your own constants throw the invariant failure `ARKI_FAILURE_
 | `GeocodingCancelled` | `geo.cancelled` | Your `signal` aborted the call. | Stop. |
 | `InvalidCoordinates` | `geo.invalid_coordinates` | A value is out of range or not a number (`validateCoordinates`, `parseCoordinates`). | Ask for a valid point. |
 
-The provider failures carry the list of attempts. `batchGeocode(addresses, concurrency)` maps each address to what `geocode` returned for it.
+The provider failures carry the list of attempts. `batchGeocode(addresses, { concurrency })` maps each address to what `geocode` returned for it.
 
 ## React
 

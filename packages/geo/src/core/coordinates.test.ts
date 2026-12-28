@@ -73,7 +73,7 @@ describe('coordinatesFromUrl', () => {
 describe('toStandardCoordinates', () => {
   it('maps the common shapes', () => {
     expect(toStandardCoordinates({ latitude: 1, longitude: 2 })).toEqual({ lat: 1, lng: 2 });
-    expect(toStandardCoordinates({ lat: 1, lon: 2 })).toEqual({ lat: 1, lng: 2 });
+    expect(toStandardCoordinates({ lat: 1, lng: 2 })).toEqual({ lat: 1, lng: 2 });
   });
 
   it('returns InvalidCoordinates when a value is missing', () => {

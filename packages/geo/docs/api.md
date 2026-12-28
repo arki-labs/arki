@@ -47,7 +47,7 @@ Every exported value, grouped by import path. Types are not listed. The `/react`
 - `padBounds`: Pad bounds by a percentage.
 - `parseCoordinates`: Parse coordinates from a string.
 - `roundCoordinates`: Round coordinates to specified precision.
-- `toStandardCoordinates`: Convert coordinates from one format to Google Maps format Handles various input formats: - {latitude, longitude} - {lat, lng} - {lat, lon}.
+- `toStandardCoordinates`: Convert coordinates from one format to Google Maps format Handles various input formats: - {latitude, longitude} - {lat, lng}.
 - `validateCoordinates`: Validate coordinates.
 
 ## @arki/geo/react
@@ -95,7 +95,7 @@ Every exported value, grouped by import path. Types are not listed. The `/react`
 - `padBounds`: Pad bounds by a percentage.
 - `parseCoordinates`: Parse coordinates from a string.
 - `roundCoordinates`: Round coordinates to specified precision.
-- `toStandardCoordinates`: Convert coordinates from one format to Google Maps format Handles various input formats: - {latitude, longitude} - {lat, lng} - {lat, lon}.
+- `toStandardCoordinates`: Convert coordinates from one format to Google Maps format Handles various input formats: - {latitude, longitude} - {lat, lng}.
 - `useBoundsFromCoordinates`: Hook to calculate and work with bounds.
 - `useBoundsFromRadius`: Hook to create bounds from a center point and radius.
 - `useCoordinates`: Hook to manage coordinate state with validation. A refused change keeps the old coordinates and sets `error`.

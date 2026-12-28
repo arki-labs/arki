@@ -22,6 +22,7 @@ import { invariant, isFailure } from '@arki/failure';
 import { getLogger } from '@arki/log';
 
 import type { ProviderAttempt } from '../core/failures.js';
+import type { Coordinates } from '../core/types.js';
 import type { NoteAttributes } from './telemetry.js';
 import type { AddressComponents, GeocodeResult, GeocodingConfig, GeocodingProvider } from './types.js';
 import { isValidCoordinates } from '../core/coordinates.js';
@@ -146,49 +147,49 @@ export class GeocodingService {
 
     // Remember the options of each enabled provider. A geocoder is built per
     // attempt, because each attempt has its own signal and timeout.
-    if (config.google.enabled && config.google.apiKey) {
-      this.providerOptions.set('google', { provider: 'google', apiKey: config.google.apiKey, formatter: null });
+    if (config.google?.enabled && config.google?.apiKey) {
+      this.providerOptions.set('google', { provider: 'google', apiKey: config.google?.apiKey, formatter: null });
     }
 
-    if (config.mapbox.enabled && config.mapbox.accessToken) {
-      this.providerOptions.set('mapbox', { provider: 'mapbox', apiKey: config.mapbox.accessToken, formatter: null });
+    if (config.mapbox?.enabled && config.mapbox?.accessToken) {
+      this.providerOptions.set('mapbox', { provider: 'mapbox', apiKey: config.mapbox?.accessToken, formatter: null });
     }
 
-    if (config.nominatim.enabled) {
+    if (config.nominatim?.enabled) {
       this.providerOptions.set('nominatim', {
         provider: 'openstreetmap',
         formatter: null,
-        osmServer: config.nominatim.baseUrl,
+        osmServer: config.nominatim?.baseUrl,
       });
     }
 
-    if (config.locationiq.enabled && config.locationiq.apiKey) {
+    if (config.locationiq?.enabled && config.locationiq?.apiKey) {
       this.providerOptions.set('locationiq', {
         provider: 'locationiq',
-        apiKey: config.locationiq.apiKey,
+        apiKey: config.locationiq?.apiKey,
         formatter: null,
       });
     }
 
-    if (config.here.enabled && config.here.apiKey && config.here.appId) {
+    if (config.here?.enabled && config.here?.apiKey && config.here?.appId) {
       this.providerOptions.set('here', {
         provider: 'here',
-        apiKey: config.here.apiKey,
-        appId: config.here.appId,
+        apiKey: config.here?.apiKey,
+        appId: config.here?.appId,
         formatter: null,
       });
     }
 
-    if (config.opencage.enabled && config.opencage.apiKey) {
+    if (config.opencage?.enabled && config.opencage?.apiKey) {
       this.providerOptions.set('opencage', {
         provider: 'opencage',
-        apiKey: config.opencage.apiKey,
+        apiKey: config.opencage?.apiKey,
         formatter: null,
       });
     }
 
-    if (config.geocodio.enabled && config.geocodio.apiKey) {
-      this.providerOptions.set('geocodio', { provider: 'geocodio', apiKey: config.geocodio.apiKey, formatter: null });
+    if (config.geocodio?.enabled && config.geocodio?.apiKey) {
+      this.providerOptions.set('geocodio', { provider: 'geocodio', apiKey: config.geocodio?.apiKey, formatter: null });
     }
 
     this.secrets = [
@@ -246,21 +247,20 @@ export class GeocodingService {
    * next one). Provider faults and cancellation are returned as for `geocode`.
    */
   async reverseGeocode(
-    lat: number,
-    lon: number,
+    { lat, lng }: Coordinates,
     preferredProvider?: GeocodingProvider,
     options: GeocodingOptions = {},
   ) {
     return observeGeo('reverse_geocode', {}, async note => {
       const { signal } = options;
       if (signal?.aborted) return GeocodingCancelled();
-      if (!isValidCoordinates({ lat, lng: lon })) {
+      if (!isValidCoordinates({ lat, lng })) {
         return InvalidCoordinates({
-          reason: `lat=${lat}, lng=${lon}. Latitude must be between -90 and 90, longitude between -180 and 180.`,
+          reason: `lat=${lat}, lng=${lng}. Latitude must be between -90 and 90, longitude between -180 and 180.`,
         });
       }
 
-      const cacheKey = `${this.cacheKeyPrefix}reverse:${lat},${lon}`;
+      const cacheKey = `${this.cacheKeyPrefix}reverse:${lat},${lng}`;
       const cached = await this.readCache(cacheKey);
       this.noteCache(note, cached);
       if (cached) return cached;
@@ -269,7 +269,7 @@ export class GeocodingService {
         'reverse_geocode',
         preferredProvider,
         signal,
-        geocoder => geocoder.reverse({ lat, lon }),
+        geocoder => geocoder.reverse({ lat, lon: lng }),
         isNoAddressError,
       );
       if (lookup.kind === 'cancelled') return GeocodingCancelled();
@@ -278,7 +278,7 @@ export class GeocodingService {
         await this.writeCache(cacheKey, lookup.result);
         return lookup.result;
       }
-      if (lookup.answeredWithNoResults) return NoAddressAtLocation({ latitude: lat, longitude: lon });
+      if (lookup.answeredWithNoResults) return NoAddressAtLocation({ latitude: lat, longitude: lng });
       return this.providerFailure(lookup.attempts);
     });
   }
@@ -293,13 +293,16 @@ export class GeocodingService {
    * and starts no new lookups after that. `concurrency` must be a whole
    * number of at least 1; anything else is a bug in the caller and throws.
    */
-  async batchGeocode(addresses: string[], concurrency = 5, options: GeocodingOptions = {}) {
+  async batchGeocode(
+    addresses: string[],
+    { concurrency = 5, signal }: GeocodingOptions & { concurrency?: number } = {},
+  ) {
     invariant(
       Number.isInteger(concurrency) && concurrency >= 1,
       () => `batchGeocode concurrency must be a whole number of at least 1, got ${concurrency}`,
     );
     return observeGeo('batch_geocode', { 'geo.batch.size': addresses.length }, () =>
-      this.runBatch(addresses, concurrency, options.signal),
+      this.runBatch(addresses, concurrency, signal),
     );
   }
 
