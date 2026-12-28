@@ -1,11 +1,22 @@
 # @arki/ai
 
-Local-first AI for TypeScript apps. One provider setting picks Ollama (the default), OpenAI or another cloud model. You get structured generation, embeddings, a vector index that honours erasure, a tool-loop runtime with checked tool output, and an in-memory flow runner. Expected refusals such as a rate limit come back as values, not throws.
+> Call AI models from TypeScript and get typed JSON back, with budgets, safety checks, test fakes and a tool-loop runtime.
+
+Calls an AI model (local Ollama by default, or OpenAI and other cloud providers) and returns JSON that matches your schema.
+
+Use it when your app calls a model and needs checked output, cost control and tests that need no network.
+
+- [Install](#install), [Quick start](#quick-start), [When not to use this](#when-not-to-use-this)
+- [Runtime support](#runtime-support) and [Common tasks](#common-tasks)
+- [SQLite and erasure](#sqlite) and [Observability](#observability)
+- [Failure behaviour](#failure-behaviour), [Limits](#limits) and [Public imports](#public-imports)
+- [Documentation](#documentation) and [Support](#support)
 
 ## Install
 
 ```sh
-bun add @arki/ai @arki/failure
+bun add @arki/ai @arki/failure zod
+npm i @arki/ai @arki/failure zod
 ```
 
 `@arki/failure` gives you `isFailure`. Everything heavy is an optional peer: install `@arki/dot` for `@arki/ai/dot`, `drizzle-orm` and `@arki/db` for `@arki/ai/drizzle`, `react` and `@ai-sdk/react` for `@arki/ai/react`.
@@ -14,19 +25,26 @@ To run a model on your machine, install [Ollama](https://ollama.com) and pull th
 
 ## Quick start
 
-Pick what the app will call. Nothing leaves your machine until you call a model. Text to vectors lives in `@arki/embeddings`, not here.
+Ask a model for typed JSON. The schema (zod here, but any Standard Schema works) is what the answer must look like.
 
-```ts from="examples/pick-provider.ts#pick-provider"
-/** What the app will call. Nothing is sent over the network. */
-export function describeSetup() {
-  return {
-    // `LLM_PROVIDER` and `LLM_MODEL` come from the process environment; ollama is the default.
-    chatModel: resolveLlmModel(),
-  };
-}
+```ts skip="needs a running model"
+import { z } from 'zod';
+
+import { createLLMProvider } from '@arki/ai';
+
+// Reads LLM_PROVIDER (default `ollama`) and LLM_MODEL (default `qwen4:latest`).
+const llm = createLLMProvider();
+const planet = await llm.generateStructuredData('Name one planet.', z.object({ planet: z.string() }));
+console.log(planet); // { planet: 'Mars' }
 ```
 
-Next: [Set up AI](docs/recipes/set-up-ai.md) takes you from nothing to a first model call.
+Nothing leaves your machine until you call a model. Vectors come from `@arki/embeddings`, not from this package. Next: [Set up AI](docs/recipes/set-up-ai.md) takes you from nothing to a first model call.
+
+### Which call to use
+
+- `generateStructuredData(prompt, schema)`: you want the typed value. A provider fault throws `GenerationError`.
+- `generateStructuredResult(prompt, schema)`: you also want token counts. It returns `{ value, usage, provider, model }`, or a failure value such as `RateLimited`. Check it with `isFailure`.
+- `StructuredGenerator`: ready-made helpers for a summary, a question, a class, entities and sentiment.
 
 ## When not to use this
 
@@ -37,48 +55,11 @@ Next: [Set up AI](docs/recipes/set-up-ai.md) takes you from nothing to a first m
 
 ## Runtime support
 
-Node (the workspace tests on Node 26), Bun and Deno. The root and the server entries (`/cost`, `/safety`, `/dot`, `/drizzle`, `/drizzle/sqlite`, `/testing`) are source-distributed TypeScript: your bundler or runtime compiles them. Only `@arki/ai/react` targets the browser. Qdrant, the default durable vector store, imports `node:crypto`, so the vector index is not cross-runtime.
+Node, Bun and Deno. The React entries target the browser; the server entries do not. See [Runtime support](docs/runtimes.md) for the tested versions.
 
-<!-- runtimes:start -->
+## Common tasks
 
-| Runtime | Result | Version tested | Date (UTC) |
-| ------- | ------ | -------------- | ---------- |
-| node    | pass   | v22.13.1       | 2026-11-05 |
-| bun     | pass   | 1.4.2          | 2026-11-05 |
-| deno    | pass   | 2.9.8          | 2026-11-05 |
-| browser | n/a    | -              | 2026-11-05 |
-| hermes  | n/a    | -              | 2026-11-05 |
-
-<!-- runtimes:end -->
-
-## Public imports
-
-| Import                                                                   | What it is                                                                                                                                                                                                                                                                                              |
-| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@arki/ai`                                                               | Providers and services (`OllamaService`, `OpenAIService`, `AnthropicService` and more), `createLLMProvider` (its `...Result` methods return token usage), `probeLLMProvider`, embeddings, vector index, semantic search, the tool-loop runtime, `createFlow`, failures and errors.                      |
-| `@arki/ai/cost`                                                          | Budgets, a circuit breaker and cost estimates. `priceOf` prices one call and says how (`local`, `list-price` or `default-rate`).                                                                                                                                                                        |
-| `@arki/ai/safety`                                                        | Prompt-injection checks, PII redaction, output filtering.                                                                                                                                                                                                                                               |
-| `@arki/ai/dot`                                                           | `vectorIndex` and `llm` plugins for a Dot app. `llm` checks the provider at boot.                                                                                                                                                                                                                       |
-| `@arki/ai/testing`                                                       | `createFakeLLMProvider`: scripted answers and usage, no HTTP; `fakeToolCall` scripts a tool call step. For tests.                                                                                                                                                                                                                                |
-| `@arki/ai/drizzle`                                                       | The erasure tombstone table and its Postgres outbox.                                                                                                                                                                                                                                                    |
-| `@arki/ai/drizzle/sqlite`                                                | The same table and outbox on SQLite (libSQL).                                                                                                                                                                                                                                                           |
-| `@arki/ai/react`                                                         | Chat, streaming text and search components and hooks.                                                                                                                                                                                                                                                   |
-| `@arki/ai/react/md`                                                      | Markdown rendering for chat output (`react-markdown` with GFM, or Streamdown).                                                                                                                                                                                                                          |
-| `@arki/ai/env`                                                           | The package's environment schema and parsed `env`.                                                                                                                                                                                                                                                      |
-| `@arki/ai/sdk`                                                           | A re-export of the AI SDK (`ai`), so apps use the version this package was built with.                                                                                                                                                                                                                  |
-| `@arki/ai/anthropic`, `/google`, `/groq`, `/mistral`, `/openai`          | One module per cloud provider, imported directly.                                                                                                                                                                                                                                                       |
-| `@arki/ai/mastra`                                                        | The bridge to Mastra agents.                                                                                                                                                                                                                                                                            |
-| `@arki/ai/transcription`                                                 | Speech-to-text through Deepgram.                                                                                                                                                                                                                                                                        |
-| `@arki/ai/runtime/index`                                                 | The tool-loop runtime on its own.                                                                                                                                                                                                                                                                       |
-| `@arki/ai/validation`                                                    | The config and input types. Check values with `parse` from `@arki/schema`.                                                                                                                                                                                                                              |
-| `@arki/ai/zod`                                                           | The package's Zod schemas: request bodies (`askQuestionSchema`, `queueOrderSchema`), stored documents (`transcriptDocumentSchema`, `analysisDocumentSchema`), config and `CommonSchemas`. The capability, `validation`, `transcription` and `structured-generation` entries expose plain TS types only. |
-| `@arki/ai/ai-service/types`, `@arki/ai/ai-service/structured-generation` | Service types and `StructuredGenerator`.                                                                                                                                                                                                                                                                |
-| `@arki/ai/capabilities/ask`, `/episode-analysis`, `/pips`, `/queue`      | Ready-made capabilities on a `StructuredLLMProvider`.                                                                                                                                                                                                                                                   |
-| `@arki/ai/capabilities/podhop`                                           | PodHop moment selection and narration. Node only: it runs the macOS `say` command.                                                                                                                                                                                                                      |
-
-`llms.txt` lists every export. Every import path is listed in `package.json` `exports`; no other path under `src/` resolves. The root entry reaches no Node built-in, so it bundles for the browser.
-
-## Use it
+### Get typed JSON in a test
 
 Check the provider, call it, and read what the call used. In a test, the fake provider stands in for the model:
 
@@ -94,7 +75,7 @@ const answer = await llm.generateStructuredResult('Name one planet.', z.object({
 // Rate limits, refusals and bad answers come back as failures, never as thrown errors.
 if (isFailure(answer)) throw new Error(answer.message);
 const { inputTokens = 0, outputTokens = 0 } = answer.usage;
-const usd = calculateLLMCost('gemma4:latest', inputTokens, outputTokens, { provider: 'ollama' });
+const usd = calculateLLMCost('qwen4:latest', inputTokens, outputTokens, { provider: 'ollama' });
 
 console.log(JSON.stringify({ value: answer.value, usage: answer.usage, usd }));
 ```
@@ -102,6 +83,8 @@ console.log(JSON.stringify({ value: answer.value, usage: answer.usage, usd }));
 ```text
 {"value":{"planet":"Mars"},"usage":{"inputTokens":12,"outputTokens":4},"usd":0}
 ```
+
+### Check the provider before the first call
 
 In the app, ask before the first call. `probeLLMProvider()` never throws:
 
@@ -115,9 +98,13 @@ else console.log(await createLLMProvider(ready).generateText('Say hi.'));
 
 The long guides are in [the reference](docs/reference.md): [text and structured generation](docs/reference.md#generate-text-and-structured-data), [embeddings and the vector index](docs/reference.md#embeddings-and-the-vector-index), [the tool loop](docs/reference.md#the-tool-loop), [flows](docs/reference.md#flows) and [React](docs/reference.md#react).
 
-A flow in memory:
+### Run steps in memory with a flow
 
-```ts from="examples/draft-story.ts#draft-story"
+A flow runs steps in memory, one after another. A restart loses a run that is in flight.
+
+```ts
+import { createFlow } from '@arki/ai';
+
 type StoryState = { outline?: string; draft?: string };
 
 type StoryContext = {
@@ -141,11 +128,13 @@ const draftStory = createFlow<StoryState, StoryContext>({
     },
   },
 });
+
+// Run it with `draftStory.run(initialState, context)`.
 ```
 
 ## SQLite
 
-The tombstone table is written once. Pass it the column kit for your database. The outbox has one file per database, because Drizzle's Postgres and SQLite query builders are different classes.
+A tombstone is a row that records a deleted item, so the vector index can erase its vectors too. The tombstone table is written once. Pass it the column kit for your database. The outbox has one file per database, because Drizzle's Postgres and SQLite query builders are different classes.
 
 ```ts
 import { pgSchema } from 'drizzle-orm/pg-core';
@@ -183,6 +172,8 @@ SQLite limits that apply here:
 
 ## Failure behaviour
 
+A bug or bad configuration throws. An expected problem is returned as a value: check it with `isFailure` from `@arki/failure`.
+
 | Result                                                                                                                                                             | When                                                                                                                                                                                    | What to do                                                                              |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | `RateLimited` (returned, code `ai.rate_limited`, status 429, data `{ retryAfterMs }`)                                                                              | The local limiter has no free slot.                                                                                                                                                     | Wait `retryAfterMs`, then retry.                                                        |
@@ -219,7 +210,7 @@ Not instrumented: cost, safety, validation and prompt helpers (pure computation,
 
 ## Limits
 
-- **The package will be split.** It will become the seven packages named in `docs/arki/research/12-ai-split/naming.md` in later minor releases. Import paths may move; each release notes the move in `CHANGELOG.md`.
+- **Import paths can move.** Parts of this package have moved to their own packages (vectors are now `@arki/embeddings`). `CHANGELOG.md` notes each move.
 - **Not cross-runtime.** Qdrant imports `node:crypto`. Do not import `@arki/ai`'s server entries in a browser bundle.
 - **Flow retry waits return failures.** A failed retry wait returns the original `UnexpectedDefect` alongside inferred node refusals. Check the result before using its state; persist required business failure state before propagating it. Existing FlowError exception paths retain their documented behaviour.
 - **Flow is not durable.** `createFlow` loses a run on restart. A run that waits for hours belongs in an `@arki/journal` workflow.
@@ -234,12 +225,52 @@ Not instrumented: cost, safety, validation and prompt helpers (pure computation,
 - **Small local models fail more often on structured output.** Ollama's constrained decoding keeps output on the schema; a model that is too small still gives weak content.
 - **`@mastra/core` is pinned** to `1.37.1` as an optional peer. Other versions are untested.
 
+## Public imports
+
+Start with `@arki/ai` and `@arki/ai/testing`. Add `@arki/ai/cost` and `@arki/ai/safety` when you need budgets or input checks. The rest is optional. Every import path is listed in `package.json` `exports`; no other path resolves. The root entry reaches no Node built-in, so it bundles for the browser.
+
+| Import | What it gives you |
+| --- | --- |
+| `@arki/ai` | Providers (`createLLMProvider`, Ollama, OpenAI, Anthropic and more), `generateStructuredData`, token usage, `probeLLMProvider`, the vector index, semantic search and `createFlow`. |
+| `@arki/ai/testing` | `createFakeLLMProvider`: scripted answers and usage with no network, for tests. |
+| `@arki/ai/cost` | Budgets, a circuit breaker and cost estimates. |
+| `@arki/ai/safety` | Prompt-injection checks, PII redaction and output filtering. |
+| `@arki/ai/dot` | `vectorIndex` and `llm` plugins for a Dot app (Dot is the Arki app framework). `llm` checks the provider at boot. |
+| `@arki/ai/drizzle` | The erasure tombstone table and its Postgres outbox. |
+| `@arki/ai/drizzle/sqlite` | The same table and outbox on SQLite (libSQL). |
+| `@arki/ai/react` | Chat, streaming text and search components and hooks. |
+| `@arki/ai/react/index` | The React entry by its index path. |
+| `@arki/ai/react/md` | Markdown rendering for chat output. |
+| `@arki/ai/env` | The package environment schema and the parsed `env`. |
+| `@arki/ai/sdk` | A re-export of the AI SDK (`ai`), so your app uses the version this package was built with. |
+| `@arki/ai/anthropic` | Anthropic models, imported directly. |
+| `@arki/ai/google` | Google models, imported directly. |
+| `@arki/ai/groq` | Groq models, imported directly. |
+| `@arki/ai/mistral` | Mistral models, imported directly. |
+| `@arki/ai/openai` | OpenAI models, imported directly. |
+| `@arki/ai/mastra` | The bridge to Mastra agents. |
+| `@arki/ai/transcription` | Speech-to-text through Deepgram. |
+| `@arki/ai/validation` | The config and input types. |
+| `@arki/ai/zod` | The Zod schemas of the package: request bodies, stored documents and config. |
+| `@arki/ai/runtime/index` | The tool-loop runtime on its own. |
+| `@arki/ai/ai-service/types` | Service types. |
+| `@arki/ai/ai-service/structured-generation` | `StructuredGenerator`: summary, question answering, classification, entities and sentiment. |
+| `@arki/ai/capabilities/ask` | A ready-made capability: answer a question over a transcript. |
+| `@arki/ai/capabilities/episode-analysis` | A ready-made capability: analyse an episode transcript. |
+| `@arki/ai/capabilities/pips` | A ready-made capability: find candidate intervals in a transcript. |
+| `@arki/ai/capabilities/queue` | A ready-made capability: order a queue of items. |
+| `@arki/ai/capabilities/podhop` | Written for one product: moment selection and narration. Node only, because it runs the macOS `say` command. Not general purpose. |
+
+`llms.txt` lists every export.
+
 ## Documentation
 
-- [Set up AI](docs/recipes/set-up-ai.md)
-- [Reference](docs/reference.md)
-- [Agent guide](docs/agent-guide.md)
-- [Changelog](CHANGELOG.md)
+- [Set up AI](docs/recipes/set-up-ai.md): from nothing to a first model call.
+- [Reference](docs/reference.md): the long guides.
+- [Agent guide](docs/agent-guide.md): tasks and rules for agents.
+- [Runtime support](docs/runtimes.md): tested runtime versions.
+- [Changelog](CHANGELOG.md): what changed in each version.
+
 
 ## Support
 

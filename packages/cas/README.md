@@ -1,16 +1,29 @@
 # @arki/cas
 
-A bounded computer algebra package on [`@arki/expr`](../expr) and [`@arki/math`](../math): exact polynomials and rational functions with π and e as symbolic coefficients, closed-form roots, budgets on every input, and results as canonical expr ASTs. The design is specified in `docs/rfcs/2026-10-15-arki-cas.md`. Version `0.0.x`; build steps 1 to 4 of the RFC (polynomial core; conditions, the sign oracle and `simplify`; `derivative` and the rule-by-rule `derivation`; `factor` over ℚ).
+> Exact computer algebra for TypeScript: simplify, differentiate, expand and factor formulas, with a size limit on every call.
+
+Simplifies, differentiates, expands and factors math formulas exactly, in TypeScript. Every call has a size limit, so user input cannot hang it.
+
+Use it to turn formulas that users type into exact answers, with the restrictions each rewrite needs. Status: version `0.0.x`. It has the `simplify`, `derivative`, `factor` and polynomial verbs. It has no integration or limits yet.
+
+It builds on [`@arki/expr`](https://www.npmjs.com/package/@arki/expr) (parsing and formulas) and [`@arki/math`](https://www.npmjs.com/package/@arki/math) (exact numbers).
+
+- [Install](#install), [Quick start](#quick-start), [When not to use this](#when-not-to-use-this)
+- [Runtime support](#runtime-support) and [Common tasks](#common-tasks)
+- [Polynomials](#polynomials), [`simplify`](#simplify), [`derivative` and `derivation`](#derivative-and-derivation), [`factor`](#factor)
+- [Guarantees](#guarantees), [Failure behaviour](#failure-behaviour), [Limits](#limits) and [Public imports](#public-imports)
+- [Documentation](#documentation) and [Support](#support)
 
 ## Install
 
 ```sh
-bun add @arki/cas @arki/expr @arki/math
+bun add @arki/cas @arki/expr @arki/math @arki/failure
+npm i @arki/cas @arki/expr @arki/math @arki/failure
 ```
 
 ## Quick start
 
-Simplify a formula, differentiate it, and read the conditions that the result needs.
+Simplify a formula, differentiate it, and read the conditions the result needs. `result` is the answer as a formula. `conditions` lists restrictions the rewrite hid, such as `x != 0`.
 
 ```ts run
 import { derivative } from '@arki/cas/derivative';
@@ -24,9 +37,55 @@ if (simplified.conditions.length !== 1) throw new Error('the lost restriction x 
 
 const slope = orThrow(derivative('x^3', 'x'));
 if (slope.result.source !== '3 * x^2') throw new Error(`unexpected derivative: ${slope.result.source}`);
+
+// simplified.result.source is '1'. slope.result.source is '3 * x^2'.
 ```
 
-### Polynomials
+## When not to use this
+
+- You need full symbolic integration, limits, series or equation systems. This version has none of them.
+- You need complex-valued algebra. Every variable ranges over the reals.
+- You need factoring of multivariate polynomials. Only univariate polynomials over ℚ factor completely.
+- You only evaluate numbers. Use `@arki/expr` with `@arki/math`.
+- You must prove that two expressions with both π and e are equal. The zero test relies on an unproven assumption (see [Limits](#limits)).
+
+## Runtime support
+
+Runs on Node, Bun, Deno, browsers and React Native (Hermes). See [Runtime support](docs/runtimes.md) for the tested versions and dates.
+
+## Common tasks
+
+### Expand a polynomial
+
+```ts run
+import { expand } from '@arki/cas/polynomial';
+import { orThrow } from '@arki/failure';
+
+orThrow(expand('(x + 1)^3')).result.source; // x^3 + 3 * x^2 + 3 * x + 1
+```
+
+### Simplify under an assumption
+
+Tell `simplify` what you know about a variable. It then drops the cases it can rule out, and lists the assumption in `conditions`.
+
+```ts run
+import { simplify } from '@arki/cas/simplify';
+import { orThrow } from '@arki/failure';
+
+const answer = orThrow(simplify('sqrt(x^2)', { assume: { x: 'nonnegative' } }));
+answer.result.source; // x
+```
+
+### Differentiate to any order
+
+```ts run
+import { derivative } from '@arki/cas/derivative';
+import { orThrow } from '@arki/failure';
+
+orThrow(derivative('x^5', 'x', { order: 5 })).result.source; // 120
+```
+
+## Polynomials
 
 ```ts
 import { exactRoots, expand, polynomialIn } from '@arki/cas/polynomial';
@@ -44,107 +103,6 @@ polynomialIn('pi*x - 1', 'x'); // linear, coefficient `pi`; exactRoots → '1 / 
 polynomialIn('x^4 - 5*x^2 + 4', 'x'); // exactRoots → ['-2', '-1', '1', '2'], by factoring over ℚ
 polynomialIn('sin(x) - 1', 'x'); // { kind: 'other', reason: 'transcendental', span: { start: 0, end: 6 } }
 ```
-
-## When not to use this
-
-- You need full symbolic integration, limits, series or equation systems. Version 0.0.x has none of them.
-- You need complex-valued algebra. Every variable ranges over the reals.
-- You need factoring of multivariate polynomials. Only univariate polynomials over ℚ factor completely.
-- You only evaluate numbers. Use `@arki/expr` with `@arki/math`.
-- You must prove that two expressions with both π and e are equal. The zero test relies on an unproven assumption (see below).
-
-## Runtime support
-
-Pure TypeScript on `@arki/expr` and `@arki/math`, with no Node built-ins. It runs where those two run: Node, Bun, Deno, browsers and React Native (Hermes).
-
-<!-- runtimes:start -->
-| Runtime | Result | Version tested | Date (UTC) |
-| --- | --- | --- | --- |
-| node | pass | v22.13.1 | 2026-11-05 |
-| bun | pass | 1.4.2 | 2026-11-05 |
-| deno | pass | 2.9.8 | 2026-11-05 |
-| browser | pass | Chromium 156.0.8078.4 | 2026-11-05 |
-| hermes | pass | V1 250829098.0.17 | 2026-11-05 |
-<!-- runtimes:end -->
-
-## Public imports
-
-| Import                 | What it gives you                                                                 |
-| ---------------------- | --------------------------------------------------------------------------------- |
-| `@arki/cas`            | Shared types, `CasError`, `CasLimitError`, `conditionToLatex`                     |
-| `@arki/cas/polynomial` | `expand`, `collect`, `rationalize`, `polynomialIn`, `gcd`, `exactRoots`, `factor` |
-| `@arki/cas/simplify`   | `simplify`                                                                        |
-| `@arki/cas/derivative` | `derivative`                                                                      |
-| `@arki/cas/derivation` | `derivation`: the result plus the rule-by-rule steps                              |
-
-## Failure behaviour
-
-Every verb returns a result, returns a failure (for a string) or throws (for an `Expr`). A result never holds `NaN`.
-
-- **Input outside what the verb handles:** `CasError` with a `code` (`unsupported-function`, `not-differentiable`, `not-in-domain`, `bad-variable`, `not-rational`, `not-polynomial`, `unsupported-constant`), a one-sentence `remediation` and a `span` into the input. Show the span and the remediation. An Excel array constant (`{1,2}`) is `unsupported-function`.
-- **Over a budget:** `CasLimitError` with `budget`, `limit` and `actual`. Reject the input or raise the budget on purpose.
-- **A rewrite that widened the domain:** not a failure. The result lists `conditions`. Show them next to the answer.
-- **A sign that cannot be decided:** `exactRoots` returns that part as `numeric` with `exact: false`. It never guesses.
-- **Text that does not parse or cannot be handled:** a verb given a string returns a failure instead of throwing. It is `parse`'s own failure, or one of `UnsupportedText`, `OverCasBudget` and `NoCasValue` (the list `CAS_TEXT_FAILURES`). Check with `isFailure` from `@arki/failure`. The failure's `cause` is the error described above. The same verbs given an `Expr` you built still throw.
-
-| Failure           | Code                   | When                                                                                         |
-| ----------------- | ---------------------- | -------------------------------------------------------------------------------------------- |
-| `UnsupportedText` | `cas.unsupported_text` | The text parses, but the verb does not handle it, such as `floor(x)` given to `derivative`.  |
-| `OverCasBudget`   | `cas.over_budget`      | The text went over a cas budget. The `cause` is a `CasLimitError` with `budget` and `limit`. |
-| `NoCasValue`      | `cas.no_value`         | The text parses, but it has no value, such as `x/0`, or a number grew too big.               |
-
-## Observability
-
-Pure computation: no I/O, so no spans or metrics.
-
-## Limits
-
-Every call checks `nodes`, `depth`, `terms`, `degree`, `gcdDegree`, `digits` and `fuel` (defaults 5 000, 256, 10 000, 1 000, 64, 1 000, 100 000) before the expensive work; `derivative` and `derivation` also check `order` (10) before starting, and a derivation checks `steps` (2 000; two per distinct subterm plus 16, before each order) and `stepNodes` (50 000 printed nodes, before printing the steps). `factor` checks `factorDegree` (128) and `factorDigits` (300 digits in a coefficient) on each square-free part, `liftDigits` (2 000 digits in the Hensel modulus) before lifting and `recombination` (65 536 candidate products) while recombining; bigint arithmetic spends fuel by size, so hostile inputs throw within a second. A derivation spends more fuel than `derivative`: it simplifies once more per rule it shows. The readable normal form puts a sum of unrelated fractions over one denominator, so a high order of such a sum can reach the `terms` or `fuel` budget; rewriting has no static bound, so each `simplify` rewrite also costs fuel and throws `CasLimitError` (a `ResourceLimitError`) with `budget`, `limit` and `actual`. `signal` is checked every 1 024 fuel units. Input errors are `CasError` (a `MathError`) with a `code` and a one-sentence `remediation`.
-
-Boundary example: the default `degree` budget is 1 000. `expand('x^500')` works. `expand('x^1001')` returns `OverCasBudget`, whose `cause` is a `CasLimitError` with `budget: 'degree'`, `limit: 1000` and `actual: 1001`, before any work.
-
-```ts run
-import { CasLimitError } from '@arki/cas';
-import { expand } from '@arki/cas/polynomial';
-import { isFailure } from '@arki/failure';
-
-if (isFailure(expand('x^500'))) throw new Error('degree 500 is inside the budget');
-const refused = expand('x^1001');
-if (!isFailure(refused) || !(refused.cause instanceof CasLimitError)) throw new Error('the degree budget did not trip at 1001');
-if (refused.cause.budget !== 'degree' || refused.cause.limit !== 1000) throw new Error('the degree budget did not trip at 1001');
-```
-
-## Documentation
-
-- [Agent guide](docs/agent-guide.md): the model, the task map and the rules.
-- [llms.txt](llms.txt): the short index for agents.
-- [CHANGELOG](CHANGELOG.md): what changed in each version.
-- Design: `docs/rfcs/2026-10-15-arki-cas.md` in the Arki workspace.
-
-## Support
-
-Report a bug or ask a question in the [Arki issue tracker](https://github.com/arki-labs/arki/issues). Include the input, the verb and the error `code`.
-
-## The ℚ[π, e] assumption
-
-Coefficients live in ℚ[π, e] (ℚ(π, e) for division), with π and e as **independent transcendentals**. A value is treated as zero exactly when all its rational coefficients are zero. That is the standard CAS convention (SymPy's `QQ[pi,E]`, Mathematica's `Together`, Maple's `normal`), and it is **not a theorem**: whether π and e are algebraically independent is an open problem; it is not even known whether π + e is irrational. No relation between them is known. `polynomialIn`, `expand`, `collect`, `rationalize`, `gcd`, `exactRoots` and `simplify` all zero-test under this assumption.
-
-Signs of non-zero constants (a discriminant such as `e^2 + 4*pi`) are decided rigorously: π and e are enclosed in rational intervals from `@arki/math` `PI`/`E`, the value is evaluated in exact interval arithmetic, and the precision doubles up to the `digits` budget. If the sign is still unknown, the answer is "unknown", never a guess (`exactRoots` then returns that part as `numeric`).
-
-## Guarantees
-
-Results are exact: arithmetic is over ℚ, with π and e as symbols under the assumption above. Floats appear only in the `numeric` parts of `exactRoots`, which say `exact: false`. Every call returns or throws a typed error within its budgets. The evidence is in `src/*.test.ts`; property tests use fast-check, and the factor fixtures come from SymPy (`test/reference/gen_factor.py`, dev-only).
-
-| Verb                                               | Guarantee                                                                                                                                                                      | Evidence                                                                                                                                                                                                              |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `expand`, `collect`, `rationalize`, `polynomialIn` | The same value as the input wherever the input is defined; conditions name every restriction the result lost.                                                                  | Ring laws, 200 runs each; exact values at random rational points with π and e replaced by rationals, 300 runs; AST → polynomial → AST round trip, 200 runs; the equation solver corpus                                |
-| `gcd`                                              | Divides both inputs, and every common divisor divides it. Monic for one generator; otherwise coprime integer coefficients with the term that prints first positive (`x - pi`). | gcd(A·C, B·C) is divisible by C, divides both and leaves coprime cofactors, 200 runs                                                                                                                                  |
-| `simplify`                                         | The same exact value wherever the input is defined; every condition is necessary; idempotent.                                                                                  | Exact values at random rational points, 400 runs per rule family; kernel rules in floats within 1e-9, 400 runs; a test per condition that breaking it makes the input undefined; idempotence and round trip, 300 runs |
-| `derivative`                                       | The derivative of the input; exact coefficients for polynomials.                                                                                                               | Agreement with `@arki/math/differentiate` at random points within its error estimate, 300 runs; exactly k·cₖ for polynomials, 150 runs; order 2 equals order 1 twice, 100 runs; the derivative calculator corpus      |
-| `derivation`                                       | The same result as `derivative`; every step is right on its own.                                                                                                               | Each derivative step checked against the numeric derivative of its `before`, 200 runs; every key in `TEMPLATE_KEYS`                                                                                                   |
-| `factor`                                           | `content · ∏ factor^multiplicity` equals the input exactly. With `complete: true`, every factor is irreducible over ℚ.                                                         | 45 SymPy fixtures, factor for factor; factors of A·B are those of A and of B, and the product rebuilds the input, 200 runs                                                                                            |
-| `exactRoots`                                       | Every exact root substitutes to exactly 0. A real or complex verdict is never a guess.                                                                                         | Random rational quadratics, 150 runs; over ℚ(π, e) with π and e replaced by rationals and the sign of Δ checked at 200 digits, 120 runs                                                                               |
-| every verb                                         | Hostile input throws `CasLimitError` before the work or by fuel: within 100 ms, 1 s for `factor`.                                                                              | `hostile.test.ts`; a degree-128 polynomial with 300-digit coefficients in `factor.test.ts`                                                                                                                            |
 
 ## `simplify`
 
@@ -205,7 +163,7 @@ derivative('floor(x)', 'x'); // returns UnsupportedText: its cause is CasError '
 
 Rules: constant, variable, sum, constant multiple, product, quotient, power, exponential (`a^u`, `e^u`, `exp`), general power `f^g`, logarithms (`ln`, `log`, `log(u, b)`, `log10`, `log2`), every trig, inverse trig, hyperbolic and inverse hyperbolic function of expr's `scientific` language, roots (`sqrt`, `cbrt`, `nthRoot`), `abs`, and the chain rule. `floor ceil round fix sign mod` of the variable throw `not-differentiable` (their derivative is 0 almost everywhere, and 0 would hide the jumps); `factorial`, `gamma` and host functions throw `unsupported-function`. Of a constant, any function is 0. Each distinct subterm is derived once (hash-consing), so the cost is linear in the expression's DAG; each order is normalized by the `simplify` rule table before the next.
 
-`@arki/cas/derivation` returns the same result plus the full derivation tree. `derivative`'s bundle contains none of the step code (checked on the built package by `scripts/entries.mjs`).
+`@arki/cas/derivation` returns the same result plus the full derivation tree. `derivative`'s bundle contains none of the step code (checked on the built package).
 
 ```ts
 import { derivation, ruleFormula, TEMPLATE_KEYS } from '@arki/cas/derivation';
@@ -306,3 +264,86 @@ Univariate polynomials with rational coefficients are factored completely into i
 `exactRoots` uses the same factoring for rational polynomials of degree 3 and up: every linear and quadratic factor gives exact roots, other factors are `numeric`. When a factoring budget is reached it falls back to the square-free split instead of throwing.
 
 **Size budgets re-baselined 2026-10-30** (founder decision). `.size-limit.json` limits are the measured gzip size rounded up to the next 100 B, plus 5%, rounded up to the next 50 B (entries that already passed were left alone). Why: typed parse failures from @arki/failure add the defineFailure core to entries that parse, and @arki/cas bundles @arki/expr. Commits: 5d5b7b14a1, 420db90f62, 8323e0c892, 0b70840f74.
+
+## Guarantees
+
+Results are exact: arithmetic is over ℚ, with π and e as symbols under the assumption above. Floats appear only in the `numeric` parts of `exactRoots`, which say `exact: false`. Every call returns or throws a typed error within its budgets. Property tests use fast-check, and the factor fixtures come from SymPy.
+
+| Verb                                               | Guarantee                                                                                                                                                                      | Evidence                                                                                                                                                                                                              |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `expand`, `collect`, `rationalize`, `polynomialIn` | The same value as the input wherever the input is defined; conditions name every restriction the result lost.                                                                  | Ring laws, 200 runs each; exact values at random rational points with π and e replaced by rationals, 300 runs; AST → polynomial → AST round trip, 200 runs; the equation solver corpus                                |
+| `gcd`                                              | Divides both inputs, and every common divisor divides it. Monic for one generator; otherwise coprime integer coefficients with the term that prints first positive (`x - pi`). | gcd(A·C, B·C) is divisible by C, divides both and leaves coprime cofactors, 200 runs                                                                                                                                  |
+| `simplify`                                         | The same exact value wherever the input is defined; every condition is necessary; idempotent.                                                                                  | Exact values at random rational points, 400 runs per rule family; kernel rules in floats within 1e-9, 400 runs; a test per condition that breaking it makes the input undefined; idempotence and round trip, 300 runs |
+| `derivative`                                       | The derivative of the input; exact coefficients for polynomials.                                                                                                               | Agreement with `@arki/math/differentiate` at random points within its error estimate, 300 runs; exactly k·cₖ for polynomials, 150 runs; order 2 equals order 1 twice, 100 runs; the derivative calculator corpus      |
+| `derivation`                                       | The same result as `derivative`; every step is right on its own.                                                                                                               | Each derivative step checked against the numeric derivative of its `before`, 200 runs; every key in `TEMPLATE_KEYS`                                                                                                   |
+| `factor`                                           | `content · ∏ factor^multiplicity` equals the input exactly. With `complete: true`, every factor is irreducible over ℚ.                                                         | 45 SymPy fixtures, factor for factor; factors of A·B are those of A and of B, and the product rebuilds the input, 200 runs                                                                                            |
+| `exactRoots`                                       | Every exact root substitutes to exactly 0. A real or complex verdict is never a guess.                                                                                         | Random rational quadratics, 150 runs; over ℚ(π, e) with π and e replaced by rationals and the sign of Δ checked at 200 digits, 120 runs                                                                               |
+| every verb                                         | Hostile input throws `CasLimitError` before the work or by fuel: within 100 ms, 1 s for `factor`.                                                                              | Hostile inputs; a degree-128 polynomial with 300-digit coefficients                                                                                                                            |
+
+## Failure behaviour
+
+A verb given an `Expr` you built throws on a bug or a bad input. A verb given a string returns a failure value for text it cannot handle. Check it with `isFailure` from `@arki/failure`; its `cause` is the thrown error below. A result never holds `NaN`.
+
+| Failure (import name) | Code | When | What you do |
+| --- | --- | --- | --- |
+| `CasError` from `@arki/cas` | `unsupported-function`, `not-differentiable`, `not-in-domain`, `bad-variable`, `not-rational`, `not-polynomial`, `unsupported-constant` | The input is outside what the verb handles. An Excel array constant (`{1,2}`) is `unsupported-function`. | Show the `span` and the one-sentence `remediation`. |
+| `CasLimitError` from `@arki/cas` | none; has `budget`, `limit`, `actual` | The input went over a budget. | Reject the input, or raise the budget on purpose. |
+| `UnsupportedText` | `cas.unsupported_text` | The text parses, but the verb does not handle it, such as `floor(x)` given to `derivative`. | Show the `cause` (a `CasError`). |
+| `OverCasBudget` | `cas.over_budget` | The text went over a budget. The `cause` is a `CasLimitError`. | As for `CasLimitError`. |
+| `NoCasValue` | `cas.no_value` | The text parses, but it has no value, such as `x/0`, or a number grew too big. | Ask for other input. |
+
+Two results are not failures. A rewrite that widened the domain lists `conditions`: show them next to the answer. A sign that cannot be decided makes `exactRoots` return that part as `numeric` with `exact: false`. It never guesses.
+
+## Observability
+
+Pure computation: no I/O, so no spans or metrics.
+
+
+## Limits
+
+Every call checks `nodes`, `depth`, `terms`, `degree`, `gcdDegree`, `digits` and `fuel` (defaults 5 000, 256, 10 000, 1 000, 64, 1 000, 100 000) before the expensive work; `derivative` and `derivation` also check `order` (10) before starting, and a derivation checks `steps` (2 000; two per distinct subterm plus 16, before each order) and `stepNodes` (50 000 printed nodes, before printing the steps). `factor` checks `factorDegree` (128) and `factorDigits` (300 digits in a coefficient) on each square-free part, `liftDigits` (2 000 digits in the Hensel modulus) before lifting and `recombination` (65 536 candidate products) while recombining; bigint arithmetic spends fuel by size, so hostile inputs throw within a second. A derivation spends more fuel than `derivative`: it simplifies once more per rule it shows. The readable normal form puts a sum of unrelated fractions over one denominator, so a high order of such a sum can reach the `terms` or `fuel` budget; rewriting has no static bound, so each `simplify` rewrite also costs fuel and throws `CasLimitError` (a `ResourceLimitError`) with `budget`, `limit` and `actual`. `signal` is checked every 1 024 fuel units. Input errors are `CasError` (a `MathError`) with a `code` and a one-sentence `remediation`.
+
+Boundary example: the default `degree` budget is 1 000. `expand('x^500')` works. `expand('x^1001')` returns `OverCasBudget`, whose `cause` is a `CasLimitError` with `budget: 'degree'`, `limit: 1000` and `actual: 1001`, before any work.
+
+```ts run
+import { CasLimitError } from '@arki/cas';
+import { expand } from '@arki/cas/polynomial';
+import { isFailure } from '@arki/failure';
+
+if (isFailure(expand('x^500'))) throw new Error('degree 500 is inside the budget');
+const refused = expand('x^1001');
+if (!isFailure(refused) || !(refused.cause instanceof CasLimitError)) throw new Error('the degree budget did not trip at 1001');
+if (refused.cause.budget !== 'degree' || refused.cause.limit !== 1000) throw new Error('the degree budget did not trip at 1001');
+```
+
+### The ℚ[π, e] assumption
+
+Coefficients live in ℚ[π, e] (ℚ(π, e) for division), with π and e as **independent transcendentals**. A value is treated as zero exactly when all its rational coefficients are zero. That is the standard CAS convention (SymPy's `QQ[pi,E]`, Mathematica's `Together`, Maple's `normal`), and it is **not a theorem**: whether π and e are algebraically independent is an open problem; it is not even known whether π + e is irrational. No relation between them is known. `polynomialIn`, `expand`, `collect`, `rationalize`, `gcd`, `exactRoots` and `simplify` all zero-test under this assumption.
+
+Signs of non-zero constants (a discriminant such as `e^2 + 4*pi`) are decided rigorously: π and e are enclosed in rational intervals from `@arki/math` `PI`/`E`, the value is evaluated in exact interval arithmetic, and the precision doubles up to the `digits` budget. If the sign is still unknown, the answer is "unknown", never a guess (`exactRoots` then returns that part as `numeric`).
+
+## Public imports
+
+| Import                 | What it gives you                                                                 |
+| ---------------------- | --------------------------------------------------------------------------------- |
+| `@arki/cas`            | Shared types, `CasError`, `CasLimitError`, `conditionToLatex`                     |
+| `@arki/cas/polynomial` | `expand`, `collect`, `rationalize`, `polynomialIn`, `gcd`, `exactRoots`, `factor` |
+| `@arki/cas/simplify`   | `simplify`                                                                        |
+| `@arki/cas/derivative` | `derivative`                                                                      |
+| `@arki/cas/derivation` | `derivation`: the result plus the rule-by-rule steps                              |
+
+## Documentation
+
+- [Agent guide](docs/agent-guide.md): the model, the task map and the rules.
+- [Runtime support](docs/runtimes.md): tested runtime versions.
+- [llms.txt](llms.txt): the short index for agents.
+- [CHANGELOG](CHANGELOG.md): what changed in each version.
+
+
+## Support
+
+Report a bug or ask a question in the [Arki issue tracker](https://github.com/arki-labs/arki/issues). Include the input, the verb and the error `code`.
+
+## License
+
+MIT

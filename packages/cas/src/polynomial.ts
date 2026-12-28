@@ -1,5 +1,5 @@
 /**
- * `@arki/cas/polynomial` (RFC §8.1): polynomial and rational-function verbs.
+ * `@arki/cas/polynomial`: polynomial and rational-function verbs.
  * Coefficients live in ℚ[π, e], with π and e treated as algebraically
  * independent (see `constants.ts`): every verb that zero-tests relies on that
  * standard, unproven assumption.

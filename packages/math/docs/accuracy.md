@@ -3,8 +3,7 @@ Back to the [README](../README.md#documentation).
 # Accuracy
 
 Every row below is checked by a test. The tests compare against independent
-reference data in [`test/reference/`](./test/reference). That folder is for
-development and is not published. The references are mpmath (arbitrary
+reference data kept in the source repository, not in the npm package. The references are mpmath (arbitrary
 precision) for `decimal-math`, the special functions and the distributions, and
 the [NIST StRD](https://www.itl.nist.gov/div898/strd/) certified values for
 statistics and regression. Seeded generator scripts rebuild the data.
@@ -14,9 +13,8 @@ The guarantees come in three kinds:
 - **Exact.** No rounding happens unless you ask for it: `Decimal` and `Rational`
   arithmetic, `convertExact`, exact `finance`, and integer functions.
 - **Correctly rounded.** The result is the true value rounded once, in the mode
-  you chose. The tests compare digit for digit, and
-  [`test/reference/ERROR-ANALYSIS.md`](./test/reference/ERROR-ANALYSIS.md) has the
-  proof.
+  you chose. The tests compare digit for digit, and the repository has the
+  error analysis that proves it.
 - **Float bounds.** These are the largest error seen over every reference point,
   tails included. They are measured, not proven. A change that exceeds one fails
   the build.

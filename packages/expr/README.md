@@ -1,11 +1,23 @@
 # @arki/expr
 
-A safe expression language on [`@arki/math`](../math): a hand-written parser for user-typed formulas (`2x^2 + sin(x)`, `|x - 1|`, `√2`, `1/2x`), a typed and versioned AST with source spans, and canonical printing for storage. The root entry holds no numeric code; evaluation lives in domain entries (`@arki/expr/float`, `@arki/expr/decimal`, `@arki/expr/rational`, `@arki/expr/complex`), and `@arki/expr/latex` prints LaTeX. The `excel` language (`@arki/expr/excel`) reads Excel formulas and evaluates 194 of Excel's functions. The design is specified in `docs/rfcs/2026-10-14-arki-expr.md`.
+> Safe formula evaluation for user-typed text such as `2x^2 + sin(x)`, in float, exact decimal, fraction, complex or Excel mode.
+
+Safely evaluates formulas that users type, such as `2x^2 + sin(x)`, in float, exact decimal, fraction, complex or Excel mode. It has no `eval`, and every input has a size budget.
+
+Use it when a user types a formula and you need a value, a stored form or LaTeX. It builds on [`@arki/math`](https://www.npmjs.com/package/@arki/math) for the numbers.
+
+- [Install](#install), [Quick start](#quick-start), [When not to use this](#when-not-to-use-this)
+- [Runtime support](#runtime-support), [Common tasks](#common-tasks)
+- [Parsing details](#parsing-details) and [Security model](#security-model)
+- Domains: [Float](#float-arkiexprfloat), [Decimal](#decimal-arkiexprdecimal), [Rational](#rational-arkiexprrational), [Complex](#complex-arkiexprcomplex), [Excel](#excel-arkiexprexcel), [LaTeX](#latex-arkiexprlatex)
+- [Failure behaviour](#failure-behaviour), [Limits](#limits), [Public imports](#public-imports)
+- [Documentation](#documentation) and [Support](#support)
 
 ## Install
 
 ```sh
-bun add @arki/expr @arki/math
+bun add @arki/expr @arki/math @arki/failure
+npm i @arki/expr @arki/math @arki/failure
 ```
 
 ## Quick start
@@ -20,11 +32,72 @@ import { orThrow } from '@arki/failure';
 const stored = print(orThrow(parse('2x^2 + sin(x)')));
 if (stored !== '2 * x^2 + sin(x)') throw new Error(`unexpected canonical form: ${stored}`);
 
-const sum = evaluate('0.1 + 0.2').toString();
+// `evaluate` returns a value or a failure. `orThrow` says "this text is known good".
+const sum = orThrow(evaluate('0.1 + 0.2')).toString();
 if (sum !== '0.3') throw new Error(`decimal sum drifted: ${sum}`); // not 0.30000000000000004
 ```
 
-The longer example below shows names, warnings, other syntaxes and errors.
+The entry you import `evaluate` from picks the number type. Pick one:
+
+| Your job | Import from |
+| --- | --- |
+| Money, prices, exact decimals | `@arki/expr/decimal` |
+| Graphs, physics, anything fast | `@arki/expr/float` |
+| Exact fractions that never round | `@arki/expr/rational` |
+| Complex numbers | `@arki/expr/complex` |
+| Excel formulas | `@arki/expr/excel` |
+
+## When not to use this
+
+- You need symbolic algebra (simplify, differentiate, factor). Use `@arki/cas`, which builds on this package.
+- You need a full programming language: member access, strings, assignment or imports. This grammar has none of them, by design.
+- You evaluate trusted numeric code in a hot loop and do not take user text. Write a plain function.
+- You need matrices or units inside the expression. The language has numbers, names and functions only.
+
+
+## Runtime support
+
+Runs on Node, Bun, Deno, browsers and Hermes. See [Runtime support](docs/runtimes.md) for the tested versions and dates.
+
+## Common tasks
+
+### Show a user's typo instead of crashing
+
+`evaluate` returns a failure for text a user mistyped. Check it with `isFailure`.
+
+```ts run
+import { evaluate } from '@arki/expr/float';
+import { isFailure, orThrow } from '@arki/failure';
+
+const typed = evaluate('2 +');
+const answer = isFailure(typed) ? 'try again' : String(typed);
+const ok = orThrow(evaluate('2^10 - 1')); // 1023
+// answer is 'try again'
+```
+
+### Add exact fractions
+
+```ts run
+import { evaluate } from '@arki/expr/rational';
+import { orThrow } from '@arki/failure';
+
+const half = orThrow(evaluate('1/3 + 1/6')).toString(); // '1/2'
+```
+
+### Read what a shopper types on a calculator
+
+`x` for times and `:` for divide, as described in [Calculator input](#calculator-input-x--and-).
+
+```ts run
+import { defineSyntax } from '@arki/expr';
+import { evaluate } from '@arki/expr/decimal';
+import { orThrow } from '@arki/failure';
+
+const calculator = defineSyntax({ decimal: '.', separator: ',', times: 'x', divide: ':' });
+const total = orThrow(evaluate('19.99x3', { syntax: calculator })).toString(); // '59.97'
+```
+
+## Parsing details
 
 ### More parsing
 
@@ -64,140 +137,6 @@ if (stored !== '10 / 4 + 200 * 20%') throw new Error(`stored form drifted: ${sto
 ```
 
 A name followed by `(` is a call only when the language registers it as a function. To read a variable before `(` as a product (`x(y+1)`), pass the variables: `parse('x(y+1)', { variables: ['x', 'y'] })`.
-
-## When not to use this
-
-- You need symbolic algebra (simplify, differentiate, factor). Use `@arki/cas`, which builds on this package.
-- You need a full programming language: member access, strings, assignment or imports. This grammar has none of them, by design.
-- You evaluate trusted numeric code in a hot loop and do not take user text. Write a plain function.
-- You need matrices or units inside the expression. The language has numbers, names and functions only.
-
-## Runtime support
-
-Pure TypeScript with no `eval`, no `new Function`, and no Node built-ins. It runs wherever `@arki/math` runs: Node, Bun, Deno, browsers and Hermes. The depending `@arki/math` package carries the cross-engine results table.
-
-<!-- runtimes:start -->
-| Runtime | Result | Version tested | Date (UTC) |
-| --- | --- | --- | --- |
-| node | pass | v22.13.1 | 2026-11-05 |
-| bun | pass | 1.4.2 | 2026-11-05 |
-| deno | pass | 2.9.8 | 2026-11-05 |
-| browser | pass | Chromium 156.0.8078.4 | 2026-11-05 |
-| hermes | pass | V1 250829098.0.17 | 2026-11-05 |
-<!-- runtimes:end -->
-
-## Public imports
-
-| Import                | What it gives you                                                                      |
-| --------------------- | -------------------------------------------------------------------------------------- |
-| `@arki/expr`          | `parse`, `parseEquation`, `print`, `names`, `fromJSON`, languages, failures and errors |
-| `@arki/expr/float`    | `compile`, `compileEquation`, `evaluate` on `number`                                   |
-| `@arki/expr/decimal`  | The same verbs on `Decimal`, with `scale` and `rounding`                               |
-| `@arki/expr/rational` | The same verbs on `Rational`, never rounding                                           |
-| `@arki/expr/complex`  | The same verbs on `Complex`                                                            |
-| `@arki/expr/latex`    | `toLatex`                                                                              |
-| `@arki/expr/excel` | `excel`, the Excel language with names only (parse and print with it), `excelError`, `ExcelError`, `excelDomains(name)` (the domains that implement a function, read from the bound tables; it loads them) |
-| `@arki/expr/excel/float` | `excel` bound to the float domain: `evaluate(text, { language: excel })` from `@arki/expr/float`. `defineLanguage({ extends: excel, functions })` keeps the bound functions; only the new names need `options.functions`. `f.sample` marks an Excel error value as a gap (`NaN`) |
-| `@arki/expr/excel/decimal` | `excel` bound to the Decimal domain; a function with no exact meaning is `not-in-domain` |
-| `@arki/expr/excel/rational` | `excel` bound to the Rational domain; a function with no exact meaning is `not-in-domain` |
-
-The Excel functions live in five tables, one per Excel category, each with Excel's signature in a comment: `src/excel/math-trig/names.ts`, `statistical/names.ts`, `financial/names.ts`, `engineering/names.ts` and `compatibility/names.ts`. The type `ExcelFunction` is the union of their names; `excelDomains(name)` says which domains implement one.
-
-## Failure behaviour
-
-Parsers of outside values return, builders throw. Nothing returns `NaN`, `Infinity` or a half-built value.
-
-- **`parse(text)`, `parseEquation(text)` and `fromJSON(stored)`** read outside text or stored JSON, so they return the tree or a failure from `PARSE_FAILURES`: `InvalidExpression` (`expr.invalid_text`) or `ExpressionOverBudget` (`expr.over_budget`). The thrown `ParseError` or `ExprLimitError` is kept as `cause`: `cause.span` places the caret, `cause.code` says why (`unexpected-token`, `unknown-name`, `arity`, `not-in-domain`, and the others in `ParseErrorCode`), `cause.expected` lists what would fit. Show the user the span; do not retry the same text. Code that parses text it wrote itself uses `orThrow(parse(text))` from `@arki/failure`.
-- **`evaluate(text)`** in every domain reads outside text, so it returns the value or a failure from `EVALUATE_FAILURES` (the parse failures, then `NoValue`): `InvalidExpression` (`expr.invalid_text`), `ExpressionOverBudget` (`expr.over_budget`) or `NoValue` (`expr.no_value`, for example `0^i` or `1/0`). The thrown error is kept as `cause`, so `cause.span` still places the caret.
-- **`syntaxFor(locale)`** returns `InvalidLocale` (`expr.invalid_locale`) for a tag `Intl` rejects, and reads the mark with `format`, so Hermes on iOS works without `formatToParts`.
-- **`parseSyntax(stored)`** reads a stored setting and returns `InvalidSyntax` (`expr.invalid_syntax`), also for a `times` other than `'x'` or a `divide` other than `':'`. `defineSyntax` is the builder for syntax written in code and throws.
-
-`compile`, `compileEquation`, `defineLanguage` and compiled functions are builders: they take a tree or a definition that code made, so they throw. A bug in the call (a non-string text, a language that `defineLanguage` did not build) throws from the parsers too.
-
-- **A name or arity the language rejects at compile:** `ParseError` (`unknown-name`, `name-conflict`, `not-in-domain`, `arity`) with `span`. The tree came from `parse`, so a user's text that reaches this was already accepted; show the span.
-- **Over a budget at compile or evaluation:** `ExprLimitError` with `budget`, `limit` and `actual`. Reject the input or raise the budget on purpose.
-- **A value with no result** (`sqrt(-1)`, `x/0`, overflow): the typed errors of `@arki/math` (`InvalidArgumentError`, `DivisionByZeroError`, `NumericRangeError`). In the Decimal and Rational domains a step that would round throws `RoundingNecessaryError` until you pass a rounding mode.
-- **Plot gaps:** `f.sample` is the one call that returns `NaN`, and only to mark a point with no value.
-- **Excel error values:** an Excel function throws `ExcelError` (code `ARKI_EXPR_E001`) for a value Excel shows as an error, with `value` set to `'#DIV/0!'`, `'#NUM!'`, `'#N/A'` or `'#VALUE!'`. `excelError(failureOrError)` maps a failure from `evaluate`, or a thrown error, to the value Excel shows: `ExcelError` to its `value`, `DivisionByZeroError` and `EmptyDataError` to `#DIV/0!`, `NumericRangeError`, `InvalidArgumentError` and `ConvergenceError` to `#NUM!`, an `unknown-name` or `not-a-function` `ParseError` to `#NAME?`, anything else to `undefined`. `f.sample` on an Excel language marks each of those points as a gap.
-
-Branch on the failure at the edge where users type. Let the other errors reach your error boundary.
-
-## Observability
-
-Pure computation: no I/O, so no spans or metrics.
-
-## Limits
-
-Every input has a budget. A text or stored AST that goes over one is returned as `ExpressionOverBudget` (`cause` is the `ExprLimitError`); a compile or call that goes over one throws `ExprLimitError`. Either way it stops before the costly work starts.
-
-| Budget                               | Default                   | Checked                                                                                                                                                                       |
-| ------------------------------------ | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `length`, `tokens`, `depth`, `nodes` | 10 000, 5 000, 256, 5 000 | while parsing, in `fromJSON`, and `depth` again in `compile`, `print` and `toLatex`                                                                                           |
-| `steps`                              | 10 000 000                | statically: nodes (plus each function's declared `cost`, and its `extraCost(args)` read from the argument nodes at compile) per call, times the points for `sample`           |
-| `digits` (exact domains)             | 1 000                     | literal digits at compile; a power (≈ exponent × digits of the base) or factorial (log-gamma) result before computing it: `9^9^9` and `10000!` throw `ExprLimitError` at once |
-
-`sample` checks `{ signal }` every 1 024 points. Compiled functions are closures: no `eval`, no `new Function`. Bundle budgets (min + gzip, checked by `size-limit` in `test`): root ≤ 6 kB, root + float ≤ 15 kB, latex ≤ 3 kB; root + decimal, root + rational and root + complex ≤ 10 kB each with `@arki/math` left out (the 6 kB core budget plus 4 kB of domain glue), and the full cost with the `@arki/math` subpaths they import is gated too (≈ 17.4 kB decimal, ≈ 14.7 kB rational, ≈ 13 kB complex).
-
-The Excel entries are gated the same way: the names-only `@arki/expr/excel` at 12.2 kB (it installs the array support, which needs the parser), and root + domain + `excel/<domain>` at 50.4 kB for float, 29.8 kB (glue) and 42.5 kB (full) for Decimal, 25.1 kB and 34 kB for Rational. The array code loads only with the excel language; the other entries carry about 100 to 200 B for the hook and its "Array constants need the excel language" error.
-
-**Size budgets re-baselined 2026-10-30** (founder decision). `.size-limit.json` limits are the measured gzip size rounded up to the next 100 B, plus 5%, rounded up to the next 50 B; the figures quoted in the sentence above are the older ones. Why: typed parse failures from @arki/failure add the defineFailure core to entries that parse. Commits: 5d5b7b14a1, 420db90f62, 8323e0c892, 0b70840f74.
-
-A function whose work grows with an argument declares `extraCost(args)` next to `cost` in its `defineLanguage` definition. It reads the argument nodes at compile and returns a non-negative integer; an argument that is not a literal counts at its worst case, since the budget is checked before any call runs. A result that is negative or not an integer throws `InvalidArgumentError`: it is a bug in the definition.
-
-```ts run
-import type { Node } from '@arki/expr';
-import { defineLanguage, ExprLimitError, parse, scientific } from '@arki/expr';
-import { compile } from '@arki/expr/float';
-import { orThrow } from '@arki/failure';
-
-// repeat(x, n) does n units of work: a literal n counts n steps, anything else its worst case, 1000.
-const repeatCost = (args: readonly Node[]) => (args[1]?.kind === 'number' ? Number(args[1].raw) : 1000);
-const lang = defineLanguage({ extends: scientific, functions: { repeat: { arity: 2, extraCost: repeatCost } } });
-const options = { language: lang, variables: ['x'], functions: { repeat: (x: number) => x } } as const;
-compile(orThrow(parse('repeat(x, 10)', { language: lang })), { ...options, limits: { steps: 100 } }); // fits
-try {
-  compile(orThrow(parse('repeat(x, 500)', { language: lang })), { ...options, limits: { steps: 100 } });
-  throw new Error('repeat(x, 500) fit a budget of 100 steps');
-} catch (error) {
-  if (!(error instanceof ExprLimitError)) throw error;
-}
-```
-
-The Excel language has these limits of its own:
-
-- **VDB** walks its periods one by one, so a call counts one step per period up to `end_period` against `steps`; there is no fixed period cap. With `end_period` not a literal, a literal `life` bounds it. With neither a literal, no budget holds the call and `compile` throws `ExprLimitError`: write `life` or `end_period` into the formula.
-- **BESSELI, BESSELJ, BESSELK, BESSELY** take orders up to 100 000 (`MAX_BESSEL_ORDER` in `@arki/math/special`); a larger order is `#NUM!`. A call counts its order against `steps`, an order that is not a literal at 100 000.
-- **CHISQ.INV.RT** computes `quantile(1 - p)`, because `@arki/math` has no inverse survival function: below p ≈ 1e-8 the result loses accuracy. F.INV.RT is exact (it swaps the degrees of freedom).
-- **RATE** returns the rate where Excel shows `#NUM!`: Excel stops after 20 Newton steps, this solver takes up to 100 and then bisects, and accepts a rate only when the payment equation holds to 1e-10. With no rate at all it is still `#NUM!`.
-- **IRR** does the same: where Excel's 20 steps from the guess do not settle but a rate exists, it returns the rate (net present value 0 to 1e-10 of its terms). No sign change, fewer than two values or no rate at all is `#NUM!`. A call counts the search steps per array value against `steps`.
-- **MDETERM** takes a square array of at most 73 rows (a larger one is `#VALUE!`) and counts n³ steps for n rows, the cost of its elimination. In Decimal and Rational the determinant is exact.
-
-Boundary example: a text of 10 001 characters returns `ExpressionOverBudget` whose `cause` is an `ExprLimitError` with `budget: 'length'`, `limit: 10000` and `actual: 10001`. A text of 10 000 characters parses.
-
-```ts run
-import { ExprLimitError, parse } from '@arki/expr';
-import { isFailure, orThrow } from '@arki/failure';
-
-orThrow(parse('x'.repeat(10_000))); // parses
-const tooLong = parse('x'.repeat(10_001));
-if (!isFailure(tooLong) || tooLong.code !== 'expr.over_budget' || !(tooLong.cause instanceof ExprLimitError)) {
-  throw new Error('the length budget did not trip at 10 001');
-}
-const { budget, limit, actual } = tooLong.cause;
-if (budget !== 'length' || limit !== 10_000 || actual !== 10_001)
-  throw new Error('the length budget has the wrong numbers');
-```
-
-## Documentation
-
-- [Agent guide](docs/agent-guide.md): the model, the task map and the rules.
-- [llms.txt](llms.txt): the short index for agents.
-- [CHANGELOG](CHANGELOG.md): what changed in each version.
-- Design: `docs/rfcs/2026-10-14-arki-expr.md` in the Arki workspace.
-
-## Support
-
-Report a bug or ask a question in the [Arki issue tracker](https://github.com/arki-labs/arki/issues). Include the expression text, the domain and the error `code`.
 
 ## Security model
 
@@ -325,7 +264,7 @@ if (typeof root === 'number' || excelError(root) !== '#NUM!') throw new Error('S
 
 - **Decimal comma.** When the syntax writes decimals with `,` (`decimalComma`), `.` separates the values of a row, as Excel does there: `{1,5.2,5;3.4}` is two rows, `[1.5, 2.5]` and `[3, 4]`.
 - **TRUE and FALSE follow Excel per function.** Inside an array the value is 1 or 0, and the function decides as Microsoft documents: SUMPRODUCT counts them as 0 (`SUMPRODUCT({TRUE},{5})` is 0); SUM, PRODUCT, NPV, the statistical functions, IRR and MIRR skip them; the A variants (AVERAGEA, MAXA, STDEVA, VARA, …) count TRUE as 1 and FALSE as 0, and COUNTA counts them; the SUMX family and the paired statistics (CORREL, SLOPE) drop the pair; GCD, LCM, MULTINOMIAL, MDETERM, SERIESSUM and FVSCHEDULE show `#VALUE!`. A `TRUE` typed outside braces still counts as 1.
-- **78 functions take arrays**, in every domain where they have an exact value (65 in Decimal, 53 in Rational). Every list function (`number1, [number2], …`) takes an array in each value position, so `SUM({1,2,3})` is `SUM(1,2,3)`: SUM, PRODUCT, SUMSQ, GCD, LCM, MULTINOMIAL, NPV's values, AVERAGE, MEDIAN, MAX, MIN, COUNT, the variances and deviations and their A variants, and the other list statistics. Math & trig: SUMPRODUCT, the SUMX family, SERIESSUM, MDETERM. Financial: IRR, MIRR, FVSCHEDULE. Statistical: percentiles, quartiles, ranks, LARGE and SMALL, CORREL, covariance, regression (SLOPE, INTERCEPT, RSQ, STEYX, FORECAST), PROB, TRIMMEAN and the tests (T, F, Z, chi-squared). Compatibility: their old names. Each category's table, with the argument positions that take arrays, is `src/excel/<category>/names.ts`.
+- **78 functions take arrays**, in every domain where they have an exact value (65 in Decimal, 53 in Rational). Every list function (`number1, [number2], …`) takes an array in each value position, so `SUM({1,2,3})` is `SUM(1,2,3)`: SUM, PRODUCT, SUMSQ, GCD, LCM, MULTINOMIAL, NPV's values, AVERAGE, MEDIAN, MAX, MIN, COUNT, the variances and deviations and their A variants, and the other list statistics. Math & trig: SUMPRODUCT, the SUMX family, SERIESSUM, MDETERM. Financial: IRR, MIRR, FVSCHEDULE. Statistical: percentiles, quartiles, ranks, LARGE and SMALL, CORREL, covariance, regression (SLOPE, INTERCEPT, RSQ, STEYX, FORECAST), PROB, TRIMMEAN and the tests (T, F, Z, chi-squared). Compatibility: their old names. Each category's table, with the argument positions that take arrays. The functions are listed per category in the `ExcelFunction` type.
 - **Stored trees.** An array node makes the AST version 3. `fromJSON` reads a tree with an array only for a language with the `arrayConstants` rule (the `excel` language has it); other languages return `InvalidExpression`.
 
 A host function takes arrays when its definition lists `arrayArguments` (positions, or `{ from: n }` for every argument from `n` on). Its implementation is `{ arrays: (...args) => value }`, an `ArrayFunction`: each array argument arrives as an `ArrayArgument` (`rows`, `columns`, row-major `values`, and `logical[i]`, true where value `i` was written `TRUE` or `FALSE`), a scalar as a plain value.
@@ -352,6 +291,10 @@ const product = evaluate('SUMPRODUCT({1,2;3,4}, {5,6;7,8})', { language: excel }
 if (product !== 70) throw new Error(`SUMPRODUCT drifted: ${String(product)}`);
 ```
 
+### Excel error values
+
+An Excel function throws `ExcelError` (code `ARKI_EXPR_E001`) for a value Excel shows as an error. `excelError(failureOrError)` maps a failure from `evaluate`, or a thrown error, to the value Excel shows: `ExcelError` to its `value`, `DivisionByZeroError` and `EmptyDataError` to `#DIV/0!`, `NumericRangeError`, `InvalidArgumentError` and `ConvergenceError` to `#NUM!`, an `unknown-name` or `not-a-function` `ParseError` to `#NAME?`, anything else to `undefined`. `f.sample` on an Excel language marks each of those points as a gap.
+
 ## LaTeX (`@arki/expr/latex`)
 
 ```ts
@@ -363,3 +306,123 @@ toLatex(orThrow(parse('sqrt(x)/2 + |x|'))); // '\\frac{\\sqrt{x}}{2} + \\left|x\
 ```
 
 `\frac` for `/`, `^{}`, `\sqrt[n]{}`, `\sin`-style commands, `\pi`, `n!`, `n\%`, `\cdot` for an explicit `*` and juxtaposition for an implicit one. Host functions use their language `latex` command, otherwise `\operatorname{name}`.
+
+## Failure behaviour
+
+Parsers of outside values return a failure; builders throw. Nothing returns `NaN`, `Infinity` or a half-built value. A bug in the call (a non-string text, a language that `defineLanguage` did not build) throws.
+
+| Failure (import name) | Code | When | What you do |
+| --- | --- | --- | --- |
+| `InvalidExpression` | `expr.invalid_text` | `parse`, `parseEquation`, `fromJSON` or `evaluate` got text or JSON it cannot read. The `cause` is a `ParseError`: `cause.span` places the caret, `cause.code` says why (`unexpected-token`, `unknown-name`, `arity`, `not-in-domain`, and the others in `ParseErrorCode`), `cause.expected` lists what would fit. | Show the user the span. Do not retry the same text. |
+| `ExpressionOverBudget` | `expr.over_budget` | The text or stored tree went over a budget. The `cause` is an `ExprLimitError`. | Reject the input, or raise the budget on purpose. |
+| `NoValue` | `expr.no_value` | `evaluate` read the text, but it has no value, for example `0^i` or `1/0`. | Ask for other input. |
+| `InvalidLocale` | `expr.invalid_locale` | `syntaxFor(locale)` got a tag `Intl` rejects. | Pass a valid locale tag. |
+| `InvalidSyntax` | `expr.invalid_syntax` | `parseSyntax(stored)` got a stored setting that is not valid, also a `times` other than `'x'` or a `divide` other than `':'`. | Reset the stored setting. |
+| `ParseError` (thrown) | `unknown-name`, `name-conflict`, `not-in-domain`, `arity` | `compile` or `defineLanguage` rejected a name or arity. The tree came from `parse`, so text a user typed was already accepted. | Show the `span`. |
+| `ExprLimitError` (thrown) | none; has `budget`, `limit`, `actual` | A compile or call went over a budget. | Reject the input, or raise the budget on purpose. |
+| `InvalidArgumentError`, `DivisionByZeroError`, `NumericRangeError` (thrown, from `@arki/math`) | their own codes | A value has no result: `sqrt(-1)`, `x/0`, overflow. | Show a message at the edge where users type. |
+| `RoundingNecessaryError` (thrown) | its own code | A Decimal or Rational step would round. | Pass a rounding mode. |
+| `ExcelError` (thrown) | `ARKI_EXPR_E001` | An Excel function hit a value Excel shows as an error. `value` is `'#DIV/0!'`, `'#NUM!'`, `'#N/A'` or `'#VALUE!'`. | Map it with `excelError(...)`. See [Excel error values](#excel-error-values). |
+
+`syntaxFor(locale)` reads the mark with `format`, so Hermes on iOS works without `formatToParts`. `defineSyntax` is the builder for syntax written in code, so it throws. `f.sample` is the one call that returns `NaN`, and only to mark a plot point with no value.
+
+Branch on the failure at the edge where users type. Let the other errors reach your error boundary.
+
+## Observability
+
+Pure computation: no I/O, so no spans or metrics.
+
+## Limits
+
+Every input has a budget. A text or stored AST that goes over one is returned as `ExpressionOverBudget` (`cause` is the `ExprLimitError`); a compile or call that goes over one throws `ExprLimitError`. Either way it stops before the costly work starts.
+
+| Budget                               | Default                   | Checked                                                                                                                                                                       |
+| ------------------------------------ | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `length`, `tokens`, `depth`, `nodes` | 10 000, 5 000, 256, 5 000 | while parsing, in `fromJSON`, and `depth` again in `compile`, `print` and `toLatex`                                                                                           |
+| `steps`                              | 10 000 000                | statically: nodes (plus each function's declared `cost`, and its `extraCost(args)` read from the argument nodes at compile) per call, times the points for `sample`           |
+| `digits` (exact domains)             | 1 000                     | literal digits at compile; a power (≈ exponent × digits of the base) or factorial (log-gamma) result before computing it: `9^9^9` and `10000!` throw `ExprLimitError` at once |
+
+`sample` checks `{ signal }` every 1 024 points. Compiled functions are closures: no `eval`, no `new Function`. Bundle budgets (min + gzip, checked by `size-limit` in `test`): root ≤ 6 kB, root + float ≤ 15 kB, latex ≤ 3 kB; root + decimal, root + rational and root + complex ≤ 10 kB each with `@arki/math` left out (the 6 kB core budget plus 4 kB of domain glue), and the full cost with the `@arki/math` subpaths they import is gated too (≈ 17.4 kB decimal, ≈ 14.7 kB rational, ≈ 13 kB complex).
+
+The Excel entries are gated the same way: the names-only `@arki/expr/excel` at 12.2 kB (it installs the array support, which needs the parser), and root + domain + `excel/<domain>` at 50.4 kB for float, 29.8 kB (glue) and 42.5 kB (full) for Decimal, 25.1 kB and 34 kB for Rational. The array code loads only with the excel language; the other entries carry about 100 to 200 B for the hook and its "Array constants need the excel language" error.
+
+**Size budgets re-baselined 2026-10-30** (founder decision). `.size-limit.json` limits are the measured gzip size rounded up to the next 100 B, plus 5%, rounded up to the next 50 B; the figures quoted in the sentence above are the older ones. Why: typed parse failures from @arki/failure add the defineFailure core to entries that parse. Commits: 5d5b7b14a1, 420db90f62, 8323e0c892, 0b70840f74.
+
+A function whose work grows with an argument declares `extraCost(args)` next to `cost` in its `defineLanguage` definition. It reads the argument nodes at compile and returns a non-negative integer; an argument that is not a literal counts at its worst case, since the budget is checked before any call runs. A result that is negative or not an integer throws `InvalidArgumentError`: it is a bug in the definition.
+
+```ts run
+import type { Node } from '@arki/expr';
+import { defineLanguage, ExprLimitError, parse, scientific } from '@arki/expr';
+import { compile } from '@arki/expr/float';
+import { orThrow } from '@arki/failure';
+
+// repeat(x, n) does n units of work: a literal n counts n steps, anything else its worst case, 1000.
+const repeatCost = (args: readonly Node[]) => (args[1]?.kind === 'number' ? Number(args[1].raw) : 1000);
+const lang = defineLanguage({ extends: scientific, functions: { repeat: { arity: 2, extraCost: repeatCost } } });
+const options = { language: lang, variables: ['x'], functions: { repeat: (x: number) => x } } as const;
+compile(orThrow(parse('repeat(x, 10)', { language: lang })), { ...options, limits: { steps: 100 } }); // fits
+try {
+  compile(orThrow(parse('repeat(x, 500)', { language: lang })), { ...options, limits: { steps: 100 } });
+  throw new Error('repeat(x, 500) fit a budget of 100 steps');
+} catch (error) {
+  if (!(error instanceof ExprLimitError)) throw error;
+}
+```
+
+The Excel language has these limits of its own:
+
+- **VDB** walks its periods one by one, so a call counts one step per period up to `end_period` against `steps`; there is no fixed period cap. With `end_period` not a literal, a literal `life` bounds it. With neither a literal, no budget holds the call and `compile` throws `ExprLimitError`: write `life` or `end_period` into the formula.
+- **BESSELI, BESSELJ, BESSELK, BESSELY** take orders up to 100 000 (`MAX_BESSEL_ORDER` in `@arki/math/special`); a larger order is `#NUM!`. A call counts its order against `steps`, an order that is not a literal at 100 000.
+- **CHISQ.INV.RT** computes `quantile(1 - p)`, because `@arki/math` has no inverse survival function: below p ≈ 1e-8 the result loses accuracy. F.INV.RT is exact (it swaps the degrees of freedom).
+- **RATE** returns the rate where Excel shows `#NUM!`: Excel stops after 20 Newton steps, this solver takes up to 100 and then bisects, and accepts a rate only when the payment equation holds to 1e-10. With no rate at all it is still `#NUM!`.
+- **IRR** does the same: where Excel's 20 steps from the guess do not settle but a rate exists, it returns the rate (net present value 0 to 1e-10 of its terms). No sign change, fewer than two values or no rate at all is `#NUM!`. A call counts the search steps per array value against `steps`.
+- **MDETERM** takes a square array of at most 73 rows (a larger one is `#VALUE!`) and counts n³ steps for n rows, the cost of its elimination. In Decimal and Rational the determinant is exact.
+
+Boundary example: a text of 10 001 characters returns `ExpressionOverBudget` whose `cause` is an `ExprLimitError` with `budget: 'length'`, `limit: 10000` and `actual: 10001`. A text of 10 000 characters parses.
+
+```ts run
+import { ExprLimitError, parse } from '@arki/expr';
+import { isFailure, orThrow } from '@arki/failure';
+
+orThrow(parse('x'.repeat(10_000))); // parses
+const tooLong = parse('x'.repeat(10_001));
+if (!isFailure(tooLong) || tooLong.code !== 'expr.over_budget' || !(tooLong.cause instanceof ExprLimitError)) {
+  throw new Error('the length budget did not trip at 10 001');
+}
+const { budget, limit, actual } = tooLong.cause;
+if (budget !== 'length' || limit !== 10_000 || actual !== 10_001)
+  throw new Error('the length budget has the wrong numbers');
+```
+
+## Public imports
+
+Prefer the narrow entry for the job. The root holds no numeric code.
+
+| Import | What it gives you |
+| --- | --- |
+| `@arki/expr` | Parse, print and store formulas, with the languages, failures and errors. |
+| `@arki/expr/float` | Compile and evaluate formulas on `number`. |
+| `@arki/expr/decimal` | The same verbs on `Decimal`, with `scale` and `rounding`. |
+| `@arki/expr/rational` | The same verbs on `Rational`, which never rounds. |
+| `@arki/expr/complex` | The same verbs on `Complex`. |
+| `@arki/expr/latex` | Print a formula as LaTeX. |
+| `@arki/expr/excel` | The Excel language: parse and print Excel formulas, `excelError`, and `excelDomains(name)` (which domains implement a function). |
+| `@arki/expr/excel/float` | The Excel language bound to the float domain. |
+| `@arki/expr/excel/decimal` | The Excel language bound to the Decimal domain. A function with no exact meaning is `not-in-domain`. |
+| `@arki/expr/excel/rational` | The Excel language bound to the Rational domain. A function with no exact meaning is `not-in-domain`. |
+
+## Documentation
+
+- [Agent guide](docs/agent-guide.md): the model, the task map and the rules.
+- [Runtime support](docs/runtimes.md): tested runtime versions.
+- [llms.txt](llms.txt): the short index for agents.
+- [CHANGELOG](CHANGELOG.md): what changed in each version.
+
+
+## Support
+
+Report a bug or ask a question in the [Arki issue tracker](https://github.com/arki-labs/arki/issues). Include the expression text, the domain and the error `code`.
+
+## License
+
+MIT

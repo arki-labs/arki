@@ -283,6 +283,7 @@
     "!src/**/*.test-d.ts",
     "docs/agent-guide.md",
     "docs/reference.md",
+    "docs/runtimes.md",
     "docs/recipes/**",
     "llms.txt",
     "README.md",

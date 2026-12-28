@@ -183,9 +183,8 @@ None are defined. This package throws only what a caller's own `embed`, `onProgr
 
 ```sh
 turbo run build typecheck lint test --filter=@arki/embeddings
-cd packages/embeddings && bun run test:docs
-cd packages/embeddings && bun run test:runtimes
-bun tooling/library/src/llms.ts --check
+bun run test:docs
+bun run test:runtimes
 ```
 
 Then ask the running app what this package added. Run both from the app root.

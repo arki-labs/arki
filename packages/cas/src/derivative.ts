@@ -1,5 +1,5 @@
 /**
- * `@arki/cas/derivative` (RFC §9): symbolic derivatives of any order, with
+ * `@arki/cas/derivative`: symbolic derivatives of any order, with
  * conditions. Only the result is built here; the rule-by-rule derivation tree
  * is `@arki/cas/derivation`, and none of its code is imported by this entry.
  */

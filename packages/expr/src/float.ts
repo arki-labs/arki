@@ -1,5 +1,5 @@
 /**
- * `@arki/expr/float`: the float domain (RFC §8, §10). Values are `number`s.
+ * `@arki/expr/float`: the float domain. Values are `number`s.
  * `compile` resolves every name once, then turns each node into a closure
  * specialised by operator and arity — no `eval`, no `new Function`.
  *

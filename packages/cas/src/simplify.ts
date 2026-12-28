@@ -1,7 +1,7 @@
 /**
- * `@arki/cas/simplify` (RFC §7): the rational-function normal form plus the
+ * `@arki/cas/simplify`: the rational-function normal form plus the
  * kernel rules of the rule table, applied bottom-up to a fixed point, printed
- * in the readable normal form (RFC §5.4). The rules live in `normal.ts`,
+ * in the readable normal form. The rules live in `normal.ts`,
  * shared with the derivative verbs.
  */
 import type { Expr } from '@arki/expr';

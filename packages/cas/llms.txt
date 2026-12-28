@@ -7,11 +7,11 @@ Always render `conditions` next to a result. The zero test treats π and e as in
 ## Import paths
 
 <!-- llms:start -->
-- `@arki/cas`: @arki/cas: a bounded computer algebra package on `@arki/expr` (RFC `docs/rfcs/2026-10-15-arki-cas.md`). `CasError`, `CasLimitError`, `DEFAULT_LIMITS`, `conditionToLatex`; types `AbortSignalLike`, `Assumption`, `Assumptions`, `CasBudget`, `CasErrorCode`, `CasInput`, `CasLimits`, `CasOptions`; and 3 more.
-- `@arki/cas/derivation`: @arki/cas/derivation (RFC §9.2–§9.3): `derivative`'s result plus the rule-by-rule derivation tree. `TEMPLATE_KEYS`, `derivation`, `ruleFormula`; types `CasInput`, `CasOptions`, `CasResult`, `Condition`, `Derivation`, `DerivationOptions`, `DerivationStep`, `DerivativeRule`, `NormalPhase`; and 3 more.
-- `@arki/cas/derivative`: @arki/cas/derivative (RFC §9): symbolic derivatives of any order, with conditions. `derivative`; types `CasInput`, `CasOptions`, `CasResult`, `Condition`, `DerivativeOptions`.
-- `@arki/cas/polynomial`: @arki/cas/polynomial (RFC §8.1): polynomial and rational-function verbs. `collect`, `exactRoots`, `expand`, `factor`, `gcd`, `polynomialIn`, `rationalize`; types `Coefficient`, `ExactRoots`, `Factored`, `PolynomialForm`, `PolynomialIn`.
-- `@arki/cas/simplify`: @arki/cas/simplify (RFC §7): the rational-function normal form plus the kernel rules of the rule table, applied bottom-up to a fixed point, printed in the readable normal form (RFC §5.4). `simplify`; types `Assumption`, `Assumptions`, `CasInput`, `CasOptions`, `CasResult`, `Condition`, `SimplifyResult`, `SimplifyRule`.
+- `@arki/cas`: @arki/cas: a bounded computer algebra package on `@arki/expr`. `CasError`, `CasLimitError`, `DEFAULT_LIMITS`, `conditionToLatex`; types `AbortSignalLike`, `Assumption`, `Assumptions`, `CasBudget`, `CasErrorCode`, `CasInput`, `CasLimits`, `CasOptions`; and 3 more.
+- `@arki/cas/derivation`: @arki/cas/derivation: `derivative`'s result plus the rule-by-rule derivation tree. `TEMPLATE_KEYS`, `derivation`, `ruleFormula`; types `CasInput`, `CasOptions`, `CasResult`, `Condition`, `Derivation`, `DerivationOptions`, `DerivationStep`, `DerivativeRule`, `NormalPhase`; and 3 more.
+- `@arki/cas/derivative`: @arki/cas/derivative: symbolic derivatives of any order, with conditions. `derivative`; types `CasInput`, `CasOptions`, `CasResult`, `Condition`, `DerivativeOptions`.
+- `@arki/cas/polynomial`: @arki/cas/polynomial: polynomial and rational-function verbs. `collect`, `exactRoots`, `expand`, `factor`, `gcd`, `polynomialIn`, `rationalize`; types `Coefficient`, `ExactRoots`, `Factored`, `PolynomialForm`, `PolynomialIn`.
+- `@arki/cas/simplify`: @arki/cas/simplify: the rational-function normal form plus the kernel rules of the rule table, applied bottom-up to a fixed point, printed in the readable normal form. `simplify`; types `Assumption`, `Assumptions`, `CasInput`, `CasOptions`, `CasResult`, `Condition`, `SimplifyResult`, `SimplifyRule`.
 <!-- llms:end -->
 
 ## Start here

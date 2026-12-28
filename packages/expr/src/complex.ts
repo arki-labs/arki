@@ -1,5 +1,5 @@
 /**
- * `@arki/expr/complex`: the Complex domain (RFC §8). Values are `Complex`es
+ * `@arki/expr/complex`: the Complex domain. Values are `Complex`es
  * from `@arki/math/complex`: float64 parts, never claimed exact, so
  * `f.detailed()` always reports `exact: false`.
  *

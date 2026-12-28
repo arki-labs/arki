@@ -1,5 +1,5 @@
 /**
- * `@arki/expr/rational`: the Rational domain (RFC §8). Values are
+ * `@arki/expr/rational`: the Rational domain. Values are
  * `Rational`s from `@arki/math/rational`; literals are read from their text,
  * so `0.1` is exactly 1/10.
  *

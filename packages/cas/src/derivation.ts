@@ -1,5 +1,5 @@
 /**
- * `@arki/cas/derivation` (RFC §9.2–§9.3): `derivative`'s result plus the
+ * `@arki/cas/derivation`: `derivative`'s result plus the
  * rule-by-rule derivation tree. Every rule application at every level is a
  * step with a stable rule, an i18n template key and its own `before`/`after`.
  * No English is built in: apps translate `template.key` and render `params`.

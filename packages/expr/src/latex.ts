@@ -1,5 +1,5 @@
 /**
- * `@arki/expr/latex`: LaTeX for display (RFC §12, C-26). `\frac{}{}` for
+ * `@arki/expr/latex`: LaTeX for display. `\frac{}{}` for
  * `/`, `^{}` for powers, `\sqrt{}` and `\sqrt[n]{}`, `\left| \right|`,
  * floor and ceiling brackets, `\sin`-style commands, `\pi`, `n!`, `n\%`, `\cdot`
  * for an explicit `*` and plain juxtaposition for an implicit one, and a

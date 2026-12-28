@@ -1,47 +1,54 @@
 # @arki/embeddings
 
-Text → vectors and rerank. For vector, semantic and hybrid search see `@arki/search`.
+> Turn text into vectors, and rerank results, behind one embedder that works over every provider.
 
-One `Embedder` shape over every provider, every response checked, every expected failure returned as a value.
+Turns text into vectors (embeddings) with any provider, and checks every answer. Expected failures come back as values, not throws.
+
+Use it when you need vectors for search, matching or ranking. For storing and searching them, see `@arki/search`.
+
+- [Install](#install), [Quick start](#quick-start), [When not to use this](#when-not-to-use-this)
+- [Runtime support](#runtime-support) and [Common tasks](#common-tasks)
+- [How it works](#how-it-works), [Options schemas](#options-schemas), [Retries](#retries), [Caching](#caching), [Dot plugin](#dot-plugin)
+- [Streaming a corpus](#streaming-a-corpus), [In-process models](#in-process-models), [Long inputs](#long-inputs), [Instructions](#instructions), [Smaller vectors](#smaller-vectors), [Images](#images), [Sparse vectors](#sparse-vectors), [Reranking](#reranking)
+- [Testing](#testing), [Failure behaviour](#failure-behaviour), [Limits](#limits), [Public imports](#public-imports)
+- [Documentation](#documentation) and [Support](#support)
 
 ## Install
 
 ```sh
 bun add @arki/embeddings @arki/failure
+npm i @arki/embeddings @arki/failure
 ```
 
 `@arki/failure` gives you `isFailure`. The `./openai` entry also needs the optional peers `ai` and `@ai-sdk/openai`; `./transformers` needs the optional peer `@huggingface/transformers`. The root, `./ollama`, `./openai-compatible`, `./rerank`, `./tei` and `./testing` need no peer at run time. `fromArkiEmbedder` in `./testing` returns a type from the optional peer `@arki/testing`; install it when you use that function.
 
+
 ## Quick start
 
-Build the model with its provider's factory, from your app's own settings, then embed. The imports come from `@arki/embeddings`, `@arki/embeddings/ollama` and `@arki/failure`.
+This file embeds two texts with a local Ollama model. Run `ollama pull qwen3-embedding:0.6b` first.
 
-```ts from="examples/index-documents.ts#embed-documents"
-/** Builds the model from the app's own settings, then embeds every text. The first failure comes back as the value. */
-export async function embedDocuments(texts: readonly string[], ollamaBaseURL: string) {
-  const model = createOllamaModel({ id: 'qwen3-embedding:0.6b', baseURL: ollamaBaseURL });
-  if (isFailure(model)) return model;
-  const embedder = createEmbedder(model);
-  if (isFailure(embedder)) return embedder;
-  return embedMany(embedder, texts, { purpose: 'document' });
-}
+```ts
+import { createEmbedder, embedMany } from '@arki/embeddings';
+import { createOllamaModel } from '@arki/embeddings/ollama';
+import { isFailure } from '@arki/failure';
+
+// Your app reads its own settings and passes them in. The package never reads environment variables.
+const model = createOllamaModel({ id: 'qwen3-embedding:0.6b', baseURL: 'http://localhost:11434' });
+if (isFailure(model)) throw new Error('bad model settings');
+
+const embedder = createEmbedder(model);
+if (isFailure(embedder)) throw new Error('bad embedder settings');
+
+// `purpose: 'document'` says these texts are stored. Use `'query'` for text a user searches with.
+const batch = await embedMany(embedder, ['first text', 'second text'], { purpose: 'document' });
+if (isFailure(batch)) throw new Error('embedding failed');
+
+console.log(batch.vectors.length, batch.vectors[0]?.length); // 2 and the model's size, for example 1024
 ```
 
-The package never reads environment variables: your app reads its own (with `@arki/env` or any schema) and passes keys and URLs to `createXModel`, so which provider runs is a line of your code, not a variable. Store `spaceId(batch.space)` next to your index, so you can tell later which model made the vectors.
+Two words to know. A **purpose** (`'document'` or `'query'`) tells the model what the text is for, because some models embed the two differently. A **space** names the model setup that made a vector (provider, model, size and more). Only vectors from one space can be compared.
 
-- **Checked output.** Every response must have one vector per input, the expected dimensions, only finite numbers and a non-zero norm. Anything else is `InvalidOutput`, and the whole batch is discarded.
-- **All or nothing.** `embedMany` packs inputs by the model's `maxBatch` and `maxBatchTokens`, runs chunks with bounded concurrency (default 2) and keeps input order. The first failure cancels the remaining chunks and is returned with no vectors.
-- **Spaces.** `EmbeddingSpace` says which vectors are comparable: provider, model, revision, dimensions, normalisation, dtype and instruction version. Store `spaceId(space)` next to your index; `isSameSpace(stored, await resolveSpace(embedder))` tells a different one apart before anything is embedded; answer `SpaceMismatch` then, never a silent re-embed.
-
-To add vectors to an existing index, refuse a different space before any request is sent:
-
-```ts from="examples/index-documents.ts#embed-for-index"
-/** Refuses to add vectors to an index that was built in another space. Nothing is sent to the provider then. */
-export async function embedForIndex(embedder: Embedder, texts: readonly string[], indexSpace: EmbeddingSpace) {
-  if (!isSameSpace(embedder.space, indexSpace)) return SpaceMismatch({ expected: indexSpace, actual: embedder.space });
-  return embedMany(embedder, texts, { purpose: 'document' });
-}
-```
+Store the vectors in your database. To search them, hand them to `@arki/search`, or compare a query vector with `cosine(a, b)` for a small set.
 
 ## When not to use this
 
@@ -49,73 +56,72 @@ export async function embedForIndex(embedder: Embedder, texts: readonly string[]
 - Multi-vector output (one vector per token). No adapter produces it.
 - Meaning-based assertions in tests with `fakeEmbedder`. Its vectors are not semantic (see [Testing](#testing)).
 
+
 ## Runtime support
 
-`yes` means the smoke script (`bun run test:runtimes`) runs that entry on that engine. `–` means the smoke does not run it, so nothing is claimed.
+The root and the `ollama`, `openai-compatible`, `kv` and `testing` entries run on Node, Bun, Deno, browsers and Hermes. See [Runtime support](docs/runtimes.md) for the full table of entries and engines.
 
-| Entry                                | Node   | Bun    | Deno | Browser | Hermes |
-| ------------------------------------ | ------ | ------ | ---- | ------- | ------ |
-| `@arki/embeddings`                   | yes    | yes    | yes  | yes     | yes    |
-| `@arki/embeddings/ollama`            | yes    | yes    | yes  | yes     | yes    |
-| `@arki/embeddings/openai-compatible` | yes    | yes    | yes  | yes     | yes    |
-| `@arki/embeddings/kv`                | yes    | yes    | yes  | yes     | yes    |
-| `@arki/embeddings/testing`           | yes    | yes    | yes  | yes     | yes    |
-| `@arki/embeddings/openai`            | –      | –      | –    | –       | –      |
-| `@arki/embeddings/voyage`            | –      | –      | –    | –       | –      |
-| `@arki/embeddings/cohere`            | –      | –      | –    | –       | –      |
-| `@arki/embeddings/google`            | –      | –      | –    | –       | –      |
-| `@arki/embeddings/mistral`           | –      | –      | –    | –       | –      |
-| `@arki/embeddings/jina`              | –      | –      | –    | –       | –      |
-| `@arki/embeddings/bedrock`           | –      | –      | –    | –       | –      |
-| `@arki/embeddings/sparse`            | –      | –      | –    | –       | –      |
-| `@arki/embeddings/rerank`            | –      | –      | –    | –       | –      |
-| `@arki/embeddings/tei`               | –      | –      | –    | –       | –      |
-| `@arki/embeddings/dot`               | –      | –      | –    | –       | –      |
-| `@arki/embeddings/transformers`      | opt-in | opt-in | –    | opt-in  | –      |
+## Common tasks
 
-- `package.json` declares Node, Bun, Deno, browser and Hermes for the package as a whole. It has no per-entry list.
-- The smoke also checks that every built entry imports in Node with an empty environment. An adapter entry whose optional peer is not installed is reported as incomplete, not as a failure.
-- `./transformers` in a browser downloads the model (about 300 MB), so that leg is opt-in. Set `TRANSFORMERS_SMOKE=1` to run it.
-- The Hermes leg runs only where `HERMES_BIN` is set.
-- The root imports no provider SDK, no `process.env` and no `node:*`. `./openai`, `./google`, `./mistral` and `./bedrock` load their AI SDK peers on the first call, not at import.
+### Embed a search query
 
-<!-- runtimes:start -->
+Use the same embedder with `purpose: 'query'`.
 
-| Runtime | Result | Version tested        | Date (UTC) |
-| ------- | ------ | --------------------- | ---------- |
-| node    | pass   | v22.13.1              | 2026-11-05 |
-| bun     | pass   | 1.4.2                 | 2026-11-05 |
-| deno    | pass   | 2.9.8                 | 2026-11-05 |
-| browser | pass   | Chromium 156.0.8078.4 | 2026-11-05 |
-| hermes  | pass   | V1 250829098.0.17     | 2026-11-05 |
+```ts
+import { createEmbedder, embedMany } from '@arki/embeddings';
+import { createOllamaModel } from '@arki/embeddings/ollama';
+import { isFailure } from '@arki/failure';
 
-<!-- runtimes:end -->
+const model = createOllamaModel({ id: 'qwen3-embedding:0.6b', baseURL: 'http://localhost:11434' });
+if (isFailure(model)) throw new Error('bad model settings');
+const embedder = createEmbedder(model);
+if (isFailure(embedder)) throw new Error('bad embedder settings');
 
-Debug logs use the `arki:embeddings` category. Show them with `DEBUG=arki:embeddings`.
+const queryBatch = await embedMany(embedder, ['how do I reset my password?'], { purpose: 'query' });
+if (!isFailure(queryBatch)) console.log(queryBatch.vectors.length); // 1
+```
 
-## Public imports
+### Use OpenAI instead of Ollama
 
-| Entry                                | What it is                                                                                                                                                                                                                                                                                                                                                                | Peers                                     |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| `@arki/embeddings`                   | types, `createEmbedder`, `embed`, `embedMany`, `embedStream`, `withResilience`, `withCache`, `memoryCacheStore`, `withTelemetry`, `withMiddleware`, `resolveSpace`, `spaceId`, `isSameSpace`, `cosine`, `l2Normalize`, `norm`, `truncate`, `quantize`, `calibrateInt8`, `unpackBits`, `hamming`, `countTokens`, `normalizeText`, the `*_INSTRUCTION` tables, the failures | none                                      |
-| `@arki/embeddings/ollama`            | `createOllamaModel({ id?, baseURL?, keepAlive?, dimensions?, fetch? })` over `fetch` `/api/embed`                                                                                                                                                                                                                                                                         | none                                      |
-| `@arki/embeddings/openai`            | `createOpenAIModel({ id?, apiKey, baseURL? })` through the AI SDK                                                                                                                                                                                                                                                                                                         | `@ai-sdk/openai`, `ai` (optional)         |
-| `@arki/embeddings/openai-compatible` | `createOpenAICompatibleModel({ id, baseURL, dimensions, apiKey?, … })` for any server that speaks `/embeddings`                                                                                                                                                                                                                                                           | none                                      |
-| `@arki/embeddings/voyage`            | `createVoyageModel({ id?, apiKey, baseURL?, fetch? })` over `fetch`: `voyage-3.5` by default, `input_type` from the purpose, native int8 and binary; `createVoyageReranker({ id?, apiKey })`: `rerank-2.5` by default                                                                                                                                                     | none                                      |
-| `@arki/embeddings/cohere`            | `createCohereModel({ id?, apiKey, baseURL?, fetch? })` over `fetch`: `embed-v4.0` by default, `input_type` from the purpose (always sent), native int8 and binary; `createCohereReranker({ id?, apiKey })` (`rerank-v3.5`) and `createCohereCompatibleReranker({ baseURL, id })` for Infinity, vLLM and llama.cpp                                                         | none                                      |
-| `@arki/embeddings/google`            | `createGoogleModel({ id?, apiKey, baseURL?, fetch? })` through the AI SDK: `gemini-embedding-001` (`taskType` from the purpose) or `gemini-embedding-2` (prefixes)                                                                                                                                                                                                        | `@ai-sdk/google`, `ai` (optional)         |
-| `@arki/embeddings/mistral`           | `createMistralModel({ id?, apiKey, baseURL?, fetch? })` through the AI SDK: `mistral-embed`                                                                                                                                                                                                                                                                               | `@ai-sdk/mistral`, `ai` (optional)        |
-| `@arki/embeddings/jina`              | `createJinaModel({ id?, apiKey, baseURL?, fetch? })` over `fetch`: `jina-embeddings-v3` (1024 dims, sizes 1–1024), `task` from the purpose; `createJinaReranker({ id?, apiKey })`: `jina-reranker-v2-base-multilingual` by default                                                                                                                                        | none                                      |
-| `@arki/embeddings/bedrock`           | `createBedrockModel({ id?, region?, apiKey?, accessKeyId?, secretAccessKey?, sessionToken? })` through the AI SDK: Titan Text Embeddings V2 (1024/512/256). Node and Bun only                                                                                                                                                                                             | `@ai-sdk/amazon-bedrock`, `ai` (optional) |
-| `@arki/embeddings/sparse`            | `createSparseModel({ id, baseURL, dimensions, … })`: SPLADE sparse vectors from TEI's `/embed_sparse`; `requireSparseSpace`                                                                                                                                                                                                                                               | none                                      |
-| `@arki/embeddings/rerank`            | `rerank(reranker, query, items, { text, topK?, onTooLong?, signal? })`, `withRerankCache(reranker, store)`, the `Reranker` type                                                                                                                                                                                                                                           | none                                      |
-| `@arki/embeddings/tei`               | `createTeiReranker({ id, baseURL, maxDocuments?, maxInputTokens? })`: a reranker on a TEI server's `/rerank`                                                                                                                                                                                                                                                              | none                                      |
-| `@arki/embeddings/kv`                | `kvCacheStore(kv, { prefix? })`: a `CacheStore` over an `@arki/kv` client (anything with its `get` and `set`)                                                                                                                                                                                                                                                             | none                                      |
-| `@arki/embeddings/dot`               | `embeddings({ model, cache?, resilience? })`: the app's embedder as a Dot plugin                                                                                                                                                                                                                                                                                          | `@arki/dot` (optional)                    |
-| `@arki/embeddings/transformers`      | `await createTransformersModel({ id?, revision?, dtype?, device?, cacheDir?, onProgress?, instruction? })`: a model run in process, EmbeddingGemma `q8` by default; `await createTransformersReranker({ id?, dtype?, … })`: bge-reranker-v2-m3 `q8` or Qwen3-Reranker-0.6B in process                                                                                     | `@huggingface/transformers` (optional)    |
-| `@arki/embeddings/testing`           | `fakeEmbedder({ dimensions, seed?, failures?, delayMs? })`; `recordEmbedder(embedder, path)` and `fixtureEmbedder(recordings)` to replay a real model offline; `fakeReranker({ scores?, maxDocuments?, maxInputTokens? })`; `fromArkiEmbedder(embedder)`: any embedder as the `@arki/testing/ai` judge embedder                                                           | `@arki/testing` (optional, types only)    |
+Install the peers `ai` and `@ai-sdk/openai`, then swap the model line. The rest of your code stays the same.
 
-Creating a model never touches the network. Ollama's model digest (the space `revision`) is read from `/api/tags` on the first call, so `revision` is `undefined` until then; `isSameSpace` tolerates a missing revision on one side. To compare with stored space ids before anything is embedded (a job that looks for stale rows), `await resolveSpace(embedder)` reads the digest without embedding and answers the full space, or `ModelUnavailable` (`unreachable` or `not-pulled`).
+```ts
+import { createOpenAIModel } from '@arki/embeddings/openai';
+
+const model = createOpenAIModel({ apiKey: process.env.OPENAI_API_KEY ?? '' });
+```
+
+### Embed in a test without a provider
+
+`fakeEmbedder` gives the same vector for the same text. Its vectors are not semantic, so do not assert ranking by meaning.
+
+```ts run
+import { embedMany } from '@arki/embeddings';
+import { fakeEmbedder } from '@arki/embeddings/testing';
+
+const batch = await embedMany(fakeEmbedder({ dimensions: 4 }), ['a', 'b']);
+if (!('vectors' in batch) || batch.vectors.length !== 2) throw new Error('expected two vectors');
+```
+
+## How it works
+
+The package never reads environment variables: your app reads its own (with `@arki/env` or any schema) and passes keys and URLs to `createXModel`, so which provider runs is a line of your code, not a variable. Store `spaceId(batch.space)` next to your index, so you can tell later which model made the vectors.
+
+- **Checked output.** Every response must have one vector per input, the expected dimensions, only finite numbers and a non-zero norm. Anything else is `InvalidOutput`, and the whole batch is discarded.
+- **All or nothing.** `embedMany` packs inputs by the model's `maxBatch` and `maxBatchTokens`, runs chunks with bounded concurrency (default 2) and keeps input order. The first failure cancels the remaining chunks and is returned with no vectors.
+- **Spaces.** `EmbeddingSpace` says which vectors are comparable: provider, model, revision, dimensions, normalisation, dtype and instruction version. Store `spaceId(space)` next to your index; `isSameSpace(stored, await resolveSpace(embedder))` tells a different one apart before anything is embedded; answer `SpaceMismatch` then, never a silent re-embed.
+
+To add vectors to an existing index, refuse a different space before any request is sent. Nothing is sent to the provider then.
+
+```ts
+import type { Embedder, EmbeddingSpace } from '@arki/embeddings';
+import { embedMany, isSameSpace, SpaceMismatch } from '@arki/embeddings';
+
+export async function embedForIndex(embedder: Embedder, texts: readonly string[], indexSpace: EmbeddingSpace) {
+  if (!isSameSpace(embedder.space, indexSpace)) return SpaceMismatch({ expected: indexSpace, actual: embedder.space });
+  return embedMany(embedder, texts, { purpose: 'document' });
+}
+```
 
 ## Options schemas
 
@@ -128,23 +134,6 @@ import { embedOptionsSchema } from '@arki/embeddings';
 
 const jsonSchema = embedOptionsSchema['~standard'].jsonSchema.input({ target: 'draft-2020-12' });
 ```
-
-## Failure behaviour
-
-Every expected failure is returned, never thrown. Each is an `@arki/failure` definition: check it with `isFailure`, a definition's `is`, or `isEmbedFailure` for any of them.
-
-| Failure                | Code                           | Status | When                                                                                         |
-| ---------------------- | ------------------------------ | ------ | -------------------------------------------------------------------------------------------- |
-| `RateLimited`          | `embeddings.rate_limited`      | 429    | The provider throttles this caller. `data.retryAfterMs` when it said how long.               |
-| `InputTooLong`         | `embeddings.input_too_long`    | 400    | One input is longer than the model or one request accepts. `data`: `index`, `tokens`, `max`. |
-| `ModelUnavailable`     | `embeddings.model_unavailable` | 503    | `not-pulled`, `unreachable`, `peer-missing` or `unknown-model`. `data`: `model`, `reason`.   |
-| `UnsupportedInput`     | `embeddings.unsupported_input` | 400    | An input part or option the model cannot do. `data`: `index` (-1 for an option), `part`.     |
-| `InvalidOutput`        | `embeddings.invalid_output`    | 502    | The answer failed the output check. The whole batch is discarded. `data`: `reason`.          |
-| `SpaceMismatch`        | `embeddings.space_mismatch`    | 409    | The model is not the space the index was built in. `data`: `expected`, `actual`.             |
-| `Cancelled`            | `embeddings.cancelled`         | 499    | The `AbortSignal` fired.                                                                     |
-| `ConfigurationFailure` | `embeddings.configuration`     | 500    | No provider configured, a bad variable, or a provider with no record yet. `data`: `message`. |
-
-A throw from a custom `embed` or an `onProgress` callback is a bug in that code, not a failure value. `embedMany` stops the other chunks and rethrows it.
 
 ## Retries
 
@@ -189,6 +178,8 @@ Metrics: `embeddings.operations` (counter; `operation` = `embed`, `sparse_embed`
 
 Not instrumented: the cache store reads and writes — a `kvCacheStore` goes through `@arki/kv`, which spans them. Vector math, quantization, token counting and text normalization — pure computation.
 
+Debug logs use the `arki:embeddings` category. Show them with `DEBUG=arki:embeddings`.
+
 ## Dot plugin
 
 `embeddings({ model, cache?, resilience? })` from `@arki/embeddings/dot` publishes `embedder` (`Embedder`), built once at boot. `model` is a model record, an `Embedder`, or a function returning one of them or a failure; the function runs at boot, so read your env there. `cache: true` adds `withCache` over a `memoryCacheStore()`, or pass a store; `resilience: true` adds `withResilience`, or pass a policy. The cache sits outside the retries. A model that does not build (a missing key returned as `ConfigurationFailure`, or a bad option) stops the boot: `boot()` returns the failure and the plugin logs it at `error`. An app that can run without embeddings must not mount the plugin.
@@ -227,7 +218,7 @@ Here all three documents share one request, so the one refused text fails all th
 
 `createTransformersModel` from `@arki/embeddings/transformers` runs a model with Transformers.js, no server. The default is [EmbeddingGemma 300M](https://huggingface.co/onnx-community/embeddinggemma-300m-ONNX), `q8` weights (about 316 MB, downloaded on the first load), pinned to one Hugging Face commit, so its space is `immutable`. EmbeddingGemma is released under the [Gemma Terms of Use](https://ai.google.dev/gemma/terms), not an open-source licence: read them before you ship it.
 
-`id: 'onnx-community/embeddinggemma-2-ONNX'` loads [EmbeddingGemma 2](https://huggingface.co/onnx-community/embeddinggemma-2-ONNX) instead: Apache-2.0, 8,192 tokens, sizes 768/512/256/128, also pinned. Transformers.js loads its vision and audio encoders with it, about 850 MB in `q8` against 316 MB. It is not the default yet; see [Quality](#quality).
+`id: 'onnx-community/embeddinggemma-2-ONNX'` loads [EmbeddingGemma 2](https://huggingface.co/onnx-community/embeddinggemma-2-ONNX) instead: Apache-2.0, 8,192 tokens, sizes 768/512/256/128, also pinned. Transformers.js loads its vision and audio encoders with it, about 850 MB in `q8` against 316 MB. It is not the default yet; see [Quality](docs/benchmarks.md).
 
 ```ts
 import { createEmbedder, embedMany, isEmbedFailure } from '@arki/embeddings';
@@ -378,36 +369,6 @@ The local rerankers download their weights on first use: 570 MB for bge-reranker
 
 `withRerankCache(reranker, store)` keeps one score per provider, model, revision, truncation, query and document in any `CacheStore` (`memoryCacheStore()`, `kvCacheStore(kv)`); a repeat costs no request.
 
-## Limits
-
-- **A request is one provider call of at most `maxBatch` inputs and `maxBatchTokens` tokens.** `embedMany` splits larger work for you. One input that alone costs more than `maxBatchTokens` is refused with `InputTooLong` before any request is sent.
-- **Token counts are estimates** (`ceil(characters / 4)`) except for `./transformers`, which counts with the loaded tokenizer. A provider's own count replaces an estimate in the result when the provider reports one.
-- **One input** may cost at most the model's `maxInputTokens`; see [Long inputs](#long-inputs).
-- **Dimensions** must be the model's native size or one of its Matryoshka sizes. Any other size is `UnsupportedInput`, not a silent resize.
-- **Texts are never changed.** The embedder sends exactly what you pass, so the same text in a different Unicode form is a different input. Call `normalizeText(text, { romanianDiacritics? })` yourself, on documents and queries alike: NFC, one space per whitespace run, and optionally ş/ţ → ș/ț.
-- **A failed batch has no partial result.** If chunk 7 of 10 fails, you get the failure and none of the vectors. Use `embedStream` when each item should get its own result.
-
-The boundary, with the fake embedder: its limit is 1 000 000 tokens per request, which is 4 000 000 characters.
-
-```ts run expect
-import { embedMany, InputTooLong } from '@arki/embeddings';
-import { fakeEmbedder } from '@arki/embeddings/testing';
-import { isFailure } from '@arki/failure';
-
-const embedder = fakeEmbedder({ dimensions: 8 });
-
-const atLimit = await embedMany(embedder, ['a'.repeat(4_000_000)]);
-console.log('4 000 000 characters:', isFailure(atLimit) ? atLimit.code : 'embedded');
-
-const overLimit = await embedMany(embedder, ['a'.repeat(4_000_001)]);
-console.log('4 000 001 characters:', InputTooLong.is(overLimit) ? overLimit.code : 'embedded');
-```
-
-```text
-4 000 000 characters: embedded
-4 000 001 characters: embeddings.input_too_long
-```
-
 ## Testing
 
 `fakeEmbedder` is seeded and deterministic, and **not semantic**: equal text gives an identical unit vector, different text gives an unrelated one. A test that asserts ranking by meaning passes or fails for the wrong reason with it. A text listed in `failures` fails the whole call with that failure, so all-or-nothing behaviour is visible in tests.
@@ -441,67 +402,86 @@ export const judgeEmbedder = fromArkiEmbedder(fakeEmbedder({ dimensions: 16 }));
 
 `fakeReranker({ scores })` is the reranker counterpart: a document listed in `scores` gets that score, any other a seeded one, and like a real reranker it refuses more than `maxDocuments` documents or a pair over `maxInputTokens`.
 
-## Quality
+## Failure behaviour
 
-`bun run eval` (`bench/quality.eval.ts`) scores retrieval on [SciFact and NFCorpus](https://github.com/beir-cellar/beir) (BEIR, whole corpora, test qrels) and Romanian similarity on [RO-STS](https://github.com/dumitrescustefan/RO-STS). Every file is pinned by commit and sha256. `--dataset <dir>` adds any folder in the BEIR shape; `--models a,b` picks rows; `--self-check` compares Qwen3 0.6B through the library with a bare `/api/embed` call; `--pool <dir>` writes each `--dataset` set's grading pool (the top 20 of BM25 and of every model, in id order) for annotators. Hosted rows run when `OPENAI_API_KEY`, `VOYAGE_API_KEY` or `GOOGLE_GENERATIVE_AI_API_KEY` is set.
+A bug in your code (a throw from a custom `embed` or an `onProgress` callback) throws. Every expected failure is returned as a value: check it with `isFailure`, a definition's `is`, or `isEmbedFailure` for any of them.
 
-Run on 2026-10-22, Apple Silicon. Quality numbers do not depend on machine load: the same weights give the same vectors.
+| Failure (import name)  | Code                           | Status | When and what you do                                                                         |
+| ---------------------- | ------------------------------ | ------ | -------------------------------------------------------------------------------------------- |
+| `RateLimited`          | `embeddings.rate_limited`      | 429    | The provider throttles this caller. `data.retryAfterMs` when it said how long.               |
+| `InputTooLong`         | `embeddings.input_too_long`    | 400    | One input is longer than the model or one request accepts. `data`: `index`, `tokens`, `max`. |
+| `ModelUnavailable`     | `embeddings.model_unavailable` | 503    | `not-pulled`, `unreachable`, `peer-missing` or `unknown-model`. `data`: `model`, `reason`.   |
+| `UnsupportedInput`     | `embeddings.unsupported_input` | 400    | An input part or option the model cannot do. `data`: `index` (-1 for an option), `part`.     |
+| `InvalidOutput`        | `embeddings.invalid_output`    | 502    | The answer failed the output check. The whole batch is discarded. `data`: `reason`.          |
+| `SpaceMismatch`        | `embeddings.space_mismatch`    | 409    | The model is not the space the index was built in. `data`: `expected`, `actual`.             |
+| `Cancelled`            | `embeddings.cancelled`         | 499    | The `AbortSignal` fired.                                                                     |
+| `ConfigurationFailure` | `embeddings.configuration`     | 500    | No provider configured, a bad variable, or a provider with no record yet. `data`: `message`. |
 
-| Model                                          | SciFact nDCG@10 | SciFact R@50 | NFCorpus nDCG@10 | NFCorpus R@50 | RO-STS ρ |
-| ---------------------------------------------- | --------------: | -----------: | ---------------: | ------------: | -------: |
-| BM25 (no stemming)                             |           0.662 |        0.870 |            0.307 |         0.212 |        – |
-| `qwen3-embedding:0.6b`, Ollama (local default) |           0.700 |        0.933 |            0.361 |         0.283 |    0.736 |
-| `qwen3-embedding:4b`, Ollama                   |           0.773 |        0.963 |            0.406 |         0.315 |    0.811 |
-| `harrier-oss-v1-0.6b`, TEI                     |           0.766 |        0.960 |            0.376 |         0.284 |    0.763 |
-| EmbeddingGemma 300M `q8` (in-process default)  |           0.779 |        0.961 |            0.389 |         0.302 |    0.736 |
-| EmbeddingGemma 2 `q8`                          |           0.864 |        0.970 |            0.359 |         0.279 |    0.780 |
+A throw from a custom `embed` or an `onProgress` callback is a bug in that code, not a failure value. `embedMany` stops the other chunks and rethrows it.
 
-How to read it:
+## Limits
 
-- Each model gets its library default prompt for every set, as an app does. MTEB uses a prompt written per task, so leaderboard numbers for Qwen3 and Harrier are higher.
-- `qwen3-embedding:4b` was measured before it joined `./ollama`'s facts table: 2,560 dims and Qwen3's prefixes, as now, but with the 2,048-token limit for unknown models, not 32,768.
-- Harrier ran in `ghcr.io/huggingface/text-embeddings-inference:cpu-arm64-latest` (`sha256:5d32815d…`), revision `f9b9dc8`, with `--max-batch-tokens 8192`.
-- BM25 has no stemming. BEIR's published BM25 (Elasticsearch, English analyzer) is 0.665 and 0.325.
-- Self-check: 0.7005 through the library, 0.7005 bare. The wrapper changes nothing.
+- **A request is one provider call of at most `maxBatch` inputs and `maxBatchTokens` tokens.** `embedMany` splits larger work for you. One input that alone costs more than `maxBatchTokens` is refused with `InputTooLong` before any request is sent.
+- **Token counts are estimates** (`ceil(characters / 4)`) except for `./transformers`, which counts with the loaded tokenizer. A provider's own count replaces an estimate in the result when the provider reports one.
+- **One input** may cost at most the model's `maxInputTokens`; see [Long inputs](#long-inputs).
+- **Dimensions** must be the model's native size or one of its Matryoshka sizes. Any other size is `UnsupportedInput`, not a silent resize.
+- **Texts are never changed.** The embedder sends exactly what you pass, so the same text in a different Unicode form is a different input. Call `normalizeText(text, { romanianDiacritics? })` yourself, on documents and queries alike: NFC, one space per whitespace run, and optionally ş/ţ → ș/ț.
+- **A failed batch has no partial result.** If chunk 7 of 10 fails, you get the failure and none of the vectors. Use `embedStream` when each item should get its own result.
 
-The defaults stay as they are. A default changes only when the new model loses no more than 0.01 nDCG@10 on the Romanian and app corpora it will serve. Those cannot be measured yet: the Romanian set has 1,419 passages and no graded queries.
+The boundary, with the fake embedder: its limit is 1 000 000 tokens per request, which is 4 000 000 characters.
 
-### Reranking quality
+```ts run expect
+import { embedMany, InputTooLong } from '@arki/embeddings';
+import { fakeEmbedder } from '@arki/embeddings/testing';
+import { isFailure } from '@arki/failure';
 
-`bun run eval:rerank` (`bench/quality/rerank.eval.ts`) takes the top 50 of `qwen3-embedding:0.6b` (Ollama) for each query and scores them again with each reranker. Every reranker reads the same 50 passages, so the change is the reranker's alone. It runs on the first 100 test queries by id of SciFact, NFCorpus and [FiQA](https://huggingface.co/datasets/mteb/fiqa) (BEIR, pinned by commit and sha256), with `onTooLong: 'truncate'`.
+const embedder = fakeEmbedder({ dimensions: 8 });
 
-Run on 2026-10-23, Apple Silicon, both models in-process (Transformers.js, `q8`, CPU).
+const atLimit = await embedMany(embedder, ['a'.repeat(4_000_000)]);
+console.log('4 000 000 characters:', isFailure(atLimit) ? atLimit.code : 'embedded');
 
-| Set      | Reranker              | nDCG@10 before | nDCG@10 after |      Δ | MRR@10 before | MRR@10 after | s/query p50 |
-| -------- | --------------------- | -------------: | ------------: | -----: | ------------: | -----------: | ----------: |
-| SciFact  | `bge-reranker-v2-m3`  |          0.704 |         0.721 | +0.017 |         0.665 |        0.682 |          17 |
-| SciFact  | `Qwen3-Reranker-0.6B` |          0.704 |         0.728 | +0.024 |         0.665 |        0.699 |          25 |
-| NFCorpus | `bge-reranker-v2-m3`  |          0.352 |         0.354 | +0.002 |         0.532 |        0.553 |          16 |
-| NFCorpus | `Qwen3-Reranker-0.6B` |          0.352 |         0.358 | +0.006 |         0.532 |        0.546 |          25 |
-| FiQA     | `bge-reranker-v2-m3`  |          0.494 |         0.523 | +0.030 |         0.549 |        0.568 |          22 |
-| FiQA     | `Qwen3-Reranker-0.6B` |          0.494 |         0.453 | −0.040 |         0.549 |        0.487 |          22 |
+const overLimit = await embedMany(embedder, ['a'.repeat(4_000_001)]);
+console.log('4 000 001 characters:', InputTooLong.is(overLimit) ? overLimit.code : 'embedded');
+```
 
-How to read it:
+```text
+4 000 000 characters: embedded
+4 000 001 characters: embeddings.input_too_long
+```
 
-- `bge-reranker-v2-m3` helps on every set, by 0.002 to 0.030. The target in the plan was +0.05 on two of three sets. It is not met.
-- `Qwen3-Reranker-0.6B` helps on SciFact and NFCorpus but makes FiQA worse. Why is not known yet. It uses the prompt from Qwen's model card; FiQA's financial questions may need a task instruction of their own.
-- The hosted rerankers (Cohere, Voyage, Jina) and the server ones (TEI, Cohere-compatible) were not run: no keys or servers were set. The eval prints them as not run.
-- 100 queries per set is a sample. A difference under about 0.01 can be noise.
-- The seconds per query are rough: the machine was busy, and each query scores 50 passages on the CPU. `bench/rerank.bench.ts` is the timing.
+## Public imports
 
-## Benchmarks
+| Import | What it gives you |
+| --- | --- |
+| `@arki/embeddings` | The embedder, `embedMany`, `embedStream`, caching, retries, spaces and vector helpers. |
+| `@arki/embeddings/ollama` | Local models through Ollama. |
+| `@arki/embeddings/openai` | OpenAI models. Needs the optional peers `ai` and `@ai-sdk/openai`. |
+| `@arki/embeddings/openai-compatible` | Any server that has an OpenAI-style `/embeddings` route. |
+| `@arki/embeddings/voyage` | Voyage models and rerankers. |
+| `@arki/embeddings/cohere` | Cohere models and rerankers. |
+| `@arki/embeddings/google` | Google Gemini models. |
+| `@arki/embeddings/mistral` | Mistral models. |
+| `@arki/embeddings/jina` | Jina models and rerankers. |
+| `@arki/embeddings/bedrock` | Amazon Titan models. Node and Bun only. |
+| `@arki/embeddings/sparse` | Sparse (SPLADE) vectors from a TEI server. |
+| `@arki/embeddings/rerank` | Re-order search results with a reranker. |
+| `@arki/embeddings/tei` | A reranker on a TEI server. |
+| `@arki/embeddings/kv` | A cache store over an `@arki/kv` client. |
+| `@arki/embeddings/dot` | The embedder as a plugin for Dot, the Arki app framework. |
+| `@arki/embeddings/transformers` | Run a model inside your process. Needs the optional peer `@huggingface/transformers`. |
+| `@arki/embeddings/testing` | Fake and recorded embedders for tests. |
 
-<!-- bench:start -->
-
-No published numbers yet. README numbers come only from `bun run bench --profile publish --write-readme` on an idle machine.
-
-<!-- bench:end -->
+The factories and their options are in the [provider reference](docs/providers.md). Creating a model never touches the network.
 
 ## Documentation
 
 - [Agent guide](docs/agent-guide.md): tasks and rules for agents.
 - [Set up embeddings](docs/recipes/set-up-embeddings.md): Ollama locally, a hosted provider from your own settings.
+- [Provider reference](docs/providers.md): every factory and its options.
+- [Quality and benchmarks](docs/benchmarks.md): retrieval quality and speed.
+- [Runtime support](docs/runtimes.md): which entries run on which engine.
 - [llms.txt](llms.txt): the import map.
+
 
 ## Support
 
@@ -510,5 +490,3 @@ Report bugs at [github.com/arki-labs/arki/issues](https://github.com/arki-labs/a
 ## License
 
 MIT
-
-Resilience middleware returns `UnexpectedDefect` for final callback or policy defects and preserves returned clock defects by identity. These are part of `EmbedFailure`; they do not become retryable model outages.

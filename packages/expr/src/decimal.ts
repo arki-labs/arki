@@ -1,5 +1,5 @@
 /**
- * `@arki/expr/decimal`: the Decimal domain (RFC §8). Values are `Decimal`s
+ * `@arki/expr/decimal`: the Decimal domain. Values are `Decimal`s
  * from `@arki/math/decimal`; literals are read from their text, so `0.1` is
  * exactly one tenth.
  *

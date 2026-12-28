@@ -1,20 +1,37 @@
 # @arki/bench
 
-Benchmarks you can publish. You declare what a library and its competitors must return, and `@arki/bench` checks that every case does the same work before it times anything. It then measures with [mitata](https://github.com/evanwashere/mitata) in interleaved, randomized blocks across fresh processes, reports every number with a 95% interval, records the exact versions and machine, and writes the table into your README from a saved result. CI can compare two runs, fail on regressions and size budgets, and fail when the README no longer matches the suite.
+> A dev-time tool for benchmarks you can publish: checked contracts, honest statistics, provenance, size budgets and README tables from saved results.
+
+Measures how fast your code runs and writes the numbers into your README. Before it times anything, it checks that every case returns the same answer (the "contract"). It then reports each number with a 95% interval.
+
+Use it when you compare your library to others, or want CI to catch slowdowns, and the numbers must be repeatable.
+
+- [Install](#install)
+- [Quick start](#quick-start)
+- [When not to use this](#when-not-to-use-this)
+- [Runtime support](#runtime-support)
+- [Common tasks](#common-tasks)
+- [Core concepts](#core-concepts)
+- [CI recipe](#ci-recipe), [Finding losses](#finding-losses), [Size budgets](#size-budgets), [Metrics](#metrics)
+- [Commands](#commands) and [API](#api)
+- [Failure behaviour](#failure-behaviour), [Limits](#limits), [Public imports](#public-imports)
+- [Documentation](#documentation) and [Support](#support)
 
 ## Install
 
 ```sh
-bun add -D @arki/bench    # or: npm i -D @arki/bench
+bun add -D @arki/bench
+npm i -D @arki/bench
 ```
 
 `@arki/bench` is a dev-time tool. Install it as a dev dependency and run it in development and CI, never in production code.
+
 
 ## Quick start
 
 `bench/sum.bench.ts`:
 
-```ts from="examples/sum.bench.ts#suite"
+```ts
 import { compare, defineSuite } from '@arki/bench';
 
 export default defineSuite({
@@ -71,67 +88,43 @@ With no arguments, `arki-bench` finds `bench/**/*.bench.{ts,mts,js,mjs}` under t
 - **A quick loop in a test file** — `vitest bench` or plain mitata, when you do not need contracts, provenance or a README table.
 - **Production code paths.** `arki-bench` is a dev-time tool. Do not import it into code that serves requests.
 
+
 ## Runtime support
 
-`@arki/bench` is a dev-time tool. It supports Node (`engines.node` is `>=22.10`) and Bun. It does not ship in application bundles.
+Node 22.10 or later and Bun. See [Runtime support](docs/runtimes.md) for the tested versions and dates.
 
-`--runtime` can also measure a suite under another installed runtime such as Deno. That is a measurement target for the suite you wrote, not a support claim for `arki-bench` itself. See [Runtime matrix](#runtime-matrix).
+## Common tasks
 
-<!-- runtimes:start -->
+### Add a script and run a suite
 
-| Runtime | Result | Version tested        | Date (UTC) |
-| ------- | ------ | --------------------- | ---------- |
-| node    | pass   | v22.13.1              | 2026-11-05 |
-| bun     | pass   | 1.4.2                 | 2026-11-05 |
-| deno    | pass   | 2.9.8                 | 2026-11-05 |
-| browser | pass   | Chromium 156.0.8078.4 | 2026-11-05 |
-| hermes  | n/a    | -                     | 2026-11-05 |
+Add this to `package.json`, then run `bun run bench` (or `npm run bench`):
 
-<!-- runtimes:end -->
+```json
+{ "scripts": { "bench": "arki-bench" } }
+```
 
-## Public imports
+It prints the table and saves the result to `.bench/<suite-id>.json`.
 
-| Import             | What it gives you                                                                                                      |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------- |
-| `@arki/bench`      | Suite helpers for bench files: `defineSuite`, `compare`, `scenario`, `size`, `metric`, `collectLosses`, `renderLosses` |
-| `@arki/bench/core` | Portable engine and reports: `runSuite`, `renderText`, `renderMarkdown`, `compareRuns`                                 |
-| `@arki/bench/node` | Files, processes, bundling and README writing: `runFile`, `writeReadme`, `checkReadme`                                 |
-| `arki-bench` (bin) | The command line. See [Commands](#commands).                                                                           |
+### Put the table in your README
 
-## Failure behaviour
+Run on a quiet machine with the `publish` profile. The tool writes the table between two markers in your README.
 
-The command line and the API fail in different ways.
+```sh
+arki-bench --profile publish --write-readme
+arki-bench check   # exit 1 when the README no longer matches the suite
+```
 
-- **A bad suite:** `validateSuite` throws `SpecError` with every problem in `problems`. Fix them all in one pass.
-- **A failed contract:** the group is not timed. The result records the failing inputs. Fix the case, or the contract.
-- **A rough measurement:** `runSuite` returns a result with `publishable: false` and `warnings` that say why (`unstable`, `optimized out`, `node-version-mismatch`, `runtime-missing`). It does not throw. Re-run with `--profile publish` on a quiet machine.
-- **A missing runtime or Node path:** a `runtime-missing` warning, never a silent run on another runtime.
-- **Exit codes:** 0 ok, 1 a check failed (`check`, `--ci`, a regression, a publishable loss), 2 bad command line. See [Commands](#commands).
+See [Publish benchmarks in your README](docs/benchmarks.md) for the markers.
 
-## Observability
+### Fail a pull request on a regression
 
-A measurement tool, not app code. It reads and writes files while measuring other packages, and it makes no spans or metrics of its own, because spans would distort what it measures.
+Save a result for the base and for the head, then compare them. The command exits 1 on a regression.
 
-## Limits
+```sh
+arki-bench compare base.json head.json --threshold 5% --ci
+```
 
-- Only a `publish` profile run can be publishable. It uses 5 fresh processes and 10 rounds. `quick` and `explore` never are.
-- A repeated metric or a timed case is flagged `unstable` when its spread is above 10% (`explore`) or 5% (`publish`).
-- A sampled comparison needs at least `MIN_COMPARISON_BLOCKS` (2) blocks on each side before it gives a verdict.
-- An async case times out after `timeoutMs` (default 10 000 ms).
-- A ratio between runtimes is not defined. Ratios compare libraries within one runtime.
-
-Boundary example: with one block per side, `compareRuns` reports `inconclusive`. With two or more it can report `regressed` or `improved`.
-
-## Documentation
-
-- [Agent guide](docs/agent-guide.md): the model, the task map and the rules.
-- [llms.txt](llms.txt): the short index for agents.
-- [CHANGELOG](CHANGELOG.md): what changed in each version.
-- [Core concepts](#core-concepts), [CI recipe](#ci-recipe) and [Commands](#commands) below.
-
-## Support
-
-Report a bug or ask a question in the [Arki issue tracker](https://github.com/arki-labs/arki/issues). Include the command, the profile and the `warnings` of the result.
+See [CI recipe](#ci-recipe) for a full workflow.
 
 ## Core concepts
 
@@ -213,74 +206,6 @@ One number from one run cannot say whether a 4% difference is real. The interval
 
 Only a `publish` run can be publishable. It is not when a contract failed, a row is `optimized out` or `unstable`, the floor was disturbed, a case mutated its state or failed to tear down, the run was filtered, a size group was skipped or unmeasured, a runtime of the matrix was missing, Node was not the version the project targets, or the machine was busy (1-minute load above half the cores, checked in every profile; a suite of only size and deterministic metric groups is exempt, since load cannot change them). `warnings` says which; the codes that block are exported as `BLOCKING_WARNINGS`. After merging fresh processes, the host derives every flag, warning and `publishable` again from the merged data with the same rules (`assessResult`).
 
-## The README section
-
-Put two markers in your README where the section goes:
-
-```md
-<!-- bench:start -->
-
-## Benchmarks
-
-What the portable core adds to a browser bundle (minified, then compressed file by file), next to the timing libraries people reach for. Timing itself is mitata: `@arki/bench` calls its `measure`, so per-operation overhead is the same.
-
-Measured on Node 26.11.1 (Darwin 27.2.0 arm64, Apple M2 Max (12 cores)) · @arki/bench 0.2.1 (mitata 1.0.34) · publish, seed 1592639052 · commit 83f5e3a4c7 · 2026-11-23.
-
-Versions: @arki/bench 0.2.1 · mitata 1.0.34 · tinybench 6.2.1.
-
-### Define, run and render a suite
-
-Rows marked _different contract_ do other work: they are measured and shown, never ranked.
-
-| Library              | Version | JS+CSS gzip |  brotli |     raw | Budget (gzip) | vs @arki/bench/core                                 |
-| -------------------- | ------- | ----------: | ------: | ------: | ------------- | --------------------------------------------------- |
-| **@arki/bench/core** | 0.2.1   |     19.4 kB | 17.4 kB | 56.5 kB | 21 kB         | baseline                                            |
-| mitata (bench, run)  | 1.0.34  |       13 kB | 11.7 kB | 41.6 kB | —             | different contract: timing and console output only  |
-| tinybench (Bench)    | 6.2.1   |     6.42 kB | 5.77 kB | 20.5 kB | —             | different contract: timing and a results table only |
-
-**Notes**
-
-- The rivals are timing libraries only. They have no contract check, no bootstrap intervals, no verdicts and no README rendering, so they are shown but not ranked.
-
-**Provenance**
-
-- command: `arki-bench run --profile publish`
-- profile: publish
-- packages: @arki/bench 0.2.1, @arki/bench 0.2.1, mitata 1.0.34, tinybench 6.2.1
-- machine: Darwin 27.2.0 arm64, Apple M2 Max (12 cores), 96 GB RAM
-- source commit: 83f5e3a4c7323d0d7bb8ab55ffcf4f28bbbf29f7
-
-provenance: 83f5e3a4c7323d0d7bb8ab55ffcf4f28bbbf29f7
-
-Reproduce: `bunx arki-bench run --profile publish` in the package directory.
-
-<!-- bench:meta {"schema":1,"suite":"@arki/bench","specHash":"aaaf231c94631308","profile":"publish","date":"2026-11-23T10:37:51.831Z","harness":"0.2.1"} -->
-<!-- bench:end -->
-```
-
-Then:
-
-```sh
-arki-bench --profile publish --write-readme
-```
-
-The section has the heading, your intro, one line of environment (runtime, OS, CPU, harness version, processes × blocks, seed, commit, date), the competitor versions, one table per group with the contract sentence, your notes, a reproduce line, and a meta line:
-
-```md
-| Library         | Version | Time / op | 95% interval | vs @arki/money                          |
-| --------------- | ------- | --------: | ------------ | --------------------------------------- |
-| **@arki/money** | 1.2.0   |    412 ns | 400–424 ns   | baseline                                |
-| dinero.js       | 2.0.0   |   1.32 µs | 1.28–1.36 µs | 3.2× slower [3.0–3.4]                   |
-| naive           | —       |     90 ns | 87–93 ns     | different contract: rounds half-up only |
-
-<!-- bench:meta {"schema":1,"suite":"@arki/money","specHash":"…","profile":"publish","date":"…","harness":"0.0.1"} -->
-```
-
-- `--write-readme` refuses a result that is not publishable and lists why. `--force` writes it anyway, with a `Not publishable` block under the heading.
-- Rendering is deterministic: `arki-bench report .bench/money.json --write README.md` rebuilds the section from a saved result without measuring again.
-- `arki-bench check` imports the suites (it measures nothing) and exits 1 when the section is missing or the suite changed since it was generated. Run it in CI.
-- The markers must appear exactly once each, start before end. Anything else is an error, never a guess.
-- Change the reproduce line with `--reproduce <markdown>`, or drop it with `--reproduce ''`.
 
 ## CI recipe
 
@@ -537,6 +462,59 @@ mitata does the timing: its `measure()` generates a timed loop per benchmark, ba
 5. **An empty-function floor** measured like a case, to catch work that was optimized away.
 6. **Fresh processes** for `publish`, merged with a two-stage bootstrap into one interval.
 7. **Provenance**: versions, runtime flags, git revision, CPU and load go into every result.
+
+## Failure behaviour
+
+A bad suite throws. A rough measurement does not throw: it returns a result marked `publishable: false` with `warnings` that say why.
+
+| What you see | When | What you do |
+| --- | --- | --- |
+| `SpecError` thrown by `validateSuite`, with every problem in `problems` | The suite is malformed. | Fix all listed problems in one pass. |
+| Group not timed; failing inputs recorded in the result | A case returned a different answer than the contract. | Fix the case, or change the contract. |
+| `publishable: false` with `unstable`, `optimized out` or `node-version-mismatch` in `warnings` | The measurement was rough. | Re-run with `--profile publish` on a quiet machine. |
+| `runtime-missing` warning | A runtime named in `--runtime` is not installed. | Install it, or drop it from `--runtime`. The run never silently uses another runtime. |
+| Exit code 1 | `check`, `--ci`, a regression or a publishable loss failed. | Read the printed reason. See [Commands](#commands). |
+| Exit code 2 | The command line is wrong. | Run the command with `--help`. |
+
+
+## Observability
+
+A measurement tool, not app code. It reads and writes files while measuring other packages, and it makes no spans or metrics of its own, because spans would distort what it measures.
+
+
+## Limits
+
+- Only a `publish` profile run can be publishable. It uses 5 fresh processes and 10 rounds. `quick` and `explore` never are.
+- A repeated metric or a timed case is flagged `unstable` when its spread is above 10% (`explore`) or 5% (`publish`).
+- A sampled comparison needs at least `MIN_COMPARISON_BLOCKS` (2) blocks on each side before it gives a verdict.
+- An async case times out after `timeoutMs` (default 10 000 ms).
+- A ratio between runtimes is not defined. Ratios compare libraries within one runtime.
+
+Boundary example: with one block per side, `compareRuns` reports `inconclusive`. With two or more it can report `regressed` or `improved`.
+
+Report a bug or ask a question in the [Arki issue tracker](https://github.com/arki-labs/arki/issues). Include the command, the profile and the `warnings` of the result.
+
+## Public imports
+
+| Import             | What it gives you                                                                                                      |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| `@arki/bench`      | Suite helpers for bench files: `defineSuite`, `compare`, `scenario`, `size`, `metric`, `collectLosses`, `renderLosses` |
+| `@arki/bench/core` | Portable engine and reports: `runSuite`, `renderText`, `renderMarkdown`, `compareRuns`                                 |
+| `@arki/bench/node` | Files, processes, bundling and README writing: `runFile`, `writeReadme`, `checkReadme`                                 |
+| `arki-bench` (bin) | The command line. See [Commands](#commands).                                                                           |
+
+
+## Documentation
+
+- [Agent guide](docs/agent-guide.md): the model, the task map and the rules.
+- [Publish benchmarks in your README](docs/benchmarks.md): the markers and the generated table.
+- [Runtime support](docs/runtimes.md): tested runtime versions.
+- [llms.txt](llms.txt): the short index for agents.
+- [CHANGELOG](CHANGELOG.md): what changed in each version.
+
+
+## Support
+
 
 ## License
 
