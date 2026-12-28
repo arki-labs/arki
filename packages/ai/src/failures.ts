@@ -217,7 +217,7 @@ export type InputBlocked = ReturnType<typeof InputBlocked>;
  * passage that is not in the transcript, an unknown reference, a rejected self-review, or an order
  * that drops or repeats an item. `reason` says which check refused it.
  * @fix Retry, use a stronger model, or show the user that no grounded answer was found.
- * @verify bun run test -- src/capabilities/episode-analysis.test.ts src/capabilities/queue.test.ts src/capabilities/ask.test.ts
+ * @verify bun run test -- src/capabilities/ask.test.ts
  */
 export const UngroundedOutput = /* @__PURE__ */ defineFailure('ai.ungrounded_output', {
   status: 422,

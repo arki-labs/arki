@@ -22,8 +22,8 @@ function nodeBuiltinsReachedFrom(entry: string): string[] {
 }
 
 // The root entry promises Node, Bun, Deno, browsers and Hermes. It once re-exported the Qdrant provider
-// (`node:crypto`) and the PodHop capability (`node:child_process`), so a browser app importing `@arki/ai`
-// crashed. Node-only code lives behind its own entry (`./capabilities/podhop`).
+// (`node:crypto`), so a browser app importing `@arki/ai`
+// crashed. Node-only code lives behind its own entry.
 it('the root entry reaches no Node built-in', () => {
   expect(nodeBuiltinsReachedFrom('index.ts')).toEqual([]);
 });

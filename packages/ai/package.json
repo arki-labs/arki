@@ -131,26 +131,6 @@
       "import": "./dist/src/capabilities/ask.js",
       "default": "./dist/src/capabilities/ask.js"
     },
-    "./capabilities/episode-analysis": {
-      "types": "./dist/src/capabilities/episode-analysis.d.ts",
-      "import": "./dist/src/capabilities/episode-analysis.js",
-      "default": "./dist/src/capabilities/episode-analysis.js"
-    },
-    "./capabilities/pips": {
-      "types": "./dist/src/capabilities/pips.d.ts",
-      "import": "./dist/src/capabilities/pips.js",
-      "default": "./dist/src/capabilities/pips.js"
-    },
-    "./capabilities/queue": {
-      "types": "./dist/src/capabilities/queue.d.ts",
-      "import": "./dist/src/capabilities/queue.js",
-      "default": "./dist/src/capabilities/queue.js"
-    },
-    "./capabilities/podhop": {
-      "types": "./dist/src/capabilities/podhop.d.ts",
-      "import": "./dist/src/capabilities/podhop.js",
-      "default": "./dist/src/capabilities/podhop.js"
-    },
     "./package.json": "./package.json"
   },
   "typesVersions": {

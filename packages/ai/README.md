@@ -255,10 +255,6 @@ Start with `@arki/ai` and `@arki/ai/testing`. Add `@arki/ai/cost` and `@arki/ai/
 | `@arki/ai/runtime/index` | The tool-loop runtime on its own. |
 | `@arki/ai/ai-service/types` | Service types. |
 | `@arki/ai/capabilities/ask` | A ready-made capability: answer a question over a transcript. |
-| `@arki/ai/capabilities/episode-analysis` | A ready-made capability: analyse an episode transcript. |
-| `@arki/ai/capabilities/pips` | A ready-made capability: find candidate intervals in a transcript. |
-| `@arki/ai/capabilities/queue` | A ready-made capability: order a queue of items. |
-| `@arki/ai/capabilities/podhop` | Written for one product: moment selection and narration. Node only, because it runs the macOS `say` command. Not general purpose. |
 
 `llms.txt` lists every export.
 

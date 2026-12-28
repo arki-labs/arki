@@ -3,9 +3,6 @@ import { expectTypeOf, it } from 'vitest';
 import type { z } from '@arki/contracts';
 
 import type { AskQuestion } from './capabilities/ask';
-import type { AnalysisDocument, TranscriptDocument } from './capabilities/episode-analysis';
-import type { HopSelection } from './capabilities/podhop';
-import type { QueueOrderInput } from './capabilities/queue';
 import type { detectionPatternSchema, piiPatternSchema, sanitizerConfigSchema } from './safety/schemas';
 import type { DetectionPattern, PIIPattern, SanitizerConfig } from './safety/types';
 import type {
@@ -26,11 +23,6 @@ import type * as zodEntry from './zod';
 // only, a widened enum or a dropped `optional` fails here instead of reaching a caller as a type that lies.
 it('every capability schema in ./zod parses to exactly its public type', () => {
   expectTypeOf<z.output<typeof zodEntry.askQuestionSchema>>().toEqualTypeOf<AskQuestion>();
-  expectTypeOf<z.output<typeof zodEntry.queueOrderSchema>>().toEqualTypeOf<QueueOrderInput>();
-  expectTypeOf<z.output<typeof zodEntry.hopSelectionSchema>>().toEqualTypeOf<HopSelection>();
-  expectTypeOf<z.output<typeof zodEntry.transcriptDocumentSchema>>().toEqualTypeOf<TranscriptDocument>();
-  expectTypeOf<z.output<typeof zodEntry.analysisDocumentSchema>>().toEqualTypeOf<AnalysisDocument>();
-  expectTypeOf<z.output<typeof zodEntry.passageSchema>>().toEqualTypeOf<AnalysisDocument['chapters'][number]>();
 });
 
 it('every validation schema in ./zod parses to exactly its public type', () => {

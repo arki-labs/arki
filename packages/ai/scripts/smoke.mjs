@@ -48,10 +48,6 @@ import '../dist/src/react/index.js';
 import '../dist/src/react/md.js';
 import '../dist/src/ai-service/types.js';
 import '../dist/src/capabilities/ask.js';
-import '../dist/src/capabilities/episode-analysis.js';
-import '../dist/src/capabilities/pips.js';
-import '../dist/src/capabilities/queue.js';
-import '../dist/src/capabilities/podhop.js';
 
 // Structured output: scripted answers, parsed by the schema.
 const planet = z.object({ planet: z.string() });

@@ -191,15 +191,8 @@ Small functions that ask a model one narrow question and check the answer with a
 - `classifyConnection(textA, textB)`: names the link between two passages, with an explanation and a confidence score.
 - `nameCluster(sampleTitles, provider, existingName?)`: gives a cluster of documents a short name, with type and depth.
 - `analyzeContent(text, title, wordCount)`: summaries, takeaways, entities and metadata. It cuts the text at 40,000 characters.
-- `analyzeEpisode(...)` and `validateTranscript(transcript, maximum)`: analyse a diarized podcast transcript in chunks. `validateTranscript` rejects a transcript that is too long. A speaker name is only accepted when the speaker says it about themselves.
 - `answerEpisodeQuestion(input, transcript, model)`: answers a question about an episode from a bounded set of passages (`askPassages`), and cites at most 4 of them. `askCitationLabels(text, sources)` swaps reference ids the model echoed for real source times.
-- `arrangeQueue(input, evidence, model)`: suggests a listening order. `validateQueueOrder(ids, proposed)` throws unless the suggestion holds every queued id exactly once.
-- `suggestPipIntervals(transcript, anchor, model)`: picks real timed sentence windows near a capture point. `pipIntervalCandidates` lists the windows (at most 100); the model only ranks them.
-- `selectPodHopMoments(transcript, model)` plans a route of moments from a transcript, grounded in quoted evidence. `hopSelectionSchema` checks the plan. `synthesizePodHopNarration(textFile, outputFile, language)` speaks a narration with the macOS `say` command, using `podHopVoices` (en, ro, es, de).
-- `passageSchema`: the shape of one transcript passage used by the ask flow.
 - `transcribeDiarizedAudio(bytes, { deepgramKey, transcriptionModel? }, signal?)`: sends audio to Deepgram (default model `nova-3`) and returns a `DiarizedTranscript` of timed, speaker-labelled segments. It throws on empty audio or an HTTP error (`@arki/ai/transcription`).
-
-The podcast functions (`pipIntervalCandidates`, `selectPodHopMoments`, `synthesizePodHopNarration`, `podHopVoices`, `arrangeQueue`) were written for one product and need a local Ollama model.
 
 ## Runtime streams and tools
 

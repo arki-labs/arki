@@ -35,6 +35,3 @@ export {
   type ConnectionClassification,
   type ConnectionType,
 } from './connection-classification.js';
-
-export { analyzeEpisode } from './episode-analysis.js';
-export { analysisDocumentSchema, transcriptDocumentSchema } from './schemas.js';

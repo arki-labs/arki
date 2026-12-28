@@ -20,9 +20,6 @@ import { answerEpisodeQuestion } from './ask';
 import { nameCluster } from './cluster-naming';
 import { classifyConnection } from './connection-classification';
 import { classifyIntent } from './intent-classification';
-import { suggestPipIntervals } from './pips';
-import { selectPodHopMoments } from './podhop';
-import { arrangeQueue } from './queue';
 
 vi.mock('ai-sdk-ollama', async importOriginal => ({
   ...(await importOriginal<typeof AiSdkOllama>()),
@@ -101,18 +98,8 @@ describe('Ollama-backed capabilities', () => {
 
   it('return the provider failure of the generation as it came (a 429 is RateLimited)', async () => {
     rateLimited();
-    const results = await Promise.all([
-      answerEpisodeQuestion({ question: 'What stores carbon?', at: 2, history: [] }, transcript, 'gemma4'),
-      suggestPipIntervals(transcript, 4, 'gemma4'),
-      selectPodHopMoments(transcript),
-      arrangeQueue({ episodes: [{ id: 'a', mediaKey: 'a'.repeat(64), title: 'Sleep', summary: '' }] }, [], 'gemma4'),
-    ]);
-    expect(results.map(result => isFailure(result) && result.code)).toEqual([
-      'ai.rate_limited',
-      'ai.rate_limited',
-      'ai.rate_limited',
-      'ai.rate_limited',
-    ]);
+    const result = await answerEpisodeQuestion({ question: 'What stores carbon?', at: 2, history: [] }, transcript, 'gemma4');
+    expect(isFailure(result) && result.code).toBe('ai.rate_limited');
   });
 
   it('answerEpisodeQuestion: background that cites a passage is UngroundedOutput', async () => {
@@ -123,50 +110,6 @@ describe('Ollama-backed capabilities', () => {
       transcript,
       'gemma4',
     );
-    expect(isFailure(result) && result.code).toBe('ai.ungrounded_output');
-  });
-
-  it('suggestPipIntervals: no complete sentence near the anchor is UngroundedOutput, with no model call', async () => {
-    const result = await suggestPipIntervals(transcript, 1000, 'gemma4');
-    expect(isFailure(result) && result.code).toBe('ai.ungrounded_output');
-    expect(mockedGenerateText).not.toHaveBeenCalled();
-  });
-
-  it('selectPodHopMoments: no distinct passage is UngroundedOutput, with no model call', async () => {
-    const result = await selectPodHopMoments({ language: 'en', segments: [{ start: 0, end: 1, text: 'Hi.' }] });
-    expect(isFailure(result) && result.code).toBe('ai.ungrounded_output');
-    expect(mockedGenerateText).not.toHaveBeenCalled();
-  });
-
-  it('selectPodHopMoments: a route the self-review rejects is UngroundedOutput', async () => {
-    answering(
-      {
-        language: 'en',
-        mixedLanguage: false,
-        moments: [
-          {
-            title: 'Carbon in forests',
-            introduction: 'Notice how the speaker links forests and the soil beneath them.',
-            evidence: 'Forests store carbon in their soil and roots.',
-          },
-        ],
-      },
-      { reason: 'The introduction adds a claim.', faithful: false, sameLanguage: true, preservesContext: true },
-    );
-    const result = await selectPodHopMoments(transcript);
-    expect(isFailure(result) && result.code).toBe('ai.ungrounded_output');
-  });
-
-  it('arrangeQueue: an order that repeats an episode is UngroundedOutput', async () => {
-    // A model that drops or repeats an episode must not silently change the listener's queue.
-    answering({
-      placements: [
-        { id: 'a', reason: 'First.' },
-        { id: 'a', reason: 'Again.' },
-      ],
-    });
-    const episodes = ['a', 'b'].map(id => ({ id, mediaKey: id.repeat(64), title: `Episode ${id}`, summary: '' }));
-    const result = await arrangeQueue({ episodes }, [], 'gemma4');
     expect(isFailure(result) && result.code).toBe('ai.ungrounded_output');
   });
 });

@@ -2,7 +2,6 @@ import { z } from 'zod';
 
 import { isFailure } from '@arki/failure';
 
-import type { HopTranscript } from './podhop.js';
 import { OllamaService } from '../ai-service/ollama-service.js';
 import { UngroundedOutput } from '../failures.js';
 
@@ -14,6 +13,9 @@ export type AskQuestion = {
   sourceHash?: string;
   history: { question: string; answer: string }[];
 };
+
+/** A transcript the question is answered from: its language and timed segments. */
+export type AskTranscript = { language: string; segments: { start: number; end: number; text: string }[] };
 
 /**
  * Models sometimes echo reference IDs despite the prompt; expose real source times instead.
@@ -31,7 +33,7 @@ export function askCitationLabels(text: string | null, sources: { id: string; st
 }
 
 /** Bounded retrieval includes the recent passage plus query-matching episode passages. */
-export function askPassages(transcript: HopTranscript, input: AskQuestion) {
+export function askPassages(transcript: AskTranscript, input: AskQuestion) {
   const passages: { id: string; start: number; end: number; text: string }[] = [];
   for (let i = 0; i < transcript.segments.length; i += 3) {
     const group = transcript.segments.slice(i, i + 3);
@@ -62,7 +64,7 @@ export function askPassages(transcript: HopTranscript, input: AskQuestion) {
  * Returns the provider's failure when a generation fails, and `UngroundedOutput` when an answer cites
  * a source that was not supplied.
  */
-export async function answerEpisodeQuestion(input: AskQuestion, transcript: HopTranscript | undefined, model: string) {
+export async function answerEpisodeQuestion(input: AskQuestion, transcript: AskTranscript | undefined, model: string) {
   const passages = transcript ? askPassages(transcript, input) : [];
   const citations = passages.length > 0 ? z.array(z.enum(passages.map(p => p.id))).max(4) : z.array(z.string()).max(0);
   const llm = new OllamaService({ model, temperature: 0.1, maxRetries: 0, think: false });
