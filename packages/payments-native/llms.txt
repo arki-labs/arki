@@ -5,7 +5,7 @@
 ## Import paths
 
 <!-- llms:start -->
-- `@arki/payments-native`: `OfferingsUnavailable`, `PurchaseFailed`, `RestoreFailed`, `configureRevenueCat`, `getProOffering`, `purchasePackage`, `restorePurchases`; types `ConfigureRevenueCatParams`, `CustomerInfo`, `PurchaseOutcome`, `PurchasesOffering`, `PurchasesPackage`.
+- `@arki/payments-native`: `OfferingNotFound`, `OfferingsUnavailable`, `PurchaseFailed`, `RestoreFailed`, `configureRevenueCat`, `getOffering`, `purchasePackage`, `restorePurchases`; types `ConfigureRevenueCatParams`, `CustomerInfo`, `PurchaseOutcome`, `PurchasesOffering`, `PurchasesPackage`.
 <!-- llms:end -->
 
 ## Start here

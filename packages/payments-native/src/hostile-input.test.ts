@@ -23,7 +23,7 @@ const sdk = vi.hoisted(() => ({
 vi.mock('react-native-purchases', () => ({ default: sdk }));
 
 const native = await import('./index');
-const { configureRevenueCat, getProOffering, purchasePackage, restorePurchases } = native;
+const { configureRevenueCat, getOffering, purchasePackage, restorePurchases } = native;
 
 type Pkg = Parameters<typeof purchasePackage>[0];
 
@@ -70,8 +70,8 @@ async function outcomeOf(call: () => unknown): Promise<string | undefined> {
   }
 }
 
-const exemptByShape = new Set(['OfferingsUnavailable', 'PurchaseFailed', 'RestoreFailed']);
-const covered = new Set(['configureRevenueCat', 'getProOffering', 'purchasePackage', 'restorePurchases']);
+const exemptByShape = new Set(['OfferingsUnavailable', 'OfferingNotFound', 'PurchaseFailed', 'RestoreFailed']);
+const covered = new Set(['configureRevenueCat', 'getOffering', 'purchasePackage', 'restorePurchases']);
 
 describe('hostile input: payments-native', () => {
   test('every exported function has a case (failure definitions are exempt)', () => {
@@ -97,8 +97,8 @@ describe('hostile input: payments-native', () => {
     expect(failures).toEqual([]);
   });
 
-  test('getProOffering', async () => {
-    expect(await getProOffering()).toBeNull();
+  test('getOffering', async () => {
+    expect(await getOffering()).toBeNull();
   });
 
   test('restorePurchases', async () => {

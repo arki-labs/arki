@@ -74,15 +74,32 @@ export const RestoreFailed = /* @__PURE__ */ defineFailure('payments_native.rest
 });
 
 /**
- * The current (default) offering's purchasable packages, or `null` when none is configured in
- * RevenueCat yet — so a pre-launch app can show its honest "coming soon" instead of an empty sheet.
- * Returns `payments_native.offerings_unavailable` when RevenueCat cannot be reached.
+ * The offering id asked for is not in the RevenueCat offerings list (a typo, or the offering is not
+ * set up in the dashboard yet).
+ * @fix Check the id against the offerings in the RevenueCat dashboard.
+ * @verify bun run typecheck
  */
-export async function getProOffering(): Promise<PurchasesOffering | null | ReturnType<typeof OfferingsUnavailable>> {
+export const OfferingNotFound = /* @__PURE__ */ defineFailure('payments_native.offering_not_found', {
+  status: 404,
+  message: 'No offering with that id exists in RevenueCat.',
+  remediation: 'Check the id against the offerings in the RevenueCat dashboard.',
+});
+
+/**
+ * One offering's purchasable packages. With no `id` it is the current (default) offering, or `null`
+ * when none is configured in RevenueCat yet, so a pre-launch app can show its honest "coming soon"
+ * instead of an empty sheet. With an `id` it is that offering from the offerings list, or
+ * `payments_native.offering_not_found` when the list has no such id. Returns
+ * `payments_native.offerings_unavailable` when RevenueCat cannot be reached.
+ */
+export async function getOffering(
+  id?: string,
+): Promise<PurchasesOffering | null | ReturnType<typeof OfferingsUnavailable> | ReturnType<typeof OfferingNotFound>> {
   return observeRevenueCat('get_offerings', async () => {
     try {
       const offerings = await Purchases.getOfferings();
-      return offerings.current ?? null;
+      if (id === undefined) return offerings.current ?? null;
+      return offerings.all[id] ?? OfferingNotFound();
     } catch (error) {
       return OfferingsUnavailable({ cause: error });
     }

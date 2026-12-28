@@ -5,7 +5,7 @@
 import { isFailure } from '@arki/failure';
 
 import {
-  getProOffering,
+  getOffering,
   OfferingsUnavailable,
   PurchaseFailed,
   purchasePackage,
@@ -13,7 +13,7 @@ import {
   restorePurchases,
 } from '../dist/src/index.js';
 
-const offering = await getProOffering();
+const offering = await getOffering();
 const purchase = await purchasePackage({});
 const restored = await restorePurchases();
 

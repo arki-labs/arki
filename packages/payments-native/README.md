@@ -22,14 +22,14 @@ Configure once after the user is known. Then load the offering, buy its monthly 
 import { Platform } from 'react-native';
 
 import { isFailure } from '@arki/failure';
-import { configureRevenueCat, getProOffering, purchasePackage } from '@arki/payments-native';
+import { configureRevenueCat, getOffering, purchasePackage } from '@arki/payments-native';
 
 const apiKey = Platform.select({ ios: 'appl_your_public_sdk_key', default: 'goog_your_public_sdk_key' });
 
 export async function buyMonthly(userId: string): Promise<'bought' | 'cancelled' | 'unavailable' | 'failed'> {
   configureRevenueCat({ apiKey, appUserId: userId }); // call this before any other function
 
-  const offering = await getProOffering(); // RevenueCat's current offering
+  const offering = await getOffering(); // RevenueCat's current offering; pass an id for a named one
   if (isFailure(offering) || offering === null) return 'unavailable'; // no network, or nothing set up yet
 
   const monthly = offering.monthly; // null when the offering has no monthly package
@@ -88,7 +88,7 @@ Spans (OpenTelemetry API only; nothing is exported until the app configures an S
 
 | Span                                    | When                    | Attributes                                                                                              |
 | --------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------- |
-| `payments.revenuecat.get_offerings`     | each `getProOffering`   | `payments.provider`, `failure.code` on failure                                                          |
+| `payments.revenuecat.get_offerings`     | each `getOffering`   | `payments.provider`, `failure.code` on failure                                                          |
 | `payments.revenuecat.purchase_package`  | each `purchasePackage`  | `payments.provider`, `payments.purchase_status` (`purchased` or `cancelled`), `failure.code` on failure |
 | `payments.revenuecat.restore_purchases` | each `restorePurchases` | `payments.provider`, `failure.code` on failure                                                          |
 
@@ -104,7 +104,8 @@ Not instrumented: `configureRevenueCat` — it only stores the key and user id i
 
 | Failure (import)      | Code                                    | When                                                                | What you do                                          |
 | --------------------- | --------------------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------- |
-| `OfferingsUnavailable` | `payments_native.offerings_unavailable` | `getProOffering` could not load offerings (network, store, bad key). Status 503. | Show "unavailable" and let the user retry. Check the key if it never works. |
+| `OfferingNotFound` | `payments_native.offering_not_found` | `getOffering(id)` found no offering with that id. Status 404. | Check the id against the RevenueCat dashboard. |
+| `OfferingsUnavailable` | `payments_native.offerings_unavailable` | `getOffering` could not load offerings (network, store, bad key). Status 503. | Show "unavailable" and let the user retry. Check the key if it never works. |
 | `PurchaseFailed`      | `payments_native.purchase_failed`       | The store or RevenueCat refused the purchase. Status 502.            | Tell the user the purchase did not go through.       |
 | `RestoreFailed`       | `payments_native.restore_failed`        | `restorePurchases` could not restore. Status 502.                    | Let the user try again later.                        |
 
@@ -121,17 +122,17 @@ The package has one entry, `@arki/payments-native`.
 
 | Import                  | What it gives you                                                                                                                                  |
 | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@arki/payments-native` | `configureRevenueCat`, `getProOffering`, `purchasePackage`, `restorePurchases`, the three failure constructors and the SDK types used by them.     |
+| `@arki/payments-native` | `configureRevenueCat`, `getOffering`, `purchasePackage`, `restorePurchases`, the three failure constructors and the SDK types used by them.     |
 
 What each export does:
 
 | Export                                                                                                  | What it does                                                                                                                                                          |
 | ------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `configureRevenueCat({ apiKey, appUserId })`                                                            | Starts the SDK. `appUserId` must be the id your backend signs users in with. Call again with a new id to re-identify after sign-in.                                    |
-| `getProOffering()`                                                                                      | Loads RevenueCat's current offering (whichever one you mark as current in the dashboard), or `null` when none is set up. The name says "Pro"; it does not look for one named Pro. |
+| `getOffering()`                                                                                      | With no id, loads RevenueCat's current offering (whichever one you mark as current in the dashboard), or `null` when none is set up. With an id, loads that offering, or returns `OfferingNotFound`. |
 | `purchasePackage(pkg)`                                                                                  | Buys a package. Returns `{ status: 'purchased', customerInfo }` or `{ status: 'cancelled' }`.                                                                         |
 | `restorePurchases()`                                                                                    | Restores earlier purchases and returns RevenueCat's `CustomerInfo`.                                                                                                   |
-| `OfferingsUnavailable`, `PurchaseFailed`, `RestoreFailed`                                               | The failure constructors.                                                                                                                                             |
+| `OfferingsUnavailable`, `OfferingNotFound`, `PurchaseFailed`, `RestoreFailed`                                             | The failure constructors.                                                                                                                                             |
 | `CustomerInfo`, `PurchasesOffering`, `PurchasesPackage`, `PurchaseOutcome`, `ConfigureRevenueCatParams` | Types.                                                                                                                                                                |
 
 ## Documentation

@@ -14,7 +14,7 @@ const sdk = vi.hoisted(() => ({
 }));
 vi.mock('react-native-purchases', () => ({ default: sdk }));
 
-const { getProOffering, purchasePackage, restorePurchases } = await import('./index');
+const { getOffering, purchasePackage, restorePurchases } = await import('./index');
 type Pkg = Parameters<typeof purchasePackage>[0];
 const pkg = {} as Pkg;
 
@@ -22,15 +22,35 @@ beforeEach(() => {
   vi.resetAllMocks();
 });
 
-describe('getProOffering', () => {
+describe('getOffering', () => {
+  // WHY: a bare getOffering() must stay "the current offering", and an id must pick exactly that
+  // offering, so an app can run a second paywall; a wrong id is a value to handle, not a crash.
+  it('with no id returns the current offering, not another one in the list', async () => {
+    const current = { identifier: 'default' };
+    sdk.getOfferings.mockResolvedValue({ current, all: { default: current, promo: { identifier: 'promo' } } });
+    expect(await getOffering()).toBe(current);
+  });
+
+  it('with an id returns that offering from the list', async () => {
+    const promo = { identifier: 'promo' };
+    sdk.getOfferings.mockResolvedValue({ current: { identifier: 'default' }, all: { promo } });
+    expect(await getOffering('promo')).toBe(promo);
+  });
+
+  it('with an id that is not in the list returns offering_not_found, not null and not a throw', async () => {
+    sdk.getOfferings.mockResolvedValue({ current: { identifier: 'default' }, all: {} });
+    const result = await getOffering('missing');
+    expect(isFailure(result) && result.code).toBe('payments_native.offering_not_found');
+  });
+
   it('returns null when no offering is configured', async () => {
     sdk.getOfferings.mockResolvedValue({ current: null });
-    expect(await getProOffering()).toBeNull();
+    expect(await getOffering()).toBeNull();
   });
 
   it('returns a typed failure, not a raw rejection, when RevenueCat cannot be reached', async () => {
     sdk.getOfferings.mockRejectedValue(new Error('offline'));
-    const result = await getProOffering();
+    const result = await getOffering();
     expect(isFailure(result) && result.code).toBe('payments_native.offerings_unavailable');
   });
 });
@@ -65,7 +85,7 @@ describe('spans on the RevenueCat calls', () => {
   it('a loaded offering is one payments.revenuecat.get_offerings span, counted as a success', async () => {
     using spans = captureSpans();
     sdk.getOfferings.mockResolvedValue({ current: null });
-    expect(await getProOffering()).toBeNull();
+    expect(await getOffering()).toBeNull();
     const span = spans.named('payments.revenuecat.get_offerings');
     expect(span.attributes).toEqual({ 'payments.provider': 'revenuecat' });
     expect(span.status.code).toBe(SpanStatusCode.UNSET);
@@ -79,7 +99,7 @@ describe('spans on the RevenueCat calls', () => {
   it('an unreachable store sets failure.code and the error status: it is a fault (503)', async () => {
     using spans = captureSpans();
     sdk.getOfferings.mockRejectedValue(new Error('offline with key appl_secret'));
-    expect(isFailure(await getProOffering())).toBe(true);
+    expect(isFailure(await getOffering())).toBe(true);
     const span = spans.named('payments.revenuecat.get_offerings');
     expect(span.attributes['failure.code']).toBe('payments_native.offerings_unavailable');
     expect(span.status.code).toBe(SpanStatusCode.ERROR);
