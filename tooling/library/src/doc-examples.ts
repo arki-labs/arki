@@ -570,11 +570,10 @@ export function runExamples(
 
 /**
  * How a `from=` snippet that does not stand alone (DOCX_E015) is reported. `warning`
- * lists it in `report.warnings` and leaves the run green; `error` makes it a failure.
- * Flip the default once every package's snippets are fixed.
+ * lists it in `report.warnings` and leaves the run green; `error` (the default) makes it a failure.
  */
 export type SnippetSeverity = 'error' | 'warning';
-export const DEFAULT_SNIPPET_SEVERITY: SnippetSeverity = 'warning';
+export const DEFAULT_SNIPPET_SEVERITY: SnippetSeverity = 'error';
 
 export type SkippedBlock = { readonly file: string; readonly line: number; readonly reason: string };
 
@@ -803,7 +802,6 @@ function main(): number {
       write: { type: 'boolean', default: false },
       json: { type: 'boolean', default: false },
       file: { type: 'string', multiple: true },
-      'snippets-error': { type: 'boolean', default: false },
     },
   });
   const root = realpathSync(process.cwd());
@@ -819,7 +817,6 @@ function main(): number {
   const report = checkExamples(root, { run: !values['no-run'],
     write: values.write,
     only,
-    ...(values['snippets-error'] ? { snippets: 'error' as const } : {}),
   });
   if (values.json) {
     // Printed as is: `docExamplesReportSchema` (arki-release) reads exactly these keys, checked by its test-d.

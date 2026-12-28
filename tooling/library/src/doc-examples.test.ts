@@ -334,7 +334,7 @@ describe('ts from=', () => {
   it('passes when the block equals the region and is not compiled itself', () => {
     // Why: the snippet comes from tested source, so the doc cannot drift from it.
     const dir = withExample(fence('ts from="examples/x.ts#hello"', ...body.split('\n')));
-    const report = checkExamples(dir, { run: true });
+    const report = checkExamples(dir, { snippets: 'warning', run: true });
     expect(report).toMatchObject({ examples: 3, failures: [] });
     expect(existsSync(path.join(dir, '.cache/doc-examples/readme-1.ts'))).toBe(false);
   });
@@ -342,12 +342,12 @@ describe('ts from=', () => {
   it('fails a stale block, and --write refreshes it in place', () => {
     // Why: one command repairs drift; a plain run only reports it.
     const dir = withExample(['Intro', '', fence('ts from="examples/x.ts#hello"', 'old();'), '', 'Outro'].join('\n'));
-    expect(checkExamples(dir, { run: false }).failures).toMatchObject([{ rule: 'DOCX_E011', line: 3 }]);
-    expect(checkExamples(dir, { run: false, write: true }).failures).toEqual([]);
+    expect(checkExamples(dir, { snippets: 'warning', run: false }).failures).toMatchObject([{ rule: 'DOCX_E011', line: 3 }]);
+    expect(checkExamples(dir, { snippets: 'warning', run: false, write: true }).failures).toEqual([]);
     expect(readFileSync(path.join(dir, 'README.md'), 'utf8')).toBe(
       ['Intro', '', fence('ts from="examples/x.ts#hello"', ...body.split('\n')), '', 'Outro'].join('\n'),
     );
-    expect(checkExamples(dir, { run: false }).failures).toEqual([]);
+    expect(checkExamples(dir, { snippets: 'warning', run: false }).failures).toEqual([]);
   });
 
   it('keeps the indent of a fence inside a list item when it refreshes', () => {
@@ -485,7 +485,7 @@ describe('ts from= snippets stand alone (DOCX_E015)', () => {
   });
 
   it('only warns while the severity is warning, and keeps the run green', () => {
-    const report = checkExamples(withExample(readme), { run: false });
+    const report = checkExamples(withExample(readme), { snippets: 'warning', run: false });
     expect(report.failures).toEqual([]);
     expect(report.warnings).toMatchObject([{ rule: 'DOCX_E015', line: 1 }]);
   });

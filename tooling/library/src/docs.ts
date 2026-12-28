@@ -38,12 +38,12 @@ export const DOC_RULES = {
   DOC_E017: 'README H2s missing or misordered',
   DOC_E018: 'AGENTS.md lacks the role line or a required section',
   DOC_E019: 'banned word in README, docs or llms.txt',
+  DOC_E020: 'internal reference in a shipped doc',
+  DOC_E021: 'dead link in a shipped doc',
+  DOC_E022: 'README imports table differs from exports',
+  DOC_E023: 'README shape',
   DOC_W001: 'forward-looking language',
   DOC_W002: 'llms.txt over 60 lines',
-  DOC_W003: 'internal reference in a shipped doc',
-  DOC_W004: 'dead link in a shipped doc',
-  DOC_W005: 'README imports table differs from exports',
-  DOC_W006: 'README shape',
 } as const;
 export type DocRule = keyof typeof DOC_RULES;
 
@@ -346,7 +346,7 @@ export function isShipped(files: readonly string[] | undefined, file: string): b
 }
 
 /**
- * DOC_W003: references a public reader cannot follow. One entry per kind; add a
+ * DOC_E020: references a public reader cannot follow. One entry per kind; add a
  * pattern here to extend the rule. Decision ids need a known prefix (A, C, D, F),
  * and a bare id needs two digits so `D1`, `F1` and `A4` are not read as decisions.
  */
@@ -361,7 +361,7 @@ function internalReferences(file: string, markdown: string): string[] {
   return splitLines(markdown).flatMap((text, index) =>
     INTERNAL_REFERENCES.flatMap(({ kind, pattern }) =>
       [...text.matchAll(pattern)].map(match =>
-        message('DOC_W003', `: ${file} line ${String(index + 1)} ${kind} "${match[0]}"; a public reader cannot follow it`),
+        message('DOC_E020', `: ${file} line ${String(index + 1)} ${kind} "${match[0]}"; a public reader cannot follow it`),
       ),
     ),
   );
@@ -389,7 +389,7 @@ function shippedDocs(dir: string, manifest: Manifest): string[] {
 /** A path written in code spans: has a `/` and ends in `.md` or `.txt`. */
 const PATH_REFERENCE = /^(?:\.{1,2}\/)?(?:[\w.-]+\/)+[\w.-]+\.(?:md|txt)(?:#\S*)?$/;
 
-/** DOC_W004. Links are skipped in llms.txt and the guide: DOC_E008, E009 and E012 already cover them. */
+/** DOC_E021. Links are skipped in llms.txt and the guide: DOC_E008, E009 and E012 already cover them. */
 function deadLinks(dir: string, manifest: Manifest, file: string, markdown: string): string[] {
   const fileDir = path.dirname(path.join(dir, file));
   const dead = (resolved: string): boolean => {
@@ -398,7 +398,7 @@ function deadLinks(dir: string, manifest: Manifest, file: string, markdown: stri
     return !(existsSync(resolved) && statSync(resolved).isFile() && packs(manifest, relative));
   };
   const report = (line: number, kind: string, ref: string): string =>
-    message('DOC_W004', `: ${file} line ${String(line)} ${kind} ${ref}; npm does not ship the target`);
+    message('DOC_E021', `: ${file} line ${String(line)} ${kind} ${ref}; npm does not ship the target`);
   const out: string[] = [];
   if (file !== LLMS && file !== GUIDE) {
     for (const { href, line } of localLinks(markdown)) {
@@ -428,7 +428,7 @@ function importsOnLine(line: string): string[] {
   return [...head.matchAll(/`([^`]+)`/g)].map(match => match[1] ?? '');
 }
 
-/** DOC_W005: the README imports table and `exports` list the same subpaths. */
+/** DOC_E022: the README imports table and `exports` list the same subpaths. */
 function importsTable(manifest: Manifest, readme: string): string[] {
   const heading = headings(readme).find(item => item.level === 2 && /\bimports?\b/i.test(item.text));
   if (heading === undefined) return [];
@@ -441,8 +441,8 @@ function importsTable(manifest: Manifest, readme: string): string[] {
   const extra = [...listed].filter(spec => !exportedSpecs.has(spec));
   const where = `README.md line ${String(heading.line)} "${heading.text}"`;
   return [
-    ...(missing.length > 0 ? [message('DOC_W005', `: ${where} lacks ${missing.toSorted().join(', ')}`)] : []),
-    ...(extra.length > 0 ? [message('DOC_W005', `: ${where} lists ${extra.toSorted().join(', ')}, which exports does not have`)] : []),
+    ...(missing.length > 0 ? [message('DOC_E022', `: ${where} lacks ${missing.toSorted().join(', ')}`)] : []),
+    ...(extra.length > 0 ? [message('DOC_E022', `: ${where} lists ${extra.toSorted().join(', ')}, which exports does not have`)] : []),
   ];
 }
 
@@ -450,7 +450,7 @@ const README_CONTENTS_LINES = 40;
 const README_LONG = 300;
 const INSTALL_COMMAND = /\b(?:(?:bun|npm|pnpm|yarn) (?:add|install|i)|deno add|npx jsr add)\b/;
 
-/** DOC_W006: License last, a contents list on a long README, install before the first example. */
+/** DOC_E023: License last, a contents list on a long README, install before the first example. */
 function readmeShape(readme: string): string[] {
   const out: string[] = [];
   const h2s = headings(readme).filter(item => item.level === 2);
@@ -458,14 +458,14 @@ function readmeShape(readme: string): string[] {
   const after = license === -1 ? [] : h2s.slice(license + 1);
   if (after.length > 0) {
     const names = after.map(item => `"${item.text}" line ${String(item.line)}`).join(', ');
-    out.push(message('DOC_W006', `: README.md has ${names} after "License"; only the footer may follow it`));
+    out.push(message('DOC_E023', `: README.md has ${names} after "License"; only the footer may follow it`));
   }
   const lines = splitLines(readme);
   const count = readme.endsWith('\n') ? lines.length - 1 : lines.length;
   if (count > README_LONG) {
     const anchors = lines.slice(0, README_CONTENTS_LINES).filter(text => /\]\(#[^)]+\)/.test(text)).length;
     if (anchors < 2) {
-      out.push(message('DOC_W006', `: README.md is ${String(count)} lines and has no contents list in its first ${String(README_CONTENTS_LINES)}`));
+      out.push(message('DOC_E023', `: README.md is ${String(count)} lines and has no contents list in its first ${String(README_CONTENTS_LINES)}`));
     }
   }
   const first = h2s[0];
@@ -478,7 +478,7 @@ function readmeShape(readme: string): string[] {
     ].toSorted((a, b) => a.line - b.line);
     const decisive = marks.find(item => item.installs || item.fence);
     if (decisive?.installs !== true) {
-      out.push(message('DOC_W006', `: README.md first H2 "${first.text}" (line ${String(first.line)}) is not Install and shows no install command before its first example`));
+      out.push(message('DOC_E023', `: README.md first H2 "${first.text}" (line ${String(first.line)}) is not Install and shows no install command before its first example`));
     }
   }
   return out;
@@ -570,10 +570,11 @@ export function checkDocs(dir: string, manifest: Manifest): CheckResult {
     .toSorted();
   if (unshipped.length > 0) errors.push(message('DOC_E012', `: ${unshipped.join(', ')}`));
 
-  if (readme !== undefined) warnings.push(...importsTable(manifest, readme), ...readmeShape(readme));
-  for (const file of shippedDocs(dir, manifest)) {
+  if (readme !== undefined) errors.push(...importsTable(manifest, readme), ...readmeShape(readme));
+  // CHANGELOG.md is release history: old entries keep the words and links they shipped with.
+  for (const file of shippedDocs(dir, manifest).filter(file => file !== 'CHANGELOG.md')) {
     const text = readFileSync(path.join(dir, file), 'utf8');
-    warnings.push(...internalReferences(file, text), ...deadLinks(dir, manifest, file, text));
+    errors.push(...internalReferences(file, text), ...deadLinks(dir, manifest, file, text));
   }
 
   const script = manifest.scripts['test:docs'];
