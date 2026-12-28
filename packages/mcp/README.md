@@ -1,33 +1,34 @@
 # @arki/mcp
 
-MCP servers and MCP Apps for ARKI. It turns the procedures of an oRPC contract into MCP tools and keeps their middleware, so a tool call passes the same checks as an HTTP call. This file also records the facts the first slice measured about runtimes and the OAuth tables.
+> Turn oRPC procedures into MCP tools that keep their middleware.
+
+Mark some procedures of your oRPC contract as MCP tools. You get tools that an AI client can call, and each call passes the same checks as an HTTP call. Use it when you already have an oRPC API and want an MCP server for it. MCP (Model Context Protocol) is the standard way for an AI client to call your tools.
 
 ## Install
 
 ```sh
-npm install @arki/mcp
-# or
-bun add @arki/mcp
-# or
-pnpm add @arki/mcp
+bun add @arki/mcp @orpc/server @orpc/contract zod
+# npm install @arki/mcp @orpc/server @orpc/contract zod
 ```
 
-`@arki/mcp/orpc` runs a router through its gateway client, so install `@orpc/server` in the app that serves the tools.
+`@modelcontextprotocol/server` comes with `@arki/mcp`. You use it in the quick start to serve the tools.
 
 ## Quick start
 
-Mark a contract procedure as a tool with `asTool`. Then build the executable tools with `fromRpc`, and call one with a trusted `ToolCall`.
+This file marks one procedure as a tool, builds the tools, serves them over MCP and lists them with a request.
 
 ```ts
-import { createRouterClient, implement } from '@orpc/server';
+import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
 import { oc } from '@orpc/contract';
+import { createRouterClient, implement } from '@orpc/server';
 import { z } from 'zod';
 
 import { asTool } from '@arki/mcp/contract';
 import { fromRpc } from '@arki/mcp/orpc';
-import type { ToolCall } from '@arki/mcp';
 
-const orderStatus = asTool(oc.input(z.object({ id: z.string() })).output(z.object({ status: z.string() })), {
+// 1. A contract procedure, marked as a read-only public tool.
+const orderInput = z.object({ id: z.string() });
+const orderStatus = asTool(oc.input(orderInput).output(z.object({ status: z.string() })), {
   description: 'Read the status of one pizza order.',
   access: 'public',
   effect: 'read',
@@ -35,85 +36,79 @@ const orderStatus = asTool(oc.input(z.object({ id: z.string() })).output(z.objec
 const contract = { orderStatus };
 const root = implement(contract);
 const router = root.router({ orderStatus: root.orderStatus.handler(({ input }) => ({ status: `${input.id}: baking` })) });
-const client = createRouterClient(router);
 
-// The tool name is `<feature>_<procedure in snake case>`: `pizzeria_order_status`.
-const tools = fromRpc({ feature: 'pizzeria', contract, router }, { client: () => client });
+// 2. The tools. The name is `<feature>_<procedure in snake case>`: `pizzeria_order_status`.
+const tools = fromRpc({ feature: 'pizzeria', contract, router }, { client: () => createRouterClient(router) });
 
-// The host builds this from the real request. None of it comes from the tool arguments.
-const call: ToolCall = { principal: null, signal: new AbortController().signal, budget: { maxChars: 8000 } };
+// 3. The MCP server. Register each tool by hand; a new server per request lets you bind the caller to that request.
+const handler = createMcpHandler(() => {
+  const server = new McpServer({ name: 'pizzeria', version: '1.0.0' });
+  const tool = tools.pizzeria_order_status;
+  server.registerTool(tool.name, { description: tool.description, inputSchema: orderInput }, (args, ctx) =>
+    // The host builds this from the real request. None of it comes from the tool arguments.
+    tool.invoke(args, { principal: null, signal: ctx.mcpReq.signal, budget: { maxChars: 8000 } }),
+  );
+  return server;
+});
 
-export const result = await tools.pizzeria_order_status.invoke({ id: 'ord_42' }, call);
-// { content: [{ type: 'text', text: '{"status":"ord_42: baking"}' }], structuredContent: { status: 'ord_42: baking' } }
+// 4. `handler.fetch` takes a plain Request and returns a Response. Mount it on any HTTP server.
+const response = await handler.fetch(
+  new Request('http://localhost/mcp', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
+  }),
+);
+console.log(response.status); // 200
 ```
+
+Words used above:
+
+- `access`: who may see the tool in a list (`public` or a role). It describes listing only.
+- `effect`: what the tool does (`read` or a write kind). Hosts can use it to ask for approval.
+- `principal`: the signed-in caller, or `null`.
+- `budget`: the most characters one result may hold.
+- `ToolCall`: the trusted context for one call (principal, abort signal, budget, an optional `approve` hook). It comes from the host, never from the tool arguments.
 
 ## When not to use this
 
-- You need the MCP server itself: the transport, a principal-filtered tool list, JSON Schema conversion or the Dot plugin. This package gives callable tools and `CallToolResult` envelopes. The host wires the server.
-- Your API is not oRPC. `fromRpc` reads contracts; `fromRouter` reads router-first routers.
+- Your API is not oRPC. `fromRpc` reads contracts; `fromRouter` reads routers without a contract.
 - You want a tool to be the security boundary. `access` and `hidden` describe listing. The procedure middleware must still authorize each call.
+- You need a ready server with a principal-filtered tool list and OAuth. This package gives callable tools; your app serves them as in the quick start.
 
 ## Runtime support
 
-Measured 2026-10-17 by `bun run test:runtimes` (`scripts/smoke.mjs`: `createMcpHandler` from `@modelcontextprotocol/server` 2.3.1 answers `initialize`, `tools/list` and `tools/call` as plain `Request` → `Response`) and by `src/handler.probe.test.ts` (the official client 2.3.1 wired into `handler.fetch`, no socket).
+Node, Bun and Deno. Not a browser tab or React Native. Full table: [docs/runtimes.md](docs/runtimes.md).
 
-Notes on the table below (the node and bun results are in it and in the smoke and the probe):
+## Common tasks
 
-- deno passes bundled, because Deno cannot read `catalog:` versions.
-- browser is out of scope for the root entry. The SDK calls `crypto.randomUUID`, which a browser only has on a secure origin, and the harness page is not one. A server does not run in a tab. `./contract` (slice 3) must bring this leg back.
-- hermes is out of scope; a server does not run on React Native.
+Use a router without a contract. `fromRouter` reads the router itself and returns an undeclared 4xx error as `Refused`:
 
-Protocol eras: a client pinned to `2026-07-28` negotiates the modern era; a default client negotiates `2025-11-25` through the handler's built-in `legacy: 'stateless'` fallback. No separate legacy server package is needed.
+```ts skip="fragment: continues the quick start; needs its router"
+import { fromRouter } from '@arki/mcp/orpc';
 
-<!-- runtimes:start -->
-| Runtime | Result | Version tested | Date (UTC) |
-| --- | --- | --- | --- |
-| node | pass | v22.13.1 | 2026-11-05 |
-| bun | pass | 1.4.2 | 2026-11-05 |
-| deno | pass | 2.9.8 | 2026-11-05 |
-| browser | n/a | - | 2026-11-05 |
-| hermes | n/a | - | 2026-11-05 |
-<!-- runtimes:end -->
+const tools = fromRouter({ feature: 'pizzeria', router }, { client: () => createRouterClient(router) });
+```
 
-## OAuth tables
+Show who the caller is. Build `ToolCall.principal` from the request in the `createMcpHandler` callback, where the quick start has `principal: null`. Your procedure middleware reads it as in an HTTP call.
 
-`@better-auth/mcp` 1.7.10 owns no tables. It wraps `@better-auth/oauth-provider` 1.7.10, whose schema (`dist/authorize-*.mjs`, `const schema`) defines seven models. `jwt()` adds `jwks`. `@better-auth/cimd` 1.7.10 (the 2026-07-28 Client ID Metadata Document flow) adds none.
-
-| Model | Required fields | References |
-| --- | --- | --- |
-| `oauthClient` | `clientId`, `redirectUris` | `userId` → `user` |
-| `oauthResource` | `identifier`, `name` | — |
-| `oauthClientResource` | `clientId`, `resourceId`, `createdAt` | `oauthClient`, `oauthResource` |
-| `oauthRefreshToken` | — | `clientId` → `oauthClient`, `sessionId` → `session`, `userId` → `user` |
-| `oauthAccessToken` | `clientId`, `scopes` | `oauthClient`, `session`, `user`, `refreshId` → `oauthRefreshToken` |
-| `oauthConsent` | `clientId`, `scopes`, `updatedAt` | `oauthClient`, `user` |
-| `oauthClientAssertion` | `expiresAt` | — |
-
-Slice 5 generates the Drizzle tables from the installed package, not from this table. Better Auth's guidance: serve the MCP route with `legacy: 'reject'` behind `requireMcpAuth`, `POST` only; Dynamic Client Registration is off unless enabled.
-
-## Public imports
-
-| Import                | What it holds                                                                                                                                                  |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@arki/mcp`           | Types only: `Access`, `Effect`, `McpTool`, `ToolCall`, `ToolName`.                                                                                             |
-| `@arki/mcp/contract`  | `asTool`, which adds `meta.mcp` to a contract procedure. Browser-safe. Type `McpMeta`.                                                                         |
-| `@arki/mcp/orpc`      | `fromRpc` (contract-first), `fromRouter` (router-first, needs `@orpc/server`), the failure constructors and `ADAPTER_FAILURES`. Types `RpcTools`, `RouterTool`, `Snake`. |
+Ask for approval. Pass `approve` in the `ToolCall`. A tool marked `confirm: 'elicit'` calls it. If the hook is missing or says no, the call fails closed with `ApprovalRequired`.
 
 ## Failure behaviour
 
-`McpTool.run` returns its output or a failure value. It does not throw for a refused call. `McpTool.invoke` turns the same outcome into a `CallToolResult` with `isError: true` and the text `code: message remediation`.
+A tool that refuses a call returns a failure value; it does not throw. `McpTool.run` returns the output or the failure. `McpTool.invoke` turns the same outcome into a `CallToolResult` with `isError: true` and the text `code: message remediation`. `fromRpc` and `fromRouter` throw a `TypeError` while they build the tools when a policy is invalid, a tool name repeats or an output streams. That is a bug in your set-up.
 
-| Code                     | Failure            | When                                                                   |
-| ------------------------ | ------------------ | ---------------------------------------------------------------------- |
-| `mcp.forbidden`          | `Forbidden`        | The principal lacks the required access, or the gateway refused it.    |
-| `mcp.approval_required`  | `ApprovalRequired` | The tool needs approval and the host `approve` hook is missing or said no. |
-| `mcp.invalid_input`      | `InvalidInput`     | Input validation refused the arguments.                                |
-| `mcp.cancelled`          | `Cancelled`        | The call was cancelled through its `signal`.                           |
-| `mcp.result_too_large`   | `ResultTooLarge`   | The text plus the structured content is longer than `maxChars`.        |
-| `mcp.internal`           | `InvalidResult`    | The result is not JSON.                                                |
-| `mcp.refused`            | `Refused`          | `fromRouter` only: the procedure threw a 4xx `ORPCError` it does not declare, such as `NOT_FOUND`. The data keeps its code, message and data. |
+| Failure (import from `@arki/mcp/orpc`) | Code | When | What you do |
+| --- | --- | --- | --- |
+| `Forbidden` | `mcp.forbidden` | The principal lacks the required access, or the gateway refused it. | Sign in with the right access. |
+| `ApprovalRequired` | `mcp.approval_required` | The tool needs approval and the `approve` hook is missing or said no. | Provide the hook, or have the user approve. |
+| `InvalidInput` | `mcp.invalid_input` | Input validation refused the arguments. | Fix the arguments. |
+| `Cancelled` | `mcp.cancelled` | The call was cancelled through its `signal`. | Stop. |
+| `ResultTooLarge` | `mcp.result_too_large` | The text plus the structured content is longer than `maxChars`. | Raise `budget.maxChars`, or return less. |
+| `InvalidResult` | `mcp.internal` | The result is not JSON. | Return JSON from the procedure. |
+| `Refused` | `mcp.refused` | `fromRouter` only: the procedure threw a 4xx `ORPCError` that it does not declare, such as `NOT_FOUND`. | Read the code and message in its data. |
 
-A declared contract error comes back as its own canonical failure. An unknown error becomes a scrubbed `UnexpectedDefect`. A contract declares its errors, so `fromRpc` treats any other error as a defect. A router-first app throws `ORPCError` by code without declaring it, so `fromRouter` returns an undeclared 4xx as `Refused` and only a 5xx or a plain throw as a defect. `fromRpc` and `fromRouter` throw a `TypeError` while it builds the tools when a policy is invalid, a tool name repeats or an output streams. `fromRpc` also throws when a declared error has no canonical definition; `fromRouter` also throws on a lazy router.
+A declared contract error comes back as its own failure. Any other error becomes a scrubbed `UnexpectedDefect`. A router without a contract throws `ORPCError` by code, so `fromRouter` returns an undeclared 4xx as `Refused` and only a 5xx or a plain throw as a defect.
 
 ## Limits
 
@@ -121,15 +116,19 @@ A declared contract error comes back as its own canonical failure. An unknown er
 - Streaming outputs are rejected.
 - `confirm: 'elicit'` calls the host `approve` hook. The adapter does not claim one-use, durable or replay-safe approval.
 - Tool names match `<feature>_<name>`: a lower-case prefix, an underscore, then the rest.
-- Runtimes: Node, Bun and Deno. See the table above.
 
-## Observability
+## Public imports
 
-No spans or metrics of its own. A tool call runs its procedure through the app's oRPC gateway client, and oRPC's instrumentation spans that call; a second span here would duplicate it. A call refused before the gateway is a debug log on `arki:mcp`.
+| Import | What it gives you |
+| --- | --- |
+| `@arki/mcp` | Types only: `Access`, `Effect`, `McpTool`, `ToolCall`, `ToolName`. |
+| `@arki/mcp/contract` | `asTool`, which marks a contract procedure as a tool. Safe in a browser. |
+| `@arki/mcp/orpc` | `fromRpc` (from a contract), `fromRouter` (from a router), and the failures with `ADAPTER_FAILURES`. |
 
 ## Documentation
 
 - [Contract annotations](docs/contracts.md): `asTool`, `fromRpc`, the trusted `ToolCall` and the result envelope.
+- [Runtime support](docs/runtimes.md)
 - [Agent guide](docs/agent-guide.md): the model, the task map, the rules and the errors.
 - [llms.txt](llms.txt): the import map for agents.
 

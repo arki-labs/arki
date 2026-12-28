@@ -11,7 +11,7 @@
 <!-- llms:end -->
 
 ## Start here
-- [README](README.md): compiling plain markdown with `compileMarkdown`.
+- [README](README.md): setting up a content folder, building it, and compiling markdown.
 
 ## By task
 - Compile GitHub markdown (READMEs, docs) to HTML: `compileMarkdown` from `@arki/content-build/config`. It returns `html` and `headings`.
@@ -20,5 +20,5 @@
 
 ## Rules that bite
 - `compileMarkdown` is plain markdown, not MDX. MDX fails on `<` and `{` in prose, plain markdown keeps them as text.
-- Use `rewriteLink` to turn relative `./x.md` links into site routes.
+- Use `rewriteLink` to turn relative markdown links into site routes.
 - The collections it generates are read by `@arki/content` and rendered by `@arki/content-react`.

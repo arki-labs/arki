@@ -1,6 +1,6 @@
 # @arki/offline API reference
 
-Every exported value, grouped by import path. Types are not listed. For the design, read `2026-05-16-arki-offline-design.md` and the README.
+Every exported value, grouped by import path. Types are not listed. For how to use them, read the README and docs/guide.md.
 
 ## @arki/offline/query
 

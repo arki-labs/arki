@@ -1,6 +1,8 @@
 # @arki/seo
 
-SEO building blocks for web apps. Metadata, robots.txt, sitemap.xml and llms.txt builders. JSON-LD (schema.org) components. A TanStack Start head adapter.
+> robots.txt, sitemap.xml, llms.txt, page metadata and JSON-LD for web apps.
+
+Build the files search engines read (robots.txt, sitemap.xml, llms.txt), the meta tags for each page, and JSON-LD (schema.org data that tells search engines what a page is). Use it in any web app; the React and TanStack Start entries are optional.
 
 ## Install
 
@@ -12,7 +14,14 @@ bun add @arki/seo
 pnpm add @arki/seo
 ```
 
-The root entry has no required peers. `@arki/seo/react` needs `react`, `react-dom`, `@arki/ui`, `@arki/icons` and `@tanstack/react-router`. `@arki/seo/tanstack-start` needs `react`. All are optional peers.
+The root entry needs nothing else. For the React entries, install the peers they use:
+
+```sh
+bun add react react-dom @arki/ui @arki/icons @tanstack/react-router
+# npm install react react-dom @arki/ui @arki/icons @tanstack/react-router
+```
+
+`@arki/seo/react` needs all five. `@arki/seo/tanstack-start` needs only `react`. Without a peer, the import fails with a module-not-found error.
 
 ## Quick start
 
@@ -38,67 +47,91 @@ export const sitemap = renderUrlset([
 
 ## Runtime support
 
-<!-- runtimes:start -->
-| Runtime | Result | Version tested | Date (UTC) |
-| --- | --- | --- | --- |
-| node | pass | v22.13.1 | 2026-11-05 |
-| bun | pass | 1.4.2 | 2026-11-05 |
-| deno | pass | 2.9.8 | 2026-11-05 |
-| browser | pass | Chromium 156.0.8078.4 | 2026-11-05 |
-| hermes | pass | V1 250829098.0.17 | 2026-11-05 |
+Runs on Node, Bun, Deno, browsers and Hermes. Full table: [docs/runtimes.md](docs/runtimes.md).
 
-- `./react` runs on node, bun, deno, browser, hermes, bundled (bundler-only entry) (`scripts/smoke/react.mjs`).
-<!-- runtimes:end -->
+## Common tasks
 
-## Entries
+Add a `robots.txt` route (TanStack Start):
 
-| Entry | What | Needs |
-| --- | --- | --- |
-| `@arki/seo` | Portable builders and types: `createToolMetadata`, `renderRobotsTxt`, `renderUrlset`, `renderSitemapIndex`, `generateLlmsTxt` and the schema prop types. No React. | nothing |
-| `@arki/seo/react` | JSON-LD components (`OrganizationSchema`, `FAQSchema`, `JsonLdScript`, ...) and SEO content sections (`ToolSEOContent`, `FAQSection`, `RelatedItems`, ...). | `react`, `@arki/ui`, `@arki/icons`, `@tanstack/react-router` (optional peers) |
-| `@arki/seo/tanstack-start` | `Meta()` builds the `head().meta` array. `Head` and `Scripts` are small head helpers. | `react` (optional peer) |
+```ts skip="needs TanStack Start and a running app"
+import { createFileRoute } from '@tanstack/react-router';
 
-## Example
+import { robotsTxtResponse } from '@arki/seo';
 
-```tsx skip="needs TanStack Router and a React app"
-import { createToolMetadata } from '@arki/seo';
-import { FAQSchema, OrganizationSchema } from '@arki/seo/react';
+export const Route = createFileRoute('/robots.txt')({
+  server: { handlers: { GET: () => robotsTxtResponse({ baseUrl: 'https://pizzeria.example' }) } },
+});
+```
+
+Add a sitemap route. `sitemapResponse` takes the same entries as `renderUrlset`, as `{ entries }`:
+
+```ts skip="needs TanStack Start and a running app"
+import { createFileRoute } from '@tanstack/react-router';
+
+import { sitemapResponse } from '@arki/seo';
+
+export const Route = createFileRoute('/sitemap.xml')({
+  server: {
+    handlers: {
+      GET: () => sitemapResponse({
+          entries: [{ url: 'https://pizzeria.example/', changeFrequency: 'weekly', priority: 1 }],
+        }),
+    },
+  },
+});
+```
+
+Set the title and description of a page, and add FAQ JSON-LD:
+
+```tsx skip="needs TanStack Start and a running app"
+import { createFileRoute } from '@tanstack/react-router';
+
+import { FAQSchema } from '@arki/seo/react';
 import { Meta } from '@arki/seo/tanstack-start';
 
 export const Route = createFileRoute('/')({
   head: () => ({ meta: Meta({ title: 'Analytical Pizza', description: 'Pizza, computed. Ovens open at noon.' }) }),
+  component: () => (
+    <FAQSchema faqs={[{ question: 'When do you open?', answer: 'At noon.' }]} />
+  ),
 });
 ```
 
-## Public imports
+## Which one to use
 
-| Import                     | What it holds                                                                                                   |
-| -------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `@arki/seo`                | `createToolMetadata`, `generateLlmsTxt`, `generateLlmsFullTxt`, `renderRobotsTxt`, `robotsTxtResponse`, `renderUrlset`, `renderSitemapIndex`, `sitemapResponse`, `sitemapIndexResponse` and the types. |
-| `@arki/seo/react`          | The JSON-LD schema components, `JsonLdScript` and the SEO content sections.                                    |
-| `@arki/seo/tanstack-start` | `Meta`, `Head`, `Scripts`.                                                                                      |
-
-[`docs/api.md`](docs/api.md) lists every exported value.
+- Use `Meta()` from `@arki/seo/tanstack-start` for page metadata in TanStack Start. It returns the `meta` array for `head()`.
+- Use `createToolMetadata` from `@arki/seo` for page metadata in a framework that takes a metadata object (Next.js style: `title`, `description`, `alternates`, `openGraph`, `twitter`). Despite the name, it works for any page, not only tool pages.
+- Use the JSON-LD components from `@arki/seo/react` to describe a page. Use `JsonLdScript` for a schema without a ready component.
 
 ## Failure behaviour
 
-The builders return strings and `Response` objects. They define no failure codes and do not return failures. A sitemap entry with an invalid `Date` is listed without `<lastmod>`, so one bad entry does not fail the whole sitemap. `JsonLdScript` escapes `<` so the data cannot close the script tag.
+Nothing here throws for bad input, and nothing returns a failure value. The builders return strings and `Response` objects, so there are no failure codes to handle.
 
-## Observability
-
-Renders in the app's own process and does no I/O of its own, so the app's spans cover it and the package adds none.
+| Case | What happens | What you do |
+| --- | --- | --- |
+| A sitemap entry has an invalid `Date` | The entry is listed without `<lastmod>`. | Fix the date if you want `<lastmod>`. |
+| Data for `JsonLdScript` holds `<` | It is escaped, so the data cannot close the script tag. | Nothing. |
 
 ## Limits
 
 - One sitemap holds at most 50,000 URLs (the Google limit). `renderSitemapIndex` points at shard sitemaps.
 - `robotsTxtResponse` caches for one day by default. `sitemapResponse` caches for one hour by default.
 - `renderRobotsTxt` blocks `/api/` and `/auth/` for every crawler by default, and allows six AI crawlers by default. Pass `disallow` or `allowAiBots` to change them.
-- The `Scripts` component of `./tanstack-start` is a placeholder. TanStack Start injects scripts itself.
+- `Scripts` from `@arki/seo/tanstack-start` does nothing: it renders nothing. TanStack Start injects scripts itself, so do not use it.
+
+## Public imports
+
+| Import | What it gives you |
+| --- | --- |
+| `@arki/seo` | The builders for robots.txt, sitemaps and llms.txt, `createToolMetadata`, and the types. No React. |
+| `@arki/seo/react` | The JSON-LD components, `JsonLdScript` and the SEO content sections. |
+| `@arki/seo/tanstack-start` | `Meta` for `head().meta`, plus the `Head` and `Scripts` helpers. |
 
 ## Documentation
 
 - [API reference](docs/api.md): every exported value, by import path.
 - [Agent guide](docs/agent-guide.md): the model, the task map, the rules and the errors.
+- [Runtime support](docs/runtimes.md)
 - [llms.txt](llms.txt): the import map for agents.
 
 ## Support

@@ -1,7 +1,8 @@
 # @arki/geo
 
-Geospatial toolkit for ARKI apps: coordinate and distance maths that run anywhere, geocoding with
-provider fallback and a cache, and React hooks and Google Maps components for the browser.
+> Distance maths, address geocoding and Google Maps components for TypeScript apps.
+
+Work out the distance and bearing between two points, turn an address into coordinates, and show a map in React. Use it when you need these jobs and straight-line (great-circle) distance is enough.
 
 ## Install
 
@@ -9,18 +10,16 @@ provider fallback and a cache, and React hooks and Google Maps components for th
 bun add @arki/geo
 ```
 
-Peers are optional. Install `react` and `react-dom` for `@arki/geo/react`. Install
-`@vis.gl/react-google-maps` for `@arki/geo/react/google-maps`.
+The distance maths needs no other package. Add peers only for the entries you use:
 
-| Entry                         | What                                                                                                               | Runs on                  |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------ |
-| `@arki/geo`                   | `Coordinates`, `Bounds`, distance, bearing, bounds, formatting, failures                                           | Node, Bun, Deno, browser |
-| `@arki/geo/geocoding`         | `GeocodingService`, `createGeocodingService`, `geocodingEnv`                                                       | server                   |
-| `@arki/geo/react`             | everything in `@arki/geo`, plus `useCoordinates`, `useDistance`, `useBoundsFromCoordinates`, `useBoundsFromRadius` | browser, React           |
-| `@arki/geo/react/google-maps` | `GoogleMapsProvider`, `GoogleMap`, `GoogleMarker`, `LocationPicker`, street view and polyline helpers              | browser, React           |
-| `@arki/geo/zod`               | `geocodeResultSchema`, `addressComponentsSchema`, `providerAttemptSchema`                                          | anywhere                 |
+```sh
+bun add react react-dom @vis.gl/react-google-maps
+# npm install react react-dom @vis.gl/react-google-maps
+```
 
-Import `@arki/geo/geocoding` only on the server. It pulls in the geocoder libraries.
+- `react` and `react-dom` are for `@arki/geo/react`. Without them the import fails with a module-not-found error.
+- `@vis.gl/react-google-maps` is for `@arki/geo/react/google-maps`. Same error without it.
+- `@arki/geo/geocoding` installs the geocoder library `node-geocoder` for you. Import it only on the server.
 
 ## Quick start
 
@@ -62,39 +61,43 @@ if (!InvalidCoordinates.is(bad)) throw new Error('should fail');
 
 ## Runtime support
 
-The maths in `@arki/geo` is pure and runs on Node, Bun, Deno, browsers and Hermes. `@arki/geo/geocoding`
-runs on Node, Bun and Deno only: `node-geocoder` needs Node's `readline` (package.json `arki.entryRuntimes`).
-`@arki/geo/react` and `@arki/geo/react/google-maps` need React 18 or later.
+The distance maths runs everywhere. Geocoding runs on the server (Node, Bun, Deno). The React entries need React 18 or later. Full table: [docs/runtimes.md](docs/runtimes.md).
 
-<!-- runtimes:start -->
+## Common tasks
 
-| Runtime | Result | Version tested        | Date (UTC) |
-| ------- | ------ | --------------------- | ---------- |
-| node    | pass   | v22.13.1              | 2026-11-05 |
-| bun     | pass   | 1.4.2                 | 2026-11-05 |
-| deno    | pass   | 2.9.8                 | 2026-11-05 |
-| browser | pass   | Chromium 156.0.8078.4 | 2026-11-05 |
-| hermes  | pass   | V1 250829098.0.17     | 2026-11-05 |
+Format a point and find the box around it:
 
-- `./geocoding` runs on node, bun, deno (`scripts/smoke/geocoding.mjs`).
+```ts run
+import { formatCoordinates, createBoundsFromRadius } from '@arki/geo';
 
-<!-- runtimes:end -->
+const paris = { lat: 48.8566, lng: 2.3522 };
 
-## Public imports
+console.log(formatCoordinates(paris, 3)); // a text form of the point with 3 decimals
+const bounds = createBoundsFromRadius(paris, 10); // a box 10 km around the point
+if (bounds.north <= paris.lat) throw new Error('unexpected bounds');
+```
 
-The table under [Install](#install) lists each entry with what it holds and where it runs. In short:
-
-- `@arki/geo`: `Coordinates`, `Bounds`, `calculateDistance`, `calculateBearing`, `bearingToDirection`, `validateCoordinates`, `parseCoordinates`, bounds and formatting helpers, and every failure.
-- `@arki/geo/geocoding`: `GeocodingService`, `createGeocodingService` and `geocodingEnv`. Server only.
-- `@arki/geo/react`: everything in `@arki/geo`, plus `useCoordinates`, `useDistance`, `useBoundsFromCoordinates` and `useBoundsFromRadius`.
-- `@arki/geo/react/google-maps`: `GoogleMapsProvider`, `GoogleMap`, `GoogleMarker`, `LocationPicker`, and street view and polyline helpers.
-- `@arki/geo/zod`: `geocodeResultSchema`, `addressComponentsSchema` and `providerAttemptSchema`, the Zod schemas behind the plain TS types, for callers that parse with Zod.
+Turn an address into coordinates: see [Geocoding](#geocoding). Show a distance in React: see [React](#react).
 
 ## Geocoding
 
-`createGeocodingService` takes a config and an optional cache. The cache needs `get` and `set`,
-so an `@arki/kv` instance fits. `geocodingEnv` reads the matching environment variables
-(`GEOCODING_PROVIDER`, `GOOGLE_MAPS_API_KEY`, `GEOCODING_CACHE_TTL` and so on).
+`createGeocodingService` takes a config and an optional cache. The cache needs `get` and `set`, so an `@arki/kv` instance fits. Every provider key in the config is required. Write `{ enabled: false }` for the ones you do not use.
+
+`geocodingEnv` reads the provider settings from environment variables:
+
+| Variable | Used for |
+| --- | --- |
+| `GEOCODING_PROVIDER`, `GEOCODING_FALLBACK_PROVIDERS`, `GEOCODING_PROVIDERS` | Which provider answers first, and which ones follow. |
+| `GOOGLE_MAPS_API_KEY` | Google. |
+| `MAPBOX_ACCESS_TOKEN` | Mapbox. |
+| `HERE_API_KEY`, `HERE_APP_ID` | HERE. |
+| `OPENCAGE_API_KEY` | OpenCage. |
+| `LOCATIONIQ_API_KEY` | LocationIQ. |
+| `GEOCODIO_API_KEY` | Geocodio (US only). |
+| `NOMINATIM_BASE_URL` | Nominatim (the default needs no key). |
+| `GEOCODING_CACHE_ENABLED`, `GEOCODING_CACHE_TTL`, `GEOCODING_CACHE_KEY_PREFIX` | The result cache. |
+
+Spans and metrics are listed in [docs/observability.md](docs/observability.md).
 
 ```ts skip="calls a live geocoding provider"
 import { AddressNotFound } from '@arki/geo';
@@ -119,38 +122,19 @@ if (AddressNotFound.is(result)) throw new Error('no provider knows this address'
 
 ## Failure behaviour
 
-Failures are returned as values. Check them with `.is(value)`.
+Arguments that are your own constants throw the invariant failure `ARKI_FAILURE_E008`. That is a bug to fix, not an outcome to handle. It happens for a `precision` that is not a number from 0 to 100 (`formatCoordinates`, `formatCoordinatesWithCardinals`, `roundCoordinates`, `formatBounds`), a bearing that is not finite (`bearingToDirection`), and a marker index that is not a whole number of at least 0 (`getMarkerColor`). Everything else that can go wrong with outside input is returned as a failure value. Check it with `.is(value)`, for example `AddressNotFound.is(result)`. Import every failure from `@arki/geo`.
 
-- `geocode` returns `AddressNotFound` (`geo.address_not_found`, status 404) when every provider that
-  answered found nothing. A provider with no results passes to the next one first. A missing
-  address is not cached.
-- When no provider answers, `geocode` returns `ProviderRateLimited` (with `retryAfterMs` from
-  `Retry-After`), `ProviderUnreachable` (outage or timeout; `timeoutMs` in the config, default
-  10 s) or `ProviderRejected` (bad key). Each carries the list of attempts.
-- A caller that aborts through `signal` gets `GeocodingCancelled`.
-- `reverseGeocode(lat, lon)` follows the same rules. It returns `NoAddressAtLocation`
-  (`geo.no_address_at_location`, status 404) when no provider finds an address, such as a point at sea.
-- `batchGeocode(addresses, concurrency)` maps each address to what `geocode` returned for it.
-- Coordinate helpers return `InvalidCoordinates` for a value out of range or not a number.
-- Arguments that are the caller's own constants throw the invariant failure `ARKI_FAILURE_E008` (a bug to fix, not an outcome to handle): a `precision` that is not a finite number from 0 to 100 (`formatCoordinates`, `formatCoordinatesWithCardinals`, `roundCoordinates`, `formatBounds`), a bearing that is not finite (`bearingToDirection`), and a marker index that is not a whole number of at least 0 (`getMarkerColor`).
+| Failure | Code | When | What you do |
+| --- | --- | --- | --- |
+| `AddressNotFound` | `geo.address_not_found` | `geocode`: every provider that answered found nothing. A provider with no result passes to the next one first. It is not cached. | Ask the user to check the address. |
+| `NoAddressAtLocation` | `geo.no_address_at_location` | `reverseGeocode`: no provider finds an address, for example a point at sea. | Show the raw coordinates. |
+| `ProviderRateLimited` | `geo.provider_rate_limited` | No provider answered, and one was rate limited. `retryAfterMs` comes from `Retry-After`. | Wait `retryAfterMs`, then retry. |
+| `ProviderUnreachable` | `geo.provider_unreachable` | An outage or a timeout (`timeoutMs` in the config, default 10 s). | Retry later. |
+| `ProviderRejected` | `geo.provider_rejected` | A provider refused the request, usually a bad API key. | Fix the key. |
+| `GeocodingCancelled` | `geo.cancelled` | Your `signal` aborted the call. | Stop. |
+| `InvalidCoordinates` | `geo.invalid_coordinates` | A value is out of range or not a number (`validateCoordinates`, `parseCoordinates`). | Ask for a valid point. |
 
-Import every failure from `@arki/geo`.
-
-## Observability
-
-Spans from `@arki/geo/geocoding` (OpenTelemetry API only; nothing is exported until the app configures an SDK):
-
-| Span                                                                                 | When                                                                          | Attributes                                                                                                    |
-| ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `geo.geocode`, `geo.reverse_geocode`                                                 | each lookup                                                                   | `geo.cache` (`hit`, `miss` or `off`), `geo.provider` of the provider that answered, `failure.code` on failure |
-| `geo.<provider>.geocode`, `geo.<provider>.reverse_geocode` (`geo.nominatim.geocode`) | each provider call, under the lookup; a fallback makes one per provider tried | `geo.provider`, `failure.code` on failure                                                                     |
-| `geo.batch_geocode`                                                                  | each `batchGeocode`; each address is a `geo.geocode` under it                 | `geo.batch.size`, `failure.code` on failure                                                                   |
-
-A returned failure sets `failure.code`. The span status is error only for a fault: `geo.provider_rejected` (502) or `geo.provider_unreachable` (503). Nothing found, invalid coordinates, a rate limit and a cancellation leave it unset. The address, the coordinates, the cache key, provider messages and API keys are never attributes.
-
-Metrics: `geo.operations` (counter; `operation` = `geocode`, `reverse_geocode`, `batch_geocode` or `<provider>.<lookup>`, `outcome` = `success`, `failure` or `error`).
-
-Not instrumented: the cache read and write as their own spans — the lookup span says whether the cache answered (`geo.cache`), and an `@arki/kv` cache spans its own `kv.get` and `kv.set`. The root entry and `./react` — pure computation and map components, no I/O of their own.
+The provider failures carry the list of attempts. `batchGeocode(addresses, concurrency)` maps each address to what `geocode` returned for it.
 
 ## React
 
@@ -163,8 +147,7 @@ export function Away({ from, to }: { from: { lat: number; lng: number }; to: { l
 }
 ```
 
-`useDistance` returns `null` when either point is `null`. Apps import the Google Maps components
-from `@arki/geo/react/google-maps` and never import `@vis.gl/react-google-maps` directly.
+`useDistance` returns `null` when either point is `null`. Import the Google Maps components from `@arki/geo/react/google-maps`, not from `@vis.gl/react-google-maps`.
 
 ## Limits
 
@@ -172,12 +155,22 @@ from `@arki/geo/react/google-maps` and never import `@vis.gl/react-google-maps` 
 - The geocoding cache stores results by a hash of the address. It does not cache failures.
 - Provider rate limits and terms of use are yours to follow.
 
+## Public imports
+
+| Import | What it gives you |
+| --- | --- |
+| `@arki/geo` | `Coordinates`, `Bounds`, distance, bearing, bounds, formatting and every failure. Runs everywhere. |
+| `@arki/geo/geocoding` | `GeocodingService`, `createGeocodingService` and `geocodingEnv`. Server only. |
+| `@arki/geo/react` | Everything in `@arki/geo`, plus `useCoordinates`, `useDistance`, `useBoundsFromCoordinates` and `useBoundsFromRadius`. |
+| `@arki/geo/react/google-maps` | `GoogleMapsProvider`, `GoogleMap`, `GoogleMarker`, `LocationPicker`, street view and polyline helpers. |
+| `@arki/geo/zod` | `geocodeResultSchema`, `addressComponentsSchema` and `providerAttemptSchema`, the Zod schemas for geocoding results. |
+
 ## Documentation
 
 - [Agent guide](docs/agent-guide.md): the model, the task map, the rules that bite, the errors and how to verify.
 - [API reference](docs/api.md): every export.
+- [Runtime support](docs/runtimes.md) and [Observability](docs/observability.md).
 - [`llms.txt`](llms.txt): the short map an agent reads first.
-- [`AGENTS.md`](AGENTS.md): the laws for changing this package.
 
 ## Support
 

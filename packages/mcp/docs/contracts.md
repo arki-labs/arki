@@ -13,8 +13,6 @@ are model-facing declarations, not authorization or retry execution.
 call. `hidden` is not a security boundary. A reusable Dot action's principal and
 approval policies remain obligations for a trusted execution adapter.
 
-Source: [contract.ts](../src/contract.ts). Type checks:
-[contract.test-d.ts](../src/contract.test-d.ts).
 
 ## Executing through a gateway
 
@@ -54,9 +52,7 @@ and oversized results become a canonical `mcp.result_too_large` error envelope.
 The trusted call budget caps any tool-specific budget; the size includes both
 text and serialized structured content. Error envelopes remain actionable when
 the available budget is smaller than the failure message.
-This slice supplies callable tools and SDK-compatible envelopes; it does not
+This package supplies callable tools and SDK-compatible envelopes; it does not
 supply the MCP server, principal-filtered tool listing, JSON Schema conversion,
-OAuth, Dot plugin or durable approval engine. Hosts own those later integrations.
+OAuth, Dot plugin or durable approval engine. Your app owns those.
 
-Runtime evidence: [orpc.test.ts](../src/orpc.test.ts), including gateway middleware,
-owner context, exact business failures, access/approval denial and an SDK call.

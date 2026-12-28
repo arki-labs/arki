@@ -1,8 +1,8 @@
 # @arki/content
 
-Content helpers for blogs and docs. Parse and generate RSS and Atom feeds, build a search index over posts, and sort the collections an app generates at build time.
+Read and write RSS and Atom feeds, search posts and sort blog collections.
 
-It pairs with `@arki/content-build`, which produces the collections. This package reads them. It has no framework dependency.
+Use it when you run a blog or docs site and need feeds, search or sorted posts. It pairs with `@arki/content-build`, which turns your markdown files into the collections this package reads. It has no framework dependency.
 
 ## Install
 
@@ -53,7 +53,45 @@ const index = createPostSearchIndex([
 console.log(searchPosts(index, 'welcome').map(result => result.title));
 ```
 
-Sort what the app generated. Only the collections the app has get keys.
+
+## When not to use this
+
+- You need to compile MDX or markdown. Use `@arki/content-build`.
+- You need components to render content. Use `@arki/content-react`.
+- You need full text search over a large corpus. This index lives in memory.
+
+## Common tasks
+
+Write a blog feed for an RSS route. `posts` comes from `contentQueries` (below).
+
+```ts skip="fragment: posts come from the app's generated collections"
+import { buildPostFeed } from '@arki/content';
+
+const xml = buildPostFeed(posts, { appTitle: 'Example', appDomain: 'example.com', appLink: 'https://example.com' });
+```
+
+Save the search index at build time, load it in the browser:
+
+```ts
+import { createPostSearchIndex, loadPostSearchIndex, searchPosts } from '@arki/content';
+
+const post = {
+  url: '/posts/hello',
+  title: 'Hello world',
+  description: 'A first post',
+  publishedAt: new Date('2026-01-01'),
+  readingTime: '1 min read',
+  image: { url: '/hello.png' },
+  tags: ['intro'],
+  content: { raw: 'Welcome to the blog.' },
+};
+
+const saved = JSON.stringify(createPostSearchIndex([post])); // build time: write this to a file
+const index = loadPostSearchIndex(saved); // browser: read the file, then load it
+console.log(searchPosts(index, 'welcome').length);
+```
+
+Sort the collections your app generated. `content-collections` is the module `@arki/content-build` generates; see its README to set it up. Only the collections your app has get keys.
 
 ```ts skip="fragment: needs the content-collections module that @arki/content-build generates"
 import * as generated from 'content-collections';
@@ -62,25 +100,9 @@ import { contentQueries } from '@arki/content';
 export const { posts, postBySlug, changelogs, legals, faqs } = contentQueries(generated);
 ```
 
-## When not to use this
-
-- You need to compile MDX or markdown. Use `@arki/content-build`.
-- You need components to render content. Use `@arki/content-react`.
-- You need full text search over a large corpus. This index lives in memory.
-
 ## Runtime support
 
-Browsers. The package has no Node-only imports.
-
-<!-- runtimes:start -->
-| Runtime | Result | Version tested | Date (UTC) |
-| --- | --- | --- | --- |
-| node | n/a | - | 2026-11-05 |
-| bun | n/a | - | 2026-11-05 |
-| deno | n/a | - | 2026-11-05 |
-| browser | pass | Chromium 156.0.8078.4 | 2026-11-05 |
-| hermes | n/a | - | 2026-11-05 |
-<!-- runtimes:end -->
+Runs anywhere with web APIs; the test run used a browser. Full table: [docs/runtimes.md](docs/runtimes.md).
 
 ## What it does
 
@@ -100,11 +122,14 @@ Browsers. The package has no Node-only imports.
 
 ## Failure behaviour
 
-Parsing returns failures from `@arki/failure` with the codes `content.feed_too_large`, `content.feed_malformed`, `content.feed_unsupported` and `content.feed_limit_exceeded`. Check with `isFailure`.
+`parseFeed` never throws. It returns a failure value for bad input; check it with `isFailure` from `@arki/failure`.
 
-## Observability
-
-Read-only parsing: it parses feeds and RSS and searches data you give it, with no I/O of its own, so no spans or metrics.
+| Failure | Code | When | What you do |
+| --- | --- | --- | --- |
+| `FeedTooLarge` | `content.feed_too_large` | The text is over `maxBytes`. | Raise `maxBytes`, or reject the feed. |
+| `FeedMalformed` | `content.feed_malformed` | The text is not valid XML, or has a DOCTYPE. | Reject the feed. |
+| `FeedUnsupported` | `content.feed_unsupported` | The XML is not RSS 2.0 or Atom. | Reject the feed. |
+| `FeedLimitExceeded` | `content.feed_limit_exceeded` | The feed has more than `maxItems` items. | Raise `maxItems`, or reject the feed. |
 
 ## Limits
 
@@ -114,7 +139,6 @@ Read-only parsing: it parses feeds and RSS and searches data you give it, with n
 
 - [Agent guide](docs/agent-guide.md): the model, the task map, the rules that bite, the errors and how to verify.
 - [`llms.txt`](llms.txt): the short map an agent reads first.
-- [`AGENTS.md`](AGENTS.md): the laws for changing this package.
 
 ## Support
 

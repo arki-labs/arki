@@ -19,17 +19,17 @@
 ## Start here
 - [Agent guide](docs/agent-guide.md): the model, the task map, the rules, the errors. Read it first.
 - [Verify](docs/agent-guide.md#verify): the commands to run after a change.
-- [README](README.md): the three tiers, collections, status, troubleshooting.
+- [README](README.md): quick start and common tasks; the guide (docs/guide.md) has collections, status and troubleshooting.
 - [API reference](docs/api.md): every export, by import path.
 
 ## By task
-- Keep reads across reloads (Tier 1): `createIdbPersister`, `PersistedQueryClientProvider` from `@arki/offline/query`.
-- Queue writes while offline (Tier 2): `@arki/offline/mutations` and `offlineSafe` from `@arki/offline/orpc`, and the `idempotency()` middleware from `@arki/offline/server`.
+- Keep reads across reloads : `createIdbPersister`, `PersistedQueryClientProvider` from `@arki/offline/query`.
+- Queue writes while offline : `@arki/offline/mutations` and `offlineSafe` from `@arki/offline/orpc`, and the `idempotency()` middleware from `@arki/offline/server`.
 - Cache the app shell: `registerOfflineRoutes` from `@arki/offline/pwa`.
 - Wire it all: `createOfflineRuntime()` from `@arki/offline/preset`. Its `Provider` refetches restored data, saves after mutations and serves `useForgetOtherUsersQueries`, like `PersistedQueryClientProvider`.
 - Local data: `@arki/offline/collections`. Online state: `@arki/offline/status`. Debug panel: `@arki/offline/devtools`.
 
 ## Rules that bite
-- A replayed write can run twice. Handlers must be idempotent; see the README on idempotency keys.
-- Tier 3 (true local-first sync) is not built.
+- A replayed write can run twice. Handlers must be idempotent; see docs/guide.md on idempotency keys.
+- It does not do local-first sync with conflict resolution.
 - The dev panel is dev-only and costs nothing in production.

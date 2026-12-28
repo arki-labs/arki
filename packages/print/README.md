@@ -1,22 +1,32 @@
 # @arki/print
 
-Print-on-demand books for TypeScript. Each print partner has its own client, and every client has the same methods: products, page rules, cover sizes, quotes, orders, order status, cancel and webhooks. Every order status maps onto one shared list, so an app can fall back from one partner to another with the same call.
+> Print photo books with Gelato or Lulu through one client API.
 
-Partners today: **Gelato** (`@arki/print/gelato`) and **Lulu** (`@arki/print/lulu`). Each method returns its value or a typed failure from `@arki/failure`; money comes back as `@arki/money` `Money`.
+Order printed photo books from Gelato or Lulu with the same code. Each partner has its own client, and every client has the same methods: products, page rules, cover sizes, quotes, orders, order status, cancel and webhooks. Use it when you sell photo books and want to switch partners, or fall back from one to the other, without changing your code.
+
+Partners: **Gelato** (`@arki/print/gelato`) and **Lulu** (`@arki/print/lulu`). Each method returns its value or a typed failure. Money comes back as `Money` from `@arki/money`.
 
 ## Install
 
 ```sh
 bun add @arki/print
+# npm install @arki/print
 ```
+
+Set your credentials in the environment: `GELATO_API_KEY` for Gelato, and `LULU_SANDBOX_CLIENT_KEY` and `LULU_SANDBOX_CLIENT_SECRET` for the Lulu sandbox.
 
 ## Quick start
 
-```ts
+This creates a draft order on Gelato. A draft is never printed or charged.
+
+```ts skip="calls the live Gelato API and needs GELATO_API_KEY"
 import { isFailure } from '@arki/failure';
 import { gelato } from '@arki/print/gelato';
 
-const print = gelato({ apiKey: process.env.GELATO_API_KEY ?? '' });
+const apiKey = process.env.GELATO_API_KEY;
+if (!apiKey) throw new Error('Set GELATO_API_KEY');
+
+const print = gelato({ apiKey });
 const book = print.findProduct({ size: 'square', binding: 'hardcover' });
 
 const rules = await print.pageRules(book);
@@ -47,6 +57,9 @@ const order = await print.createOrder({
   currency: 'EUR',
   draft: true, // Gelato keeps a draft and never prints or charges it
 });
+if (isFailure(order)) throw new Error(order.message);
+
+console.log(order.id, order.status); // the partner's order id and 'created'
 ```
 
 ## When not to use this
@@ -57,52 +70,29 @@ const order = await print.createOrder({
 
 ## Runtime support
 
-Node, Bun and Deno (`arki.runtimes`). Every entry uses web-standard `fetch`, `crypto.subtle`, `TextEncoder` and `btoa` only; `bun run test:runtimes` proves each engine.
+Runs on Node, Bun and Deno. It uses only web-standard `fetch`, `crypto.subtle`, `TextEncoder` and `btoa`.
 
-## Public imports
+## Common tasks
 
-| Import | Contents |
-| --- | --- |
-| `@arki/print` | Shared types (`PrintProduct`, `PrintOrder`, `CoverDimensions`, …), `printOrderStatuses`, `bookSizes`, `bookBindings`, `printPartners`, the failures and the `PrintClient` union type. |
-| `@arki/print/gelato` | `gelato(options)`. |
-| `@arki/print/lulu` | `lulu(options)`. |
-| `@arki/print/zod` | Zod schemas for every input (`printAddressSchema`, `quoteInputSchema`, `createOrderInputSchema`, …). |
+Use Lulu instead of Gelato. The methods are the same; only the client and its files layout differ (`cover-and-interior`, see [File layouts](#file-layouts)):
 
-## Failure behaviour
+```ts skip="calls the live Lulu sandbox and needs its keys"
+import { lulu } from '@arki/print/lulu';
 
-| Failure | When | What to do |
-| --- | --- | --- |
-| `InvalidInput` (`@arki/failure`) | An input broke its schema (address, URL, currency, page count). No call was made. | Fix the input. |
-| `print.page_count_unsupported` | The product does not take that many pages. No call was made. | Pad to `pageRules`. |
-| `print.rejected` | The partner refused (HTTP ≥ 400). `retryable` for 429 and 5xx. | Retry later, or fix the request or account. |
-| `print.uncertain` | Timeout or network fault. The partner may have acted. | Look the order up before trying again. |
-| `print.unexpected_answer` | An answer, webhook or status this package cannot read. | Update the client to the partner's current shape. |
-| `print.order_not_found` | No order with that id (404). | Pass `PrintOrder.id`, not your reference. |
-| `print.webhook_unverified` | Signature or secret header missing or wrong. | Answer 401; check the configured secret. |
+const print = lulu({
+  environment: 'sandbox',
+  clientKey: process.env.LULU_SANDBOX_CLIENT_KEY ?? '',
+  clientSecret: process.env.LULU_SANDBOX_CLIENT_SECRET ?? '',
+  contactEmail: 'shop@example.com', // Lulu writes here about print job problems
+});
+const book = print.findProduct({ size: 'square', binding: 'softcover' });
+console.log(book.id);
+```
 
-Misuse throws `FailureError`: a product from the other partner, files in the other layout, `draft: true` on a production Lulu client, `verifyWebhook` on a Gelato client without `webhook`.
+`quote` returns the shipping methods cheapest first. If you leave `shippingMethod` out of `createOrder`, Gelato picks its default method and Lulu uses `MAIL`.
 
-## Limits
+To follow an order, use the webhooks below, or call `getOrder(id)`. To fall back to the other partner, see [Falling back from Gelato to Lulu](#falling-back-from-gelato-to-lulu).
 
-- **Gelato product ids are not yet confirmed live.** Gelato's docs site refuses automated reads, and no Gelato key was available when this was written (2026-12-25). The ids in `src/gelato.ts` follow Gelato's documented `productUid` pattern; the live test `knows every product id in the table` checks each one. If it fails, copy the right ids from Gelato's catalog (`POST /v3/catalogs/{catalogUid}/products:search`).
-- **Gelato inside bleed (4 mm) and safe margin (10 mm)** are written here, not read from Gelato. Check them against a template downloaded from the Gelato dashboard.
-- **Gelato `pageCount`** is sent as the number of inside pages, endpapers and cover excluded, as the dashboard counts them.
-- **Gelato cover answer shape**: Gelato's docs and its published client types disagree on whether the cover parts are wrapped in `products: [...]`. Both shapes are read.
-- **Lulu hardcover stops at 334 pages** in this client, because Lulu's casewrap spine table is only encoded that far. Lulu itself prints to 800.
-- **Lulu hardcover cover boxes** are derived: Lulu returns the total width and height; the spine comes from Lulu's table and the remaining width is split evenly into the wrap on each side. Use Lulu's `/validate-cover/` once per new layout.
-- **Lulu `shipping-options`** answered `cost_excl_tax` as a JSON number in the sandbox (2026-12-25) while its spec says a decimal string; both are read.
-- **Lulu currency**: `quote` asks shipping prices in the requested currency, but the print price comes in the Lulu account's currency.
-- Prices exclude tax. Shipping days are business days, from dispatch (Gelato) or production start (Lulu).
-
-## Documentation
-
-- [Agent guide](docs/agent-guide.md): the model, the task map and the rules.
-- [llms.txt](llms.txt): the short index for agents.
-- [CHANGELOG](CHANGELOG.md): what changed in each version.
-
-## Support
-
-Report a bug or ask a question in the [Arki issue tracker](https://github.com/arki-labs/arki/issues). Include the partner (Gelato or Lulu), the method and the failure `code`.
 
 ## The methods
 
@@ -179,13 +169,51 @@ Passing the other layout throws: it is a caller bug, not a partner answer.
 
 Always verify before parsing, with the body exactly as it arrived.
 
-## Testing
+## Failure behaviour
 
-`bun run test` runs the offline tests (products, page rules, input checks, webhooks) and the live ones:
+Misuse is a bug and throws `FailureError`. Expected outcomes are returned as failure values: check them with `isFailure`.
 
-- `src/gelato.test.ts` calls Gelato with draft orders. It needs `GELATO_API_KEY` (a Gelato API key).
-- `src/lulu.test.ts` calls the Lulu sandbox. It needs `LULU_SANDBOX_CLIENT_KEY` and `LULU_SANDBOX_CLIENT_SECRET` (sandbox keys from developers.sandbox.lulu.com).
+| Failure (import name) | Code | When | What to do |
+| --- | --- | --- | --- |
+| `InvalidInput` (`@arki/failure`) | `invalid_input` | An input broke its schema (address, URL, currency, page count). No call was made. | Fix the input. |
+| `PrintPageCountUnsupported` | `print.page_count_unsupported` | The product does not take that many pages. No call was made. | Pad to `pageRules`. |
+| `PrintRejected` | `print.rejected` | The partner refused (HTTP ≥ 400). `retryable` for 429 and 5xx. | Retry later, or fix the request or account. |
+| `PrintUncertain` | `print.uncertain` | Timeout or network fault. The partner may have acted. | Look the order up before trying again. |
+| `PrintUnexpectedAnswer` | `print.unexpected_answer` | An answer, webhook or status this package cannot read. | Update the client to the partner's current shape. |
+| `PrintOrderNotFound` | `print.order_not_found` | No order with that id (404). | Pass `PrintOrder.id`, not your reference. |
+| `PrintWebhookUnverified` | `print.webhook_unverified` | Signature or secret header missing or wrong. | Answer 401; check the configured secret. |
 
-A missing key fails each live test with the key's name. Nothing is skipped.
+Misuse that throws: a product from the other partner, files in the other layout, `draft: true` on a production Lulu client, `verifyWebhook` on a Gelato client without `webhook`.
 
-No benchmark: this is an app-layer client around network calls, so its time is the partner's.
+## Limits
+
+Status: Gelato is not verified against a live account. Lulu is tested against its sandbox.
+
+- **Gelato product ids are not confirmed against a live account.** They follow Gelato's documented `productUid` pattern. If Gelato refuses one, copy the right id from Gelato's catalog (`POST /v3/catalogs/{catalogUid}/products:search`).
+- **Gelato inside bleed (4 mm) and safe margin (10 mm)** are written here, not read from Gelato. Check them against a template downloaded from the Gelato dashboard.
+- **Gelato `pageCount`** is sent as the number of inside pages, endpapers and cover excluded, as the dashboard counts them.
+- **Gelato cover answer shape**: Gelato's docs and its published client types disagree on whether the cover parts are wrapped in `products: [...]`. Both shapes are read.
+- **Lulu hardcover stops at 334 pages** in this client, because Lulu's casewrap spine table is only encoded that far. Lulu itself prints to 800.
+- **Lulu hardcover cover boxes** are derived: Lulu returns the total width and height; the spine comes from Lulu's table and the remaining width is split evenly into the wrap on each side. Use Lulu's `/validate-cover/` once per new layout.
+- **Lulu `shipping-options`** answered `cost_excl_tax` as a JSON number in the sandbox (2026-12-25) while its spec says a decimal string; both are read.
+- **Lulu currency**: `quote` asks shipping prices in the requested currency, but the print price comes in the Lulu account's currency.
+- Prices exclude tax. Shipping days are business days, from dispatch (Gelato) or production start (Lulu).
+
+## Public imports
+
+| Import | Contents |
+| --- | --- |
+| `@arki/print` | Shared types (`PrintProduct`, `PrintOrder`, `CoverDimensions`, …), `printOrderStatuses`, `bookSizes`, `bookBindings`, `printPartners`, the failures and the `PrintClient` union type. |
+| `@arki/print/gelato` | `gelato(options)`. |
+| `@arki/print/lulu` | `lulu(options)`. |
+| `@arki/print/zod` | Zod schemas for every input (`printAddressSchema`, `quoteInputSchema`, `createOrderInputSchema`, …). |
+
+## Documentation
+
+- [Agent guide](docs/agent-guide.md): the model, the task map and the rules.
+- [llms.txt](llms.txt): the short index for agents.
+- [CHANGELOG](CHANGELOG.md): what changed in each version.
+
+## Support
+
+Report a bug or ask a question in the [Arki issue tracker](https://github.com/arki-labs/arki/issues). Include the partner (Gelato or Lulu), the method and the failure `code`.
