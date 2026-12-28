@@ -208,7 +208,7 @@ function missingCapability(alias: string, handle: AnyHandle, where: string, reme
 /**
  * A provides factory receives only `{ usecases }` (plus kernel keys), so the
  * capabilities `servicesOf` reads are never in it and it would throw
- * `ARKI_DOT_E026` at boot. This type turns that into a compile error: a
+ * `dot.missing_capability` at boot. This type turns that into a compile error: a
  * context that has a `usecases` key is rejected; any other object passes.
  */
 export type RejectProvidesContext<C extends object> = [C] extends [{ readonly usecases: unknown }] ? never : C;
@@ -247,7 +247,7 @@ export function servicesOf<const T extends readonly HasProvides[], const C exten
  * each capability handle resolves to its value under the local alias.
  * Infra services (`db`) are not in the bag and drop out of the result.
  *
- * @throws {FeatureError} `ARKI_DOT_E026` when a handle's key is not in the bag.
+ * @throws {FeatureError} `dot.missing_capability` when a handle's key is not in the bag.
  */
 export function resolveNeeds<N extends NeedsShape>(bag: ServicesBag, needs: N): CtxOf<HandleEntries<N>> {
   const resolved: Record<string, unknown> = {};
@@ -337,7 +337,7 @@ export function handlerObserverOf(services: object): DotHandlerObserver {
   const observer: unknown = Reflect.get(services, HANDLERS_KEY);
   if (observer === undefined) return passThroughObserver;
   // Erasure seam: the kernel wrote this key (`#buildHookCtx`) and the feature's services factory
-  // copied it through; nothing else writes `$` keys (`ARKI_DOT_E014`).
+  // copied it through; nothing else writes `$` keys (`dot.reserved_service_key`).
   return observer as DotHandlerObserver;
 }
 

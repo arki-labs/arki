@@ -5,7 +5,7 @@
  *
  * Two shapes carry a code:
  *  - thrown: a property of a `*_ERROR_CODES` / `*ErrorCode(s)` object whose value is a string
- *    literal (`duplicateRouterKey: 'ARKI_DOT_E022'`). The property's JSDoc is the entry.
+ *    literal (`duplicateRouterKey: 'dot.duplicate_router_key'`). The property's JSDoc is the entry.
  *  - failure: a `defineFailure('<pkg>.<code>', ...)` call. The JSDoc of its declaration is the entry.
  *
  * In the JSDoc, the summary is "what happened"; `@fix <text>` says what to do; `@verify <command>`

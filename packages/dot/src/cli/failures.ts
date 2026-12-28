@@ -109,14 +109,14 @@ export type AppLifecycleFailedData = z.output<typeof appLifecycleFailedDataSchem
 
 /**
  * `configure` threw while the CLI prepared the app.
- * @fix Read `.error.data.underlyingCode` and look it up in the kernel error table; `ARKI_DOT_E020` means a provider is mounted after its consumer.
+ * @fix Read `.error.data.underlyingCode` and look it up in the kernel error table; `dot.provider_mounted_later` means a provider is mounted after its consumer.
  * @verify dot explain --json | jq -e .ok
  */
 export const AppLifecycleFailed = /* @__PURE__ */ defineFailure('dot.app_lifecycle_failed', {
   data: appLifecycleFailedDataSchema,
   message: 'App {phase} failed: {causeMessage}',
   remediation:
-    'Read `error.data.underlyingCode` and apply the remediation of that code (`ARKI_DOT_E020` means a provider is mounted after its consumer); `dot doctor` shows per-unit diagnostics.',
+    'Read `error.data.underlyingCode` and apply the remediation of that code (`dot.provider_mounted_later` means a provider is mounted after its consumer); `dot doctor` shows per-unit diagnostics.',
 });
 
 /**

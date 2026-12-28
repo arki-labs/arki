@@ -248,15 +248,15 @@ Rules the types enforce (each is also a coded runtime check):
   and `key` literals the handle carries — not only its service type. A
   child's need is remapped onto its parent only when it names the parent's
   own infra handle; a same-shaped global handle stays a global need
-  (`ARKI_DOT_E012` at boot otherwise). An infra unit that binds a need to a
-  handle must bind the feature's handle (`ARKI_DOT_E026` at `.infra()`).
+  (`dot.unsatisfied_need` at boot otherwise). An infra unit that binds a need to a
+  handle must bind the feature's handle (`dot.missing_capability` at `.infra()`).
   Residual the types cannot see: two units with the same name, publish key
   and service type are one identity to the compiler; the runtime still tells
   them apart by object. A `Unit<N, P>` annotation erases both the shape and
   the name, and the checks fall back to wire keys for that unit.
 - `session`, `headers`, `services` and `usecases` are reserved aliases; an
   infra key equal to a need alias, and an entrypoint key equal to a provided
-  key, are compile errors (`ARKI_DOT_E027` at runtime).
+  key, are compile errors (`dot.key_collision` at runtime).
 - `feature.override({ store: fake })` swaps an infra service before
   compilation: one provider per key, entrypoints kept.
 - Mount keys are written once, in the app's RPC contract:
@@ -344,13 +344,13 @@ schema leaves (tables.ts — import nothing above)
   a consumer reaching into another feature's services, repository, or
   internals is still a lateral import. Mount order stays the boot order: the
   provider must be listed before the consumer — a compile error, and
-  `ARKI_DOT_E020` at `configure()` for code that skips types. The kernel
+  `dot.provider_mounted_later` at `configure()` for code that skips types. The kernel
   checks every unit's needs against every unit's static provides, so the
   same rule holds for adapters, not only features.
 - **Capabilities never form a ring.** Two feature modules naming each
   other's handles fail as `TS7022` on both `defineFeature()` consts (and an ESM TDZ
   `ReferenceError` at runtime); erased graphs fail `configure()` with
-  `ARKI_DOT_E019`, which prints the ring (through any units). Break it by moving the shared
+  `dot.capability_ring`, which prints the ring (through any units). Break it by moving the shared
   piece into a third feature both need, or by reading through `db.query`
   instead of a handle. A feature's own router never names its own handle
   (also `TS7022`): own capabilities are called by import.

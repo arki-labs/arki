@@ -107,7 +107,7 @@ describe('devEventSchema', () => {
     { kind: 'app', file: 'src/app.ts', exportName: 'dev', plugins: 3, features: 1 },
     { kind: 'db', driver: 'pg', target: 'postgres://u:***@localhost:5432/app', owned: true },
     { kind: 'migrations', pending: ['0001_init'] },
-    { kind: 'preflight', status: 'warning', codes: ['ARKI_DOT_E003'] },
+    { kind: 'preflight', status: 'warning', codes: ['dot.boot_failed'] },
     { kind: 'runner', command: 'vite dev --port 3000 --strictPort', pid: 42 },
     { kind: 'console', url: 'http://127.0.0.1:4321/' },
     { kind: 'restart', reason: 'file', path: 'drizzle/0002.sql' },

@@ -55,7 +55,7 @@ describe('testUnit', () => {
     // @ts-expect-error — `cache` is still unprovided: `.boot()`'s `this` type names it.
     const missingProvider = await testUnit(consumer).provide(Db, { query: () => [] }).boot();
     expect(UnexpectedDefect.is(missingProvider)).toBe(true);
-    if (UnexpectedDefect.is(missingProvider)) expect(missingProvider.cause).toMatchObject({ code: 'ARKI_DOT_E012' });
+    if (UnexpectedDefect.is(missingProvider)) expect(missingProvider.cause).toMatchObject({ code: 'dot.unsatisfied_need' });
 
     // @ts-expect-error — a number is not a Db
     void testUnit(consumer).provide(Db, 42);

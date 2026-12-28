@@ -13,11 +13,11 @@ reasons behind them.
    auto-loaded from disk. A service exists only because a unit provides it
    (principle 2).
 2. **`configure` is synchronous and does no I/O.** A `configure` that returns
-   a Promise returns `UnexpectedDefect` with `ARKI_DOT_E001` metadata. Async work goes in `boot` or in a
+   a Promise returns `UnexpectedDefect` with `dot.configure_async` metadata. Async work goes in `boot` or in a
    `provides` factory. This is what keeps `dot explain` free of side effects.
 3. **Providers before consumers.** Declaration order is boot order; nothing
    sorts it. The wrong order is a compile error at the mount call, and
-   `ARKI_DOT_E020` (or `ARKI_DOT_E012`) when the types are erased. Never
+   `dot.provider_mounted_later` (or `dot.unsatisfied_need`) when the types are erased. Never
    "fix" it with a sort.
 4. **Never cast a manifest.** Check `isFailure(builder.configure())` before reading the configured
    result’s `manifest`, or read `app.manifest` on a booted app. No `as`, no `as unknown as`:
@@ -27,8 +27,8 @@ reasons behind them.
    `@arki/env`, `@arki/kv`, `@arki/journal` or any other adapter. Adapters
    take `@arki/dot` as an optional peer and live in their own packages
    (principle 5). `@orpc/server` is loaded only by `@arki/dot/orpc`.
-6. **Error codes are API.** Managed configure/boot/start/stop/dispose return inferred typed failures as typed failures; unmanaged static declarations may throw. Owned resources and child tasks must settle before finalization. Kernel-generated defects preserve stable `ARKI_DOT_E*`
-   metadata inside canonical `UnexpectedDefect.cause`; owned provider/boot
+6. **Error codes are API.** Managed configure/boot/start/stop/dispose return inferred typed failures as typed failures; unmanaged static declarations may throw. Owned resources and child tasks must settle before finalization. Kernel-generated defects preserve a stable dotted `dot.*` code (its message starts with an `[ARKI_DOT_E###]` search id)
+   inside canonical `UnexpectedDefect.cause`; owned provider/boot
    defects retain their original cause. Diagnostics expose phase, owner,
    legacy ID, `remediation` and `docsUrl`. Codes are never renumbered or
    reused (E009 and E010 are retired). Each code's JSDoc carries `@fix` and

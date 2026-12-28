@@ -136,7 +136,7 @@ The single actionable record:
 import type { DiagnosticIssue as ExportedIssue } from '@arki/dot';
 
 type DiagnosticIssue = {
-  code: string; // stable machine-readable code, e.g. ARKI_DOT_E003
+  code: string; // stable machine-readable code, e.g. dot.boot_failed
   severity: 'info' | 'warning' | 'error';
   plugin?: string; // owning unit, when applicable
   message: string; // human-readable summary
@@ -223,12 +223,12 @@ adapters included.
 The kernel checks every unit's needs against every unit's static provides
 at `configure()`:
 
-- `ARKI_DOT_E020` — a provider is mounted after its consumer. The fix
+- `dot.provider_mounted_later` — a provider is mounted after its consumer. The fix
   line is role-aware: "Move X before Y in .features([...])." for a feature
   provider, "Mount X with .infra() before Y." for any other unit.
-- `ARKI_DOT_E019` — needs and provides form a ring through any units.
+- `dot.capability_ring` — needs and provides form a ring through any units.
   The message prints the ring.
-- `ARKI_DOT_E012` — a need at boot that no unit declares (erased or JS
+- `dot.unsatisfied_need` — a need at boot that no unit declares (erased or JS
   graphs, dynamic http bundle tokens). It is no longer the code for a plain
   ordering mistake.
 

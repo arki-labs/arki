@@ -11,7 +11,7 @@
  * Design constraints:
  *
  *  - `configure` is SYNC. Returning a Promise is an error — the kernel
- *    throws {@link DotLifecycleError} with code `ARKI_DOT_E001`.
+ *    throws {@link DotLifecycleError} with code `dot.configure_async`.
  *  - Declaration order IS boot order. The app builder's type-level guard
  *    makes out-of-order composition a compile error; the kernel re-validates
  *    at configure time from the static `provides` handles.
@@ -154,7 +154,7 @@ export type CtxOf<S extends NeedsShape> = { [K in keyof S]: WitnessContext<S[K]>
  */
 export type WireNeeds<S extends NeedsShape> = {
   // A parent-bound need (`domainService(fn)`) is bound by the parent feature at compile (ChildrenGuard checks it,
-  // ARKI_DOT_E034 at runtime otherwise), so the app never wires it.
+  // dot.domain_service_not_above at runtime otherwise), so the app never wires it.
   // The key alone: a handle carries `K` in `key`, `lazy.key` and `instance()`'s `${K}#${N}`; inferring through the
   // whole Token splits a key that holds `#` into two candidates.
   [K in keyof S as S[K] extends { readonly parentBound: true }
@@ -170,7 +170,7 @@ export type WireNeeds<S extends NeedsShape> = {
  * records: a matching key makes the property type `never`, which no
  * witness or service value satisfies, so the violation errors at the
  * exact offending property. The kernel re-validates at runtime with
- * `ARKI_DOT_E014` for paths the constraint cannot see (renames,
+ * `dot.reserved_service_key` for paths the constraint cannot see (renames,
  * erased units).
  */
 export type NoReservedKeys = Readonly<Record<`$${string}`, never>>;
@@ -215,7 +215,7 @@ export type DotHandlerObserver = {
  * context. The `$` prefix is a reserved namespace: `infra()` rejects
  * `$`-prefixed needs aliases and publish keys at compile time (via
  * {@link NoReservedKeys}) and the kernel enforces it at runtime
- * (`ARKI_DOT_E014`), so these keys can never be shadowed.
+ * (`dot.reserved_service_key`), so these keys can never be shadowed.
  */
 export type KernelCtx = {
   /** App name (passed to `defineApp`). */
@@ -230,7 +230,7 @@ export type KernelCtx = {
   readonly $config: Readonly<Record<string, unknown>>;
   /**
    * Aborts when this hook exceeds `defineApp(name, { hookTimeoutMs })`; the
-   * reason is the `ARKI_DOT_E015` error. Pass it to the hook's I/O
+   * reason is the `dot.hook_timeout` error. Pass it to the hook's I/O
    * (`fetch`, a driver's connect, `sleep`) so a hung hook stops instead of
    * running on after the kernel gave up on it. One signal per hook call.
    */
@@ -242,7 +242,7 @@ export type KernelCtx = {
    *
    * A unit may amend an action it declared, or an action in a binding it
    * registered a projection for (an adapter completing the actions of the
-   * features it serves). Anything else throws `ARKI_DOT_E021`.
+   * features it serves). Anything else throws `dot.action_not_amendable`.
    */
   readonly $describeAction: (actionId: string, patch: { readonly summary: string }) => void;
 };

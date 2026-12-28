@@ -112,7 +112,7 @@ This means we:
 - Every CLI command supports `--json`. Every JSON envelope follows the same
   shape: `{ status, command, generatedAt, summary, items, errors }`.
 - Every `ReleaseError` / `DiagnosticIssue` / lifecycle failure has a
-  **stable error code** (e.g. `ARKI_DOT_E003`). Codes are part of the
+  **stable error code** (e.g. `dot.boot_failed`). Codes are part of the
   public API.
 - Every error has a **`remediation` string** that tells you what to do, and
   a **`docsUrl` string** that points at the page that explains it.

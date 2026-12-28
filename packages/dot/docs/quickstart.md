@@ -152,7 +152,7 @@ null
 `failure.unexpected_defect` is the canonical managed defect. The process exits
 with code `3`. Its original cause is private, so JSON data is null. In process,
 `UnexpectedDefect.cause` retains the kernel diagnostic error with stable
-`ARKI_DOT_E020` metadata naming both units and their positions. Read the local
+`dot.provider_mounted_later` metadata naming both units and their positions. Read the local
 cause, or fix the wiring with the compiler's provider-order error.
 
 The kernel caught it at `configure`, before any `boot` hook ran. Nothing was

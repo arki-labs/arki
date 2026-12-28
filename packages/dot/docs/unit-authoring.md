@@ -23,7 +23,7 @@ is a compile error.
 
 The builder refuses a unit on the wrong side. An `entrypoint` in `.infra()`
 does not compile. An `infra` unit in `.entrypoints()` does not compile. In an
-erased graph the kernel reports `ARKI_DOT_E033` instead.
+erased graph the kernel reports `dot.unit_on_wrong_side` instead.
 
 ## Anatomy
 
@@ -221,10 +221,10 @@ Wiring is checked **at compile time**: `.infra(mailer)` is a type error
 until an earlier `.infra(...)` provides a compatible `apiClient`. The kernel
 also checks every unit's needs against every unit's static provides at
 `configure()`. A provider mounted after its consumer is
-`ARKI_DOT_E020`. A ring through any units is `ARKI_DOT_E019`.
-`ARKI_DOT_E012` (unsatisfied need at boot) is only for needs no unit
-declares (erased or JS graphs, dynamic http bundle tokens). `ARKI_DOT_E013`
-(collision) and `ARKI_DOT_E014` (reserved key) cover erased/dynamic
+`dot.provider_mounted_later`. A ring through any units is `dot.capability_ring`.
+`dot.unsatisfied_need` (unsatisfied need at boot) is only for needs no unit
+declares (erased or JS graphs, dynamic http bundle tokens). `dot.service_collision`
+(collision) and `dot.reserved_service_key` (reserved key) cover erased/dynamic
 composition.
 
 Mounted in order, the wiring boots and the manifest records the need:
@@ -245,7 +245,7 @@ Hook contexts also carry `$`-prefixed kernel keys — `$app` (app name),
 `$unit` (unit name), `$config` (the `defineApp(name, { config })` bag). The
 `$` prefix is a reserved namespace: `infra()` rejects `$`-prefixed needs
 aliases and publish keys at compile time, and the kernel enforces the same
-rule at runtime (`ARKI_DOT_E014`) for renames and erased units — so
+rule at runtime (`dot.reserved_service_key`) for renames and erased units — so
 kernel keys can never be shadowed.
 
 ## Declaration order is boot order
@@ -471,7 +471,7 @@ Some text is only known after boot (which store a lock runs on). Complete an
 action's `summary` with `ctx.$describeAction(id, { summary })` in `provides`,
 `boot` or `start`, or `ctx.describeAction` in `configure`. A unit may amend its
 own actions, or actions in a binding it registered a projection for; anything
-else throws `ARKI_DOT_E021`. `dot explain` stays static; the post-boot
+else throws `dot.action_not_amendable`. `dot explain` stays static; the post-boot
 manifest and `dot doctor` show the new text.
 
 ## Diagnostics
@@ -511,10 +511,10 @@ if (UnexpectedDefect.is(outcome) && outcome.cause instanceof DotUnitError) {
 
 ```text
 failure.unexpected_defect MAILER_E001
-ARKI_DOT_E003 strict-mailer
+dot.boot_failed strict-mailer
 ```
 
-The kernel records one issue under its own code (`ARKI_DOT_E003`, with the
+The kernel records one issue under its own code (`dot.boot_failed`, with the
 unit name and your message) and returns an `UnexpectedDefect` whose
 `cause` is your original `DotUnitError`. Its `code`, `remediation` and
 `docsUrl` stay private; diagnostics retain the phase and unit metadata. See [Diagnostics](./diagnostics.md) for the full shape and

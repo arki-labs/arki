@@ -27,18 +27,18 @@ export type JsonValue = string | number | boolean | null | JsonValue[] | { [key:
 /** JSON-serializable object used for adapter-owned manifest metadata. */
 export type JsonObject = Record<string, JsonValue>;
 
-/** Code of {@link DotManifestError}. */
-export const DOT_MANIFEST_ERROR_CODE = 'ARKI_DOT_E032';
+/** Code of {@link DotManifestError}; match on this. Its message starts with the search id `[ARKI_DOT_E032]`. */
+export const DOT_MANIFEST_ERROR_CODE = 'dot.manifest_not_json';
 
 /** Manifest metadata that is not plain JSON. A `TypeError`, so existing `instanceof TypeError` checks still match. */
 export class DotManifestError extends TypeError {
   readonly code = DOT_MANIFEST_ERROR_CODE;
   readonly remediation =
     'Pass plain JSON only: no functions, Dates, Maps, class instances, undefined fields, NaN or cycles.';
-  readonly docsUrl = dotErrorDocsUrl(DOT_MANIFEST_ERROR_CODE);
+  readonly docsUrl = dotErrorDocsUrl('ARKI_DOT_E032');
 
   constructor(message: string, options?: { readonly cause?: unknown }) {
-    super(message, options);
+    super(`[ARKI_DOT_E032] ${message}`, options);
     this.name = 'DotManifestError';
   }
 }

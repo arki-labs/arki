@@ -24,7 +24,7 @@ Run them in order. Give each task 30 minutes. Stop the clock while the tester wa
 | --- | --- | --- |
 | 1 | **Install.** Create an app with `dot new`, start it and open it in a browser. | The app answers on its port. `dot doctor --json` exits 0. |
 | 2 | **Change.** Add a feature with one stored record and one API call, and show the record on a page. | The record survives a restart. |
-| 3 | **Debug.** Be a gremlin: break the dependency order on purpose (the mistake in the Dot quick start), read the compiler's provider-order error (in plain JavaScript, the `failure.unexpected_defect` code whose cause is `ARKI_DOT_E020`) and fix it from `/errors`. | The tester names the error code and fixes it without help. |
+| 3 | **Debug.** Be a gremlin: break the dependency order on purpose (the mistake in the Dot quick start), read the compiler's provider-order error (in plain JavaScript, the `failure.unexpected_defect` code whose cause is `dot.provider_mounted_later`) and fix it from `/errors`. | The tester names the error code and fixes it without help. |
 | 4 | **Upgrade.** Move the app to the next published `@arki/dot` minor with the upgrade guide. | Typecheck and start pass on the new version. |
 
 ## What to record per stop

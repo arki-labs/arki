@@ -451,12 +451,12 @@ describe('compilation into kernel units', () => {
     // @ts-expect-error -- the feature before its own infra: the tuple guard on testApp's argument refuses it too
     await expect(testApp([database, billing, featureUnit, storeUnit, mailerUnit]).start()).resolves.toMatchObject({
       code: UnexpectedDefect.code,
-      cause: { code: 'ARKI_DOT_E020' },
+      cause: { code: 'dot.provider_mounted_later' },
     });
     // @ts-expect-error -- the feature without its infra
     await expect(testApp([database, billing, featureUnit]).start()).resolves.toMatchObject({
       code: UnexpectedDefect.code,
-      cause: { code: 'ARKI_DOT_E012' },
+      cause: { code: 'dot.unsatisfied_need' },
     });
   });
 });

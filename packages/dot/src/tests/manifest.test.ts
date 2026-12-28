@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest';
 import { orThrow } from '@arki/failure';
 
 import { defineApp } from '../define-app.js';
+import { FEATURE_ERROR_CODES } from '../feature-error.js';
 import { DotLifecycleErrorCode } from '../lifecycle.js';
 import type { JsonObject } from '../manifest.js';
 import { DOT_MANIFEST_ERROR_CODE, toJsonObject } from '../manifest.js';
@@ -167,7 +168,7 @@ describe('DOT manifest', () => {
     ]);
   });
 
-  it('surfaces duplicate action ids within a binding as ARKI_DOT_E016 issues', () => {
+  it('surfaces duplicate action ids within a binding as dot.duplicate_action issues', () => {
     const duplicate = infra({
       name: 'dup',
       actions: [
@@ -191,7 +192,7 @@ describe('DOT manifest', () => {
     });
   });
 
-  it('rejects non-JSON action metadata with ARKI_DOT_E017 diagnostics', () => {
+  it('rejects non-JSON action metadata with dot.action_meta_not_json diagnostics', () => {
     const bad = infra({
       name: 'bad-meta',
       actions: [
@@ -229,14 +230,25 @@ describe('DOT manifest', () => {
     ['a class instance', { box: new (class Box {})() }],
     ['a nested NaN', { deep: [{ n: Number.NaN }] }],
     ['a non-object', 'text'],
-  ])('rejects %s with ARKI_DOT_E032, never coerces it', (_name, value) => {
+  ])('rejects %s with dot.manifest_not_json, never coerces it', (_name, value) => {
     expect(() => toJsonObject(value)).toThrow(expect.objectContaining({ code: DOT_MANIFEST_ERROR_CODE }));
   });
 
-  it('rejects a cycle with ARKI_DOT_E032', () => {
+  it('rejects a cycle with dot.manifest_not_json', () => {
     const cyclic: Record<string, unknown> = {};
     cyclic['self'] = cyclic;
     expect(() => toJsonObject(cyclic)).toThrow(expect.objectContaining({ code: DOT_MANIFEST_ERROR_CODE }));
+  });
+
+  // Callers branch on one family of codes: the dotted `dot.*` code. The
+  // `ARKI_DOT_E###` id is only text in the message, for searching the docs.
+  it('gives every kernel error a dotted code to match on, and keeps the search id in the message', () => {
+    for (const code of [...Object.values(DotLifecycleErrorCode), ...Object.values(FEATURE_ERROR_CODES), DOT_MANIFEST_ERROR_CODE]) {
+      expect(code).toMatch(/^dot\.[a-z_]+$/);
+    }
+    expect(() => toJsonObject('text')).toThrow(
+      expect.objectContaining({ code: 'dot.manifest_not_json', message: expect.stringMatching(/^\[ARKI_DOT_E032\] /) }),
+    );
   });
 
   it('lifecycle entries include every hook the unit participates in', async () => {

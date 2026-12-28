@@ -295,7 +295,7 @@ Dependency edges are not declared — the kernel derives them at `configure()`
 from every unit's needs and static provides, and writes them into
 `app.manifest.dependencies` (each entry carries its `key`). Manifest
 `provides` is filled at configure for adapters too. A provider mounted after
-its consumer is `ARKI_DOT_E020`.
+its consumer is `dot.provider_mounted_later`.
 
 ## Feature slices
 
@@ -400,7 +400,7 @@ if (UrlRequired.is(result)) console.log(result.code, result.remediation);
 strict_pkg.url_required Pass options.url to strictPkg(...) or set MY_PKG_URL.
 ```
 
-Legacy thrown `DotUnitError` values remain private causes of `UnexpectedDefect`. Stable `ARKI_DOT_E*` diagnostics still identify the failing phase and owner; match the returned canonical failure to handle an expected refusal.
+Legacy thrown `DotUnitError` values remain private causes of `UnexpectedDefect`. Stable `dot.*` diagnostic codes still identify the failing phase and owner; match the returned canonical failure to handle an expected refusal.
 
 ## Testing your adapter
 
@@ -439,7 +439,7 @@ describe('strictPkg adapter', () => {
   it('fails boot with the adapter code in cause when url is missing', async () => {
     const booting = bootTestApp([strictPkg({})]);
     await expect(booting).rejects.toMatchObject({
-      code: 'ARKI_DOT_E003',
+      code: 'dot.boot_failed',
       cause: { code: 'MY_PKG_E001' },
     });
   });

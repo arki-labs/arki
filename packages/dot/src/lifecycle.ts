@@ -47,11 +47,10 @@ export const DOT_LIFECYCLE_HOOKS: readonly DotLifecycleHook[] = [
 export type DotLifecycleState = 'defined' | 'configured' | 'booted' | 'started' | 'stopped' | 'disposed' | 'failed';
 
 /**
- * Stable error codes for every failure the kernel throws, `ARKI_DOT_E001`..
- * Codes are never renumbered and never reused (E009 and E010 are retired).
- * E001-E021 and E033 are lifecycle failures; E022-E031 and E034-E035 are
- * feature-composition failures (see `FEATURE_ERROR_CODES`); E032 is non-JSON
- * manifest data.
+ * Stable `dot.*` codes for every failure the kernel throws. Match on these.
+ * Each code also has a search id (`ARKI_DOT_E001`..) that the message starts
+ * with and the docs list; ids are never renumbered or reused (E009 and E010
+ * are retired). Feature-composition codes are in `FEATURE_ERROR_CODES`.
  */
 export const DotLifecycleErrorCode = {
   /**
@@ -59,49 +58,49 @@ export const DotLifecycleErrorCode = {
    * @fix Make `configure` synchronous and move async work to `boot`.
    * @verify dot explain --json | jq -e .ok
    */
-  ConfigureAsync: 'ARKI_DOT_E001',
+  ConfigureAsync: 'dot.configure_async',
   /**
    * A `configure` hook threw.
    * @fix Fix the unit's config or its `configure` hook, then build a new app.
    * @verify dot explain --json | jq -e .ok
    */
-  ConfigureFailed: 'ARKI_DOT_E002',
+  ConfigureFailed: 'dot.configure_failed',
   /**
    * A `boot` hook threw.
    * @fix Read `cause` and `plugin`, then fix that unit's `boot` hook or the service it opens.
    * @verify dot doctor --json | jq -e .ok
    */
-  BootFailed: 'ARKI_DOT_E003',
+  BootFailed: 'dot.boot_failed',
   /**
    * A `start` hook threw.
    * @fix Read `cause` and `plugin`, then fix that unit's `start` hook.
    * @verify bun run test
    */
-  StartFailed: 'ARKI_DOT_E004',
+  StartFailed: 'dot.start_failed',
   /**
    * One or more `stop` hooks threw — aggregate.
    * @fix Read `failures`: each entry names the unit whose `stop` hook threw.
    * @verify bun run test
    */
-  StopFailed: 'ARKI_DOT_E005',
+  StopFailed: 'dot.stop_failed',
   /**
    * One or more `dispose` hooks threw — aggregate.
    * @fix Read `failures`: each entry names the unit whose `dispose` hook threw.
    * @verify dot doctor --json | jq -e .ok
    */
-  DisposeFailed: 'ARKI_DOT_E006',
+  DisposeFailed: 'dot.dispose_failed',
   /**
    * Caller tried to reuse the app after dispose.
    * @fix Build a fresh app instance; a disposed app cannot run again.
    * @verify bun run test
    */
-  ReuseAfterDispose: 'ARKI_DOT_E007',
+  ReuseAfterDispose: 'dot.reuse_after_dispose',
   /**
    * Caller tried to reuse the app after a failed lifecycle.
    * @fix Build a fresh app instance; a failed app cannot run again.
    * @verify bun run test
    */
-  ReuseAfterFailure: 'ARKI_DOT_E008',
+  ReuseAfterFailure: 'dot.reuse_after_failure',
   // E009 (DependencyCycle) and E010 (MissingDependency) are RETIRED with the
   // v2 wiring model — declaration order is boot order, so cycles and
   // name-based dependency declarations no longer exist. Codes are never
@@ -111,67 +110,67 @@ export const DotLifecycleErrorCode = {
    * @fix Remove the second `.infra()` of this unit, or `rename` it to run two copies.
    * @verify dot explain --json | jq -e .ok
    */
-  DuplicateUnit: 'ARKI_DOT_E011',
+  DuplicateUnit: 'dot.duplicate_unit',
   /**
    * A unit's `needs` entry has no provider among earlier-booted units.
    * @fix Mount a unit that provides the needed key before its consumer.
    * @verify dot doctor --json | jq -e .ok
    */
-  UnsatisfiedNeed: 'ARKI_DOT_E012',
+  UnsatisfiedNeed: 'dot.unsatisfied_need',
   /**
    * A unit published a wire key that an earlier unit already provides.
    * @fix Give one of the two providers a different key with `rename`.
    * @verify dot doctor --json | jq -e .ok
    */
-  ServiceCollision: 'ARKI_DOT_E013',
+  ServiceCollision: 'dot.service_collision',
   /**
    * A needs alias, publish key, or rename target uses the reserved `$` prefix.
    * @fix Rename the key; names starting with `$` belong to the kernel.
    * @verify dot explain --json | jq -e .ok
    */
-  ReservedServiceKey: 'ARKI_DOT_E014',
+  ReservedServiceKey: 'dot.reserved_service_key',
   /**
    * A lifecycle hook exceeded the app's `hookTimeoutMs` watchdog.
    * @fix Pass the hook's `$signal` to its I/O, or raise `hookTimeoutMs` with a reason.
    * @verify dot doctor --json | jq -e .ok
    */
-  HookTimeout: 'ARKI_DOT_E015',
+  HookTimeout: 'dot.hook_timeout',
   /**
    * Two actions in the same binding use the same id.
    * @fix Give each action in a binding its own id.
    * @verify dot explain --json | jq -e .ok
    */
-  DuplicateAction: 'ARKI_DOT_E016',
+  DuplicateAction: 'dot.duplicate_action',
   /**
    * Action metadata is not JSON-round-trip safe.
    * @fix Keep action `meta` plain JSON: no functions, Dates, Maps or cycles.
    * @verify dot explain --json | jq -e .ok
    */
-  ActionMetaNotJson: 'ARKI_DOT_E017',
+  ActionMetaNotJson: 'dot.action_meta_not_json',
   /**
    * More than one unit fills the logging slot.
    * @fix Keep one `log()` unit in the app.
    * @verify dot explain --json | jq -e .ok
    */
-  DuplicateLogging: 'ARKI_DOT_E018',
+  DuplicateLogging: 'dot.duplicate_logging',
   /**
    * Static capability needs form a ring: a feature's need comes back around to itself.
    * @fix Move the shared piece into a third unit that both sides need.
    * @verify dot explain --json | jq -e .ok
    */
-  CapabilityRing: 'ARKI_DOT_E019',
+  CapabilityRing: 'dot.capability_ring',
   /**
    * A feature needs a capability whose (static) provider is mounted after it.
    * @fix Mount the provider before the unit that needs it; the message names both positions.
    * @verify dot explain --json | jq -e .ok
    */
-  ProviderMountedLater: 'ARKI_DOT_E020',
+  ProviderMountedLater: 'dot.provider_mounted_later',
   /**
    * `$describeAction` named an action the calling unit may not amend (unknown id, or not its own).
    * @fix Describe only actions the calling unit declared or owns.
    * @verify dot explain --json | jq -e .ok
    */
-  ActionNotAmendable: 'ARKI_DOT_E021',
+  ActionNotAmendable: 'dot.action_not_amendable',
   /**
    * A unit was mounted on the wrong side of the hexagon: an `entrypoint` in
    * `.infra()` / `.infra()`, or an `infra` or `feature` unit in `.entrypoints()` / `.entrypoints()`.
@@ -179,14 +178,43 @@ export const DotLifecycleErrorCode = {
    * @fix Mount infra with `.infra(...)` and entrypoints with `.entrypoints(...)`, or build the unit with the other constructor.
    * @verify dot explain --json | jq -e .ok
    */
-  UnitOnWrongSide: 'ARKI_DOT_E033',
+  UnitOnWrongSide: 'dot.unit_on_wrong_side',
 } as const;
 
 export type DotLifecycleErrorCodeValue = (typeof DotLifecycleErrorCode)[keyof typeof DotLifecycleErrorCode];
 
-/** Documentation page for a kernel error code: the README "Errors" table, one anchor per code. */
-export function dotErrorDocsUrl(code: string): string {
-  return `https://docs.arki.dev/dot/errors#${code.toLowerCase()}`;
+/** Documentation page for a kernel error, by its search id: one anchor per id in the errors table. */
+export function dotErrorDocsUrl(id: string): string {
+  return `https://docs.arki.dev/dot/errors#${id.toLowerCase()}`;
+}
+
+/** Search id per lifecycle code, shown at the start of the message and in the docs. Never matched on. */
+const LIFECYCLE_ERROR_IDS: Record<DotLifecycleErrorCodeValue, `ARKI_DOT_E${string}`> = {
+  [DotLifecycleErrorCode.ConfigureAsync]: 'ARKI_DOT_E001',
+  [DotLifecycleErrorCode.ConfigureFailed]: 'ARKI_DOT_E002',
+  [DotLifecycleErrorCode.BootFailed]: 'ARKI_DOT_E003',
+  [DotLifecycleErrorCode.StartFailed]: 'ARKI_DOT_E004',
+  [DotLifecycleErrorCode.StopFailed]: 'ARKI_DOT_E005',
+  [DotLifecycleErrorCode.DisposeFailed]: 'ARKI_DOT_E006',
+  [DotLifecycleErrorCode.ReuseAfterDispose]: 'ARKI_DOT_E007',
+  [DotLifecycleErrorCode.ReuseAfterFailure]: 'ARKI_DOT_E008',
+  [DotLifecycleErrorCode.DuplicateUnit]: 'ARKI_DOT_E011',
+  [DotLifecycleErrorCode.UnsatisfiedNeed]: 'ARKI_DOT_E012',
+  [DotLifecycleErrorCode.ServiceCollision]: 'ARKI_DOT_E013',
+  [DotLifecycleErrorCode.ReservedServiceKey]: 'ARKI_DOT_E014',
+  [DotLifecycleErrorCode.HookTimeout]: 'ARKI_DOT_E015',
+  [DotLifecycleErrorCode.DuplicateAction]: 'ARKI_DOT_E016',
+  [DotLifecycleErrorCode.ActionMetaNotJson]: 'ARKI_DOT_E017',
+  [DotLifecycleErrorCode.DuplicateLogging]: 'ARKI_DOT_E018',
+  [DotLifecycleErrorCode.CapabilityRing]: 'ARKI_DOT_E019',
+  [DotLifecycleErrorCode.ProviderMountedLater]: 'ARKI_DOT_E020',
+  [DotLifecycleErrorCode.ActionNotAmendable]: 'ARKI_DOT_E021',
+  [DotLifecycleErrorCode.UnitOnWrongSide]: 'ARKI_DOT_E033',
+};
+
+/** `[ARKI_DOT_E###] message`: the search id a reader can look up, ahead of the message. */
+export function withLifecycleErrorId(code: DotLifecycleErrorCodeValue, message: string): string {
+  return `[${LIFECYCLE_ERROR_IDS[code]}] ${message}`;
 }
 
 /** Stock remediation per lifecycle code. A throw site may override it with a more specific line. */
@@ -221,7 +249,8 @@ const LIFECYCLE_REMEDIATION: Record<DotLifecycleErrorCodeValue, string> = {
  * Structured error thrown for any lifecycle failure or misuse.
  *
  * Carries:
- *  - `code`     — stable machine-readable error code (see {@link DotLifecycleErrorCode}).
+ *  - `code`     — stable `dot.*` code to match on (see {@link DotLifecycleErrorCode});
+ *                 the message starts with its `[ARKI_DOT_E###]` search id.
  *  - `phase`    — which hook (or pseudo-hook) failed.
  *  - `plugin`   — which unit name, when applicable.
  *  - `cause`    — original error if wrapped from a hook throw.
@@ -248,11 +277,11 @@ export class DotLifecycleError extends Error {
     cause?: unknown;
     failures?: readonly DotLifecycleUnitFailure[];
   }) {
-    super(args.message);
+    super(withLifecycleErrorId(args.code, args.message));
     this.name = 'DotLifecycleError';
     this.code = args.code;
     this.remediation = args.remediation ?? LIFECYCLE_REMEDIATION[args.code];
-    this.docsUrl = dotErrorDocsUrl(args.code);
+    this.docsUrl = dotErrorDocsUrl(LIFECYCLE_ERROR_IDS[args.code]);
     this.phase = args.phase;
     this.plugin = args.plugin;
     this.cause = args.cause;

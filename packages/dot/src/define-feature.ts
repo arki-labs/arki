@@ -856,7 +856,7 @@ type ResolvedInfraNeed<N extends NeedsShape, I extends readonly AnyUnit[], K> = 
  * own handle `Own` (either form, lazy included)? Identity is the `provider` +
  * `key` literal pair. An unbound unit witness (`service<T>()`) passes — the
  * feature's handle is what it gets. A unit that binds a handle where the
- * feature declared none fails, as the runtime does (`ARKI_DOT_E026`). An
+ * feature declared none fails, as the runtime does (`dot.missing_capability`). An
  * erased provider (`string`) on either side cannot be compared: the shape
  * check alone decides.
  */
@@ -905,7 +905,7 @@ type UnsatisfiedInfraNeeds<N extends NeedsShape, I extends readonly AnyUnit[]> =
 /**
  * The service keys two infra units both provide. `InfraProvides` intersects
  * the units' records, so `{ repos }` from two units would merge silently;
- * the runtime refuses it (`ARKI_DOT_E027`), so the types do too.
+ * the runtime refuses it (`dot.key_collision`), so the types do too.
  */
 type InfraDup<I extends readonly AnyUnit[], Seen = never> = I extends readonly [
   infer H extends AnyUnit,
@@ -1223,7 +1223,7 @@ export type NeedsStage<TName extends string> = InfraStage<TName, EmptyShape> & {
 /** An erased factory: the stage types checked it against the services it is called with. */
 type Factory = (services: never) => unknown;
 
-/** The chain's steps in order: `.domainServices()` refuses to run after a later one (`ARKI_DOT_E035`). */
+/** The chain's steps in order: `.domainServices()` refuses to run after a later one (`dot.step_order`). */
 const STEP = { needs: 0, infra: 1, domainServices: 2, features: 3, usecases: 4, provides: 5 } as const;
 
 type FeatureState<P extends ServiceRecord = ServiceRecord, U extends ServiceRecord = ServiceRecord> = {
@@ -1366,7 +1366,7 @@ const domainServiceWitnesses = new WeakMap<Factory, DomainServiceHandle<Factory>
  * child, where `extras` is the factory the parent passes to `.domainServices({ extras })`. The parent
  * binds it to the value it built, once per boot (`domainService(fn).lazy` gives the lazy form). Only a
  * child may need one, and only of a factory its parent declares above `.features()`
- * (`ARKI_DOT_E034` otherwise). The same factory always gives the same witness.
+ * (`dot.domain_service_not_above` otherwise). The same factory always gives the same witness.
  */
 export function domainService<Fn extends Factory>(fn: Fn): DomainServiceHandle<Fn> {
   const known = domainServiceWitnesses.get(fn);
@@ -1454,7 +1454,7 @@ function unreachable(feature: string, witness: Ownership): string | undefined {
  * the remap at `.features()` has replaced every legitimate one, so only outsiders keep them.
  * `defineApp().features()` runs this; drivers and driven adapters read `features` from it.
  *
- * @throws {FeatureError} `ARKI_DOT_E026` naming the unit, the alias and the owning feature.
+ * @throws {FeatureError} `dot.missing_capability` naming the unit, the alias and the owning feature.
  */
 export function mountFeatures(features: readonly AnyDefinedFeature[]): {
   readonly features: readonly AnyDefinedFeature[];
@@ -2238,7 +2238,7 @@ type Unimplemented<A extends AppContract, F extends readonly Mounted[]> = {
  * entrypoint are skipped, so the app's whole feature list can be passed.
  * A nested feature's contract is mounted by its parent, not here.
  *
- * @throws {FeatureError} `ARKI_DOT_E029` / `ARKI_DOT_E030` for callers that skip the types.
+ * @throws {FeatureError} `dot.contract_owner` / `dot.contract_not_mounted` for callers that skip the types.
  */
 export function routerFor<const A extends AppContract, const F extends readonly Mounted[]>(
   app: A &

@@ -128,9 +128,9 @@ defineApp('shop').infra(database).infra(database2); // ❌ collision: two provid
 
 Reordering the first example — or `rename`-ing one provider in the second —
 makes both compile. The kernel re-validates at runtime with coded errors
-(`E012` unsatisfied need, `E013` collision, `E014` reserved key) for
+(`dot.unsatisfied_need` unsatisfied need, `dot.service_collision` collision, `dot.reserved_service_key` reserved key) for
 erased/dynamic composition, with full rollback of already-booted units.
-`E012` now fires only for needs that no unit declares (erased or JS graphs,
+`dot.unsatisfied_need` now fires only for needs that no unit declares (erased or JS graphs,
 dynamic http bundle tokens). Order mistakes between units that declare their
 provides are caught earlier, at `configure()`: see below.
 
@@ -211,7 +211,7 @@ const router = routerFor({ digest: digestRpcContract }, [dailyDigest]);
 - **Collisions are compile errors**: steps out of order; `session`,
   `headers`, `services`, `usecases` as aliases or keys; an infra key equal to a
   need alias; an entrypoint key equal to a provided key. Erased callers get
-  `ARKI_DOT_E027`.
+  `dot.key_collision`.
 - **Tests**: `dailyDigest.override({ store: fakeStore })` rebuilds the store
   unit in place (its sibling services keep their factories) and keeps the
   entrypoints — one provider per key.
@@ -279,8 +279,8 @@ export const getSectionExtras =
 - **Private to the feature.** `provides` and entrypoints never see domain
   services. A child sees one only through `domainService(fn)`, and only when it
   is mounted under the feature that registers it. Otherwise boot fails with
-  `ARKI_DOT_E034`. Calling `.domainServices()` twice, or after `.features()`,
-  `.usecases()` or `.provides()`, fails with `ARKI_DOT_E035`.
+  `dot.domain_service_not_above`. Calling `.domainServices()` twice, or after `.features()`,
+  `.usecases()` or `.provides()`, fails with `dot.step_order`.
 - **Feature infra never imports a `feature.ts`.** Infra sits above domain
   services, so it cannot know them.
 
@@ -374,7 +374,7 @@ export const dailyDigest = dailyDigestLogic.entrypoints(rpc(digestRpcContract, r
   holds request data only; what a handler may touch is declared once, in the
   chain, where `dot explain` sees it. `context.db` does not compile when only
   the store needs `db`. An alias equal to a request-context key does not
-  compile either; a handle missing from the bag throws `ARKI_DOT_E026`, naming
+  compile either; a handle missing from the bag throws `dot.missing_capability`, naming
   the alias.
 - **`step(authed)`** runs a plain function before the handler. It adds
   `session` to the context, or refuses with `SignInRequired`, which the
@@ -399,7 +399,7 @@ export const dailyDigest = dailyDigestLogic.entrypoints(rpc(digestRpcContract, r
   holds the route, tags, declared errors and the contract `meta` — the place
   to declare a policy (`oc.$meta<{ auth: 'admin' }>({})`), which `dot explain`
   then shows without booting. Meta that is not plain JSON fails at `rpc()`
-  (`ARKI_DOT_E031`).
+  (`dot.rpc_meta_not_json`).
 - **Procedures are factories over `rpcImplementer`.** `typeof rpcImplementer` depends on the logic stage,
   never on the finished feature, so there is no type cycle; `import type` is
   erased, so there is no module cycle (otherwise: `ReferenceError` at import,
@@ -550,12 +550,12 @@ key, stamped with `provider: 'billing'`. The keys are static, so the graph is
 data before anything boots:
 
 - mounting `digest` before `billing` is a compile error, and `configure()`
-  returns `UnexpectedDefect` with `ARKI_DOT_E020` metadata naming both positions for code that skips types.
+  returns `UnexpectedDefect` with `dot.provider_mounted_later` metadata naming both positions for code that skips types.
   The fix line is role-aware: "Move X before Y in .features([...])." for a
   feature provider, "Mount X with .infra() before Y." for any other unit;
 - two features that need each other form a ring: TypeScript reports `TS7022`
   on both `defineFeature()` consts (read the two files it names), and `configure()`
-  returns `UnexpectedDefect` with `ARKI_DOT_E019` ring metadata (through any units) for
+  returns `UnexpectedDefect` with `dot.capability_ring` ring metadata (through any units) for
   erased graphs;
 - `dot explain` draws one labelled edge per capability, such as
   `daily-digest --[entitlements]--> billing`, without booting.
@@ -616,7 +616,7 @@ export const ingestUrl = o
 ```
 
 `resolveNeeds` keeps only handles (infra services such as `db` stay on the
-context explicitly) and throws `ARKI_DOT_E026` naming the alias, key and
+context explicitly) and throws `dot.missing_capability` naming the alias, key and
 provider when a capability is missing from the bag.
 
 ## Unit handles
@@ -868,12 +868,12 @@ consumer — the wiring guard accepts both shapes against the same witness.
 Every service-carrying hook context includes `$app` (app name), `$unit` (unit
 name), `$config` (the `defineApp(name, { config })` bag), and `$signal`: one
 `AbortSignal` per hook call that aborts when the hook exceeds `hookTimeoutMs`,
-with the `ARKI_DOT_E015` error as its reason. Pass it to the hook's I/O
+with the `dot.hook_timeout` error as its reason. Pass it to the hook's I/O
 (`connect`, `fetch`, `sleep`) so a hung hook stops instead of running on after
 the kernel gave up on it. The `$` prefix
 is enforced as reserved: `infra()` rejects `$`-prefixed needs aliases and
 publish keys at compile time, and the kernel re-validates at runtime
-(`ARKI_DOT_E014`) — kernel keys can never be shadowed.
+(`dot.reserved_service_key`) — kernel keys can never be shadowed.
 
 ## Hooks at a glance
 

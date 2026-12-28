@@ -84,7 +84,7 @@ export type LifecycleDiagnostic = {
  * are always actionable — never just "something went wrong".
  */
 export type DiagnosticIssue = {
-  /** Stable machine-readable code, e.g. `ARKI_DOT_E003`. */
+  /** Stable code to match on, e.g. `dot.boot_failed`. A kernel issue's message starts with its `[ARKI_DOT_E###]` search id. */
   code: string;
   severity: DiagnosticSeverity;
   plugin?: string;

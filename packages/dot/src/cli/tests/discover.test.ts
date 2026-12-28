@@ -178,8 +178,8 @@ describe('loadAppFromFile', () => {
     const file = path.join(workDir, 'app.ts');
     await writeFile(
       file,
-      `const error = Object.assign(new Error('[feature] router mount key "orders" is contributed by more than one feature.'), {
-  code: 'ARKI_DOT_E022',
+      `const error = Object.assign(new Error('[ARKI_DOT_E022] [feature] router mount key "orders" is contributed by more than one feature.'), {
+  code: 'dot.duplicate_router_key',
   remediation: 'Give each feature its own router mount key.',
 });
 throw error;
@@ -190,7 +190,7 @@ throw error;
       message: expect.stringContaining('[ARKI_DOT_E022] [feature] router mount key "orders"'),
       data: {
         filePath: file,
-        causeCode: 'ARKI_DOT_E022',
+        causeCode: 'dot.duplicate_router_key',
         causeRemediation: 'Give each feature its own router mount key.',
       },
     });

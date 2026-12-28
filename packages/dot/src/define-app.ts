@@ -234,7 +234,7 @@ type BareUnits<TUnits extends readonly unknown[]> = {
  * `unknown` when every unit belongs on this side, else a `DOT:` record naming
  * the offenders. `.infra()` refuses entrypoints; `.entrypoints()` refuses infra
  * and feature units; neither mounts a bare `unit()`. Erased units (`AnyUnit`)
- * pass here and are checked at configure time (`ARKI_DOT_E033`).
+ * pass here and are checked at configure time (`dot.unit_on_wrong_side`).
  */
 export type SideGuard<TUnits extends readonly unknown[], TRefused extends UnitRole> = [
   RefusedUnits<TUnits, TRefused>,
@@ -459,7 +459,7 @@ export function defineApp(
     /**
      * Watchdog budget (ms) for each async hook invocation (`boot`, `start`,
      * `stop`, `dispose` — `configure` is sync). A hook exceeding the budget
-     * fails with `ARKI_DOT_E015` naming the unit and hook, and the
+     * fails with `dot.hook_timeout` naming the unit and hook, and the
      * kernel applies its normal failure rules (boot rollback, teardown
      * aggregation). The hook's promise itself cannot be cancelled — the
      * watchdog makes the hang *visible*, it does not kill it. Default:
@@ -515,7 +515,7 @@ function bindAdapter(adapter: AnyUnit | EntrypointBinder, features: readonly Any
 /** A builder step and the role it gives a unit that has none. */
 type Step = { readonly name: 'infra'; readonly role: 'infra' } | { readonly name: 'entrypoints'; readonly role: 'entrypoint' };
 
-/** A unit an erased graph mounted on the wrong side; `configure()` refuses the app with `ARKI_DOT_E033`. */
+/** A unit an erased graph mounted on the wrong side; `configure()` refuses the app with `dot.unit_on_wrong_side`. */
 type MisplacedUnit = { readonly name: string; readonly role: UnitRole; readonly step: Step['name'] };
 
 /** Give a role-less unit the step's role; a unit built by `infra` / `entrypoint` / `defineFeature` keeps its own. */

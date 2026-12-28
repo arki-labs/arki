@@ -105,7 +105,7 @@ expectTypeOf(providesOf([noFeatures])).toEqualTypeOf<Readonly<Record<never, neve
 expectTypeOf<keyof typeof logic.handles>().toEqualTypeOf<'db' | 'usecases'>();
 
 // (6) `servicesOf` rejects a provides-factory context at compile time. That context holds only the
-// usecases, so the capabilities it reads are never there and it would throw ARKI_DOT_E026 at boot.
+// usecases, so the capabilities it reads are never there and it would throw dot.missing_capability at boot.
 const peer = defineFeature('peer')
   .usecases({ ping: () => () => 'pong' })
   .provides({ ping: ({ usecases }) => usecases.ping })

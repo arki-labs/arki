@@ -57,7 +57,7 @@ if (isFailure(app)) throw new Error(app.code);
 boot lifecycle record (`boot: starting`) and closes the handle after its
 last one (`dispose: complete`). Logging is inactive during synchronous, I/O-free `configure`. On a failed `boot` or `start`,
 the failure is written first and logging closes last. An app has at most one
-logging unit: two is `ARKI_DOT_E018`.
+logging unit: two is `dot.duplicate_logging`.
 
 Without a logging unit, `@arki/log` keeps only the first 64 records at
 `warn` and above, and writes nothing else.
@@ -106,6 +106,6 @@ hookSignals(app); // SIGTERM/SIGINT → stop() + dispose() → re-raise
   dev worker) is covered by `owner`: a new runtime with the same owner disposes
   the live one first. Pass the entry's `import.meta.url`.
 - **`hookTimeoutMs`** — a per-hook watchdog. It requests cancellation and records
-  `ARKI_DOT_E015` diagnostics. Owned construction returns `Deadline` after
+  `dot.hook_timeout` diagnostics. Owned construction returns `Deadline` after
   admitted work settles; cleanup never races a callback still using resources.
   A hook that ignores cancellation can keep teardown pending. See [Ownership](ownership.md).

@@ -23,7 +23,7 @@ import type {
   ServiceDiagnostic,
 } from '../diagnostics.js';
 import type { DotLifecycleEvent, DotLifecycleObserver } from '../lifecycle-observer.js';
-import type { DotLifecycleHook, DotLifecycleState } from '../lifecycle.js';
+import type { DotLifecycleErrorCodeValue, DotLifecycleHook, DotLifecycleState } from '../lifecycle.js';
 import type {
   ActionManifest,
   DependencyEdge,
@@ -47,7 +47,7 @@ import type {
   RuntimeUnit,
   ServiceRecord,
 } from '../unit-contract.js';
-import { DotLifecycleError, DotLifecycleErrorCode } from '../lifecycle.js';
+import { DotLifecycleError, DotLifecycleErrorCode, withLifecycleErrorId } from '../lifecycle.js';
 import { toJsonObject } from '../manifest.js';
 import { isLazy, isLazyWitness, lazyOf } from '../unit-contract.js';
 import { telemetryFor } from '../telemetry.js';
@@ -143,7 +143,7 @@ function wireKeyOf(witness: object, alias: string): string {
 
 /** Helper for stable issue construction. */
 function makeIssue(args: {
-  code: string;
+  code: DotLifecycleErrorCodeValue;
   severity?: 'info' | 'warning' | 'error';
   plugin?: string;
   message: string;
@@ -155,7 +155,7 @@ function makeIssue(args: {
     code: args.code,
     severity: args.severity ?? 'error',
     plugin: args.plugin,
-    message: args.message,
+    message: withLifecycleErrorId(args.code, args.message),
     remediation: args.remediation,
     docsUrl: `${DOCS_BASE}#${args.docsAnchor}`,
     metadata: args.metadata,
@@ -1121,7 +1121,7 @@ export class DotAppImpl<
    * the `$`-prefixed kernel keys and — for post-boot hooks — the unit's own
    * published services (local keys).
    *
-   * @throws {DotLifecycleError} `ARKI_DOT_E012` when a need has no
+   * @throws {DotLifecycleError} `dot.unsatisfied_need` when a need has no
    *   provider among earlier-booted units. Teardown hooks can never hit
    *   this: the service map only grows, and reverse-order teardown keeps
    *   providers alive until their consumers are done.

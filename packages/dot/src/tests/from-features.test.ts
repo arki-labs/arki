@@ -124,7 +124,7 @@ describe('fromFeatures', () => {
     // @ts-expect-error an entrypoint binder cannot be mounted as infra; the runtime check names it too
     const misplaced = defineApp('misplaced').infra(worker);
     expect(misplaced.configure()).toMatchObject({
-      cause: { code: 'ARKI_DOT_E033', message: expect.stringContaining('Unit "worker" is an entrypoint unit') },
+      cause: { code: 'dot.unit_on_wrong_side', message: expect.stringContaining('Unit "worker" is an entrypoint unit') },
     });
   });
 });

@@ -49,7 +49,7 @@ describe('configure-time capability checks', () => {
         phase: 'configure',
         plugin: 'ai-summarization',
         message: [
-          'Feature "ai-summarization" needs "scorer", which comes back around to itself:',
+          '[ARKI_DOT_E019] Feature "ai-summarization" needs "scorer", which comes back around to itself:',
           '  ai-summarization needs scorer ← relevance-scoring needs intelligence ← ai-summarization',
           'Break the ring: move the shared piece into a third feature both need, or let one side read through db.query instead of a handle.',
         ].join('\n'),
@@ -72,7 +72,7 @@ describe('configure-time capability checks', () => {
         phase: 'configure',
         plugin: 'daily-digest',
         message: [
-          'Feature "daily-digest" needs "entitlements", which "billing" provides — but "billing" is mounted after it (position 3; "daily-digest" is 2).',
+          '[ARKI_DOT_E020] Feature "daily-digest" needs "entitlements", which "billing" provides — but "billing" is mounted after it (position 3; "daily-digest" is 2).',
           'Move "billing" before "daily-digest" in .features([...]).',
         ].join('\n'),
       },

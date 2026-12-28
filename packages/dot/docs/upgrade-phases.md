@@ -105,10 +105,10 @@ Logging activation now happens during boot. Configure and `dot explain` never
 activate the logging slot or evaluate its configuration thunk. Hook OTel context
 is active while hook work runs; scope versions come from package metadata.
 
-Legacy `ARKI_DOT_E*` IDs remain stable. Kernel-generated lifecycle defects
+Kernel error codes are dotted (`dot.*`); the old `ARKI_DOT_E###` ids stay stable as search ids at the start of each message. Kernel-generated lifecycle defects
 retain a private diagnostic cause with phase, owner and original cause. Owned
 provider/boot task defects retain their original private cause; diagnostics
-record the phase, owner and legacy ID. Match top-level failures by canonical definition. Static declarations
+record the phase, owner and code. Match top-level failures by canonical definition. Static declarations
 outside a managed boundary can still throw. Managed CLI module loading catches
 module-evaluation defects; an unmanaged static import does not gain that boundary.
 

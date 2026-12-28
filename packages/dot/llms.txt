@@ -25,7 +25,7 @@ Wrong wiring is a compile error at `.infra()`, `.features()` or `.entrypoints()`
 ## Start here
 - [Agent guide](docs/agent-guide.md): read first.
 - [AGENTS.md](AGENTS.md): the laws for changing this package.
-- [Quickstart](docs/quickstart.md): build an app, break it, read the `ARKI_DOT_E020` error, fix it.
+- [Quickstart](docs/quickstart.md): build an app, break it, read the `dot.provider_mounted_later` error, fix it.
 - [Verify](docs/agent-guide.md#verify): the commands to run after a change.
 - [README](README.md): the long overview, with compiled examples.
 - [`examples/shop/`](https://github.com/arki-labs/arki/tree/main/packages/dot/examples/shop): a small shop built with Dot, every file written to be read (in the repo, not the npm package).
@@ -52,10 +52,11 @@ Wrong wiring is a compile error at `.infra()`, `.features()` or `.entrypoints()`
 - `.data` is the payload. There is no `.data.manifest` and no `.data.diagnostics`.
 - `dot explain` only configures. `dot doctor` boots and disposes; it never calls `start()`.
 - `configure` is sync and does no I/O. `boot` returns nothing; values go in `provides`.
-- Providers come before consumers. The wrong order is a compile error, or `ARKI_DOT_E020`.
+- Providers come before consumers. The wrong order is a compile error, or `dot.provider_mounted_later`.
+- Match errors on the dotted `code` (`dot.*`). The `[ARKI_DOT_E###]` at the start of a message is a search id; never compare it.
 - A feature chain runs `needs`, `infra`, `domainServices`, `features`, `usecases`, `provides`, `entrypoints`. Each step sees only what is above it.
 - `provides` sees only `{ usecases }`. Entrypoints see usecases, request keys and `entrypointOnly` needs. Neither reads repos, infra or domain services.
-- A second instance of a unit needs `rename`, or its keys collide (`ARKI_DOT_E013`).
+- A second instance of a unit needs `rename`, or its keys collide (`dot.service_collision`).
 - Do not cast an app to read its manifest. Call `.configure().manifest`.
 - `@arki/dot` never imports its adapters (`@arki/env/dot`, `@arki/db/dot`, `@arki/kv/dot`, `@arki/journal/dot`).
 

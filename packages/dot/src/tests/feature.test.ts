@@ -242,12 +242,12 @@ describe('services in the request context (gateway → bag → resolveNeeds)', (
     orThrow(await app.dispose());
   });
 
-  it('a capability missing from the bag throws ARKI_DOT_E026 naming alias, key, provider and the fix', () => {
+  it('a capability missing from the bag throws dot.missing_capability naming alias, key, provider and the fix', () => {
     expect(() => resolveNeeds({}, companionNeeds)).toThrow(
       expect.objectContaining({
         code: FEATURE_ERROR_CODES.missingCapability,
         message:
-          '[feature] "access" (capability "entitlements" from feature "plans") is not in the request context\'s services bag.',
+          '[ARKI_DOT_E026] [feature] "access" (capability "entitlements" from feature "plans") is not in the request context\'s services bag.',
         remediation:
           "Spread providesOf(features) into the gateway's needs and pass servicesOf(ctx, features) to createContext.",
       }),
@@ -361,7 +361,7 @@ describe('a driven adapter that reads the features (.infra(driven))', () => {
     const failure = await defineApp('peek').infra(peeking).features([orders]).boot();
     expect(UnexpectedDefect.is(failure)).toBe(true);
     expect(failure).toMatchObject({
-      cause: { code: 'ARKI_DOT_E025', message: expect.stringContaining('slice record') },
+      cause: { code: 'dot.missing_slices', message: expect.stringContaining('slice record') },
     });
   });
 });

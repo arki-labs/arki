@@ -138,42 +138,42 @@ A refusal is the declared `ORPCError` here, an error envelope on HTTP, a job out
 
 ## Failure behaviour
 
-A bug or bad declaration can throw. Every managed phase (`configure`, `boot`, `start`, `stop`, `dispose`) returns a typed `@arki/failure` value instead. Check `isFailure(...)` before you read the result. Unknown exceptions become `failure.unexpected_defect`, and its `cause` keeps the kernel error with its `ARKI_DOT_E###` code.
+A bug or bad declaration can throw. Every managed phase (`configure`, `boot`, `start`, `stop`, `dispose`) returns a typed `@arki/failure` value instead. Check `isFailure(...)` before you read the result. Unknown exceptions become `failure.unexpected_defect`, and its `cause` keeps the kernel error with its dotted `dot.*` code.
 
 | Failure | Code | When | What you do |
 | --- | --- | --- | --- |
-| Unit wiring (`DotLifecycleError`) | `ARKI_DOT_E001`-`E021`, `E033` (one per case) | A hook threw, a need has no provider, a provider is mounted late, a key is used twice, or a hook timed out. | Read the message. It names the unit and the fix. |
-| Feature declaration (`FeatureError`) | `ARKI_DOT_E022`-`E031`, `E034`, `E035` | Two routers, repos or slices share a key, or a feature is missing a part. | Rename the key or add the missing part. |
-| Manifest (`DotManifestError`) | `ARKI_DOT_E032` | Manifest data is not plain JSON. | Pass plain JSON only. |
+| Unit wiring (`DotLifecycleError`) | `dot.boot_failed`, `dot.unsatisfied_need`, `dot.provider_mounted_later`, `dot.hook_timeout`, ... (one per case) | A hook threw, a need has no provider, a provider is mounted late, a key is used twice, or a hook timed out. | Read the message. It names the unit and the fix. |
+| Feature declaration (`FeatureError`) | `dot.duplicate_router_key`, `dot.missing_slices`, `dot.missing_capability`, ... (one per case) | Two routers, repos or slices share a key, or a feature is missing a part. | Rename the key or add the missing part. |
+| Manifest (`DotManifestError`) | `dot.manifest_not_json` | Manifest data is not plain JSON. | Pass plain JSON only. |
 | Action refused | `dot.action_not_exposed`, `dot.action_principal_required`, `dot.action_approval_required` | The adapter or caller is not allowed to run the action. | Use a declared binding, and attest the principal or approval at the adapter. |
 | App runtime | `dot.runtime_replaced`, `dot.runtime_release_failed`, `dot.lazy_closed`, `dot.preflight_failed` | A hot update replaced the runtime, a lazy handle outlived its owner, or preflight failed. | Use the current module or a live owner. Preflight exits `3`. |
 | `dot` command | `dot.app_not_found`, `dot.doctor_failed`, `dot.target_not_empty`, `dot.write_failed`, ... | A command could not finish. | Read `error.message`. Exit codes: `0` ok, `1` bug, `2` usage, `3` returned failure. |
 
-Which code you see: `dot.*` is the `code` of a returned failure and of the `dot` command's JSON output. `ARKI_DOT_E###` is in messages, in diagnostics and in the `cause`. The [full list, one row per code](./docs/errors.md), says what each means and how to fix it.
+Match on `code`. Every code Dot gives you is dotted (`dot.*`): on a returned failure, in the `dot` command's JSON output, on a thrown kernel error and on a diagnostic issue. A kernel message also starts with a search id such as `[ARKI_DOT_E020]`. Use it to find the docs entry; never compare it in code. The [full list, one row per code](./docs/errors.md), says what each means and how to fix it.
 
 ## Limits
 
 - **`configure` is synchronous.** A `configure` that returns a Promise fails
-  with `ARKI_DOT_E001`, even when the Promise is already resolved. Do async
+  with `dot.configure_async`, even when the Promise is already resolved. Do async
   work in `boot` or in a `provides` factory.
 - **Declaration order is boot order.** Nothing sorts the units for you.
   `.infra(orders, database)`, where `orders` needs `database`, is a compile
   error. With the types erased (plain JavaScript, or Bun running a file
-  without a type check) it is `ARKI_DOT_E020` at `configure`. The
+  without a type check) it is `dot.provider_mounted_later` at `configure`. The
   [Quickstart](./docs/quickstart.md) shows both.
-- **One copy of each unit.** `.infra(cache, cache)` is `ARKI_DOT_E011`.
+- **One copy of each unit.** `.infra(cache, cache)` is `dot.duplicate_unit`.
   A second copy needs `rename`.
-- **One logging unit per app.** A second one is `ARKI_DOT_E018`.
+- **One logging unit per app.** A second one is `dot.duplicate_logging`.
 - **No hook watchdog by default.** A hook that never settles hangs the app
   until you pass `hookTimeoutMs`. With it, the slow hook fails with
-  `ARKI_DOT_E015`.
+  `dot.hook_timeout`.
 - **`dot doctor` never calls `start`.** Workers and servers that begin in
   `start` are not checked by it. Test them in your app's tests.
 - **Lists are checked up to 1024 units.** An `.infra()`, `.features()` or `.entrypoints()` list
   with more entries is a compile error.
 - **Manifest data is plain JSON.** Functions, `Date`s, `Map`s and cycles in
-  action or contract `meta` fail with `ARKI_DOT_E017`, `ARKI_DOT_E031` or
-  `ARKI_DOT_E032`.
+  action or contract `meta` fail with `dot.action_meta_not_json`, `dot.rpc_meta_not_json` or
+  `dot.manifest_not_json`.
 
 For spans and metrics, see [Observability](./docs/observability.md). Benchmarks against a plain container are in [Benchmarks](./docs/benchmarks.md).
 

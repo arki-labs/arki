@@ -110,7 +110,7 @@ describe('managed lifecycle failures', () => {
 
   it('supervises module evaluation defects and preserves declaration codes', async () => {
     const file = await appFile(
-      "throw Object.assign(new Error('invalid declaration'), { code: 'ARKI_DOT_E020', remediation: 'Mount the provider first.' });",
+      "throw Object.assign(new Error('invalid declaration'), { code: 'dot.provider_mounted_later', remediation: 'Mount the provider first.' });",
     );
     const result = await dot(['explain', '--app', file]);
     expect(result.code).toBe(3);
@@ -118,7 +118,7 @@ describe('managed lifecycle failures', () => {
       ok: false,
       error: {
         code: 'dot.app_import_failed',
-        data: { causeCode: 'ARKI_DOT_E020', causeRemediation: 'Mount the provider first.' },
+        data: { causeCode: 'dot.provider_mounted_later', causeRemediation: 'Mount the provider first.' },
       },
     });
   });
@@ -150,7 +150,7 @@ describe('doctor unit construction failures', () => {
       data: {
         issues: [
           {
-            code: expect.stringContaining('E003'),
+            code: 'dot.boot_failed',
             plugin: 'llm',
             message: expect.stringContaining('provider "x" is not reachable'),
             metadata: { phase: 'boot', owner: 'llm', failureCode: Unavailable.code },

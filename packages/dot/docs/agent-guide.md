@@ -17,7 +17,7 @@ this guide and in the README is compiled by `bun run test:docs`.
    factory. It is written once.
 3. Wrong wiring is a compile error at the `.infra()` call: a missing provider, a
    type mismatch, a key collision. The kernel checks again at runtime with
-   coded errors (`ARKI_DOT_E012`, `E013`, `E020`).
+   coded errors (`dot.unsatisfied_need`, `dot.service_collision`, `dot.provider_mounted_later`).
 4. A unit has five hooks: `configure` (sync, no I/O), `boot` (side effects,
    returns undefined, a refusal or an ownership plan), `start`, `stop`, `dispose`.
 5. A feature is one chain: `defineFeature(name).needs(...).infra(...).domainServices(...).features(...).usecases(...).provides(...).entrypoints(...)`
@@ -290,7 +290,7 @@ Full model: [Steps and arounds](middleware.md).
    names the unit.
 3. A hook may return its canonical refusal; an unknown throw becomes
    `UnexpectedDefect` retaining its original private cause, while diagnostics
-   record `ARKI_DOT_E003` with the boot phase and unit.
+   record `dot.boot_failed` with the boot phase and unit.
    The kernel rolls back owned resources before returning.
 4. Apply the first `remediation`. Run doctor again. Repeat.
 
@@ -317,15 +317,15 @@ With no `AGENTS.md`, read the manifest, ask before large edits, and run the
 ## Rules that bite
 
 - `configure` is sync. A `configure` that returns a Promise fails with
-  `ARKI_DOT_E001`.
+  `dot.configure_async`.
 - Hooks return `undefined` or a concrete failure; `boot` can also return an
   ownership plan. Service values go in `provides`. Detached `void` or
   `Promise<void>` callbacks must return explicit `undefined` or be written inline.
   See [Upgrade typed phases](upgrade-phases.md).
 - Providers come before consumers in `.infra()`, `.features([...])` and `.entrypoints()`. The
-  wrong order is a compile error, and `ARKI_DOT_E020` for erased code.
+  wrong order is a compile error, and `dot.provider_mounted_later` for erased code.
 - A step sees only what is written above it. `.domainServices()` goes once,
-  right after `.infra()` (`ARKI_DOT_E035` otherwise). `provides` sees only
+  right after `.infra()` (`dot.step_order` otherwise). `provides` sees only
   `{ usecases }`. Entrypoints see usecases, request keys and `entrypointOnly`
   needs. To publish data behind a repository, write a usecase and provide it;
   the consumer gets `Value | Failure<'failure.unexpected_defect'>`.
@@ -361,8 +361,10 @@ Use `resource`, `cleanup` and `child` from `@arki/async` for owned construction;
 `dot` exits `0` on success, `1` on a bug (`cli.bug`), `2` on a usage error
 (`cli.*`) and `3` on a returned failure (including `dot.*` and canonical failures). Every failure envelope has
 `.error.code`, `.error.message`, `.error.remediation` and `.error.docsUrl`;
-`jq '.error.remediation'` is the fix. Kernel errors (`ARKI_DOT_E*`) appear as
-issue codes inside diagnostics. A returned configure refusal propagates its
+`jq '.error.remediation'` is the fix. Kernel errors have dotted codes too, and
+they appear as issue codes inside diagnostics. Match on `code`. A kernel
+message starts with a search id such as `[ARKI_DOT_E003]`; it is for searching
+the docs, never for comparing. A returned configure refusal propagates its
 canonical code unchanged; serialized `UnexpectedDefect` data is null.
 Compatibility callbacks that throw can produce `dot.app_lifecycle_failed`
 with `.error.data.underlyingCode`.
@@ -378,7 +380,7 @@ with `.error.data.underlyingCode`.
 | `dot.app_not_found` (exit 3)                                                | No app file found and no `--app`.                                                                                                                       | Pass `--app <path>`, or create `dot.config.ts`.                                         |
 | `dot.app_invalid_export` (exit 3)                                           | The app file has no usable app export: the `default`/`app` export is not a DOT app, there is none, or several are exported and none is `default`/`app`. | `export default defineApp(...)` or `export const app = defineApp(...)`.                 |
 | `dot.app_import_failed` (exit 3)                                            | Importing the app file, or calling its factory export, threw.                                                                                           | Apply `.error.data.causeRemediation` when set; otherwise run `bun <path>` to reproduce. |
-| `dot.app_lifecycle_failed` (exit 3)                                         | A compatibility callback threw during configure. `.error.data.underlyingCode` is the kernel code when available.                                        | Fix that code; `ARKI_DOT_E020` means a provider is mounted after its consumer.          |
+| `dot.app_lifecycle_failed` (exit 3)                                         | A compatibility callback threw during configure. `.error.data.underlyingCode` is the kernel code when available.                                        | Fix that code; `dot.provider_mounted_later` means a provider is mounted after its consumer.          |
 | `dot.doctor_failed` (exit 3)                                                | `doctor` found an error issue, or a managed phase failed. `.error.data` is the report.                                                                  | Apply each issue's `remediation` in `.error.data.plugins[].issues`.                     |
 | `dot.preflight_failed` (exit 3)                                             | Managed preflight failed. `.error.data` contains `app`, `migrations`, `report` and `failure`.                                                           | Read `.error.data.failure.code` and `.error.data.report`; fix the lifecycle failure.    |
 | `dot.observability_no_sdk`                                                  | `doctor --observability`: no OpenTelemetry SDK registered. A warning issue in `.data.issues`, not a failure.                                            | Register an SDK once at app entry; see `docs/observability.md`.                         |
@@ -387,26 +389,26 @@ with `.error.data.underlyingCode`.
 | `dot.lazy_closed`                                                           | The lazy owner closed admission.                                                                                                                        | Use a live handle.                                                                      |
 | `dot.runtime_replaced`                                                      | HMR replaced this module.                                                                                                                               | Use the current runtime.                                                                |
 | `dot.runtime_release_failed`                                                | Prior resources failed to release.                                                                                                                      | Resolve disposal before restarting.                                                     |
-| `ARKI_DOT_E001`                                                             | `configure` returned a Promise.                                                                                                                         | Move async work to `boot`.                                                              |
-| `ARKI_DOT_E002`                                                             | `configure` threw.                                                                                                                                      | Fix the unit config.                                                                    |
-| `ARKI_DOT_E003`                                                             | `boot` threw. Booted units were rolled back.                                                                                                            | Read the issue's `unit` and `remediation`.                                              |
-| `ARKI_DOT_E004`                                                             | `start` threw.                                                                                                                                          | Fix the unit's `start`.                                                                 |
-| `ARKI_DOT_E005` / `E006`                                                    | One or more `stop` / `dispose` hooks threw.                                                                                                             | Read the aggregated causes.                                                             |
-| `ARKI_DOT_E007` / `E008`                                                    | The app was reused after `dispose` or after a failure.                                                                                                  | Build a new app.                                                                        |
-| `ARKI_DOT_E011`                                                             | A unit was registered twice.                                                                                                                            | Remove the duplicate mount.                                                          |
-| `ARKI_DOT_E012`                                                             | A need has no provider (erased or JS graphs).                                                                                                           | Mount the provider earlier.                                                             |
-| `ARKI_DOT_E013`                                                             | A wire key is provided twice.                                                                                                                           | `rename` one provider.                                                                  |
-| `ARKI_DOT_E014`                                                             | A key uses the reserved `$` prefix.                                                                                                                     | Rename the key.                                                                         |
-| `ARKI_DOT_E015`                                                             | A hook ran past `hookTimeoutMs`.                                                                                                                        | Pass `$signal` to the hook's I/O; raise the budget only with a reason.                  |
-| `ARKI_DOT_E016` / `E017`                                                    | Duplicate action id, or action meta that is not JSON.                                                                                                   | Rename the action; keep meta plain JSON.                                                |
-| `ARKI_DOT_E018`                                                             | More than one logging unit.                                                                                                                             | Keep one `log()`.                                                                       |
-| `ARKI_DOT_E019`                                                             | Feature needs form a ring.                                                                                                                              | Extract the shared piece into a third unit.                                             |
-| `ARKI_DOT_E020`                                                             | A provider is mounted after its consumer.                                                                                                               | Move it earlier; the message names both positions.                                      |
-| `ARKI_DOT_E026`                                                             | A handle is missing from the services bag.                                                                                                              | Mount the provider; check the gateway's needs.                                          |
-| `ARKI_DOT_E027`                                                             | A feature key collides with another slot or a reserved name.                                                                                            | Rename the alias or key.                                                                |
-| `ARKI_DOT_E031`                                                             | A procedure's contract `meta` is not plain JSON.                                                                                                        | Keep contract meta JSON-safe.                                                           |
-| `ARKI_DOT_E034`                                                             | A feature needs `domainService(fn)` its parent does not declare above `.features()`, or it is top-level.                                                | Declare `fn` in the parent's `.domainServices()`; need it from a child only.            |
-| `ARKI_DOT_E035`                                                             | `.domainServices()` ran twice, or after `.features()`, `.usecases()` or `.provides()`.                                                                  | Call it once, right after `.infra()`.                                                   |
+| `dot.configure_async` (`ARKI_DOT_E001`) | `configure` returned a Promise.                                                                                                                         | Move async work to `boot`.                                                              |
+| `dot.configure_failed` (`ARKI_DOT_E002`) | `configure` threw.                                                                                                                                      | Fix the unit config.                                                                    |
+| `dot.boot_failed` (`ARKI_DOT_E003`) | `boot` threw. Booted units were rolled back.                                                                                                            | Read the issue's `unit` and `remediation`.                                              |
+| `dot.start_failed` (`ARKI_DOT_E004`) | `start` threw.                                                                                                                                          | Fix the unit's `start`.                                                                 |
+| `dot.stop_failed` / `dot.dispose_failed` (`ARKI_DOT_E005` / `E006`) | One or more `stop` / `dispose` hooks threw.                                                                                                             | Read the aggregated causes.                                                             |
+| `dot.reuse_after_dispose` / `dot.reuse_after_failure` (`ARKI_DOT_E007` / `E008`) | The app was reused after `dispose` or after a failure.                                                                                                  | Build a new app.                                                                        |
+| `dot.duplicate_unit` (`ARKI_DOT_E011`) | A unit was registered twice.                                                                                                                            | Remove the duplicate mount.                                                          |
+| `dot.unsatisfied_need` (`ARKI_DOT_E012`) | A need has no provider (erased or JS graphs).                                                                                                           | Mount the provider earlier.                                                             |
+| `dot.service_collision` (`ARKI_DOT_E013`) | A wire key is provided twice.                                                                                                                           | `rename` one provider.                                                                  |
+| `dot.reserved_service_key` (`ARKI_DOT_E014`) | A key uses the reserved `$` prefix.                                                                                                                     | Rename the key.                                                                         |
+| `dot.hook_timeout` (`ARKI_DOT_E015`) | A hook ran past `hookTimeoutMs`.                                                                                                                        | Pass `$signal` to the hook's I/O; raise the budget only with a reason.                  |
+| `dot.duplicate_action` / `dot.action_meta_not_json` (`ARKI_DOT_E016` / `E017`) | Duplicate action id, or action meta that is not JSON.                                                                                                   | Rename the action; keep meta plain JSON.                                                |
+| `dot.duplicate_logging` (`ARKI_DOT_E018`) | More than one logging unit.                                                                                                                             | Keep one `log()`.                                                                       |
+| `dot.capability_ring` (`ARKI_DOT_E019`) | Feature needs form a ring.                                                                                                                              | Extract the shared piece into a third unit.                                             |
+| `dot.provider_mounted_later` (`ARKI_DOT_E020`) | A provider is mounted after its consumer.                                                                                                               | Move it earlier; the message names both positions.                                      |
+| `dot.missing_capability` (`ARKI_DOT_E026`) | A handle is missing from the services bag.                                                                                                              | Mount the provider; check the gateway's needs.                                          |
+| `dot.key_collision` (`ARKI_DOT_E027`) | A feature key collides with another slot or a reserved name.                                                                                            | Rename the alias or key.                                                                |
+| `dot.rpc_meta_not_json` (`ARKI_DOT_E031`) | A procedure's contract `meta` is not plain JSON.                                                                                                        | Keep contract meta JSON-safe.                                                           |
+| `dot.domain_service_not_above` (`ARKI_DOT_E034`) | A feature needs `domainService(fn)` its parent does not declare above `.features()`, or it is top-level.                                                | Declare `fn` in the parent's `.domainServices()`; need it from a child only.            |
+| `dot.step_order` (`ARKI_DOT_E035`) | `.domainServices()` ran twice, or after `.features()`, `.usecases()` or `.provides()`.                                                                  | Call it once, right after `.infra()`.                                                   |
 
 Full lifecycle table: [Lifecycle](lifecycle.md). Diagnostics shapes:
 [Diagnostics](diagnostics.md).

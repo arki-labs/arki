@@ -91,7 +91,7 @@ type ShadowGuard<Ctx, H> = [Shadowed<Ctx, H>] extends [never]
  * (needs, private infra, children's provides and usecases, by alias) — and
  * adds them to the context. One key per feature, read by the feature's own
  * name: no per-handle resolution, so a nested feature's remapped needs just
- * work. A missing key → `ARKI_DOT_E026`, naming the feature. Infra services
+ * work. A missing key → `dot.missing_capability`, naming the feature. Infra services
  * such as `db` reach a handler only when the feature itself needs them — the
  * feature's store does, the procedure does not.
  *
