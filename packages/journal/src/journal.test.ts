@@ -716,6 +716,30 @@ describe('replay, verify, repair', () => {
     expect(again[1]?.erasedAt).toEqual(stamp);
   });
 
+  it('forget with `only` erases just the events it picks, and the row is repaired from that log', async () => {
+    // Why: one entity can hold several people's data (a conversation). Forgetting one person must
+    // leave the others' events whole.
+    const id = orderId(++next);
+    orThrow(await place(id));
+    const noteBy = (actorId: string, note: string) =>
+      db.transaction(tx => journal.write(tx, order, id, { meta: { ...meta, actorId }, events: () => [OrderNoted({ note })] }));
+    orThrow(await noteBy('usr_ana', 'ana: call me at 555-0100'));
+    orThrow(await noteBy('usr_bo', 'bo: leave it at the door'));
+
+    const result = orThrow(await journal.forget(db, order, id, { only: e => e.meta.actorId === 'usr_ana' }));
+
+    expect(result.erased).toBe(1);
+    const after = await history(id);
+    expect(after.map(e => [e.type, e.data, e.erasedAt === null])).toEqual([
+      ['OrderPlaced', after[0]?.data, true],
+      ['OrderNoted', { note: '[erased]' }, false],
+      ['OrderNoted', { note: 'bo: leave it at the door' }, true],
+    ]);
+    // The row folds the last note, Bo's, so it keeps it
+    expect(await rowOf(id)).toMatchObject({ note: 'bo: leave it at the door' });
+    expect(await journal.verify(db, order, id)).toEqual({ ok: true });
+  });
+
   it('forget refuses an erased form the schema rejects, and a history it cannot replay, and leaves everything untouched', async () => {
     const leaky = j.event('LeakyNoted', z.object({ note: z.string().min(1) }), { erased: () => ({ note: '' }) });
     // Its own create event, so the counts other tests take over `OrderPlaced` rows stay true.

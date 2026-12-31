@@ -42,6 +42,7 @@ import type {
   Projection,
   ProjectionHandlers,
   ProjectionOptions,
+  Recorded,
   RecordedOf,
   ReducerRow,
   RootDb,
@@ -336,6 +337,15 @@ export type WriteResult<Tbl extends EntityTable, E extends AnyEventDef, MetaOut,
   readonly row: Row<Tbl> | null;
   readonly events: RecordedOf<E, MetaOut, EntityId<Tbl, Key>>[];
 };
+/** The fourth argument of `forget`. */
+export type ForgetOptions<MetaOut> = {
+  /**
+   * Erase only the events this answers `true` for, such as the ones one person wrote
+   * (`e => e.meta.actorId === userId`) in an entity several people write to. Left out: every event
+   * with an erased form. It sees each event as replay decodes it, before the erase.
+   */
+  readonly only?: (event: Recorded<string, unknown, MetaOut>) => boolean;
+};
 export type ForgetResult<Tbl extends EntityTable> = {
   /** How many events were rewritten in this call. Already-erased events count again: the rewrite is the same. */
   readonly erased: number;
@@ -475,12 +485,14 @@ export type Journal<
    * and its history agree. All in one transaction: an erased form the schema rejects is
    * `BAD_DEFINITION` and nothing changes; a history replay cannot rebuild (a legacy row that
    * was never adopted) is `NO_HISTORY` and nothing changes. Projections are not rerun, and no
-   * job is queued: the app owns its read models. Running it twice is safe.
+   * job is queued: the app owns its read models. Running it twice is safe. `opts.only` narrows
+   * the erase to the events it picks; the others keep their data.
    */
   forget<K extends string, Tbl extends EntityTable, E extends AnyEventDef, Key extends string>(
     db: DbHandle,
     entity: EntityDef<K, Tbl, E, SchemaOutput<Meta>, Key>,
     id: EntityId<Tbl, Key>,
+    opts?: ForgetOptions<SchemaOutput<Meta>>,
   ): Promise<ForgetResult<Tbl> | SchemaFailure>;
   /**
    * Delete receipts recorded before `before`. Receipts hold inputs and results, which may

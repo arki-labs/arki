@@ -569,7 +569,7 @@ function createJournal<
     replay: (db, entity, id, opts) => history.replay(db, entity, id, opts),
     verify: (db, entity, id) => history.verify(db, entity, id),
     repair: (db, entity, id) => history.repair(db, entity, id),
-    forget: (db, entity, id) => history.forget(db, entity, id),
+    forget: (db, entity, id, opts) => history.forget(db, entity, id, opts),
     pruneReceipts: async (db, opts) => {
       const gone = await db
         .delete(tables.receipts)

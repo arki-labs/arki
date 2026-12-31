@@ -10,7 +10,7 @@ import type { SchemaFailure } from '@arki/failure';
 import type { SchemaOutput, StandardSchemaV1 } from '@arki/schema';
 import { InvalidInput, isFailure, isSchemaFailure } from '@arki/failure';
 
-import type { ForgetResult, ReplayResult, VerifyResult } from './api.js';
+import type { ForgetOptions, ForgetResult, ReplayResult, VerifyResult } from './api.js';
 import type { EventLog, EventLogPosition, JoinedLog } from './event-log.js';
 import type { JournalTables, StoredEventRow } from './pg.js';
 import type { PgStore } from './store.js';
@@ -381,6 +381,7 @@ export function createHistory<Meta extends StandardSchemaV1<unknown, Record<stri
     db: DbHandle,
     entity: EntityDef<string, Tbl, E, MetaOut, Key>,
     id: EntityId<Tbl, Key>,
+    opts?: ForgetOptions<MetaOut>,
   ): Promise<ForgetResult<Tbl> | SchemaFailure> => {
     assertStoredEvents(entity, id, 'forget');
     assertExactId(entity, id);
@@ -401,6 +402,7 @@ export function createHistory<Meta extends StandardSchemaV1<unknown, Record<stri
           // Decode as replay does, so the erased form starts from data the schema accepts.
           const event = decodeStoredEvent(row, def, id);
           if (isFailure(event)) return refusal.settle(event);
+          if (opts?.only !== undefined && !opts.only(event)) continue;
           const form = safeParse(def.schema, def.erased(event.data));
           if (!form.success && !InvalidInput.is(form.error)) return refusal.settle(form.error);
           if (!form.success) {

@@ -19,6 +19,7 @@ export type {
   RunOptions,
   CallOptions,
   VerifyResult,
+  ForgetOptions,
   ForgetResult,
   NextEvents,
   WriteInput,

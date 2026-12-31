@@ -168,6 +168,8 @@ Personal data written into an event stays in the log until the log forgets it. A
 
 `journal.forget(db, entity, id)` rewrites every stored event of that entity that has an erased form to it, sets `erased_at` on those rows, and then repairs the row from the rewritten log, so the row and its history agree. All in one transaction. An erased form the schema rejects is `BAD_DEFINITION` and nothing changes. A history replay cannot rebuild, such as a legacy row that was never adopted, is `NO_HISTORY` and nothing changes: adopt it first. Running it twice is safe; the first erased time is kept. It returns `{ erased, row }`.
 
+When several people write to one entity, such as a conversation, pass `only` to erase one person's events and keep the others': `journal.forget(db, conversation, id, { only: e => e.meta.actorId === userId })`. It sees each event as replay decodes it. Events it answers `false` for keep their data and their stamp.
+
 A workflow run that waited for one of the entity's events keeps no copy of it: the run stores a pointer to the event, so the erased form is what every run reads after `forget` (see [Wait for an event](workflows.md#wait-for-an-event)).
 
 Projections are not rerun and no job is queued: the app owns its read models and forgets them itself, in the same request. Recorded events carry `erasedAt`, so a projection that is rerun later can tell an erased event from a live one.
