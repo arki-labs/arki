@@ -1,5 +1,13 @@
 # @arki/ts
 
+## 0.2.1
+
+### Patch Changes
+
+- a0b9d00: Docs: the quick start no longer needs vitest, there are three common-task examples, and runtime tables and benchmarks moved to docs/runtimes.md and docs/benchmarks.md.
+
+  no demo impact: docs only.
+
 ## 0.2.0
 
 ### Minor Changes

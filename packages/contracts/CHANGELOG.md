@@ -1,5 +1,18 @@
 # @arki/contracts
 
+## 0.4.6
+
+### Patch Changes
+
+- b769fe1: Docs: the README opens with a plain description, a contents list and a Common tasks section, explains when `create()` returns a failure, and no longer points at monorepo paths.
+
+  no demo impact: docs only.
+
+- Updated dependencies [a0b9d00]
+- Updated dependencies [a0b9d00]
+  - @arki/failure@0.4.4
+  - @arki/schema@0.3.5
+
 ## 0.4.5
 
 ### Patch Changes

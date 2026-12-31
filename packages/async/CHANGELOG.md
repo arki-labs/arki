@@ -1,5 +1,22 @@
 # @arki/async
 
+## 0.3.4
+
+### Patch Changes
+
+- a0b9d00: Docs: the quick start is a short complete file (mapConcurrent with a timeout), scopes moved to common tasks, and the failure section starts with what you will see.
+
+  no demo impact: docs only.
+
+- b296d4c: Call the clock's new `sleep(ms, { signal })` shape. No change to the public API.
+- Updated dependencies [a0b9d00]
+- Updated dependencies [a0b9d00]
+- Updated dependencies [b296d4c]
+- Updated dependencies [a0b9d00]
+  - @arki/failure@0.4.4
+  - @arki/clock@0.3.0
+  - @arki/schema@0.3.5
+
 ## 0.3.3
 
 ### Patch Changes

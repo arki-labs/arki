@@ -1,5 +1,18 @@
 # @arki/string
 
+## 0.6.2
+
+### Patch Changes
+
+- a0b9d00: Docs: the quick start is a complete file, the failure section is one table, and the runtime notes and benchmarks moved to docs/runtimes.md and docs/benchmarks.md.
+
+  no demo impact: docs only.
+
+- Updated dependencies [a0b9d00]
+- Updated dependencies [a0b9d00]
+  - @arki/failure@0.4.4
+  - @arki/log@0.5.1
+
 ## 0.6.1
 
 ### Patch Changes

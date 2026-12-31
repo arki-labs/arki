@@ -1,5 +1,13 @@
 # @arki/log
 
+## 0.5.1
+
+### Patch Changes
+
+- a0b9d00: Docs: a visible warning that nothing prints before configure(), a quick start that configures and logs in one complete file, and the Dot section moved to docs/dot.md.
+
+  no demo impact: docs only.
+
 ## 0.5.0
 
 ### Minor Changes

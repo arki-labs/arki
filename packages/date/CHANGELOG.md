@@ -1,5 +1,23 @@
 # @arki/date
 
+## 0.5.5
+
+### Patch Changes
+
+- 94a5599: Docs: the quick start opens with a 5-line example, the README is shorter with guides, benchmarks and runtime tables moved to docs/, and Install lists the extra package each optional subpath needs.
+
+  no demo impact: docs only.
+
+- Updated dependencies [a0b9d00]
+- Updated dependencies [a0b9d00]
+- Updated dependencies [a0b9d00]
+- Updated dependencies [b296d4c]
+- Updated dependencies [a0b9d00]
+  - @arki/failure@0.4.4
+  - @arki/clock@0.3.0
+  - @arki/log@0.5.1
+  - @arki/schema@0.3.5
+
 ## 0.5.4
 
 ### Patch Changes

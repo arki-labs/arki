@@ -1,5 +1,22 @@
 # @arki/clock
 
+## 0.3.0
+
+### Minor Changes
+
+- b296d4c: `clock.sleep(ms, signal?)` is now `clock.sleep(ms, { signal }?)`, the same options shape as `sleep` in `@arki/async`. A custom `Clock` takes the same `options?: ClockSleepOptions` argument. `ClockSleepOptions` is exported.
+
+  Upgrade: docs/upgrades/0.2.4-to-0.3.0.md
+
+### Patch Changes
+
+- a0b9d00: Docs: the quick start is a complete file you can run, the runtime table and benchmarks moved to docs/runtimes.md and docs/benchmarks.md, and the failure section is one table.
+
+  no demo impact: docs only.
+
+- Updated dependencies [a0b9d00]
+  - @arki/failure@0.4.4
+
 ## 0.2.4
 
 ### Patch Changes

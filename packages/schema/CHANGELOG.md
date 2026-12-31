@@ -4,6 +4,17 @@
 
 `parse` and `parseAsync` return canonical typed failures through the shared failure executor. `SchemaError` and validation-related `SchemaRunError` codes are removed; `ARKI_SCHEMA_E003` remains for unsupported JSON Schema targets.
 
+## 0.3.5
+
+### Patch Changes
+
+- a0b9d00: Docs: the opening sentence says what the package does, the quick start is a complete file with a printed result, and the failure section is one table with every code.
+
+  no demo impact: docs only.
+
+- Updated dependencies [a0b9d00]
+  - @arki/failure@0.4.4
+
 ## 0.3.4
 
 ### Patch Changes
