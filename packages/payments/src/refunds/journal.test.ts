@@ -29,6 +29,7 @@ import { InvalidInput, isFailure, orThrow } from '@arki/failure';
 import { CommandNotFound, isJournalError } from '@arki/journal';
 
 import type { PaymentId } from '../core/types.js';
+import type { UserId } from '../core/user-id.js';
 import type { AppDb, AppTx } from '../test-support.js';
 import type { RefundCurrencyMismatch } from './failures.js';
 import type { RefundWrites } from './journal.js';
@@ -47,6 +48,7 @@ import {
   schema,
   typed,
   userId,
+  users,
 } from '../test-support.js';
 import { createRefundsJournal } from './journal.js';
 import { createRefundId, refundIdFactory } from './primitives.js';
@@ -770,5 +772,70 @@ describe('refund command text Postgres cannot store', () => {
     );
     expect(InvalidInput.is(refused) && refused.data.issues[0]?.path).toEqual(['originalAmount']);
     expect(await countEvents(db)).toBe(eventsBefore);
+  });
+});
+
+describe('forgetRefundUser: the app erases a person', () => {
+  const leaving: UserId = 'usr_leaving';
+  const staff: UserId = 'usr_staff';
+  const many: UserId = 'usr_many';
+
+  beforeAll(async () => {
+    await db.insert(users).values([{ id: leaving }, { id: staff }, { id: many }]);
+  });
+
+  it('empties each user column naming the person, keeps the refund and every other column, and replays', async () => {
+    const asked = orThrow(createRefundId());
+    await orThrow(journal.run(db, commands.requestRefund, { refundId: asked, ...request(), requestedBy: leaving }, meta));
+    await orThrow(journal.run(db, commands.approveRefund, { refundId: asked, approvedBy: staff }, meta));
+    paymentId = await freshPayment();
+    const turnedDown = orThrow(createRefundId());
+    await orThrow(journal.run(db, commands.requestRefund, { refundId: turnedDown, ...request() }, meta));
+    await orThrow(
+      journal.run(db, commands.rejectRefund, { refundId: turnedDown, rejectedBy: leaving, rejectionReason: 'no' }, meta),
+    );
+    const askedBefore = await rowOf(asked);
+    const turnedDownBefore = await rowOf(turnedDown);
+
+    expect(orThrow(await journal.run(db, commands.forgetRefundUser, { userId: leaving }, meta))).toEqual({
+      forgotten: 2,
+      remaining: 0,
+    });
+
+    // The money record stays whole, `updatedAt` too: only who asked or decided is gone
+    expect(await rowOf(asked)).toEqual({ ...askedBefore, requestedBy: null, version: expect.any(Number) });
+    expect(await rowOf(turnedDown)).toEqual({ ...turnedDownBefore, rejectedBy: null, version: expect.any(Number) });
+    expect(await rowOf(asked)).toMatchObject({ status: 'approved', approvedBy: staff });
+    expect(await rowOf(turnedDown)).toMatchObject({ status: 'rejected', requestedBy: userId, rejectionReason: 'no' });
+    expect(await eventTypesOf(db, 'refund', asked)).toEqual(['RefundRequestedV2', 'RefundApproved', 'RefundUserForgotten']);
+    expect(await journal.verify(db, entities.refund, asked)).toEqual({ ok: true });
+    expect(await journal.verify(db, entities.refund, turnedDown)).toEqual({ ok: true });
+  });
+
+  it('changes at most `limit` refunds a run, and a run with nothing left writes nothing', async () => {
+    for (let n = 0; n < 3; n += 1) {
+      paymentId = await freshPayment();
+      await orThrow(journal.run(db, commands.requestRefund, { ...request(), requestedBy: many }, meta));
+    }
+
+    expect(orThrow(await journal.run(db, commands.forgetRefundUser, { userId: many, limit: 2 }, meta))).toEqual({
+      forgotten: 2,
+      remaining: 1,
+    });
+    expect(orThrow(await journal.run(db, commands.forgetRefundUser, { userId: many, limit: 2 }, meta))).toEqual({
+      forgotten: 1,
+      remaining: 0,
+    });
+    const eventsBefore = await countEvents(db);
+    expect(orThrow(await journal.run(db, commands.forgetRefundUser, { userId: many }, meta))).toEqual({
+      forgotten: 0,
+      remaining: 0,
+    });
+    // A person who never had a user row: nothing names them, so nothing changes
+    expect(
+      orThrow(await journal.run(db, commands.forgetRefundUser, { userId: orThrow(userIdFactory.create()) }, meta)),
+    ).toEqual({ forgotten: 0, remaining: 0 });
+    expect(await countEvents(db)).toBe(eventsBefore);
+    expect(await db.select().from(refunds).where(eq(refunds.requestedBy, many))).toEqual([]);
   });
 });

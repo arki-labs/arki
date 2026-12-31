@@ -44,7 +44,8 @@ function buildRefundsTables({ schema, paymentIdRef, userIdRef }: CreateRefundsTa
       status: refundStatusEnum('status').$type<RefundStatus>().default('pending'),
       providerRefundId: varchar('provider_refund_id', { length: 255 }),
       providerResponse: text('provider_response'),
-      requestedBy: userFk.required('requested_by'),
+      /** Null once the app erased the person who asked (`forgetRefundUser`). The refund stays. */
+      requestedBy: userFk.optional('requested_by'),
       approvedBy: userFk.optional('approved_by'),
       rejectedBy: userFk.optional('rejected_by'),
       rejectionReason: text('rejection_reason'),

@@ -11,6 +11,9 @@
  * Who approved, rejected or requested is command input, not journal metadata:
  * the metadata belongs to the app, and these are columns of the row anyway.
  *
+ * When the app erases a person, `forgetRefundUser` empties every one of those
+ * three columns that names them. The refund stays: it is a record of money.
+ *
  * Event data is plain JSON. Times come from `e.recordedAt`. Commands take
  * amounts as `Money` JSON (`{ amount: '25.50', currency: 'EUR' }`) and check
  * them exactly. `RefundRequestedV2` keeps them in that form; the row holds
@@ -27,8 +30,9 @@ import type { Instant } from '@arki/date';
 import type { CommandRunner, EventDef, JournalDefinitions, RootDb, TransactionSource } from '@arki/journal';
 import type { SchemaOutput, StandardSchemaV1 } from '@arki/schema';
 import { is } from '@arki/schema';
+import type { UserId } from '../core/user-id.js';
 import { userIdSchema } from '../core/user-id.js';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, count, eq, inArray, or, sql } from 'drizzle-orm';
 import { getTableConfig } from 'drizzle-orm/pg-core';
 
 import { z } from '@arki/contracts';
@@ -107,12 +111,23 @@ export const completeRefundInputSchema = z.object({
 
 export const failRefundInputSchema = z.object({ refundId: refundIdSchema, errorMessage: eventTextSchema });
 
+/** The most refunds one `forgetRefundUser` run changes, in one transaction. */
+export const FORGET_REFUND_USER_LIMIT = 500;
+
+export const forgetRefundUserInputSchema = z.object({
+  /** The person whose account the app erases. They need not exist any more. */
+  userId: userIdSchema,
+  /** How many refunds this run changes at most. Run again while `remaining` is above 0. */
+  limit: z.number().int().min(1).max(FORGET_REFUND_USER_LIMIT).default(100),
+});
+
 export type RequestRefundInput = z.input<typeof requestRefundInputSchema>;
 export type ApproveRefundInput = z.input<typeof approveRefundInputSchema>;
 export type RejectRefundInput = z.input<typeof rejectRefundInputSchema>;
 export type ProcessRefundInput = z.input<typeof processRefundInputSchema>;
 export type CompleteRefundInput = z.input<typeof completeRefundInputSchema>;
 export type FailRefundInput = z.input<typeof failRefundInputSchema>;
+export type ForgetRefundUserInput = z.input<typeof forgetRefundUserInputSchema>;
 
 /**
  * What `RefundService` calls to change a refund. Each function runs one
@@ -156,6 +171,7 @@ const refundRejectedSchema = z.object({ rejectedBy: userIdSchema, rejectionReaso
 const refundProcessedSchema = z.object({});
 const refundCompletedSchema = z.object({ providerRefundId: z.string(), providerResponse: z.string().nullable() });
 const refundFailedSchema = z.object({ errorMessage: z.string() });
+const refundUserForgottenSchema = z.object({ userId: userIdSchema });
 
 // The events have names (interfaces over `EventDef`), so the journal's types say `RefundApprovedEvent`
 // instead of the event's whole schema type, in declaration files and editor hovers alike.
@@ -180,6 +196,9 @@ export interface RefundCompletedEvent extends EventDef<'RefundCompleted', typeof
 /** The provider could not refund the money. */
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/consistent-type-definitions
 export interface RefundFailedEvent extends EventDef<'RefundFailed', typeof refundFailedSchema> {}
+/** The app erased a person: each of `requestedBy`, `approvedBy` and `rejectedBy` that named them is now null. */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/consistent-type-definitions
+export interface RefundUserForgottenEvent extends EventDef<'RefundUserForgotten', typeof refundUserForgottenSchema> {}
 
 /**
  * The users table the refund's `requestedBy`, `approvedBy` and `rejectedBy` point at: the `userIdRef`
@@ -234,6 +253,7 @@ export function createRefundsJournal<
   const RefundProcessed: RefundProcessedEvent = j.event('RefundProcessed', refundProcessedSchema);
   const RefundCompleted: RefundCompletedEvent = j.event('RefundCompleted', refundCompletedSchema);
   const RefundFailed: RefundFailedEvent = j.event('RefundFailed', refundFailedSchema);
+  const RefundUserForgotten: RefundUserForgottenEvent = j.event('RefundUserForgotten', refundUserForgottenSchema);
 
   type RequestData = Pick<z.output<typeof RefundRequestedV2.schema>, keyof typeof refundRequest>;
   const requested = (
@@ -315,6 +335,12 @@ export function createRefundsJournal<
       status: 'failed',
       providerResponse: JSON.stringify({ error: e.data.errorMessage }),
       updatedAt: fromDate(e.recordedAt),
+    }))
+    // Only who changes, not the refund, so `updatedAt` stays. A column naming someone else stays too.
+    .on(RefundUserForgotten, (row, e) => ({
+      ...(row.requestedBy === e.data.userId && { requestedBy: null }),
+      ...(row.approvedBy === e.data.userId && { approvedBy: null }),
+      ...(row.rejectedBy === e.data.userId && { rejectedBy: null }),
     }));
 
   /**
@@ -511,11 +537,61 @@ export function createRefundsJournal<
     }),
   );
 
-  const commands = { requestRefund, approveRefund, rejectRefund, processRefund, completeRefund, failRefund };
+  /** Refunds that name `userId` in any of the three user columns. */
+  const naming = (userId: UserId) =>
+    or(
+      eq(tables.refunds.requestedBy, userId),
+      eq(tables.refunds.approvedBy, userId),
+      eq(tables.refunds.rejectedBy, userId),
+    );
+
+  /**
+   * Empties every user column naming `userId`, on up to `limit` refunds, and answers how many refunds
+   * still name them. It does not check the user exists: the app runs it while erasing them. Each
+   * refund gets one `RefundUserForgotten`; a refund that names nobody gets nothing.
+   */
+  const forgetRefundUser = j.command(
+    'forgetRefundUser',
+    forgetRefundUserInputSchema,
+    { writes: [RefundUserForgotten] },
+    async (input, { tx, write }) => {
+      const rows = await tx
+        .select({ id: tables.refunds.id })
+        .from(tables.refunds)
+        .where(naming(input.userId))
+        .orderBy(tables.refunds.id)
+        .limit(input.limit);
+      for (const { id } of rows) {
+        const written = await write(refund, id, row => (row ? [RefundUserForgotten({ userId: input.userId })] : []));
+        if (isFailure(written)) return written;
+      }
+      const [left] = await tx.select({ n: count() }).from(tables.refunds).where(naming(input.userId));
+      return { forgotten: rows.length, remaining: left?.n ?? 0 };
+    },
+  );
+
+  const commands = {
+    requestRefund,
+    approveRefund,
+    rejectRefund,
+    processRefund,
+    completeRefund,
+    failRefund,
+    forgetRefundUser,
+  };
 
   return {
     entities: { refund },
-    events: { RefundRequested, RefundRequestedV2, RefundApproved, RefundRejected, RefundProcessed, RefundCompleted, RefundFailed },
+    events: {
+      RefundRequested,
+      RefundRequestedV2,
+      RefundApproved,
+      RefundRejected,
+      RefundProcessed,
+      RefundCompleted,
+      RefundFailed,
+      RefundUserForgotten,
+    },
     commands,
     /** `run` is the app's command runner: `context.runCommand` in a request, `ctx.run` inside a command. */
     writes: (run: CommandRunner<SchemaOutput<Meta>, Tx>): RefundWrites => ({

@@ -37,6 +37,14 @@ A refund under the auto-approve limit is approved at once.
 
 Only `TransactionRejected` with SQLSTATE `23505` for the pending-refund index becomes `DuplicatePendingRefund`, retaining the transaction failure as its private cause. Other transaction failures pass through unchanged. A failed request command stops the service before any provider request. For `TransactionCommitUncertain`, reconcile the stored refund before retrying: the write may already be durable.
 
+### Erase a person who has refunds
+
+1. Run `forgetRefundUser` with the person's `userId`, through your app's command runner.
+2. Run it again while the answer's `remaining` is above 0.
+3. Then delete the user row. No refund points at it any more.
+
+The refunds stay, with `requestedBy`, `approvedBy` or `rejectedBy` null where they named the person.
+
 ### Take a one-time payment with Stripe Checkout
 
 For a physical order such as a printed book: no `payments` row and no saved Stripe Price.

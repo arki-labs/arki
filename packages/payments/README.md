@@ -223,6 +223,7 @@ The core never answers a value the caller sent with a raw Postgres error. The jo
 - A tax jurisdiction that a child jurisdiction or an exemption names cannot be deleted: `deleteJurisdiction` returns `TaxJurisdictionInUse` (`payments.tax_jurisdiction_in_use`, 409).
 - The compliance report and the export return `StoredTaxInvalid` for a tax record in another currency than its payment, never a wrong total.
 - The refund commands refuse text holding U+0000 (`customerNote`, `internalNotes`, `metadata`, `notes`, `rejectionReason`, `providerResponse`, `errorMessage`) as `schema.invalid_input`, and return `CommandNotFound` for a `requestedBy`, `approvedBy` or `rejectedBy` with no user.
+- A refund outlives the person who asked or decided. When the app erases a person, `forgetRefundUser` empties each `requestedBy`, `approvedBy` and `rejectedBy` naming them, at most `limit` refunds a run (100 by default, 500 at most), and answers `{ forgotten, remaining }`. `requestedBy` is then null.
 - A refund mail that does not go out is never dropped: the approval and rejection effects return the failure. `payments.notification_failed` is retried with backoff (8 tries, 1 s up to 5 minutes); any other failure makes the job dead at once, with it as `lastError`. The `payments.refund` workflow output carries `notificationFailure`.
 - The compliance report's `averageTaxRate` is the mean of tax / (amount - tax) over the taxed payments; a payment whose tax equals its amount has no taxable base and is left out.
 
