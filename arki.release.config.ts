@@ -65,6 +65,8 @@ export const config: ReleaseConfig = {
         '@arki/string',
         '@arki/clock',
         '@arki/async',
+        // `@arki/html` joined 2026-12-31 (founder, ledger A-47): no @arki dependencies.
+        '@arki/html',
       ],
     },
     {

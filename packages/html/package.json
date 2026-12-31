@@ -1,7 +1,6 @@
 {
   "name": "@arki/html",
-  "version": "0.1.0",
-  "private": true,
+  "version": "0.0.0",
   "description": "HTML parsed the way a browser parses it (parse5), with CSS selectors (css-select) and node helpers (domutils) over it. A small cheerio replacement with no jQuery-style wrapper.",
   "keywords": [
     "arki",
