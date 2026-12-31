@@ -1,0 +1,27 @@
+# @arki/html
+
+> HTML parsed the way a browser parses it (parse5), with CSS selectors and node helpers over it. No wrapper object, no fetching.
+
+## Import paths
+
+<!-- llms:start -->
+- `@arki/html`: HTML read the way a browser reads it, and CSS selectors over it. `Document`, `Element`, `Text`, `append`, `closest`, `copyOf`, `elementsIn`, `firstIn`, `firstText`, `getChildren`, `getOuterHTML`, `isTag`; and 9 more.
+<!-- llms:end -->
+
+## Start here
+
+- [Agent guide](docs/agent-guide.md): read first.
+- [Verify](docs/agent-guide.md#verify): the commands to run after a change.
+- [README](README.md): the long overview and the cheerio table.
+
+## By task
+
+- [Read values from a page](docs/agent-guide.md#read-values-from-a-page)
+- [Move code off cheerio](docs/agent-guide.md#move-code-off-cheerio)
+- [Strip parts of a page](docs/agent-guide.md#strip-parts-of-a-page)
+
+## Rules that bite
+
+- `elementsIn` and `firstIn` search under the root, never the root itself: use `matchesSelector` for the root.
+- `append(el, node)` puts `node` after `el`, as its next sibling; it does not add a child.
+- jQuery-only selectors such as `:first` throw.
