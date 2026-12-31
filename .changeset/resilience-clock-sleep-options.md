@@ -1,5 +1,4 @@
 ---
-'@arki/resilience': patch
 '@arki/async': patch
 ---
 
