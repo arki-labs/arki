@@ -94,11 +94,11 @@ Every module is also a subpath, so you can import `@arki/date/math` instead of t
 | `@arki/date/core` | Make values: `plainDate`, `plainDateTime`, `zoned`, `instant`, `fromUnix`, `toISO`, `parseISO`. |
 | `@arki/date/interop` | Convert to and from the native `Date`: `fromDate`, `toDate`, `fromPickerDate`. |
 | `@arki/date/math` | Date maths: `add`, `sub`, `startOf`, `endOf`, `diff`, `until`. |
-| `@arki/date/calendar` | Calendar facts: `dayOfWeek`, `isLeapYear`, `isoWeek`, `age`, `easter`. |
-| `@arki/date/compare` | Compare values: `equals`, `isBefore`, `isSameDay`, `isBetween`, `min`, `max`, `clamp`. |
+| `@arki/date/calendar` | Calendar facts: `dayOfWeek`, `isLeapYear`, `isoWeek`, `age`, `easter`, `weekOf` (week number plus its week-year), `weeksInYear`, `weekRulesFor` (week rules for a locale), `nthWeekdayOfMonth`, `lastWeekdayOfMonth`. |
+| `@arki/date/compare` | Compare values: `equals`, `isBefore`, `isSameDay`, `isSameWeek`, `isSameYear`, `isSameQuarter`, `sameInstant` (same moment, whatever the zone), `isBetween`, `min`, `max`, `clamp`. |
 | `@arki/date/zone` | Time zones: `inZone`, `reinterpretZone`, `atTime`, `offset`, `isValidTimeZone`. |
-| `@arki/date/duration` | Durations: `duration`, `parseDuration`, `addDuration`, `normalizeDuration`, `totalDuration`. |
-| `@arki/date/interval` | Intervals: `interval`, `contains`, `overlaps`, `intersection`, `mergeIntervals`, `each`, `range`. |
+| `@arki/date/duration` | Durations: `duration`, `parseDuration`, `addDuration`, `normalizeDuration`, `totalDuration`, `minutes`, `multiplyDuration`, `negateDuration`, `toUnits` (split a duration across units). |
+| `@arki/date/interval` | Intervals: `interval`, `contains`, `overlaps`, `intersection`, `mergeIntervals`, `each`, `range`, `symmetricDifference`, `toISOInterval` (`start/end` text). |
 | `@arki/date/business` | Business days: `businessCalendar`, `addBusinessDays`, `nextBusinessDay`, `businessDaysBetween`. |
 | `@arki/date/format` | Text out: `format` (date-fns tokens), `formatIntl`, `formatRange`, `formatISO`. |
 | `@arki/date/parse` | Text in: `parseDate`, `parseDateTime`, `parseZoned`. The inverse of `format`. |

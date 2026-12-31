@@ -334,7 +334,7 @@ console.log(outcome.code); // async.deadline
 | Import | What it gives you |
 | --- | --- |
 | `@arki/async` | `sleep`, `debounce`, `throttle`, `all`, `mapConcurrent`, `race`, `timeout`, the scope tools (`scoped`, `resource`, `child`, `cleanup`, `openScope`, `dynamicScope`, `createLifetime`) and the failure values. |
-| `@arki/async/errors` | `AsyncError`, its codes, `MAX_WAIT_MS`, and the `Cancelled`, `Deadline` and `ScopeFailed` failures. |
+| `@arki/async/errors` | `AsyncError`, its codes, `MAX_WAIT_MS`, and the `Cancelled`, `Deadline` and `ScopeFailed` failures. `scopeAggregate` builds a `ScopeFailed` from lists of primary and cleanup failures, keeping the exact members in its private `cause`. |
 
 ## Documentation
 

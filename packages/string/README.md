@@ -360,7 +360,7 @@ console.log(decoded.code); // string.invalid_base64
 | `@arki/string/format` | Whitespace, `truncate`, `excerpt`, `wrapText`, `dedent`. |
 | `@arki/string/segment` | Split text into lines, words, sentences and paragraphs, and count them. |
 | `@arki/string/search` | `before`, `after`, `between`, `containsAny`, `indexOf`. |
-| `@arki/string/edit` | Replace, pad, mask, wrap, trim and deduplicate text. |
+| `@arki/string/edit` | Replace, pad, mask, wrap, trim and deduplicate text. `trimPrefix` removes one leading prefix; `unwrap` removes one complete opening and closing pair, and returns the text unchanged when the pair is incomplete. |
 | `@arki/string/errors` | `StringError` and its codes. |
 | `@arki/string/escape` | `escapeHtml` and `escapeRegExp`. |
 | `@arki/string/interpolate` | Fill `{name}` placeholders; `MissingValue` on a gap. |
