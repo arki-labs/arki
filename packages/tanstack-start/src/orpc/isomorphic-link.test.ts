@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 
 import { createBackend, postsContract, servePosts } from './__fixtures__/posts';
 import { isomorphicRpcLink } from './client';
+import { TANSTACK_START_ERROR_CODES } from '../errors';
 
 /**
  * WHY: route loaders run in a server render and in the browser with one client. In a server render the
@@ -70,5 +71,6 @@ describe('isomorphicRpcLink', () => {
     const client: ContractRouterClient<typeof postsContract> = createORPCClient(link);
 
     await expect(client.posts.get({ id: 'p1' })).rejects.toThrow(/no procedure at posts.get/);
+    await expect(client.posts.get({ id: 'p1' })).rejects.toMatchObject({ code: TANSTACK_START_ERROR_CODES.requestRpcMissingProcedure });
   });
 });

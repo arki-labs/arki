@@ -30,6 +30,7 @@ import type { Page } from '@arki/contracts';
 
 import type { KeysetUtils, OptionalContext, PagedInput } from './keyset.js';
 import { keysetKey } from './keyset.js';
+import { TANSTACK_START_ERROR_CODES, TanstackStartError } from '../errors.js';
 
 /** Typed cache edits. `apply` records them; the mutation executes them. */
 export type Cache = {
@@ -144,7 +145,11 @@ export function optimisticMutationOptions<TInput, TOutput, TError>(
 
       const applied: unknown = options.apply(cache, input);
       if (isThenable(applied)) {
-        throw new TypeError('useOptimisticMutation: `apply` must be synchronous; it only records cache edits.');
+        throw new TanstackStartError(
+          TANSTACK_START_ERROR_CODES.asyncApply,
+          'useOptimisticMutation: `apply` must be synchronous; it only records cache edits.',
+          'Make apply a plain function. Do async work in the procedure, not in apply.',
+        );
       }
 
       for (const recorded of edits) await queryClient.cancelQueries({ queryKey: recorded.queryKey, exact: true });

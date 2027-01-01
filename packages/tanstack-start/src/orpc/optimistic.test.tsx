@@ -11,6 +11,7 @@ import type { Backend, Post, Reaction } from './__fixtures__/posts';
 import { createBackend, deferred, servePosts } from './__fixtures__/posts';
 import { keysetKey, keysetOptions } from './keyset';
 import { useOptimisticMutation } from './optimistic';
+import { TANSTACK_START_ERROR_CODES } from '../errors';
 
 let backend: Backend;
 let orpc: ReturnType<typeof servePosts>['orpc'];
@@ -168,6 +169,7 @@ describe('useOptimisticMutation', () => {
     await act(() => result.current.mutateAsync({ id: 'p1' }).catch((error_: unknown) => (error = error_)));
 
     expect(error).toBeInstanceOf(TypeError);
+    expect(error).toMatchObject({ code: TANSTACK_START_ERROR_CODES.asyncApply });
     expect(backend.react).not.toHaveBeenCalled();
   });
 

@@ -9,3 +9,5 @@
 export { createAppConfig, type AppConfig } from './app.config.js';
 export { createRouter, type RouterConfig } from './router.js';
 export { AnalyticsScript, type AnalyticsConfig } from './scripts.js';
+/** The codes and the class of the errors the oRPC helpers throw when used wrong. */
+export { TANSTACK_START_ERROR_CODES, TanstackStartError, type TanstackStartErrorCode } from './errors.js';

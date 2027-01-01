@@ -84,8 +84,11 @@ console.log(withForwardedProto(proxied).url);
 | --------------------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------- |
 | `ARKI_TANSTACK_START_PLUGIN_E001` | The cron mount's `secret()` returned an empty value.            | Set the env var `secret` reads on the server, not at build time. |
 | `ARKI_TANSTACK_START_PLUGIN_E002` | `cors()` returned an origin that is not `scheme://host[:port]`. | Remove any path or trailing slash from each origin.              |
+| `ARKI_TANSTACK_START_E001`        | `createOrpcUtils` got a client with no procedure the contract has. | Build the client from the same contract.                      |
+| `ARKI_TANSTACK_START_E002`        | `isomorphicRpcLink`'s request rpc has no procedure at the path. | Return the server router client of the same contract, or `null`. |
+| `ARKI_TANSTACK_START_E003`        | `useOptimisticMutation`'s `apply` is async.                     | Make `apply` a plain function. Do async work in the procedure.   |
 
-Other failures are plain `TypeError`s: a contract key the utils would shadow, and an async `apply`.
+The `E001` to `E003` errors are a `TanstackStartError`, which is a `TypeError`. Import `TANSTACK_START_ERROR_CODES` from the root entry and match on `code`. A contract key the utils would shadow is refused by `operations()` from `@arki/contracts`, with its own code.
 
 ## Verify
 

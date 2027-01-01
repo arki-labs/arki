@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import { createBackend, postsContract, servePosts } from './__fixtures__/posts';
 import { createOrpcUtils } from './client';
+import { TANSTACK_START_ERROR_CODES } from '../errors';
 
 const { client, orpc } = servePosts(createBackend());
 const plain = createTanstackQueryUtils(client);
@@ -61,5 +62,13 @@ describe('createOrpcUtils', () => {
     const shadowed = { posts: { key: postsContract.posts.get } };
     const shadowedClient: ContractRouterClient<typeof shadowed> = createORPCClient({ call: () => Promise.resolve(null) });
     expect(() => createOrpcUtils(shadowed, shadowedClient)).toThrow(/reserved/);
+  });
+
+  it('throws a coded TypeError when the client lacks a procedure of the contract', () => {
+    // Plain JavaScript callers have no compiler; Reflect.apply stands in for one.
+    expect(() => Reflect.apply(createOrpcUtils, undefined, [postsContract, { posts: {} }])).toThrow(TypeError);
+    expect(() => Reflect.apply(createOrpcUtils, undefined, [postsContract, { posts: {} }])).toThrow(
+      expect.objectContaining({ code: TANSTACK_START_ERROR_CODES.clientMissingProcedure }),
+    );
   });
 });

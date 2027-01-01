@@ -23,6 +23,8 @@ import { createGeneralUtils, createProcedureUtils } from '@orpc/tanstack-query';
 import type { Identified, OperationOf } from '@arki/contracts/orpc';
 import { OPERATION, operations } from '@arki/contracts/orpc';
 
+import { TANSTACK_START_ERROR_CODES, TanstackStartError } from '../errors.js';
+
 /** oRPC's `ProcedureUtils` + `GeneralUtils` per leaf, plus the operation. Groups keep `key()`. */
 export type OrpcUtils<C, TCtx extends ClientContext> =
   C extends ContractProcedure<infer I, infer O, infer E, infer _M>
@@ -48,7 +50,13 @@ function child(value: unknown, key: string): unknown {
 
 function build(node: AnyContractRouter, ops: unknown, client: unknown, path: readonly string[]): unknown {
   if (isContractProcedure(node)) {
-    if (!isClient(client)) throw new TypeError(`The client has no procedure at ${path.join('.')}`);
+    if (!isClient(client)) {
+      throw new TanstackStartError(
+        TANSTACK_START_ERROR_CODES.clientMissingProcedure,
+        `The client has no procedure at ${path.join('.')}`,
+        'Build the client from the same contract you pass to createOrpcUtils.',
+      );
+    }
     return { ...createGeneralUtils(path), ...createProcedureUtils(client, { path }), [OPERATION]: ops };
   }
   const group: Record<string, unknown> = { ...createGeneralUtils(path) };
@@ -163,7 +171,13 @@ export function isomorphicRpcLink<TCtx extends ClientContext>(options: {
       const rpc: unknown = await options.requestRpc();
       if (rpc === undefined || rpc === null) return options.browser.call(path, input, callOptions);
       const procedure = path.reduce<unknown>((node, key) => child(node, key), rpc);
-      if (!isClient(procedure)) throw new TypeError(`The request's rpc has no procedure at ${path.join('.')}`);
+      if (!isClient(procedure)) {
+        throw new TanstackStartError(
+          TANSTACK_START_ERROR_CODES.requestRpcMissingProcedure,
+          `The request's rpc has no procedure at ${path.join('.')}`,
+          'Return the server router client built from the same contract, or null outside a request.',
+        );
+      }
       // The in-process client carries its own (request) context; only the abort signal crosses over.
       return procedure(input, { signal: callOptions.signal });
     },

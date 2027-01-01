@@ -351,7 +351,8 @@ With `trace`:
 
 - `createOrpcUtils` fails loud on a contract key the utils would shadow (`key`, `queryOptions`, or a key with `.`).
 - `useKeysetQuery` and `useOptimisticMutation` do not throw on a failed request. A failed page shows as `status: 'error'`. A failed optimistic mutation restores its snapshots.
-- `useOptimisticMutation` throws a `TypeError` when `apply` is async.
+- `useOptimisticMutation` throws a `TanstackStartError` (a `TypeError`) with code `ARKI_TANSTACK_START_E003` when `apply` is async.
+- `createOrpcUtils` throws `ARKI_TANSTACK_START_E001` when the client lacks a procedure of the contract. `isomorphicRpcLink` throws `ARKI_TANSTACK_START_E002` when the request rpc lacks the called procedure. The codes are `TANSTACK_START_ERROR_CODES` in the root entry.
 - The Dot plugin `tanstackStart()` stops the boot with a coded error: `ARKI_TANSTACK_START_PLUGIN_E001` when the cron secret is empty, `ARKI_TANSTACK_START_PLUGIN_E002` when a CORS origin is not a bare `scheme://host[:port]`. The [agent guide](docs/agent-guide.md#errors) has the fixes.
 - `initErrorReportingClient` and `initErrorReportingServer` disable error reporting without an error when the DSN is missing, empty or malformed.
 
