@@ -63,7 +63,7 @@ Ada Go 2
 
 ## Assertions
 
-Every assertion throws an `Error` that names the field, the expected value and the actual value.
+Every assertion throws an `Error` that names the field, the expected value and the actual value. It is a `TestingError` (or a `TestingTypeError` for a value of the wrong type) with a stable `code`.
 
 ```ts run
 import {

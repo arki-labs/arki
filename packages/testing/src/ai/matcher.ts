@@ -3,6 +3,7 @@
  * wrap `scoreMatch` in their own `expect.extend`.
  */
 import type { AiTools, Sample, Score, Scorer } from './score.js';
+import { TESTING_ERROR_CODES, TestingError } from '../errors.js';
 
 export type ScoreOptions<TInput = unknown, TExpected = unknown> = AiTools & {
   readonly input?: TInput;
@@ -15,9 +16,13 @@ export type ScoreOptions<TInput = unknown, TExpected = unknown> = AiTools & {
  * @fix Read `score.reason`. Usually the judge or embedder is unreachable, or the output has the wrong shape. Start the judge model or fix the output, then run the test again.
  * @verify bun run test -- src/ai/ai.test.ts
  */
-export class UnscorableError extends Error {
+export class UnscorableError extends TestingError {
   constructor(readonly score: Score) {
-    super(`UNSCORABLE: ${score.name} could not score the output: ${score.reason}`);
+    super(
+      TESTING_ERROR_CODES.unscorable,
+      `UNSCORABLE: ${score.name} could not score the output: ${score.reason}`,
+      'Read score.reason, then start the judge model or fix the output shape.',
+    );
     this.name = 'UnscorableError';
   }
 }

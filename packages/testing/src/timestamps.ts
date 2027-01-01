@@ -13,6 +13,7 @@ import { invariant } from '@arki/failure';
 import type { Temporal } from '@arki/date/types';
 import { is, recordSchema } from '@arki/schema';
 
+import { TESTING_ERROR_CODES, TestingError, TestingTypeError } from './errors.js';
 import { timestampSchema } from './schemas.js';
 
 /** A moment in time: a `Date`, or a Temporal `Instant` or `ZonedDateTime`. */
@@ -74,17 +75,29 @@ function format(value: Timestamp): string {
  */
 export function assertTimestamps(obj: unknown): asserts obj is Timestamps {
   if (!is(obj, recordSchema)) {
-    throw new Error('Expected object with timestamps');
+    throw new TestingError(
+      TESTING_ERROR_CODES.wrongType,
+      'Expected object with timestamps',
+      'Return an object with createdAt and updatedAt from the code under test.',
+    );
   }
 
   const createdAt = obj['createdAt'];
   if (!isTimestamp(createdAt)) {
-    throw new TypeError(`Expected createdAt to be a Date, Instant or ZonedDateTime, got ${describeKind(createdAt)}`);
+    throw new TestingTypeError(
+      TESTING_ERROR_CODES.wrongType,
+      `Expected createdAt to be a Date, Instant or ZonedDateTime, got ${describeKind(createdAt)}`,
+      'Return a Date, Instant or ZonedDateTime as createdAt.',
+    );
   }
 
   const updatedAt = obj['updatedAt'];
   if (!isTimestamp(updatedAt)) {
-    throw new TypeError(`Expected updatedAt to be a Date, Instant or ZonedDateTime, got ${describeKind(updatedAt)}`);
+    throw new TestingTypeError(
+      TESTING_ERROR_CODES.wrongType,
+      `Expected updatedAt to be a Date, Instant or ZonedDateTime, got ${describeKind(updatedAt)}`,
+      'Return a Date, Instant or ZonedDateTime as updatedAt.',
+    );
   }
 }
 
@@ -96,8 +109,10 @@ export function assertTimestamps(obj: unknown): asserts obj is Timestamps {
  */
 export function assertUpdatedAfterCreated(obj: Timestamps): void {
   if (epochNanoseconds(obj.updatedAt) < epochNanoseconds(obj.createdAt)) {
-    throw new Error(
+    throw new TestingError(
+      TESTING_ERROR_CODES.wrongOrder,
       `Expected updatedAt (${format(obj.updatedAt)}) to be >= createdAt (${format(obj.createdAt)})`,
+      'Set updatedAt to a time at or after createdAt in the code under test.',
     );
   }
 }

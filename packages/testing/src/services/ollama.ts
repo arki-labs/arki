@@ -6,6 +6,7 @@
  */
 import { service } from '../stack/index.js';
 import { nothingToStop } from './labels.js';
+import { TESTING_ERROR_CODES, TestingError } from '../errors.js';
 
 export type OllamaValue = {
   readonly url: string;
@@ -54,14 +55,19 @@ export const ollama = (options: OllamaOptions) =>
           if (model.name !== undefined) installed.set(model.name, model.digest ?? '');
         }
       } catch (error) {
-        throw new Error(`OLLAMA_NOT_RUNNING: nothing answered at ${url}. Start it with \`ollama serve\`.`, {
-          cause: error,
-        });
+        throw new TestingError(
+          TESTING_ERROR_CODES.ollamaNotRunning,
+          `OLLAMA_NOT_RUNNING: nothing answered at ${url}. Start it with \`ollama serve\`.`,
+          'Start Ollama with `ollama serve`, or pass the right url.',
+          { cause: error },
+        );
       }
       const missing = asked.filter(model => !installed.has(model));
       if (missing.length > 0) {
-        throw new Error(
+        throw new TestingError(
+          TESTING_ERROR_CODES.ollamaModelMissing,
           `OLLAMA_MODEL_MISSING: ${missing.join(', ')}. Pull with ${missing.map(model => `\`ollama pull ${model}\``).join(' and ')}.`,
+          'Pull each missing model with `ollama pull <model>`.',
         );
       }
       const digests = Object.fromEntries(asked.map(model => [model, installed.get(model) ?? '']));

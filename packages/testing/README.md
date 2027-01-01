@@ -68,7 +68,10 @@ Mock an HTTP API: see [HTTP mocking with MSW](./docs/msw.md) and the [recipe](./
 
 ## Failure behaviour
 
-You will meet failure values only in `ai` and `stack`. Every other helper throws a plain `Error` (or `TypeError` for a wrong value type) when a check fails, so the test fails with the message. A failed assertion is the test result. Only the Ollama calls and the stack manifest return a failure value, listed below.
+You will meet failure values only in `ai` and `stack`. Every other helper throws when a check fails, so the test fails with the message. A failed assertion is the test result. Only the Ollama calls and the stack manifest return a failure value, listed below.
+
+- Every thrown error has a stable `code` from `TESTING_ERROR_CODES` and a `remediation`. Match on the code, not the message.
+- A failed check throws a `TestingError`, which is an `Error`. A value of the wrong type throws a `TestingTypeError`, which is a `TypeError`.
 
 - Assertions name the field, the expected value and the actual value in the message.
 - A scorer that cannot score throws `UnscorableError`. It is never a pass, and `.not` does not turn it into one.

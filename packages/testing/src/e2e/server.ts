@@ -11,6 +11,7 @@ import path from 'node:path';
 import { getLogger } from '@arki/log';
 
 import type { AttachedStack, Env, ServiceMap, WorkerValues } from '../stack/index.js';
+import { TESTING_ERROR_CODES, TestingError } from '../errors.js';
 
 const log = getLogger('arki:testing:e2e');
 
@@ -125,7 +126,11 @@ async function waitReady(url: string, child: ChildProcess, lines: readonly strin
     }
     await new Promise(resolve => setTimeout(resolve, 100));
   }
-  throw new Error(`SERVER_NOT_READY: ${url} did not answer in ${budgetMs} ms. Last server lines:\n${lines.slice(-50).join('\n')}`);
+  throw new TestingError(
+    TESTING_ERROR_CODES.serverNotReady,
+    `SERVER_NOT_READY: ${url} did not answer in ${budgetMs} ms. Last server lines:\n${lines.slice(-50).join('\n')}`,
+    'Read the server lines. Fix the start error, or give the server more time.',
+  );
 }
 
 export async function startServer(options: {

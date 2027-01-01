@@ -13,6 +13,8 @@ import { defineFailure, isFailure } from '@arki/failure';
 import { z } from 'zod';
 import { parse } from '@arki/schema';
 
+import { TESTING_ERROR_CODES, TestingError } from '../errors.js';
+
 export type Json = string | number | boolean | null | readonly Json[] | { readonly [key: string]: Json };
 
 /** A running piece. `stop` can be called any number of times. */
@@ -177,7 +179,13 @@ export function defineStack<const M extends ServiceMap>(options: StackOptions<M>
         try {
           for (const [key, spec] of entries) {
             const runValue = run[key];
-            if (runValue === undefined) throw new Error(`STACK_VALUE_MISSING: no run value for service "${key}".`);
+            if (runValue === undefined) {
+              throw new TestingError(
+                TESTING_ERROR_CODES.stackValueMissing,
+                `STACK_VALUE_MISSING: no run value for service "${key}".`,
+                'Use the same defineStack in stackSetup and in the test, then restart the run.',
+              );
+            }
             if (spec.slice === undefined) {
               slices.push([key, { value: runValue, stop: () => Promise.resolve() }, false]);
             } else {

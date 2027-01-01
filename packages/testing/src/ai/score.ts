@@ -5,6 +5,7 @@
  */
 import type { Json } from '../stack/index.js';
 import type { Embedder, Judge } from './judge.js';
+import { TESTING_ERROR_CODES, TestingError } from '../errors.js';
 
 export type Score = { readonly name: string; readonly reason: string } & (
   | { readonly status: 'scored'; readonly value: number; readonly pass: boolean; readonly details?: Json }
@@ -54,8 +55,10 @@ export const unscorable = (name: string, reason: string): Score => ({ name, stat
 
 export function requireJudge(tools: AiTools, scorer: string): Judge {
   if (tools.judge === undefined) {
-    throw new Error(
+    throw new TestingError(
+      TESTING_ERROR_CODES.judgeRequired,
       `JUDGE_REQUIRED: ${scorer} is a judge scorer. Pass a judge: expect(output).toScore(scorer, { judge }).`,
+      'Pass a judge from createJudge in the toScore options.',
     );
   }
   return tools.judge;
@@ -63,8 +66,10 @@ export function requireJudge(tools: AiTools, scorer: string): Judge {
 
 export function requireEmbedder(tools: AiTools, scorer: string): Embedder {
   if (tools.embedder === undefined) {
-    throw new Error(
+    throw new TestingError(
+      TESTING_ERROR_CODES.embedderRequired,
       `EMBEDDER_REQUIRED: ${scorer} needs an embedder. Pass one: expect(output).toScore(scorer, { embedder }).`,
+      'Pass an embedder from createEmbedder in the toScore options.',
     );
   }
   return tools.embedder;

@@ -8,6 +8,10 @@
  * @packageDocumentation
  */
 
+// Stable error codes: every error this package throws carries one.
+export { TESTING_ERROR_CODES, TestingError, TestingTypeError } from './errors.js';
+export type { TestingErrorCode } from './errors.js';
+
 // Factory system
 export * from './factories.js';
 export { createFactories } from './factories.js';

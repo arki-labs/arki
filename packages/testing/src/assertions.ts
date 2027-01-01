@@ -12,6 +12,7 @@ import { InvalidInput, invariant, orThrow } from '@arki/failure';
 import { formatIssues, is, parse, recordSchema } from '@arki/schema';
 
 import type { Timestamp } from './timestamps.js';
+import { TESTING_ERROR_CODES, TestingError, TestingTypeError } from './errors.js';
 import { formatValue } from './format-value.js';
 import { paginatedResponseSchema } from './schemas.js';
 import { describeKind, epochNanoseconds, isTimestamp } from './timestamps.js';
@@ -50,35 +51,58 @@ export function assertPaginationValid(
   },
 ): asserts response is PaginatedResponse {
   if (!is(response, recordSchema)) {
-    throw new Error('Expected paginated response to be an object');
+    throw new TestingError(
+      TESTING_ERROR_CODES.wrongType,
+      'Expected paginated response to be an object',
+      'Return an object with an items array from the code under test.',
+    );
   }
 
   const page = parse(paginatedResponseSchema, response);
   if (InvalidInput.is(page)) {
-    throw new TypeError(`Expected paginated response to have an items array: ${formatIssues(page.data.issues)}`, {
-      cause: page,
-    });
+    throw new TestingTypeError(
+      TESTING_ERROR_CODES.wrongType,
+      `Expected paginated response to have an items array: ${formatIssues(page.data.issues)}`,
+      'Return a page with an items array and valid total, nextCursor and hasMore fields.',
+      { cause: page },
+    );
   }
   const { items } = orThrow(page);
 
   if (options?.itemsCount !== undefined && items.length !== options.itemsCount) {
-    throw new Error(`Expected items array to have length ${options.itemsCount}, got ${items.length}`);
+    throw new TestingError(
+      TESTING_ERROR_CODES.valueMismatch,
+      `Expected items array to have length ${options.itemsCount}, got ${items.length}`,
+      'Fix the page size in the code under test, or the expected itemsCount.',
+    );
   }
 
   if (options?.total !== undefined) {
     const { total } = orThrow(page);
     if (total === undefined) {
-      throw new TypeError('Expected total to be a number, got undefined');
+      throw new TestingTypeError(
+        TESTING_ERROR_CODES.wrongType,
+        'Expected total to be a number, got undefined',
+        'Return total in the page, or drop the total option.',
+      );
     }
     if (total !== options.total) {
-      throw new Error(`Expected total to be ${options.total}, got ${total}`);
+      throw new TestingError(
+        TESTING_ERROR_CODES.valueMismatch,
+        `Expected total to be ${options.total}, got ${total}`,
+        'Fix the total in the code under test, or the expected total.',
+      );
     }
   }
 
   if (options?.hasMore !== undefined) {
     const { hasMore } = orThrow(page);
     if (hasMore !== options.hasMore) {
-      throw new Error(`Expected hasMore to be ${options.hasMore}, got ${String(hasMore)}`);
+      throw new TestingError(
+        TESTING_ERROR_CODES.valueMismatch,
+        `Expected hasMore to be ${options.hasMore}, got ${String(hasMore)}`,
+        'Fix hasMore in the code under test, or the expected hasMore.',
+      );
     }
   }
 
@@ -87,9 +111,12 @@ export function assertPaginationValid(
     for (const [index, item] of items.entries()) {
       const result = parse(itemSchema, item);
       if (InvalidInput.is(result)) {
-        throw new Error(`Item at index ${index} failed validation: ${formatIssues(result.data.issues)}`, {
-          cause: result,
-        });
+        throw new TestingError(
+          TESTING_ERROR_CODES.schemaMismatch,
+          `Item at index ${index} failed validation: ${formatIssues(result.data.issues)}`,
+          'Read the schema issues, then fix the item or the itemSchema.',
+          { cause: result },
+        );
       }
       orThrow(result);
     }
@@ -123,7 +150,11 @@ export function assertTimestampRecent(
   );
 
   if (!isTimestamp(timestamp)) {
-    throw new TypeError(`Expected ${label} to be a Date, Instant or ZonedDateTime, got ${describeKind(timestamp)}`);
+    throw new TestingTypeError(
+      TESTING_ERROR_CODES.wrongType,
+      `Expected ${label} to be a Date, Instant or ZonedDateTime, got ${describeKind(timestamp)}`,
+      'Return a Date, Instant or ZonedDateTime from the code under test.',
+    );
   }
 
   const nowNanoseconds = BigInt(Date.now()) * 1_000_000n;
@@ -131,8 +162,10 @@ export function assertTimestampRecent(
   const diffSeconds = Number(differenceNanoseconds < 0n ? -differenceNanoseconds : differenceNanoseconds) / 1e9;
 
   if (diffSeconds > withinSeconds) {
-    throw new Error(
+    throw new TestingError(
+      TESTING_ERROR_CODES.notRecent,
       `Expected ${label} to be within ${withinSeconds} seconds of now, but was ${diffSeconds.toFixed(1)}s ago`,
+      'Stamp the current time in the code under test, or raise withinSeconds.',
     );
   }
 }
@@ -156,7 +189,11 @@ export function assertContainsId(items: readonly object[], id: string, idField: 
   const found = items.some(item => Reflect.get(item, idField) === id);
   if (!found) {
     const ids = items.map(item => String(Reflect.get(item, idField)));
-    throw new Error(`Expected array to contain item with ${String(idField)}='${id}', but found: [${ids.join(', ')}]`);
+    throw new TestingError(
+      TESTING_ERROR_CODES.valueMismatch,
+      `Expected array to contain item with ${String(idField)}='${id}', but found: [${ids.join(', ')}]`,
+      'Check the listed ids: fix the code under test, the id, or the id field.',
+    );
   }
 }
 
@@ -178,7 +215,11 @@ export function assertNotContainsId<T extends object>(items: T[], id: string, id
 export function assertNotContainsId(items: readonly object[], id: string, idField: PropertyKey = 'id'): void {
   const found = items.some(item => Reflect.get(item, idField) === id);
   if (found) {
-    throw new Error(`Expected array to NOT contain item with ${String(idField)}='${id}', but found it`);
+    throw new TestingError(
+      TESTING_ERROR_CODES.valueMismatch,
+      `Expected array to NOT contain item with ${String(idField)}='${id}', but found it`,
+      'Fix the code under test so the item is left out.',
+    );
   }
 }
 
@@ -209,17 +250,31 @@ export async function assertErrorThrown(
   }
 
   if (!error) {
-    throw new Error('Expected function to throw an error, but it did not');
+    throw new TestingError(
+      TESTING_ERROR_CODES.notThrown,
+      'Expected function to throw an error, but it did not',
+      'Make the code under test throw for this input, or use assertNoError.',
+    );
   }
 
   if (expectedMessage) {
     if (typeof expectedMessage === 'string') {
       if (!error.message.includes(expectedMessage)) {
-        throw new Error(`Expected error message to contain "${expectedMessage}", got: "${error.message}"`);
+        throw new TestingError(
+          TESTING_ERROR_CODES.wrongErrorMessage,
+          `Expected error message to contain "${expectedMessage}", got: "${error.message}"`,
+          'Fix the thrown message or the expected text.',
+          { cause: error },
+        );
       }
     } else {
       if (!expectedMessage.test(error.message)) {
-        throw new Error(`Expected error message to match ${expectedMessage}, got: "${error.message}"`);
+        throw new TestingError(
+          TESTING_ERROR_CODES.wrongErrorMessage,
+          `Expected error message to match ${expectedMessage}, got: "${error.message}"`,
+          'Fix the thrown message or the expected pattern.',
+          { cause: error },
+        );
       }
     }
   }
@@ -243,8 +298,10 @@ export async function assertNoError(callback: () => Promise<unknown>): Promise<v
   try {
     await callback();
   } catch (error) {
-    throw new Error(
+    throw new TestingError(
+      TESTING_ERROR_CODES.unexpectedThrow,
       `Expected function not to throw an error, but it threw: ${error instanceof Error ? error.message : String(error)}`,
+      'Read the cause, then fix the code under test.',
       { cause: error },
     );
   }
@@ -265,7 +322,11 @@ export async function assertNoError(callback: () => Promise<unknown>): Promise<v
  */
 export function assertArrayLength(array: unknown[], expectedLength: number, label = 'array'): void {
   if (array.length !== expectedLength) {
-    throw new Error(`Expected ${label} to have length ${expectedLength}, got ${array.length}`);
+    throw new TestingError(
+      TESTING_ERROR_CODES.valueMismatch,
+      `Expected ${label} to have length ${expectedLength}, got ${array.length}`,
+      'Fix the code under test, or the expected length.',
+    );
   }
 }
 
@@ -283,7 +344,11 @@ export function assertArrayLength(array: unknown[], expectedLength: number, labe
  */
 export function assertArrayNotEmpty(array: unknown[], label = 'array'): void {
   if (array.length === 0) {
-    throw new Error(`Expected ${label} not to be empty`);
+    throw new TestingError(
+      TESTING_ERROR_CODES.valueMismatch,
+      `Expected ${label} not to be empty`,
+      'Fix the code under test so it returns items, or check the test data was created.',
+    );
   }
 }
 
@@ -301,7 +366,11 @@ export function assertArrayNotEmpty(array: unknown[], label = 'array'): void {
  */
 export function assertArrayEmpty(array: unknown[], label = 'array'): void {
   if (array.length > 0) {
-    throw new Error(`Expected ${label} to be empty, but it has ${array.length} items`);
+    throw new TestingError(
+      TESTING_ERROR_CODES.valueMismatch,
+      `Expected ${label} to be empty, but it has ${array.length} items`,
+      'Fix the code under test, or clear the data left by another test.',
+    );
   }
 }
 
@@ -337,7 +406,11 @@ export function assertDeepPartialMatch(
     const pathStr = currentPath.join('.');
 
     if (!isObjectLike(actual) || !(key in actual)) {
-      throw new Error(`Expected ${label} to have property '${pathStr}'`);
+      throw new TestingError(
+        TESTING_ERROR_CODES.valueMismatch,
+        `Expected ${label} to have property '${pathStr}'`,
+        'Add the property in the code under test, or drop it from the expected shape.',
+      );
     }
 
     const actualValue: unknown = Reflect.get(actual, key);
@@ -345,13 +418,19 @@ export function assertDeepPartialMatch(
 
     if (expectedValue === null) {
       if (actualValue !== null) {
-        throw new Error(`Expected ${label}.${pathStr} to be null, got ${formatValue(actualValue)}`);
+        throw new TestingError(
+          TESTING_ERROR_CODES.valueMismatch,
+          `Expected ${label}.${pathStr} to be null, got ${formatValue(actualValue)}`,
+          'Fix the value in the code under test, or the expected value.',
+        );
       }
     } else if (is(expectedValue, recordSchema)) {
       assertDeepPartialMatch(actualValue, expectedValue, label, currentPath);
     } else if (actualValue !== expectedValue) {
-      throw new Error(
+      throw new TestingError(
+        TESTING_ERROR_CODES.valueMismatch,
         `Expected ${label}.${pathStr} to be ${formatValue(expectedValue)}, got ${formatValue(actualValue)}`,
+        'Fix the value in the code under test, or the expected value.',
       );
     }
   }
@@ -378,14 +457,18 @@ export function assertArraySorted<T extends object>(array: T[], field: keyof T, 
 
     if (order === 'asc') {
       if (comparison > 0) {
-        throw new Error(
+        throw new TestingError(
+          TESTING_ERROR_CODES.wrongOrder,
           `Expected array to be sorted by '${String(field)}' in ascending order, but found ${String(prev)} > ${String(current)} at index ${i}`,
+          'Fix the sort in the code under test, or the expected order.',
         );
       }
     } else {
       if (comparison < 0) {
-        throw new Error(
+        throw new TestingError(
+          TESTING_ERROR_CODES.wrongOrder,
           `Expected array to be sorted by '${String(field)}' in descending order, but found ${String(prev)} < ${String(current)} at index ${i}`,
+          'Fix the sort in the code under test, or the expected order.',
         );
       }
     }
@@ -421,8 +504,10 @@ function compareValues(a: unknown, b: unknown, field: PropertyKey): number {
   if (is(pair, bigintPairSchema)) return pair[0] > pair[1] ? 1 : pair[0] < pair[1] ? -1 : 0;
   if (is(pair, stringPairSchema)) return pair[0] > pair[1] ? 1 : pair[0] < pair[1] ? -1 : 0;
   if (is(pair, datePairSchema)) return pair[0].getTime() - pair[1].getTime();
-  throw new TypeError(
+  throw new TestingTypeError(
+    TESTING_ERROR_CODES.unsortable,
     `Cannot compare values of '${String(field)}': expected two numbers, bigints, strings or dates (NaN and an Invalid Date have no order), got ${a === null ? 'null' : typeof a} and ${b === null ? 'null' : typeof b}`,
+    'Sort on a field that holds numbers, bigints, strings or valid dates, all of one kind.',
   );
 }
 
@@ -441,7 +526,11 @@ function compareValues(a: unknown, b: unknown, field: PropertyKey): number {
  */
 export function assertOneOf<T>(value: T, expectedValues: T[], label = 'value'): void {
   if (!expectedValues.includes(value)) {
-    throw new Error(`Expected ${label} to be one of [${expectedValues.join(', ')}], got ${String(value)}`);
+    throw new TestingError(
+      TESTING_ERROR_CODES.valueMismatch,
+      `Expected ${label} to be one of [${expectedValues.join(', ')}], got ${String(value)}`,
+      'Fix the value in the code under test, or add it to the expected values.',
+    );
   }
 }
 
@@ -469,7 +558,12 @@ export function assertMatchesSchema<Schema extends StandardSchemaV1>(
 ): asserts value is SchemaInput<Schema> {
   const result = parse(schema, value);
   if (InvalidInput.is(result)) {
-    throw new Error(`${label} failed schema validation: ${formatIssues(result.data.issues)}`, { cause: result });
+    throw new TestingError(
+      TESTING_ERROR_CODES.schemaMismatch,
+      `${label} failed schema validation: ${formatIssues(result.data.issues)}`,
+      'Read the schema issues, then fix the value or the schema.',
+      { cause: result },
+    );
   }
   orThrow(result);
 }

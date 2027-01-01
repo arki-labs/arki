@@ -6,6 +6,8 @@
  */
 
 import { invariant } from '@arki/failure';
+
+import { TESTING_ERROR_CODES, TestingError } from './errors.js';
 import type { AnyRelations } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
@@ -116,7 +118,11 @@ export async function measurePerformance<T>(
   }
 
   if (!passed && options.maxMs !== undefined) {
-    throw new Error(`Performance assertion failed: ${label} took ${durationMs}ms, expected <= ${options.maxMs}ms`);
+    throw new TestingError(
+      TESTING_ERROR_CODES.tooSlow,
+      `Performance assertion failed: ${label} took ${durationMs}ms, expected <= ${options.maxMs}ms`,
+      'Make the operation faster, or raise maxMs.',
+    );
   }
 
   return perfResult;
@@ -351,7 +357,11 @@ export function createPerformanceTracker() {
       });
 
       if (!passed && options.maxMs !== undefined) {
-        throw new Error(`Performance assertion failed: ${label} took ${durationMs}ms, expected <= ${options.maxMs}ms`);
+        throw new TestingError(
+      TESTING_ERROR_CODES.tooSlow,
+      `Performance assertion failed: ${label} took ${durationMs}ms, expected <= ${options.maxMs}ms`,
+      'Make the operation faster, or raise maxMs.',
+    );
       }
 
       return result;

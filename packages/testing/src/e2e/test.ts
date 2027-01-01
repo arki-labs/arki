@@ -24,6 +24,7 @@ import { getLogger } from '@arki/log';
 import type { MailpitWorker, Mailbox, MailSummary, ReceivedMail } from '../services/mailpit.js';
 import type { Json, ServiceSpec, Stack, WorkerValues } from '../stack/index.js';
 import type { RunningServer, ServerOptions } from './server.js';
+import { TESTING_ERROR_CODES, TestingError } from '../errors.js';
 import { mailbox } from '../services/mailpit.js';
 import { truncateAll } from '../services/postgres.js';
 import { flushRedis } from '../services/redis.js';
@@ -182,12 +183,24 @@ export function e2eTest<M extends E2EServices, TServices, TUser, TFactories>(
     cron: async ({ server, request, freshWorker }, use) => {
       void freshWorker;
       const secret = server.env[cronSecretEnv];
-      if (secret === undefined) throw new Error(`CRON_SECRET_MISSING: the stack env must set ${cronSecretEnv}.`);
+      if (secret === undefined) {
+        throw new TestingError(
+          TESTING_ERROR_CODES.cronSecretMissing,
+          `CRON_SECRET_MISSING: the stack env must set ${cronSecretEnv}.`,
+          `Set ${cronSecretEnv} in the env the stack gives the server.`,
+        );
+      }
       await use({
         async run(name) {
           const response = await request.post(`/api/cron/${name}`, { headers: { authorization: `Bearer ${secret}` }, timeout: 0 });
           const text = await response.text();
-          if (!response.ok()) throw new Error(`CRON_FAILED: ${name} answered ${response.status()}: ${text}`);
+          if (!response.ok()) {
+            throw new TestingError(
+              TESTING_ERROR_CODES.cronFailed,
+              `CRON_FAILED: ${name} answered ${response.status()}: ${text}`,
+              'Read the status and body, then fix the cron route of the app.',
+            );
+          }
           return { status: response.status(), body: cronBody(name, text) };
         },
       });
@@ -233,7 +246,11 @@ function cronBody(name: string, text: string): unknown {
     const body: unknown = JSON.parse(text);
     return body;
   } catch {
-    throw new Error(`CRON_BAD_BODY: ${name} answered text that is not JSON: ${text.slice(0, 200)}`);
+    throw new TestingError(
+      TESTING_ERROR_CODES.cronBadBody,
+      `CRON_BAD_BODY: ${name} answered text that is not JSON: ${text.slice(0, 200)}`,
+      'Make the cron route answer with JSON, or with an empty body.',
+    );
   }
 }
 
@@ -249,7 +266,13 @@ function urlOf(values: object, service: string): string | undefined {
 /** `name=value` from a `cookie` header, installed on the browser context for the server's host. */
 async function addSessionCookie(context: BrowserContext, headers: Headers, serverUrl: string): Promise<void> {
   const header = headers.get('cookie');
-  if (header === null) throw new Error('SESSION_COOKIE_MISSING: auth.testing.signIn returned no cookie.');
+  if (header === null) {
+    throw new TestingError(
+      TESTING_ERROR_CODES.sessionCookieMissing,
+      'SESSION_COOKIE_MISSING: auth.testing.signIn returned no cookie.',
+      'Make auth.testing.signIn return the session cookie in headers.',
+    );
+  }
   const cookies = header.split(';').map(part => {
     const at = part.indexOf('=');
     return { name: part.slice(0, at).trim(), value: part.slice(at + 1).trim(), url: serverUrl };
@@ -282,7 +305,13 @@ export function storyFor<TArgs extends object, WArgs extends object>(test: TestT
   ): void {
     const [extraTag, body] =
       typeof detailsOrBody === 'function' ? [undefined, detailsOrBody] : [detailsOrBody.tag, maybeBody];
-    if (body === undefined) throw new Error(`STORY_BODY_MISSING: story ${id} has no body.`);
+    if (body === undefined) {
+      throw new TestingError(
+        TESTING_ERROR_CODES.storyBodyMissing,
+        `STORY_BODY_MISSING: story ${id} has no body.`,
+        'Pass the test body as the last argument of story.',
+      );
+    }
     test(
       `${id}: ${title}`,
       { annotation: { type: 'story', description: id }, tag: extraTag === undefined ? ['@story'] : ['@story', extraTag] },

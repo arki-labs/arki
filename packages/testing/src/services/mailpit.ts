@@ -9,6 +9,7 @@ import { invariant } from '@arki/failure';
 
 import { service } from '../stack/index.js';
 import { nothingToStop, once, RUN_LABEL } from './labels.js';
+import { TESTING_ERROR_CODES, TestingError } from '../errors.js';
 
 export type MailpitWorker = { readonly httpUrl: string };
 
@@ -74,10 +75,21 @@ function summaryOf(raw: z.output<typeof apiSummarySchema>): MailSummary {
 
 async function getJson<TSchema extends z.ZodType>(url: string, schema: TSchema): Promise<z.output<TSchema>> {
   const response = await fetch(url);
-  if (!response.ok) throw new Error(`Mailpit answered ${response.status} for ${url}`);
+  if (!response.ok) {
+    throw new TestingError(
+      TESTING_ERROR_CODES.mailpitRequestFailed,
+      `Mailpit answered ${response.status} for ${url}`,
+      'Check Mailpit runs at the given URL.',
+    );
+  }
   const parsed = schema.safeParse(await response.json());
   if (!parsed.success) {
-    throw new Error(`Mailpit answered ${url} with an unexpected shape: ${z.prettifyError(parsed.error)}`);
+    throw new TestingError(
+      TESTING_ERROR_CODES.mailpitRequestFailed,
+      `Mailpit answered ${url} with an unexpected shape: ${z.prettifyError(parsed.error)}`,
+      'Use a Mailpit version this package supports.',
+      { cause: parsed.error },
+    );
   }
   return parsed.data;
 }
@@ -120,8 +132,10 @@ export function mailbox(httpUrl: string): Mailbox {
         if (Date.now() > deadline) {
           const everything = await all();
           const held = everything.map(mail => `${mail.to.join(',')}: ${mail.subject}`);
-          throw new Error(
+          throw new TestingError(
+            TESTING_ERROR_CODES.mailNotReceived,
             `MAIL_NOT_RECEIVED: no mail to ${to} matching ${String(subject)} within ${timeoutMs} ms. Mailpit holds ${held.length}: ${held.join(' | ') || '(nothing)'}`,
+            'Check the app sent the mail to this address with this subject, or raise timeoutMs.',
           );
         }
         await new Promise(resolve => setTimeout(resolve, 250));
@@ -132,7 +146,13 @@ export function mailbox(httpUrl: string): Mailbox {
         to === undefined
           ? await fetch(`${httpUrl}/api/v1/messages`, { method: 'DELETE' })
           : await fetch(`${httpUrl}/api/v1/search?query=${encodeURIComponent(query(to))}`, { method: 'DELETE' });
-      if (!response.ok) throw new Error(`Mailpit refused to clear mail (${response.status}).`);
+      if (!response.ok) {
+        throw new TestingError(
+          TESTING_ERROR_CODES.mailpitRequestFailed,
+          `Mailpit refused to clear mail (${response.status}).`,
+          'Check Mailpit runs at the given URL.',
+        );
+      }
     },
   };
 }

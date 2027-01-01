@@ -11,6 +11,8 @@ import { context, createContextKey, metrics, ROOT_CONTEXT, trace } from '@opente
 import { AggregationTemporality, MeterProvider, MetricReader } from '@opentelemetry/sdk-metrics';
 import { BasicTracerProvider, InMemorySpanExporter, SimpleSpanProcessor } from '@opentelemetry/sdk-trace-base';
 
+import { TESTING_ERROR_CODES, TestingError } from './errors.js';
+
 /**
  * A finished span as the SDK exported it, plus its finished parent.
  *
@@ -197,8 +199,10 @@ export function captureSpans() {
       const matches = all.filter(span => span.name === name);
       const [only] = matches;
       if (matches.length !== 1 || only === undefined)
-        throw new Error(
+        throw new TestingError(
+          TESTING_ERROR_CODES.spanNotUnique,
           `captureSpans: expected exactly one finished span named "${name}", found ${String(matches.length)}. Finished spans: ${spanNames(all)}.`,
+          'Check the operation ran and ended its span, or pick the span from finished with a filter.',
         );
       return capture(only);
     },

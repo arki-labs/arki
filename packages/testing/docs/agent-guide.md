@@ -70,14 +70,28 @@ Use `@arki/testing/playwright` (`e2eConfig`, `stackSetup`, `e2eTest`, `storyFor`
 
 ## Errors
 
-This package defines one error class. Everything else throws a plain `Error` or `TypeError` whose message names the field, expected value and actual value.
+Every error this package throws carries a stable `code` from `TESTING_ERROR_CODES` and a one-sentence `remediation`. Match on `error.code`, never on the message. The message starts with the code.
 
-| Error                                                               | When                                 | Fix                                                                    |
-| ------------------------------------------------------------------- | ------------------------------------ | ---------------------------------------------------------------------- |
-| `UnscorableError`                                                   | A scorer could not score the output  | Read `score.reason`. Start the judge model or fix the output shape     |
-| `Error: Tester not initialized. Call setup() first.`                | A tester method ran before `setup()` | Call `await tester.setup()` in `beforeAll`                             |
-| `Error: Expected ... ` from an assertion                            | The check failed                     | Read the field, expected and actual values in the message              |
-| `Error: captureSpans: expected exactly one finished span named ...` | `named` found no span or several     | Read the listed span names; check the operation ran and ended its span |
+- A failed check throws a `TestingError` (an `Error`). A value of the wrong type or shape throws a `TestingTypeError` (a `TypeError`). The message names the field, the expected value and the actual value.
+- `UnscorableError` is a `TestingError` with code `ARKI_TESTING_E018`.
+- Invalid options, such as a negative `maxMs` or `withinSeconds`, throw the invariant error `ARKI_FAILURE_E008` from `@arki/failure`.
+
+| Code | Thrown by | Fix |
+| --- | --- | --- |
+| `ARKI_TESTING_E001` wrong type | `assertPaginationValid`, `assertTimestampRecent`, `assertTimestamps` | Return the shape the test expects |
+| `ARKI_TESTING_E002` value mismatch | the list, id, length, page and partial-match assertions | Read expected and actual in the message |
+| `ARKI_TESTING_E003` wrong order | `assertArraySorted`, `assertUpdatedAfterCreated` | Fix the order in the code under test |
+| `ARKI_TESTING_E004` not recent | `assertTimestampRecent` | Stamp the current time, or raise `withinSeconds` |
+| `ARKI_TESTING_E005` unsortable | `assertArraySorted` | Sort on a field of one comparable kind |
+| `ARKI_TESTING_E006` schema mismatch | `assertMatchesSchema`, `itemSchema` | Read the schema issues |
+| `ARKI_TESTING_E007` to `E009` | `assertErrorThrown`, `assertNoError` | Fix the code under test or the expected text |
+| `ARKI_TESTING_E010` too slow | `measurePerformance`, `assertPerformance`, the tracker | Make it faster, or raise `maxMs` |
+| `ARKI_TESTING_E011` span not unique | `captureSpans().named` | Read the listed span names |
+| `ARKI_TESTING_E012`, `E013` | a judge or similarity scorer with no judge or embedder | Pass `{ judge }` or `{ embedder }` to `toScore` |
+| `ARKI_TESTING_E014`, `E015` | `createJudge`, `createEmbedder`, the `ollama` service | Run `ollama serve`, or `ollama pull <model>` |
+| `ARKI_TESTING_E016` to `E018` | `createJudge`, `cosine`, `toScore` | Use another judge, same-model vectors, or read `score.reason` |
+| `ARKI_TESTING_E019` to `E025` | `e2eTest` fixtures, `storyFor`, the stack, the app server | Read the message; it names the missing env, route or service |
+| `ARKI_TESTING_E026`, `E027` | `mailbox()` | Check Mailpit runs; check the app sent the mail |
 
 ## Verify
 

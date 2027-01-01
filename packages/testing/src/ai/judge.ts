@@ -9,6 +9,7 @@ import { defineFailure, invariant, isFailure } from '@arki/failure';
 import { parse } from '@arki/schema';
 
 import type { Verdict } from './answers.js';
+import { TESTING_ERROR_CODES, TestingError } from '../errors.js';
 import { chatAnswerSchema, embedAnswerSchema, tagsAnswerSchema, verdictSchema } from './schemas.js';
 
 export type { Verdict } from './answers.js';
@@ -141,13 +142,21 @@ export async function digestOf(url: string, model: string): Promise<string | und
     const response = await fetch(`${url}/api/tags`, { signal: AbortSignal.timeout(3000) });
     json = await response.json();
   } catch (error) {
-    throw new Error(`OLLAMA_NOT_RUNNING: nothing answered at ${url}. Start it with \`ollama serve\`.`, {
-      cause: error,
-    });
+    throw new TestingError(
+      TESTING_ERROR_CODES.ollamaNotRunning,
+      `OLLAMA_NOT_RUNNING: nothing answered at ${url}. Start it with \`ollama serve\`.`,
+      'Start Ollama with `ollama serve`, or pass the right url.',
+      { cause: error },
+    );
   }
   const answer = parse(tagsAnswerSchema, json);
   if (isFailure(answer)) {
-    throw new Error(`OLLAMA_NOT_RUNNING: ${url}/api/tags did not answer like Ollama: ${answer.message}`);
+    throw new TestingError(
+      TESTING_ERROR_CODES.ollamaNotRunning,
+      `OLLAMA_NOT_RUNNING: ${url}/api/tags did not answer like Ollama: ${answer.message}`,
+      'Point url at an Ollama server.',
+      { cause: answer },
+    );
   }
   return answer.models.find(entry => entry.name === model)?.digest;
 }
@@ -168,13 +177,19 @@ export async function createJudge(options: JudgeOptions): Promise<Judge> {
   checkTimeoutMs(timeoutMs);
   const digest = await digestOf(url, options.model);
   if (digest === undefined) {
-    throw new Error(`OLLAMA_MODEL_MISSING: ${options.model}. Pull with \`ollama pull ${options.model}\`.`);
+    throw new TestingError(
+      TESTING_ERROR_CODES.ollamaModelMissing,
+      `OLLAMA_MODEL_MISSING: ${options.model}. Pull with \`ollama pull ${options.model}\`.`,
+      `Pull the model with \`ollama pull ${options.model}\`.`,
+    );
   }
   if (options.target !== undefined && options.allowSameModelAsJudge !== true) {
     const targetDigest = await digestOf(url, options.target);
     if (options.target === options.model || (targetDigest !== undefined && targetDigest === digest)) {
-      throw new Error(
+      throw new TestingError(
+        TESTING_ERROR_CODES.judgeIsTarget,
         `JUDGE_IS_TARGET: the judge ${options.model} is the model under test (${options.target}, digest ${digest.slice(0, 12)}). Use another judge model, or set allowSameModelAsJudge: true.`,
+        'Use another judge model, or set allowSameModelAsJudge: true.',
       );
     }
   }
@@ -248,7 +263,11 @@ export async function createEmbedder(options: {
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   checkTimeoutMs(timeoutMs);
   if ((await digestOf(url, options.model)) === undefined) {
-    throw new Error(`OLLAMA_MODEL_MISSING: ${options.model}. Pull with \`ollama pull ${options.model}\`.`);
+    throw new TestingError(
+      TESTING_ERROR_CODES.ollamaModelMissing,
+      `OLLAMA_MODEL_MISSING: ${options.model}. Pull with \`ollama pull ${options.model}\`.`,
+      `Pull the model with \`ollama pull ${options.model}\`.`,
+    );
   }
   return {
     model: options.model,
@@ -269,7 +288,13 @@ export async function createEmbedder(options: {
 
 /** Cosine similarity of two vectors: 1 for the same direction, 0 for unrelated. */
 export function cosine(a: readonly number[], b: readonly number[]): number {
-  if (a.length !== b.length) throw new Error(`COSINE_LENGTH_MISMATCH: ${a.length} against ${b.length}.`);
+  if (a.length !== b.length) {
+    throw new TestingError(
+      TESTING_ERROR_CODES.vectorLengthMismatch,
+      `COSINE_LENGTH_MISMATCH: ${a.length} against ${b.length}.`,
+      'Embed both texts with the same model.',
+    );
+  }
   let dot = 0;
   let normA = 0;
   let normB = 0;
