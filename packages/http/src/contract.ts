@@ -158,6 +158,8 @@ export type RouteDef<TPath extends string> = {
    * 400 as `where.key: message`: give them paths like `['query', 'to']`.
    */
   readonly check?: (input: never) => CheckResult;
+  /** A contract is plain data: bind the handler with `routes().bind(contract, handler)`, never here. */
+  readonly handler?: never;
 };
 
 /**
@@ -175,7 +177,7 @@ export type RouteContract<TPath extends string = string, TDef extends RouteDef<T
 /** What a typed SSE route declares. */
 export type SseDef<TPath extends string> = Pick<
   RouteDef<TPath>,
-  'id' | 'summary' | 'params' | 'query' | 'headers' | 'check' | 'failures'
+  'id' | 'summary' | 'params' | 'query' | 'headers' | 'check' | 'failures' | 'handler'
 > & {
   /** Schema every yielded event is encoded with. */
   readonly event: Wire;
