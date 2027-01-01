@@ -116,6 +116,9 @@ evaluate('CELLS({1,2;3,4}) + SUMPRODUCT({1,2}, {3,4})', { language, functions: {
 | `DivisionByZeroError`, `InvalidArgumentError`, `NumericRangeError`   | The value has no result                | Show a message; do not retry                     |
 | `RoundingNecessaryError`                                             | A Decimal or Rational step would round | Pass a `rounding` mode, or accept the throw      |
 | `ExcelError` (`ARKI_EXPR_E001`), or any error `excelError` maps      | Excel shows an error value in the cell | Show `excelError(result)`; do not retry          |
+| `ExprTypeError` (`ARKI_EXPR_E002`), a `TypeError`                   | `parse` got a text that is not a string | A bug: pass a string; do not catch it           |
+
+Codes the package throws are in `EXPR_ERROR_CODES`. Match on `error.code`, never on the message.
 
 ## Verify
 

@@ -323,6 +323,7 @@ Parsers of outside values return a failure; builders throw. Nothing returns `NaN
 | `InvalidArgumentError`, `DivisionByZeroError`, `NumericRangeError` (thrown, from `@arki/math`) | their own codes | A value has no result: `sqrt(-1)`, `x/0`, overflow. | Show a message at the edge where users type. |
 | `RoundingNecessaryError` (thrown) | its own code | A Decimal or Rational step would round. | Pass a rounding mode. |
 | `ExcelError` (thrown) | `ARKI_EXPR_E001` | An Excel function hit a value Excel shows as an error. `value` is `'#DIV/0!'`, `'#NUM!'`, `'#N/A'` or `'#VALUE!'`. | Map it with `excelError(...)`. See [Excel error values](#excel-error-values). |
+| `ExprTypeError` (thrown, a `TypeError`) | `ARKI_EXPR_E002` | `parse` or `parseEquation` got a text that is not a string. The types forbid it, so this is a bug in untyped code. | Pass a string. Do not catch it. |
 
 `syntaxFor(locale)` reads the mark with `format`, so Hermes on iOS works without `formatToParts`. `defineSyntax` is the builder for syntax written in code, so it throws. `f.sample` is the one call that returns `NaN`, and only to mark a plot point with no value.
 

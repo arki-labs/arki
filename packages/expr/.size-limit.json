@@ -1,13 +1,13 @@
 [
   {
-    "name": "@arki/expr (parse, print, scientific)",
+    "name": "@arki/expr (parse, print, scientific); 01-01: limit 8303 B after parse throws a coded ExprTypeError (ARKI_EXPR_E002) (measured 8283 B)",
     "path": "dist/index.js",
     "import": "{ parse, print, scientific }",
-    "limit": "8226 B",
+    "limit": "8303 B",
     "gzip": true
   },
   {
-    "name": "@arki/expr + @arki/expr/float (parse, compile)",
+    "name": "@arki/expr + @arki/expr/float (parse, compile); 01-01: limit 15354 B after @arki/math gave every thrown error a stable code and parse throws a coded ExprTypeError (ARKI_EXPR_E002) (measured 15334 B)",
     "path": [
       "dist/index.js",
       "dist/float.js"
@@ -16,14 +16,14 @@
       "dist/index.js": "{ parse }",
       "dist/float.js": "{ compile }"
     },
-    "limit": "15128 B",
+    "limit": "15354 B",
     "gzip": true
   },
   {
-    "name": "@arki/expr/latex (toLatex)",
+    "name": "@arki/expr/latex (toLatex); 01-01: limit 3504 B after @arki/math gave every thrown error a stable code (measured 3484 B)",
     "path": "dist/latex.js",
     "import": "{ toLatex }",
-    "limit": "3448 B",
+    "limit": "3504 B",
     "gzip": true
   },
   {
@@ -75,7 +75,7 @@
     "gzip": true
   },
   {
-    "name": "@arki/expr + @arki/expr/decimal (parse, compile), with the @arki/math subpaths",
+    "name": "@arki/expr + @arki/expr/decimal (parse, compile), with the @arki/math subpaths; 01-01: limit 20889 B after @arki/math gave every thrown error a stable code and parse throws a coded ExprTypeError (ARKI_EXPR_E002) (measured 20869 B)",
     "path": [
       "dist/index.js",
       "dist/decimal.js"
@@ -84,11 +84,11 @@
       "dist/index.js": "{ parse }",
       "dist/decimal.js": "{ compile }"
     },
-    "limit": "20716 B",
+    "limit": "20889 B",
     "gzip": true
   },
   {
-    "name": "@arki/expr + @arki/expr/rational (parse, compile), with the @arki/math subpaths",
+    "name": "@arki/expr + @arki/expr/rational (parse, compile), with the @arki/math subpaths; 01-01: limit 18081 B after @arki/math gave every thrown error a stable code and parse throws a coded ExprTypeError (ARKI_EXPR_E002) (measured 18061 B)",
     "path": [
       "dist/index.js",
       "dist/rational.js"
@@ -97,11 +97,11 @@
       "dist/index.js": "{ parse }",
       "dist/rational.js": "{ compile }"
     },
-    "limit": "17882 B",
+    "limit": "18081 B",
     "gzip": true
   },
   {
-    "name": "@arki/expr + @arki/expr/complex (parse, compile), with the @arki/math subpaths",
+    "name": "@arki/expr + @arki/expr/complex (parse, compile), with the @arki/math subpaths; 01-01: limit 16098 B after @arki/math gave every thrown error a stable code and parse throws a coded ExprTypeError (ARKI_EXPR_E002) (measured 16078 B)",
     "path": [
       "dist/index.js",
       "dist/complex.js"
@@ -110,7 +110,7 @@
       "dist/index.js": "{ parse }",
       "dist/complex.js": "{ compile }"
     },
-    "limit": "15875 B",
+    "limit": "16098 B",
     "gzip": true
   },
   {

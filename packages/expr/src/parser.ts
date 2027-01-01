@@ -26,7 +26,7 @@ import type { FunctionSpec, Language } from './language.js';
 import type { Token } from './lexer.js';
 import type { Limits, ResolvedLimits } from './limits.js';
 import type { Syntax } from './syntax.js';
-import { ExprLimitError, ParseError, parseFailure } from './errors.js';
+import { EXPR_ERROR_CODES, ExprLimitError, ExprTypeError, ParseError, parseFailure } from './errors.js';
 import { arrays, isLanguage, scientific } from './language.js';
 import { tokenize } from './lexer.js';
 import { resolveLimits } from './limits.js';
@@ -501,7 +501,9 @@ function validSyntax(syntax: Syntax | undefined): Syntax {
 }
 
 function start(text: string, options: ParseOptions): Parser {
-  if (typeof text !== 'string') throw new TypeError('parse expects a string');
+  if (typeof text !== 'string') {
+    throw new ExprTypeError(EXPR_ERROR_CODES.notText, 'parse expects a string', 'Pass the formula text as a string.');
+  }
   const limits = resolveLimits(options.limits);
   if (text.length > limits.length) throw new ExprLimitError('length', limits.length, text.length);
   const language = options.language ?? scientific;

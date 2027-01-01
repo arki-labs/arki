@@ -3,6 +3,7 @@
  * Each is computed as one exact fraction; the Decimal table rounds it once,
  * at the end, with `decimalOf`.
  */
+import { invariant } from '@arki/failure';
 import type { Decimal } from '@arki/math/decimal';
 import { gammaLn } from '@arki/math/distributions';
 import { permutations } from '@arki/math/integer';
@@ -89,9 +90,10 @@ export function harmonicMean(values: readonly Rational[]): Rational {
 export function standardize(args: readonly Rational[]): Rational {
   const [x, mean, deviation] = args;
   // The language checks the arity before the call; another count is a bug.
-  if (x === undefined || mean === undefined || deviation === undefined || args.length !== 3) {
-    throw new TypeError(`STANDARDIZE takes 3 arguments, got ${args.length}`);
-  }
+  invariant(
+    x !== undefined && mean !== undefined && deviation !== undefined && args.length === 3,
+    () => `STANDARDIZE takes 3 arguments, got ${args.length}`,
+  );
   if (!deviation.isPositive()) throw new ExcelError('#NUM!', 'STANDARDIZE needs standard_dev greater than 0');
   return x.minus(mean).dividedBy(deviation);
 }
@@ -101,9 +103,10 @@ export function middle(values: readonly Rational[]): Rational {
   const sorted = [...values].sort((a, b) => a.compareTo(b));
   const half = sorted.length >> 1;
   const upper = sorted[half];
-  if (upper === undefined) throw new TypeError('MEDIAN takes at least 1 argument');
+  // The MEDIAN list rule turns an empty list into #NUM! before the call; an empty one here is a bug.
+  invariant(upper !== undefined, 'MEDIAN takes at least 1 argument');
   const lower = sorted.length % 2 === 1 ? upper : sorted[half - 1];
-  if (lower === undefined) throw new TypeError('MEDIAN takes at least 1 argument');
+  invariant(lower !== undefined, 'MEDIAN takes at least 1 argument');
   return lower.plus(upper).dividedBy(2);
 }
 

@@ -131,7 +131,31 @@ export const EXPR_ERROR_CODES = {
    * @verify cd packages/expr && bun run vitest run src/excel/excel.test.ts
    */
   excel: 'ARKI_EXPR_E001',
+  /**
+   * `parse` or `parseEquation` got a text that is not a string. The types already forbid it, so this is a bug in untyped code that called it. It is thrown as {@link ExprTypeError}, which is a `TypeError`.
+   *
+   * @fix Pass the text as a string; convert a number or an unknown value with `String(value)` only if it really is formula text.
+   * @verify cd packages/expr && bun run vitest run src/grammar.test.ts
+   */
+  notText: 'ARKI_EXPR_E002',
 } as const;
+
+/** The code of an error `@arki/expr` defines and throws itself: a value of {@link EXPR_ERROR_CODES}. */
+export type ExprErrorCode = (typeof EXPR_ERROR_CODES)[keyof typeof EXPR_ERROR_CODES];
+
+/** A call with a value of the wrong type, such as a non-string text for `parse`. A bug, so it is thrown. It is a `TypeError`. */
+export class ExprTypeError extends TypeError {
+  readonly code: ExprErrorCode;
+  /** What to do about it, in one sentence. */
+  readonly remediation: string;
+
+  constructor(code: ExprErrorCode, message: string, remediation: string) {
+    super(`${code}: ${message}`);
+    this.name = 'ExprTypeError';
+    this.code = code;
+    this.remediation = remediation;
+  }
+}
 
 /** What `parse`, `parseEquation` and `fromJSON` return instead of a tree. The one list; {@link ParseFailure} is derived from it. */
 export const PARSE_FAILURES = [InvalidExpression, ExpressionOverBudget] as const;

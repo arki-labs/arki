@@ -5,7 +5,7 @@ import { isFailure } from '@arki/failure';
 import type { Node } from './ast.js';
 import type { ParseOptions } from './parser.js';
 import { children, walk } from './ast.js';
-import { ExprLimitError, InvalidExpression, ParseError } from './errors.js';
+import { EXPR_ERROR_CODES, ExprLimitError, InvalidExpression, ParseError } from './errors.js';
 import { scientific } from './language.js';
 import { names } from './names.js';
 import { parse, parseEquation, parseEquationText, parseText } from './parser.js';
@@ -380,6 +380,8 @@ describe('parse and parseEquation return failures for outside text', () => {
   it('still throws for a bug: a non-string text, or a language that defineLanguage did not build', () => {
     // @ts-expect-error a number is not text: the type system rejects it, the runtime guard backs that up
     expect(() => parse(5)).toThrow(TypeError);
+    // @ts-expect-error a number is not text
+    expect(() => parse(5)).toThrow(expect.objectContaining({ code: EXPR_ERROR_CODES.notText, name: 'ExprTypeError' }));
   });
 
   it('keeps InvalidExpression a stable code apps can branch on', () => {
