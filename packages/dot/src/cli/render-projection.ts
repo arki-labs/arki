@@ -20,6 +20,7 @@ import {
   ProjectionImportFailed,
   ProjectionNotFound,
 } from './failures.js';
+import type { ProjectionExecutionFailedData } from './failures.js';
 
 /**
  * The `data` of `explain --as`: the format and the document `project(manifest)` returned. `text` is set when
@@ -84,19 +85,25 @@ function jsonDeepEqual(left: unknown, right: unknown): boolean {
   return true;
 }
 
-function toProjectionJsonValue(value: unknown): JsonValue {
+type ProjectionRun = Omit<ProjectionExecutionFailedData, 'causeMessage'>;
+
+function executionFailed(run: ProjectionRun, causeMessage: string, cause?: unknown) {
+  return ProjectionExecutionFailed({ ...run, causeMessage }, cause === undefined ? undefined : { cause });
+}
+
+function toProjectionJsonValue(value: unknown, run: ProjectionRun) {
   let serialized: string;
   try {
     serialized = JSON.stringify(value);
   } catch (error) {
-    throw new TypeError('Projection output must be JSON-serializable.', { cause: error });
+    return executionFailed(run, 'Projection output must be JSON-serializable.', error);
   }
   if (serialized === undefined) {
-    throw new TypeError('Projection output must be JSON-serializable.');
+    return executionFailed(run, 'Projection output must be JSON-serializable.');
   }
   const parsed = JSON.parse(serialized) as unknown;
   if (!isJsonValue(parsed) || !jsonDeepEqual(value, parsed)) {
-    throw new TypeError('Projection output must survive a JSON round trip without lossy coercions.');
+    return executionFailed(run, 'Projection output must survive a JSON round trip without lossy coercions.');
   }
   return parsed;
 }
@@ -208,27 +215,26 @@ export async function renderProjection(source: ProjectionSource): Promise<Projec
   const loaded = await loadProjectionModule(specifier, projection.plugin, importModule);
   if (isFailure(loaded)) return loaded;
 
+  const run: ProjectionRun = { format: source.format, specifier, registeringPlugin: projection.plugin };
   try {
-    const document = toProjectionJsonValue(await loaded.project(source.manifest));
+    const document = toProjectionJsonValue(await loaded.project(source.manifest), run);
+    if (isFailure(document)) return document;
     let page: string | undefined;
     if (source.page === true) {
       if (loaded.consolePage === undefined)
-        throw new TypeError('A projection module needs consolePage(document) to give the console a page.');
+        return executionFailed(run, 'A projection module needs consolePage(document) to give the console a page.');
       const html = loaded.consolePage(document);
       if (typeof html !== 'string')
-        throw new TypeError('A projection module\'s consolePage(document) must return a string.');
+        return executionFailed(run, 'A projection module\'s consolePage(document) must return a string.');
       page = html;
     }
     const withPage = page === undefined ? {} : { page };
     if (loaded.render === undefined) return { format: source.format, document, ...withPage };
     const text = loaded.render(document);
-    if (typeof text !== 'string') throw new TypeError('A projection module\'s render(document) must return a string.');
+    if (typeof text !== 'string') return executionFailed(run, 'A projection module\'s render(document) must return a string.');
     return { format: source.format, document, text, ...withPage };
   } catch (error) {
-    return ProjectionExecutionFailed(
-      { format: source.format, specifier, registeringPlugin: projection.plugin, causeMessage: messageOf(error) },
-      { cause: error },
-    );
+    return executionFailed(run, messageOf(error), error);
   }
 }
 

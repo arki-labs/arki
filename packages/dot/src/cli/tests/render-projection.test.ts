@@ -189,7 +189,39 @@ export function consolePage(document) {
       page: '<p>A</p>',
     });
     const refused = await renderProjection({ manifest, format: 'plain', appFilePath, page: true });
-    expect(refused).toMatchObject({ code: 'dot.projection_execution_failed' });
+    expect(refused).toMatchObject({
+      code: 'dot.projection_execution_failed',
+      data: { causeMessage: 'A projection module needs consolePage(document) to give the console a page.' },
+    });
+  });
+
+  it('refuses project(manifest) output that is not JSON or does not survive a JSON round trip', async () => {
+    const appFilePath = path.join(workDir, 'app.ts');
+    await writeFile(appFilePath, '');
+    await writeFile(path.join(workDir, 'nothing.ts'), 'export function project() { return undefined; }\n');
+    await writeFile(path.join(workDir, 'lossy.ts'), 'export function project() { return { count: Number.NaN }; }\n');
+    await writeFile(path.join(workDir, 'cyclic.ts'), 'export function project() { const a: { self?: unknown } = {}; a.self = a; return a; }\n');
+    const manifest = manifestOf({
+      projections: [
+        { format: 'nothing', binding: 'x', module: './nothing.ts', plugin: 'x' },
+        { format: 'lossy', binding: 'x', module: './lossy.ts', plugin: 'x' },
+        { format: 'cyclic', binding: 'x', module: './cyclic.ts', plugin: 'x' },
+      ],
+    });
+
+    expect(await renderProjection({ manifest, format: 'nothing', appFilePath })).toMatchObject({
+      code: 'dot.projection_execution_failed',
+      data: { format: 'nothing', specifier: './nothing.ts', registeringPlugin: 'x', causeMessage: 'Projection output must be JSON-serializable.' },
+    });
+    expect(await renderProjection({ manifest, format: 'lossy', appFilePath })).toMatchObject({
+      code: 'dot.projection_execution_failed',
+      data: { causeMessage: 'Projection output must survive a JSON round trip without lossy coercions.' },
+    });
+    expect(await renderProjection({ manifest, format: 'cyclic', appFilePath })).toMatchObject({
+      code: 'dot.projection_execution_failed',
+      data: { causeMessage: 'Projection output must be JSON-serializable.' },
+      cause: expect.any(TypeError),
+    });
   });
 
   it('refuses a render(document) that returns no string, so the CLI never prints a non-string', async () => {
@@ -212,7 +244,10 @@ export function render() {
 
     const projected = await renderProjection({ manifest, format: 'bad', appFilePath });
 
-    expect(projected).toMatchObject({ code: 'dot.projection_execution_failed' });
+    expect(projected).toMatchObject({
+      code: 'dot.projection_execution_failed',
+      data: { causeMessage: "A projection module's render(document) must return a string." },
+    });
   });
 });
 

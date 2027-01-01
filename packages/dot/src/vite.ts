@@ -35,6 +35,18 @@ import type { DotAppManifest } from './manifest.js';
 import { appFromModule, importFailed } from './cli/discover.js';
 import { manifestOf } from './cli/explain.js';
 import { renderProjection } from './cli/render-projection.js';
+import { DotUnitError } from './unit-contract.js';
+
+/** Codes of the `DotUnitError` that `dotVite` throws to fail a build. Match on these. */
+export const DOT_VITE_ERROR_CODES = {
+  /**
+   * `vite build` could not describe the Dot app: its module threw while it loaded, exported no app, did not
+   * configure, or a projection did not render. `cause` is the Dot failure, with its own code and remediation.
+   * @fix Read `cause.code` and `cause.remediation`, fix that failure, then build again.
+   * @verify vite build
+   */
+  buildFailed: 'dot.vite_build_failed',
+} as const;
 
 export type DotViteOptions = {
   /**
@@ -164,7 +176,15 @@ export function dotVite(options: DotViteOptions): Plugin {
     });
     if (isFailure(result)) {
       const text = `[${PLUGIN_NAME}] ${describeFailure(result)}`;
-      if (failOnError) throw new Error(text, { cause: result });
+      if (failOnError) {
+        throw new DotUnitError({
+          code: DOT_VITE_ERROR_CODES.buildFailed,
+          message: text,
+          remediation: result.remediation ?? 'Fix the Dot failure in `cause`, then build again.',
+          docsUrl: 'https://github.com/arki-labs/arki/blob/HEAD/packages/dot/docs/vite.md',
+          cause: result,
+        });
+      }
       logger?.error(text, { timestamp: true });
       return undefined;
     }

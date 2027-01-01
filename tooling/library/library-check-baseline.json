@@ -42,21 +42,6 @@
     },
     {
       "package": "@arki/dot",
-      "error": "ERR_E004 plain throw in shipped source: src/cli/render-projection.ts: 6",
-      "reason": "each throw is caught in renderProjection and returned as the coded failure ProjectionExecutionFailed, so no plain Error leaves the package; convert with the package's next change."
-    },
-    {
-      "package": "@arki/dot",
-      "error": "ERR_E004 plain throw in shipped source: src/kernel/app-instance.ts: 2",
-      "reason": "a hook returned something other than undefined or a Failure; the surrounding catch turns the Error into a coded ConfigureFailed issue or hook failure; convert with the package's next change."
-    },
-    {
-      "package": "@arki/dot",
-      "error": "ERR_E004 plain throw in shipped source: src/vite.ts: 1",
-      "reason": "the Vite plugin reports a failed build by throwing, with the coded dot failure as cause; dot has no coded error class for it yet; convert with the package's next change."
-    },
-    {
-      "package": "@arki/dot",
       "error": "TYPES_E001 export \"./cli\" exposes Zod types: ZodArray, ZodBoolean, ZodDiscriminatedUnion, ZodEnum, ZodISODateTime, ZodLiteral, ZodNumber, ZodObject, ZodOptional, ZodString, ZodURL",
       "reason": "Now-tier baseline 2026-10-17"
     },

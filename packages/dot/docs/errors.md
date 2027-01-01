@@ -8,6 +8,7 @@ Match on `code`. Every code is dotted (`dot.*`), stable and never reused. You se
 
 - as the `.code` of a returned failure, and in the `error.code` field of the `dot` command's `arki.cli/1` JSON output. Example: `dot.app_not_found`;
 - as the `.code` of a thrown `DotLifecycleError`, `FeatureError` or `DotManifestError`. Example: `dot.provider_mounted_later`;
+- as the `.code` of the `DotUnitError` that `dotVite` throws to fail `vite build`: `dot.vite_build_failed`. Vite moves it to `pluginCode`. Its `cause` is the Dot failure;
 - as the `code` of a diagnostic issue (`app.diagnostics`, `dot explain`, `dot doctor`).
 
 A kernel error message also starts with a **search id** such as `[ARKI_DOT_E020]`. The table below lists it next to each code. Use it to search the docs. Never compare it in code: match on `code`.

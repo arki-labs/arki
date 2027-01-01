@@ -925,7 +925,9 @@ export class DotAppImpl<
 
       const started = nowMs();
       this.#emitHook('configure', unit.name, record.order, 'starting');
-      let returned: void | TPhases['configure'];
+      let returned: void | TPhases['configure'] = undefined;
+      // A throw or a wrong return value; both become a ConfigureFailed issue below.
+      let thrown: { readonly error: unknown } | undefined;
       try {
         returned = withUnitHookSpan(
           {
@@ -940,10 +942,14 @@ export class DotAppImpl<
             return unit.hooks.configure?.(ctx);
           },
         );
-        if (returned !== undefined && !failed(returned) && !isThenable(returned)) {
-          throw new Error('configure must return undefined or a Failure', { cause: returned });
-        }
       } catch (error) {
+        thrown = { error };
+      }
+      if (thrown === undefined && returned !== undefined && !failed(returned) && !isThenable(returned)) {
+        thrown = { error: new Error('configure must return undefined or a Failure', { cause: returned }) };
+      }
+      if (thrown !== undefined) {
+        const { error } = thrown;
         const durationMs = nowMs() - started;
         const issue = makeIssue({
           code: DotLifecycleErrorCode.ConfigureFailed,
@@ -1799,7 +1805,11 @@ export class DotAppImpl<
         ),
       );
       if (result !== undefined && !failed(result)) {
-        throw new Error(`${phase} must return undefined or a Failure`, { cause: result });
+        result = this.#hookDefect(
+          phase,
+          record.plugin.name,
+          new Error(`${phase} must return undefined or a Failure`, { cause: result }),
+        );
       }
     } catch (error) {
       result = this.#hookDefect(phase, record.plugin.name, error);

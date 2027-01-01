@@ -1594,8 +1594,10 @@ export class DotUnitError extends Error {
     readonly message: string;
     readonly remediation: string;
     readonly docsUrl: string;
+    /** The error or failure this one reports, readable as `error.cause`. */
+    readonly cause?: unknown;
   }) {
-    super(args.message);
+    super(args.message, args.cause === undefined ? undefined : { cause: args.cause });
     this.name = 'DotUnitError';
     this.code = args.code;
     this.remediation = args.remediation;

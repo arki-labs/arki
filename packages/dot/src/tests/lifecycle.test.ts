@@ -99,7 +99,15 @@ describe('DOT lifecycle', () => {
         }),
       )
       .configure();
-    expect(configured).toMatchObject({ code: UnexpectedDefect.code, cause: { phase: 'configure', plugin: 'invalid' } });
+    expect(configured).toMatchObject({
+      code: UnexpectedDefect.code,
+      cause: {
+        code: DotLifecycleErrorCode.ConfigureFailed,
+        phase: 'configure',
+        plugin: 'invalid',
+        cause: { message: 'configure must return undefined or a Failure', cause: 42 },
+      },
+    });
 
     const calls: string[] = [];
     const app = orThrow(
@@ -122,7 +130,15 @@ describe('DOT lifecycle', () => {
         .boot(),
     );
     const disposed = await app.dispose();
-    expect(disposed).toMatchObject({ code: UnexpectedDefect.code, cause: { phase: 'dispose', plugin: 'invalid' } });
+    expect(disposed).toMatchObject({
+      code: UnexpectedDefect.code,
+      cause: {
+        code: DotLifecycleErrorCode.DisposeFailed,
+        phase: 'dispose',
+        plugin: 'invalid',
+        cause: { message: 'dispose must return undefined or a Failure', cause: 42 },
+      },
+    });
     expect(calls).toEqual(['first']);
   });
 

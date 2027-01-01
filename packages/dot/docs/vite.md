@@ -20,7 +20,7 @@ export default defineConfig({
 - Imports the app module through Vite's module runner. Aliases, `tsconfig` paths and workspace packages resolve the way the app's own bundle resolves them.
 - Finds the app export the way the `dot` CLI does: `default`, else `app`, else the one export that is a Dot app.
 - Calls `configure()`. Never `boot()`: no pool, no socket, no timer.
-- Fails the build when the module throws while it loads, exports no app, or does not configure. The error is the Dot failure, with its code and remediation.
+- Fails the build when the module throws while it loads, exports no app, or does not configure. The error is a `DotUnitError` with code `dot.vite_build_failed` (`DOT_VITE_ERROR_CODES.buildFailed`). Vite lists it in its `errors` and moves that code to `pluginCode`. Its message and `remediation` come from the Dot failure, and `cause` is that failure.
 - Writes `dot-manifest.json` and one `<format>.json` per registered projection (for example `openapi.json` from `@arki/http`) into the **server** output, next to the server chunk. The client output never receives them: the manifest describes the server.
 
 `vite dev`

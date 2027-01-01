@@ -14,10 +14,13 @@ import { fileURLToPath } from 'node:url';
 import type { Logger } from 'vite';
 import { build, createLogger, createServer } from 'vite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
 import { isFailure } from '@arki/failure';
+import { is } from '@arki/schema';
 
-import { describeDotApp, dotVite } from '../vite.js';
+import { DotUnitError } from '../unit-contract.js';
+import { DOT_VITE_ERROR_CODES, describeDotApp, dotVite } from '../vite.js';
 
 const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures', 'vite-app');
 const appFile = path.join(fixtures, 'app.ts');
@@ -123,6 +126,20 @@ describe('dotVite in `vite build`', () => {
 
   it('fails the build when the module exports no app', async () => {
     await expect(buildFixture('server', './broken.ts')).rejects.toThrow('dot.app_invalid_export');
+  });
+
+  it('fails the build with a coded DotUnitError whose cause is the Dot failure', async () => {
+    const rejected: unknown = await buildFixture('server', './broken.ts').then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    // Vite collects plugin errors in `errors` and moves each one's own `code` to `pluginCode`.
+    const [thrown] = is(rejected, z.object({ errors: z.array(z.unknown()) })) ? rejected.errors : [];
+    expect(thrown).toBeInstanceOf(DotUnitError);
+    expect(thrown).toMatchObject({
+      pluginCode: DOT_VITE_ERROR_CODES.buildFailed,
+      cause: { code: 'dot.app_invalid_export' },
+    });
   });
 });
 
