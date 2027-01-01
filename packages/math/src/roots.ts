@@ -62,7 +62,14 @@
 
 import type { NotConvergedFailure } from './errors.js';
 import type { RealFunction } from './internal/calculus.js';
-import { ConvergenceError, InvalidArgumentError, MathError, orNotConverged } from './errors.js';
+import {
+  ConvergenceError,
+  InvalidArgumentError,
+  MATH_TYPE_ERROR_CODES,
+  MathError,
+  MathTypeError,
+  orNotConverged,
+} from './errors.js';
 import { assertFunction, call, readBounds, readCount, readTolerance } from './internal/calculus.js';
 import { assertFinite } from './number.js';
 
@@ -500,6 +507,7 @@ function sampleOrGap(f: RealFunction, x: number): number {
     if (error instanceof MathError) return Number.NaN;
     throw error;
   }
-  if (typeof y !== 'number') throw new TypeError(`f(${x}) returned ${typeof y}, expected a number`);
+  if (typeof y !== 'number')
+    throw new MathTypeError(MATH_TYPE_ERROR_CODES.callbackResult, `f(${x}) returned ${typeof y}, expected a number`);
   return Number.isFinite(y) ? y : Number.NaN;
 }

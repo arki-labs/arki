@@ -44,7 +44,13 @@
 
 import type { NotConvergedFailure } from './errors.js';
 import type { RealFunction } from './internal/calculus.js';
-import { ConvergenceError, InvalidArgumentError, orNotConverged } from './errors.js';
+import {
+  ConvergenceError,
+  InvalidArgumentError,
+  MATH_TYPE_ERROR_CODES,
+  MathTypeError,
+  orNotConverged,
+} from './errors.js';
 import { assertFunction, call, noNegativeZero, readStep, readTolerance } from './internal/calculus.js';
 
 export type { RealFunction } from './internal/calculus.js';
@@ -171,7 +177,7 @@ export function derivative(
 
 function derivativeOrThrow(f: RealFunction, x: number, options?: ExtrapolationOptions): ExtrapolationResult {
   assertFunction(f, 'f');
-  if (typeof x !== 'number') throw new TypeError('x must be a number');
+  if (typeof x !== 'number') throw new MathTypeError(MATH_TYPE_ERROR_CODES.argumentType, 'x must be a number');
   if (!Number.isFinite(x)) throw new InvalidArgumentError(`x must be finite, got ${x}`);
   const settings = readSettings(options);
   const step = readStep(options?.step, 'step', defaultStep(x));
@@ -208,7 +214,7 @@ export function limit(f: RealFunction, x0: number, options?: LimitOptions): Extr
 
 function limitOrThrow(f: RealFunction, x0: number, options?: LimitOptions): ExtrapolationResult {
   assertFunction(f, 'f');
-  if (typeof x0 !== 'number') throw new TypeError('x0 must be a number');
+  if (typeof x0 !== 'number') throw new MathTypeError(MATH_TYPE_ERROR_CODES.argumentType, 'x0 must be a number');
   if (Number.isNaN(x0)) throw new InvalidArgumentError('x0 must not be NaN');
   const settings = readSettings(options);
   const side = options?.side ?? 'both';

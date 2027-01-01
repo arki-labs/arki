@@ -7,8 +7,9 @@
  * family with one `instanceof`. Each concrete class carries a stable `code` and
  * a one-sentence `remediation`: match on the code, never on the message. Wrong
  * runtime types (a string where a number was required, or `decimal('2') + 1`)
- * throw the built-in `TypeError` instead. Nothing in this package returns
- * `NaN` or `null` as a hidden failure channel.
+ * throw a {@link MathTypeError} instead: a built-in `TypeError` that carries a
+ * code and a remediation too. Nothing in this package returns `NaN` or `null`
+ * as a hidden failure channel.
  */
 import type { FailureOf } from '@arki/failure';
 import { defineFailure } from '@arki/failure';
@@ -62,7 +63,82 @@ export const MATH_PARSE_FAILURES = [InvalidNumber, NumberOutOfRange] as const;
 /** A failure value returned by a `@arki/math` parser. */
 export type MathParseFailure = FailureOf<(typeof MATH_PARSE_FAILURES)[number]>;
 
-/** Stable error codes of `@arki/math`. */
+/**
+ * Stable codes of the {@link MathTypeError}s `@arki/math` throws when a value has the wrong runtime type. The types
+ * stop all of these at compile time, so each one means untyped data or a cast reached the call. Also part of
+ * {@link MATH_ERROR_CODES}.
+ */
+export const MATH_TYPE_ERROR_CODES = {
+  /**
+   * An argument has the wrong runtime type: a string where a number was needed, a non-array where an array was
+   * needed, a `Decimal` passed to the float `sum`, or a value `decimal` or `format` cannot read.
+   *
+   * @fix Pass the type the signature names. Convert outside data first, for example with `parseNumber` or `Number(...)`.
+   * @verify cd packages/math && bun run vitest run src/errors.test.ts
+   */
+  argumentType: 'ARKI_MATH_E012',
+  /**
+   * A `number` and a `bigint` were mixed in one call (`gcd(1, 2n)`, `isPythagoreanTriple(3, 4n, 5)`).
+   *
+   * @fix Convert one side first, with `BigInt(n)` or `Number(b)`, so every argument has the same kind.
+   * @verify cd packages/math && bun run vitest run src/errors.test.ts
+   */
+  mixedKinds: 'ARKI_MATH_E013',
+  /**
+   * A function passed to a numeric method (`findRoot`, `integrate`, `derivative`) returned something that is not a number.
+   *
+   * @fix Make the function return a `number` for every `x` the method can ask for.
+   * @verify cd packages/math && bun run vitest run src/errors.test.ts
+   */
+  callbackResult: 'ARKI_MATH_E014',
+  /**
+   * A `Decimal`, `Rational`, `Complex` or `NumberValue` was used as a plain number (`decimal('2') + 1`, `+ratio(1, 2)`).
+   *
+   * @fix Use the methods (`.plus()`, `.times()`, ...), or convert on purpose with `.toNumber()`, `.value()` or `.re` / `.im`.
+   * @verify cd packages/math && bun run vitest run src/errors.test.ts
+   */
+  coercion: 'ARKI_MATH_E015',
+  /**
+   * `new Decimal()`, `new Rational()` or `new Complex()` was called directly. Their constructors are private.
+   *
+   * @fix Build values with `decimal(value)`, `ratio(value)` or `complex(re, im)`.
+   * @verify cd packages/math && bun run vitest run src/errors.test.ts
+   */
+  privateConstructor: 'ARKI_MATH_E016',
+} as const;
+
+/** The code of a {@link MathTypeError}. */
+export type MathTypeErrorCode = (typeof MATH_TYPE_ERROR_CODES)[keyof typeof MATH_TYPE_ERROR_CODES];
+
+/** What to do about each {@link MathTypeErrorCode}, in one sentence. */
+const TYPE_REMEDIATION: Readonly<Record<MathTypeErrorCode, string>> = {
+  ARKI_MATH_E012: 'Pass the type the signature names, and convert outside data before the call.',
+  ARKI_MATH_E013: 'Convert one argument so that all of them are numbers or all are bigints.',
+  ARKI_MATH_E014: 'Make the function return a number for every x the method evaluates.',
+  ARKI_MATH_E015: 'Use the value methods, or convert on purpose with .toNumber() or .value().',
+  ARKI_MATH_E016: 'Build the value with decimal(), ratio() or complex() instead of new.',
+};
+
+/**
+ * A value of the wrong runtime type reached `@arki/math`. It extends the built-in `TypeError`, so
+ * `instanceof TypeError` still holds, and carries a stable `code` and a one-sentence `remediation`.
+ * It is not a {@link MathError}: a wrong type is a bug in the caller, never a numeric outcome.
+ */
+export class MathTypeError extends TypeError {
+  /** Stable machine-readable code, one of {@link MATH_TYPE_ERROR_CODES}. */
+  readonly code: MathTypeErrorCode;
+  /** What to do about it, in one sentence. */
+  readonly remediation: string;
+
+  constructor(code: MathTypeErrorCode, message: string) {
+    super(message);
+    this.name = 'MathTypeError';
+    this.code = code;
+    this.remediation = TYPE_REMEDIATION[code];
+  }
+}
+
+/** Stable error codes of `@arki/math`: the {@link MathError} codes and the {@link MATH_TYPE_ERROR_CODES}. */
 export const MATH_ERROR_CODES = {
   /**
    * A string is not a number in the accepted syntax.
@@ -141,9 +217,10 @@ export const MATH_ERROR_CODES = {
    * @verify cd packages/math && bun run vitest run src/errors.test.ts
    */
   notPositiveDefinite: 'ARKI_MATH_E011',
+  ...MATH_TYPE_ERROR_CODES,
 } as const;
 
-/** The code of a `MathError` raised by `@arki/math` itself. */
+/** The code of an error raised by `@arki/math` itself: a `MathError` or a {@link MathTypeError}. */
 export type MathErrorCode = (typeof MATH_ERROR_CODES)[keyof typeof MATH_ERROR_CODES];
 
 export abstract class MathError extends Error {

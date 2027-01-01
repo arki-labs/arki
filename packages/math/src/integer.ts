@@ -8,6 +8,8 @@ import {
   DivisionByZeroError,
   InvalidArgumentError,
   InvalidNumber,
+  MATH_TYPE_ERROR_CODES,
+  MathTypeError,
   NumberOutOfRange,
   NumericRangeError,
   ResourceLimitError,
@@ -23,7 +25,10 @@ function assertSafeInteger(value: number, name: string): void {
 
 function assertSameKind(a: number | bigint, b: number | bigint): void {
   if (typeof a !== typeof b) {
-    throw new TypeError(`Cannot mix ${typeof a} and ${typeof b}; convert one side first`);
+    throw new MathTypeError(
+      MATH_TYPE_ERROR_CODES.mixedKinds,
+      `Cannot mix ${typeof a} and ${typeof b}; convert one side first`,
+    );
   }
 }
 
@@ -153,7 +158,8 @@ function rangeProduct(lo: bigint, hi: bigint): bigint {
 }
 
 function assertBigInt(value: unknown, what: string): asserts value is bigint {
-  if (typeof value !== 'bigint') throw new TypeError(`${what} must be a bigint`);
+  if (typeof value !== 'bigint')
+    throw new MathTypeError(MATH_TYPE_ERROR_CODES.argumentType, `${what} must be a bigint`);
 }
 const TWO_POW_64 = 1n << 64n;
 const TRIAL_LIMIT = 1_000_000;

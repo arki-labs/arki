@@ -46,6 +46,8 @@ import {
   DivisionByZeroError,
   InvalidArgumentError,
   InvalidNumber,
+  MATH_TYPE_ERROR_CODES,
+  MathTypeError,
   NumberFormatError,
   NumberOutOfRange,
   NumericRangeError,
@@ -68,7 +70,8 @@ const BRAND = Symbol('arki.math.complex');
 const MAX_NTH_ROOTS = 1_000_000;
 
 function refuseCoercion(): never {
-  throw new TypeError(
+  throw new MathTypeError(
+    MATH_TYPE_ERROR_CODES.coercion,
     'A Complex cannot be used as a number. Read .re / .im, or use .plus()/.times()/... for complex arithmetic',
   );
 }
@@ -338,7 +341,8 @@ export class Complex {
   readonly im: number;
 
   private constructor(re: number, im: number, brand: typeof BRAND) {
-    if (brand !== BRAND) throw new TypeError('Use complex(re, im) instead of new Complex()');
+    if (brand !== BRAND)
+      throw new MathTypeError(MATH_TYPE_ERROR_CODES.privateConstructor, 'Use complex(re, im) instead of new Complex()');
     this.re = re;
     this.im = im;
   }
@@ -362,7 +366,7 @@ export class Complex {
       if (NumberOutOfRange.is(parsed)) throw new NumericRangeError(`"${value}" is outside the float range`);
       return parsed;
     }
-    throw new TypeError('expected a Complex, a number, or a string');
+    throw new MathTypeError(MATH_TYPE_ERROR_CODES.argumentType, 'expected a Complex, a number, or a string');
   }
 
   /** `r·(cos θ + i·sin θ)`. `r` must be ≥ 0; both must be finite. */
@@ -806,7 +810,8 @@ export function complex(re: number, im?: number): Complex;
 export function complex(value: Complex | string): Complex;
 export function complex(first: ComplexInput, im?: number): Complex {
   if (im === undefined) return Complex.from(first);
-  if (typeof first !== 'number') throw new TypeError('complex(re, im) takes two numbers');
+  if (typeof first !== 'number')
+    throw new MathTypeError(MATH_TYPE_ERROR_CODES.argumentType, 'complex(re, im) takes two numbers');
   return Complex.fromParts(first, im);
 }
 

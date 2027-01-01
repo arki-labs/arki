@@ -18,7 +18,7 @@
  * it is stable (Y and K always, J below its turning point n < x).
  */
 
-import { InvalidArgumentError, ResourceLimitError } from './errors.js';
+import { InvalidArgumentError, MATH_TYPE_ERROR_CODES, MathTypeError, ResourceLimitError } from './errors.js';
 
 const EULER_GAMMA = 0.5772156649015329;
 const TWO_OVER_PI = 2 / Math.PI;
@@ -40,13 +40,13 @@ function noNegativeZero(value: number): number {
 }
 
 function assertOrder(n: number): void {
-  if (typeof n !== 'number') throw new TypeError('n must be a number');
+  if (typeof n !== 'number') throw new MathTypeError(MATH_TYPE_ERROR_CODES.argumentType, 'n must be a number');
   if (!Number.isSafeInteger(n)) throw new InvalidArgumentError(`n must be a safe integer, got ${n}`);
   if (Math.abs(n) > MAX_BESSEL_ORDER) throw new ResourceLimitError(`|n| must be at most ${MAX_BESSEL_ORDER}, got ${n}`);
 }
 
 function assertPoint(x: number): void {
-  if (typeof x !== 'number') throw new TypeError('x must be a number');
+  if (typeof x !== 'number') throw new MathTypeError(MATH_TYPE_ERROR_CODES.argumentType, 'x must be a number');
   if (Number.isNaN(x)) throw new InvalidArgumentError('x must not be NaN');
 }
 

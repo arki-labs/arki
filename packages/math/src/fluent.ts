@@ -9,7 +9,7 @@ import type { InvalidCurrencyFailure } from './errors.js';
 import type { CompactOptions, CurrencyOptions, FormatOptions } from './format.js';
 import type { Bounds } from './number.js';
 import type { RoundingMode } from './rounding.js';
-import { DivisionByZeroError, NumericRangeError } from './errors.js';
+import { DivisionByZeroError, MATH_TYPE_ERROR_CODES, MathTypeError, NumericRangeError } from './errors.js';
 import { formatCompact, formatCurrency, formatNumber, formatPercent } from './format.js';
 import { Decimal, Rational } from './internal/exact.js';
 import { approxEqual, assertFinite, clamp, inRange, lerp, remap, round, roundTo } from './number.js';
@@ -154,12 +154,12 @@ export class NumberValue {
 
   /** Throws. Use `.value()`; implicit coercion hides the wrapper's boundary. */
   valueOf(): never {
-    throw new TypeError('A NumberValue cannot be used as a number; call .value()');
+    throw new MathTypeError(MATH_TYPE_ERROR_CODES.coercion, 'A NumberValue cannot be used as a number; call .value()');
   }
 
   [Symbol.toPrimitive](hint: 'string' | 'number' | 'default'): string {
     if (hint === 'string') return this.toString();
-    throw new TypeError('A NumberValue cannot be used as a number; call .value()');
+    throw new MathTypeError(MATH_TYPE_ERROR_CODES.coercion, 'A NumberValue cannot be used as a number; call .value()');
   }
 
   /** Console display in Node and Bun: `NumberValue(3)`. */

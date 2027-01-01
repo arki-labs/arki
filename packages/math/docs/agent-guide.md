@@ -72,6 +72,14 @@ Use `@arki/money`. It builds on this package.
 | `ARKI_MATH_E009` | `SingularMatrixError`      | Use `leastSquares` or `pseudoInverse`                                              |
 | `ARKI_MATH_E010` | `ConvergenceError`         | Is the `cause` of `NotConverged`; read `.best`, widen the tolerance or the bracket |
 | `ARKI_MATH_E011` | `NotPositiveDefiniteError` | Use LU or QR instead of Cholesky                                                   |
+| `ARKI_MATH_E012` | `MathTypeError`            | Pass the type the signature names; convert outside data first                      |
+| `ARKI_MATH_E013` | `MathTypeError`            | Do not mix `number` and `bigint`; convert one side                                 |
+| `ARKI_MATH_E014` | `MathTypeError`            | Make the function you passed return a `number`                                     |
+| `ARKI_MATH_E015` | `MathTypeError`            | Call `.toNumber()` or `.value()`; do not use `+`, `<` or `+x` on a value           |
+| `ARKI_MATH_E016` | `MathTypeError`            | Use `decimal()`, `ratio()` or `complex()`, not `new`                               |
+
+`E012` to `E016` are wrong runtime types. `MathTypeError` extends the built-in `TypeError`, not `MathError`.
+The types stop these at compile time, so each one means untyped data or a cast reached the call.
 
 ## Verify
 

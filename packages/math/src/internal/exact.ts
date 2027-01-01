@@ -11,6 +11,8 @@ import type { DecimalParts } from './parse.js';
 import {
   DivisionByZeroError,
   InvalidArgumentError,
+  MATH_TYPE_ERROR_CODES,
+  MathTypeError,
   NumberFormatError,
   NumericRangeError,
   ResourceLimitError,
@@ -34,7 +36,8 @@ const MAX_SAFE_COEFFICIENT = BigInt(Number.MAX_SAFE_INTEGER);
 const MIN_SAFE_COEFFICIENT = -MAX_SAFE_COEFFICIENT;
 
 function refuseCoercion(typeName: string): never {
-  throw new TypeError(
+  throw new MathTypeError(
+    MATH_TYPE_ERROR_CODES.coercion,
     `A ${typeName} cannot be used as a number. Call .toNumber() for a float, or use .plus()/.times()/... for exact arithmetic`,
   );
 }
@@ -98,7 +101,7 @@ function toDecimalParts(value: DecimalInput): DecimalParts {
       return partsFromBigInt(value);
     }
     default: {
-      throw new TypeError(`Cannot build a Decimal from ${typeof value}`);
+      throw new MathTypeError(MATH_TYPE_ERROR_CODES.argumentType, `Cannot build a Decimal from ${typeof value}`);
     }
   }
 }
@@ -121,7 +124,7 @@ function toBigIntInput(value: IntegerInput, what: string): bigint {
       return BigInt(value);
     }
     default: {
-      throw new TypeError(`${what} must be a string, number or bigint`);
+      throw new MathTypeError(MATH_TYPE_ERROR_CODES.argumentType, `${what} must be a string, number or bigint`);
     }
   }
 }
@@ -146,7 +149,8 @@ export class Decimal {
   readonly scale: number;
 
   private constructor(coefficient: bigint, scale: number, brand: typeof BRAND) {
-    if (brand !== BRAND) throw new TypeError('Use decimal(value) instead of new Decimal()');
+    if (brand !== BRAND)
+      throw new MathTypeError(MATH_TYPE_ERROR_CODES.privateConstructor, 'Use decimal(value) instead of new Decimal()');
     this.coefficient = coefficient;
     this.scale = scale;
   }
@@ -502,7 +506,8 @@ export class Rational {
   readonly denominator: bigint;
 
   private constructor(numerator: bigint, denominator: bigint, brand: typeof BRAND) {
-    if (brand !== BRAND) throw new TypeError('Use ratio(value) instead of new Rational()');
+    if (brand !== BRAND)
+      throw new MathTypeError(MATH_TYPE_ERROR_CODES.privateConstructor, 'Use ratio(value) instead of new Rational()');
     this.numerator = numerator;
     this.denominator = denominator;
   }

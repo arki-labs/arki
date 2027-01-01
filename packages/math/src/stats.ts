@@ -19,7 +19,14 @@ import type { ScaleOptions } from './decimal.js';
 import type { RoundingMode } from './rounding.js';
 import { Decimal, isDecimal } from './decimal.js';
 import { normal, studentT } from './distributions.js';
-import { EmptyDataError, InvalidArgumentError, NumericRangeError, RoundingNecessaryError } from './errors.js';
+import {
+  EmptyDataError,
+  InvalidArgumentError,
+  MATH_TYPE_ERROR_CODES,
+  MathTypeError,
+  NumericRangeError,
+  RoundingNecessaryError,
+} from './errors.js';
 import { digitCount, divideRounded, pow10, timesPow10 } from './internal/bigint.js';
 import { assertScale } from './internal/fraction.js';
 import { applyQTranspose, backSubstitute, householderQr } from './internal/householder.js';
@@ -801,7 +808,11 @@ function decimalVariance(values: readonly Decimal[], ddof: number, options: Scal
  */
 export function sum(values: Iterable<number>): number {
   const items = materialize(values);
-  if (isDecimal(items[0])) throw new TypeError('sum takes numbers; use Decimal.sum for Decimal values');
+  if (isDecimal(items[0]))
+    throw new MathTypeError(
+      MATH_TYPE_ERROR_CODES.argumentType,
+      'sum takes numbers; use Decimal.sum for Decimal values',
+    );
   return noNegativeZero(assertRepresentable(checkedSum(items, 'values'), 'sum'));
 }
 

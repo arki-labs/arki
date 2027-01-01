@@ -8,7 +8,7 @@
  * Cauchy-like t with `df <= 1`) it is `undefined`, or `Infinity` when it diverges.
  */
 
-import { InvalidArgumentError, NumericRangeError } from './errors.js';
+import { InvalidArgumentError, MATH_TYPE_ERROR_CODES, MathTypeError, NumericRangeError } from './errors.js';
 import { assertFinite } from './number.js';
 
 /** A continuous probability distribution. */
@@ -70,12 +70,12 @@ function assertPositive(value: number, name: string): void {
 }
 
 function assertProbability(p: number): void {
-  if (typeof p !== 'number') throw new TypeError('p must be a number');
+  if (typeof p !== 'number') throw new MathTypeError(MATH_TYPE_ERROR_CODES.argumentType, 'p must be a number');
   if (!(p >= 0 && p <= 1)) throw new InvalidArgumentError(`p must be in [0, 1], got ${p}`);
 }
 
 function assertPoint(x: number, name: string): void {
-  if (typeof x !== 'number') throw new TypeError(`${name} must be a number`);
+  if (typeof x !== 'number') throw new MathTypeError(MATH_TYPE_ERROR_CODES.argumentType, `${name} must be a number`);
   if (Number.isNaN(x)) throw new InvalidArgumentError(`${name} must not be NaN`);
 }
 
@@ -84,9 +84,8 @@ function assertPoint(x: number, name: string): void {
 // ---------------------------------------------------------------------------
 
 const LANCZOS = [
-  0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313,
-  -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6,
-  1.5056327351493116e-7,
+  0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059,
+  12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7,
 ];
 
 function lnGamma(x: number): number {
@@ -288,27 +287,21 @@ export function regularizedBeta(x: number, a: number, b: number): number {
 // W. J. Cody's rational Chebyshev approximations for erf and erfc (Math. Comp. 23, 1969; netlib
 // specfun CALERF), accurate to about 1e-16 relative: erf on |x| ≤ 0.46875, erfc on (0.46875, 4]
 // and erfc beyond 4. Each table is ordered as in CALERF.
-const ERF_A = [
-  3.1611237438705655, 113.86415415105016, 377.485237685302, 3209.3775891384694,
-  0.18577770618460315,
-];
+const ERF_A = [3.1611237438705655, 113.86415415105016, 377.485237685302, 3209.3775891384694, 0.18577770618460315];
 const ERF_B = [23.601290952344122, 244.02463793444417, 1282.6165260773723, 2844.236833439171];
 const ERFC_C = [
-  0.5641884969886701, 8.883149794388377, 66.11919063714163, 298.6351381974001, 881.952221241769,
-  1712.0476126340707, 2051.0783778260716, 1230.3393547979972, 2.1531153547440383e-8,
+  0.5641884969886701, 8.883149794388377, 66.11919063714163, 298.6351381974001, 881.952221241769, 1712.0476126340707,
+  2051.0783778260716, 1230.3393547979972, 2.1531153547440383e-8,
 ];
 const ERFC_D = [
-  15.744926110709835, 117.6939508913125, 537.1811018620099, 1621.3895745666903, 3290.7992357334597,
-  4362.619090143247, 3439.3676741437216, 1230.3393548037495,
+  15.744926110709835, 117.6939508913125, 537.1811018620099, 1621.3895745666903, 3290.7992357334597, 4362.619090143247,
+  3439.3676741437216, 1230.3393548037495,
 ];
 const ERFC_P = [
-  0.30532663496123236, 0.36034489994980445, 0.12578172611122926, 0.016083785148742275,
-  0.0006587491615298378, 0.016315387137302097,
+  0.30532663496123236, 0.36034489994980445, 0.12578172611122926, 0.016083785148742275, 0.0006587491615298378,
+  0.016315387137302097,
 ];
-const ERFC_Q = [
-  2.568520192289822, 1.8729528499234673, 0.5279051029514285, 0.06051834131244132,
-  0.0023352049762686918,
-];
+const ERFC_Q = [2.568520192289822, 1.8729528499234673, 0.5279051029514285, 0.06051834131244132, 0.0023352049762686918];
 const ERF_SMALL = 0.46875;
 /** erfc(x) underflows to 0 beyond this. */
 const ERFC_ZERO_FROM = 26.543;
@@ -380,16 +373,15 @@ export function erfc(x: number): number {
 }
 
 const ACKLAM_A = [
-  -3.969683028665376e1, 2.209460984245205e2, -2.759285104469687e2, 1.38357751867269e2,
-  -3.066479806614716e1, 2.506628277459239,
+  -3.969683028665376e1, 2.209460984245205e2, -2.759285104469687e2, 1.38357751867269e2, -3.066479806614716e1,
+  2.506628277459239,
 ];
 const ACKLAM_B = [
-  -5.447609879822406e1, 1.615858368580409e2, -1.556989798598866e2, 6.680131188771972e1,
-  -1.328068155288572e1,
+  -5.447609879822406e1, 1.615858368580409e2, -1.556989798598866e2, 6.680131188771972e1, -1.328068155288572e1,
 ];
 const ACKLAM_C = [
-  -7.784894002430293e-3, -3.223964580411365e-1, -2.400758277161838, -2.549732539343734,
-  4.374664141464968, 2.938163982698783,
+  -7.784894002430293e-3, -3.223964580411365e-1, -2.400758277161838, -2.549732539343734, 4.374664141464968,
+  2.938163982698783,
 ];
 const ACKLAM_D = [7.784695709041462e-3, 3.224671290700398e-1, 2.445134137142996, 3.754408661907416];
 
@@ -1181,7 +1173,7 @@ function searchDiscrete(cdf: (k: number) => number, p: number, upper: number): n
 
 /** Binomial distribution: `n` trials (non-negative safe integer), success probability `p` in [0, 1]. */
 export function binomial(n: number, p: number): DiscreteDistribution {
-  if (typeof n !== 'number') throw new TypeError('n must be a number');
+  if (typeof n !== 'number') throw new MathTypeError(MATH_TYPE_ERROR_CODES.argumentType, 'n must be a number');
   if (!Number.isSafeInteger(n) || n < 0)
     throw new InvalidArgumentError(`n must be a non-negative safe integer, got ${n}`);
   assertFinite(p, 'p');
@@ -1272,10 +1264,9 @@ export function poisson(lambda: number): DiscreteDistribution {
 
 /** ln Γ(n + 1) − (n + ½)·ln n + n − ln √(2π), for n = 1 … 15 (mpmath, 40 digits). */
 const STIRLING_ERRORS = [
-  0.08106146679532726, 0.0413406959554093, 0.02767792568499834, 0.020790672103765093,
-  0.016644691189821193, 0.013876128823070748, 0.01189670994589177, 0.010411265261972096,
-  0.009255462182712733, 0.00833056343336287, 0.007573675487951841, 0.00694284010720953,
-  0.006408994188004207, 0.0059513701127588475, 0.005554733551962801,
+  0.08106146679532726, 0.0413406959554093, 0.02767792568499834, 0.020790672103765093, 0.016644691189821193,
+  0.013876128823070748, 0.01189670994589177, 0.010411265261972096, 0.009255462182712733, 0.00833056343336287,
+  0.007573675487951841, 0.00694284010720953, 0.006408994188004207, 0.0059513701127588475, 0.005554733551962801,
 ];
 const LN_SQRT_2PI = 0.5 * LN_2PI;
 
@@ -1326,7 +1317,8 @@ function binomialDensity(x: number, n: number, p: number, q: number): number {
 }
 
 function assertCount(value: number, name: string): void {
-  if (typeof value !== 'number') throw new TypeError(`${name} must be a number`);
+  if (typeof value !== 'number')
+    throw new MathTypeError(MATH_TYPE_ERROR_CODES.argumentType, `${name} must be a number`);
   if (!Number.isSafeInteger(value) || value < 0)
     throw new InvalidArgumentError(`${name} must be a non-negative safe integer, got ${value}`);
 }

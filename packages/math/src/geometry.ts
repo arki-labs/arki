@@ -24,8 +24,10 @@
  * circle of radius `1e200`) throws `NumericRangeError`. Results never carry `-0`.
  */
 
+import { invariant } from '@arki/failure';
+
 import type { AngleUnit } from './units.js';
-import { InvalidArgumentError, NumericRangeError } from './errors.js';
+import { InvalidArgumentError, MATH_TYPE_ERROR_CODES, MathTypeError, NumericRangeError } from './errors.js';
 import { gcd } from './integer.js';
 import { digitCount } from './internal/bigint.js';
 import { assertIntermediateDigits } from './internal/limits.js';
@@ -137,7 +139,7 @@ const DEFAULT_TOLERANCE = 1e-9;
 /** A slot the solver has already filled; reaching an empty one is a bug in this module. */
 function at(values: MaybeTriple, index: number): number {
   const value = values[index];
-  if (value === undefined) throw new RangeError(`triangle part ${index} is unknown`);
+  invariant(value !== undefined, () => `triangle part ${index} is unknown`);
   return value;
 }
 
@@ -673,7 +675,8 @@ export function polygonArea(vertices: Iterable<Point2>): number {
 
 function toExactInteger(value: number | bigint): bigint | undefined {
   if (typeof value === 'bigint') return value;
-  if (typeof value !== 'number') throw new TypeError('Pythagorean triple sides must be numbers or bigints');
+  if (typeof value !== 'number')
+    throw new MathTypeError(MATH_TYPE_ERROR_CODES.argumentType, 'Pythagorean triple sides must be numbers or bigints');
   return Number.isInteger(value) ? BigInt(value) : undefined;
 }
 
@@ -687,7 +690,10 @@ export function isPythagoreanTriple(a: number, b: number, c: number): boolean;
 export function isPythagoreanTriple(a: bigint, b: bigint, c: bigint): boolean;
 export function isPythagoreanTriple(a: number | bigint, b: number | bigint, c: number | bigint): boolean {
   if (typeof a !== typeof b || typeof b !== typeof c) {
-    throw new TypeError(`Cannot mix ${typeof a}, ${typeof b} and ${typeof c}; convert first`);
+    throw new MathTypeError(
+      MATH_TYPE_ERROR_CODES.mixedKinds,
+      `Cannot mix ${typeof a}, ${typeof b} and ${typeof c}; convert first`,
+    );
   }
   const sides = [toExactInteger(a), toExactInteger(b), toExactInteger(c)];
   const exact: bigint[] = [];

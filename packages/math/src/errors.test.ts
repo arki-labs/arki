@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
-import { decimal } from './decimal.js';
+import { Decimal, decimal } from './decimal.js';
 import {
   ConvergenceError,
   DivisionByZeroError,
   EmptyDataError,
   InvalidArgumentError,
   MATH_ERROR_CODES,
+  MATH_TYPE_ERROR_CODES,
   MathError,
+  MathTypeError,
   NotConverged,
   NotPositiveDefiniteError,
   NumberFormatError,
@@ -18,6 +20,9 @@ import {
   SingularMatrixError,
   UnsupportedFeatureError,
 } from './errors.js';
+import { gcd } from './integer.js';
+import { round } from './number.js';
+import { findRoots } from './roots.js';
 
 const CLASSES = [
   [NumberFormatError, 'ARKI_MATH_E001'],
@@ -61,7 +66,11 @@ describe('MathError codes', () => {
   });
 
   it('gives every code exactly one class, so no two failures share a code', () => {
-    const codes = [...CLASSES.map(([, code]) => code), MATH_ERROR_CODES.convergence];
+    const codes = [
+      ...CLASSES.map(([, code]) => code),
+      MATH_ERROR_CODES.convergence,
+      ...Object.values(MATH_TYPE_ERROR_CODES),
+    ];
     expect(new Set(codes).size).toBe(codes.length);
     expect(Object.values(MATH_ERROR_CODES).toSorted()).toEqual(codes.toSorted());
   });
@@ -70,6 +79,30 @@ describe('MathError codes', () => {
     expect(caught(() => decimal(1).dividedBy(0))).toMatchObject({ code: 'ARKI_MATH_E003' });
     expect(caught(() => decimal(1).dividedBy(3))).toMatchObject({ code: 'ARKI_MATH_E004' });
     expect(caught(() => decimal('not a number'))).toMatchObject({ code: 'ARKI_MATH_E001' });
+  });
+});
+
+describe('MathTypeError', () => {
+  const cases = [
+    ['argumentType', 'ARKI_MATH_E012', () => Reflect.apply(round, undefined, ['1.5'])],
+    ['mixedKinds', 'ARKI_MATH_E013', () => Reflect.apply(gcd, undefined, [1, 2n])],
+    ['callbackResult', 'ARKI_MATH_E014', () => Reflect.apply(findRoots, undefined, [() => 'one', [0, 1]])],
+    ['coercion', 'ARKI_MATH_E015', () => +decimal('1')],
+    ['privateConstructor', 'ARKI_MATH_E016', () => Reflect.construct(Decimal, [1n, 0, Symbol('not the brand')])],
+  ] as const;
+
+  it.each(cases)('a real call with a wrong %s throws %s, still a TypeError and never a MathError', (key, code, run) => {
+    const error = caught(run);
+    expect(error).toBeInstanceOf(MathTypeError);
+    expect(error).toBeInstanceOf(TypeError);
+    expect(error).not.toBeInstanceOf(MathError);
+    expect(error).toMatchObject({ code, name: 'MathTypeError' });
+    expect(MATH_TYPE_ERROR_CODES[key]).toBe(code);
+    expect(error instanceof MathTypeError && error.remediation.length > 0).toBe(true);
+  });
+
+  it('covers every type code, so a new code cannot ship without a real call that throws it', () => {
+    expect(cases.map(([, code]) => code).toSorted()).toEqual(Object.values(MATH_TYPE_ERROR_CODES).toSorted());
   });
 });
 

@@ -21,7 +21,13 @@
 import { isFailure } from '@arki/failure';
 
 import { Decimal } from './decimal.js';
-import { InvalidNumber, NumberOutOfRange, UnsupportedFeatureError } from './errors.js';
+import {
+  InvalidNumber,
+  MATH_TYPE_ERROR_CODES,
+  MathTypeError,
+  NumberOutOfRange,
+  UnsupportedFeatureError,
+} from './errors.js';
 import { DEFAULT_LOCALE, resolveLocale } from './internal/locale.js';
 import { parseDecimalString } from './internal/parse.js';
 
@@ -142,7 +148,8 @@ function normalize(input: string, prepared: PreparedLocale): string {
 
 /** The text in strict ASCII syntax, or `InvalidNumber` when it does not read as a number in the locale or symbols. */
 function normalizeText(input: string, options: ParseOptions) {
-  if (typeof input !== 'string') throw new TypeError('input must be a string; convert other types first');
+  if (typeof input !== 'string')
+    throw new MathTypeError(MATH_TYPE_ERROR_CODES.argumentType, 'input must be a string; convert other types first');
   const symbols = options.symbols;
   const normalized = normalize(
     input,

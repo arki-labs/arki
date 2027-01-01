@@ -20,6 +20,8 @@ import { Complex } from './complex.js';
 import {
   ConvergenceError,
   InvalidArgumentError,
+  MATH_TYPE_ERROR_CODES,
+  MathTypeError,
   NumericRangeError,
   orNotConverged,
   ResourceLimitError,
@@ -50,7 +52,8 @@ const EPSILON = Number.EPSILON;
 
 /** Validates and strips leading zeros; the zero polynomial becomes `[0]`. */
 function normalize(coefficients: Coefficients, name: string): number[] {
-  if (!Array.isArray(coefficients)) throw new TypeError(`${name} must be an array of numbers`);
+  if (!Array.isArray(coefficients))
+    throw new MathTypeError(MATH_TYPE_ERROR_CODES.argumentType, `${name} must be an array of numbers`);
   if (coefficients.length === 0) throw new InvalidArgumentError(`${name} must not be empty`);
   let start = 0;
   for (const [index, value] of coefficients.entries()) {

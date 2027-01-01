@@ -15,6 +15,8 @@ import type { InvalidCurrencyFailure } from './errors.js';
 import {
   InvalidArgumentError,
   InvalidCurrency,
+  MATH_TYPE_ERROR_CODES,
+  MathTypeError,
   NumberFormatError,
   NumericRangeError,
   UnsupportedFeatureError,
@@ -206,7 +208,10 @@ function toIntlInput(
   }
   const text = isDecimal(value) ? value.toString() : value;
   if (typeof text !== 'string')
-    throw new TypeError('value must be a number, bigint, Decimal or string; convert other types first');
+    throw new MathTypeError(
+      MATH_TYPE_ERROR_CODES.argumentType,
+      'value must be a number, bigint, Decimal or string; convert other types first',
+    );
   if (!isNumericString(text)) {
     throw new NumberFormatError(
       `Cannot format '${text}': not a plain decimal number; pass digits with an optional sign and '.' (e.g. '-1234.50'), or use parseDecimal for locale-formatted text`,

@@ -8,7 +8,7 @@
  * for tests, games and simulations. They are not secure.
  */
 
-import { EmptyDataError, InvalidArgumentError } from './errors.js';
+import { EmptyDataError, InvalidArgumentError, MATH_TYPE_ERROR_CODES, MathTypeError } from './errors.js';
 import { assertFinite } from './number.js';
 
 /** A random-number source with helpers for the common draws. */
@@ -237,7 +237,8 @@ export function createRandom(seed?: number | string): Random {
     return build(source === undefined ? mathRandomWord : cryptoWords(source));
   }
   if (typeof seed === 'number') assertFinite(seed, 'seed');
-  else if (typeof seed !== 'string') throw new TypeError('seed must be a number or a string');
+  else if (typeof seed !== 'string')
+    throw new MathTypeError(MATH_TYPE_ERROR_CODES.argumentType, 'seed must be a number or a string');
   return build(xoshiro128ss(seed));
 }
 

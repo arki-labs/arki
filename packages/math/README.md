@@ -129,7 +129,7 @@ inRange(5, 0, 5); // false — default bounds are [min, max)
 
 Nothing in this package returns `NaN` or `null` to signal failure. Every
 deliberate failure is a typed error under `MathError`; wrong runtime types
-throw `TypeError`.
+throw `MathTypeError`, a `TypeError` with a code.
 
 ## Accuracy
 
@@ -139,7 +139,15 @@ Benchmarks are in [Benchmarks](docs/benchmarks.md).
 
 ## Failure behaviour
 
-Every error has a stable `code` (`ARKI_MATH_E001` to `E011`, also exported as `MATH_ERROR_CODES`) and a one-sentence `remediation`. Match on the code, never on the message. Wrong runtime types still throw the built-in `TypeError`.
+Every error has a stable `code` (`ARKI_MATH_E001` to `E016`, also exported as `MATH_ERROR_CODES`) and a one-sentence `remediation`. Match on the code, never on the message.
+
+Wrong runtime types throw `MathTypeError`. It extends the built-in `TypeError`, not `MathError`. Its codes are in `MATH_TYPE_ERROR_CODES`:
+
+- `ARKI_MATH_E012`: an argument has the wrong type, such as a string where a number was needed.
+- `ARKI_MATH_E013`: a `number` and a `bigint` were mixed in one call.
+- `ARKI_MATH_E014`: a function you passed to `findRoot`, `integrate` or `derivative` returned something that is not a number.
+- `ARKI_MATH_E015`: a `Decimal`, `Rational`, `Complex` or `NumberValue` was used as a plain number (`decimal('2') + 1`).
+- `ARKI_MATH_E016`: `new Decimal()`, `new Rational()` or `new Complex()` was called directly.
 
 ```ts
 import { decimal } from '@arki/math/decimal';

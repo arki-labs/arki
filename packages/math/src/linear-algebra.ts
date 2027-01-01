@@ -93,6 +93,8 @@ import {
   ConvergenceError,
   DivisionByZeroError,
   InvalidArgumentError,
+  MATH_TYPE_ERROR_CODES,
+  MathTypeError,
   NotPositiveDefiniteError,
   NumericRangeError,
   orNotConverged,
@@ -137,7 +139,8 @@ const MAX_ELEMENTS = 10_000_000;
 // Validation and result guards
 
 function assertVector(v: Vector, name: string): number {
-  if (!Array.isArray(v)) throw new TypeError(`${name} must be an array of numbers`);
+  if (!Array.isArray(v))
+    throw new MathTypeError(MATH_TYPE_ERROR_CODES.argumentType, `${name} must be an array of numbers`);
   if (v.length === 0) throw new InvalidArgumentError(`${name} must not be empty`);
   let i = 0;
   for (const x of v) {
@@ -150,12 +153,14 @@ function assertVector(v: Vector, name: string): number {
 
 /** Checks shape and entries; returns `[rows, columns]`. */
 function assertMatrix(a: Matrix, name: string): [number, number] {
-  if (!Array.isArray(a)) throw new TypeError(`${name} must be an array of rows`);
+  if (!Array.isArray(a))
+    throw new MathTypeError(MATH_TYPE_ERROR_CODES.argumentType, `${name} must be an array of rows`);
   if (a.length === 0) throw new InvalidArgumentError(`${name} must have at least one row`);
   let columns = -1;
   let i = 0;
   for (const row of a) {
-    if (!Array.isArray(row)) throw new TypeError(`${name}[${i}] must be an array of numbers`);
+    if (!Array.isArray(row))
+      throw new MathTypeError(MATH_TYPE_ERROR_CODES.argumentType, `${name}[${i}] must be an array of numbers`);
     if (columns === -1) {
       if (row.length === 0) throw new InvalidArgumentError(`${name} must have at least one column`);
       columns = row.length;
@@ -253,7 +258,7 @@ export function cross(a: Vector, b: Vector): number[] {
  */
 export function norm(v: Vector, p = 2): number {
   assertVector(v, 'v');
-  if (typeof p !== 'number') throw new TypeError('p must be a number');
+  if (typeof p !== 'number') throw new MathTypeError(MATH_TYPE_ERROR_CODES.argumentType, 'p must be a number');
   if (!(p >= 1)) throw new InvalidArgumentError(`p must be at least 1 (or Infinity), got ${p}`);
   let largest = 0;
   for (const x of v) largest = Math.max(largest, Math.abs(x));

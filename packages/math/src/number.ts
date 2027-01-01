@@ -12,6 +12,8 @@ import type { RoundingMode } from './rounding.js';
 import {
   InvalidArgumentError,
   InvalidNumber,
+  MATH_TYPE_ERROR_CODES,
+  MathTypeError,
   NumberOutOfRange,
   NumericRangeError,
   ResourceLimitError,
@@ -26,7 +28,8 @@ export type Bounds = '[]' | '[)' | '(]' | '()';
 
 /** @internal Shared argument guard; not part of the public API. */
 export function assertFinite(value: number, name: string): void {
-  if (typeof value !== 'number') throw new TypeError(`${name} must be a number`);
+  if (typeof value !== 'number')
+    throw new MathTypeError(MATH_TYPE_ERROR_CODES.argumentType, `${name} must be a number`);
   if (!Number.isFinite(value)) throw new InvalidArgumentError(`${name} must be finite, got ${value}`);
 }
 
