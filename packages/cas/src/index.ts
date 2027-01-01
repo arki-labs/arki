@@ -21,6 +21,7 @@ export type {
   Relation,
 } from './core.js';
 export { CasError, CasLimitError, DEFAULT_LIMITS } from './core.js';
+export { CAS_ERROR_CODES } from './errors.js';
 export type { CasTextFailure } from './failures.js';
 export { CAS_TEXT_FAILURES, NoCasValue, OverCasBudget, UnsupportedText } from './failures.js';
 

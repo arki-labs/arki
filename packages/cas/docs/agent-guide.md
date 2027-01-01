@@ -35,7 +35,7 @@ const { result, conditions } = orThrow(simplify('sqrt(x^2)', { assume: { x: 'non
 
 1. Import from `@arki/cas/polynomial`: `expand`, `collect`, `rationalize`, `gcd`, `factor`.
 2. Call `polynomialIn(input, variable)` first when the input may not be a polynomial. It reports `kind: 'other'` with a reason instead of throwing.
-3. Pass a `kind: 'polynomial'` result to `exactRoots`. Parts it cannot solve exactly come back as `numeric`.
+3. Pass a `kind: 'polynomial'` result to `exactRoots`. Parts it cannot solve exactly come back as `numeric`. Check `exact` first. When it is `true`, `numeric` is empty. When it is `false`, `numeric` has at least one part.
 
 ## Rules that bite
 
@@ -58,6 +58,8 @@ const { result, conditions } = orThrow(simplify('sqrt(x^2)', { assume: { x: 'non
 | `CasError` `unsupported-constant`           | A constant cas cannot zero-test             | Replace it with a name                           |
 | `CasLimitError`                             | A budget was exceeded                       | Reject the input, or raise the budget on purpose |
 | `FailureError` `ARKI_FAILURE_E008`          | A cas bug: an internal check failed         | Report it with the input; do not catch it        |
+
+Every `CasError` code is a value of `CAS_ERROR_CODES`, exported from `@arki/cas`. Match on `error.code`.
 
 Text failures, returned by a verb given a string (`CAS_TEXT_FAILURES`; `parse`'s own failure can come back too):
 

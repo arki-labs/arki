@@ -49,14 +49,28 @@ import {
 } from './poly.js';
 import { inputExpr, kernelValue, read } from './read.js';
 
-export type ExactRoots = {
-  /** Closed-form roots; `real: false` for complex ones, which print with `i`. */
-  readonly roots: readonly { readonly value: Expr; readonly multiplicity: number; readonly real: boolean }[];
-  /** Parts with no closed form here, ascending float coefficients, for a numeric solver. */
-  readonly numeric: readonly { readonly coefficients: readonly number[]; readonly multiplicity: number }[];
-  /** False when `numeric` is non-empty. */
-  readonly exact: boolean;
-};
+/** A closed-form root; `real: false` for a complex one, which prints with `i`. */
+type ClosedRoot = { readonly value: Expr; readonly multiplicity: number; readonly real: boolean };
+
+/** A part with no closed form here: ascending float coefficients, for a numeric solver. */
+type NumericPart = { readonly coefficients: readonly number[]; readonly multiplicity: number };
+
+/**
+ * What `exactRoots` found, tagged by `exact`. `exact: true` has no `numeric` parts, so it holds no float;
+ * `exact: false` has at least one. Narrow on `exact` to read them.
+ */
+export type ExactRoots =
+  | {
+      readonly exact: true;
+      readonly roots: readonly ClosedRoot[];
+      readonly numeric: readonly [];
+    }
+  | {
+      readonly exact: false;
+      readonly roots: readonly ClosedRoot[];
+      /** Parts with no closed form here, ascending float coefficients, for a numeric solver. */
+      readonly numeric: readonly [NumericPart, ...NumericPart[]];
+    };
 
 /** Trial division stops at this prime bound; what is left is kept under the root (correct, maybe not fully reduced). */
 const TRIAL_LIMIT = 10_000n;
@@ -309,15 +323,15 @@ export function exactRoots(form: PolynomialForm, options: CasOptions = {}): Exac
   }
   const emitter = new Emitter(ctx);
   const sorted = roots.sort((a, b) => (a.real === b.real ? a.order - b.order : a.real ? -1 : 1));
-  return {
-    roots: sorted.map(r => ({
-      value: exprOf(fractionNode(emitter, r.value), ctx),
-      multiplicity: r.multiplicity,
-      real: r.real,
-    })),
-    numeric,
-    exact: numeric.length === 0,
-  };
+  const closed = sorted.map(r => ({
+    value: exprOf(fractionNode(emitter, r.value), ctx),
+    multiplicity: r.multiplicity,
+    real: r.real,
+  }));
+  const [first, ...rest] = numeric;
+  return first === undefined
+    ? { roots: closed, numeric: [], exact: true }
+    : { roots: closed, numeric: [first, ...rest], exact: false };
 }
 
 /** Always one fraction, constant denominators included: `(sqrt(5) + 1) / 2`. */

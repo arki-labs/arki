@@ -8,7 +8,7 @@ A bounded computer algebra package on `@arki/expr` and `@arki/math`. Read these 
 
 A law marked *(types)* does not compile when broken. `src/laws.test-d.ts` proves it, and says which laws only the runtime holds.
 
-1. Results are exact. Arithmetic is over ℚ, with π and e as symbols. Floats appear only in the `numeric` parts of `exactRoots`, and those say `exact: false`.
+1. Results are exact. Arithmetic is over ℚ, with π and e as symbols. Floats appear only in the `numeric` parts of `exactRoots`, and those say `exact: false`. *(types: a result with a `numeric` part and `exact: true` does not compile, nor `exact: false` with none)*
 2. π and e are treated as independent transcendentals. A value is zero only when all its rational coefficients are zero. This is a convention, not a theorem. Never present it as a proof.
 3. A sign that cannot be decided is "unknown", never a guess. The sign oracle doubles its precision up to the `digits` budget, then gives up.
 4. Version 0.x is real-only. Every variable ranges over the reals and every function is its real version.
@@ -22,7 +22,7 @@ A law marked *(types)* does not compile when broken. `src/laws.test-d.ts` proves
 ## Changing this package
 
 - A new rewrite rule goes into the rule table in `normal.ts` with a property test at random rational points and a test for each condition it returns.
-- A new `CasErrorCode` needs a `REMEDIATION` entry and a test that triggers it.
+- A new `CasErrorCode` is a new entry in `CAS_ERROR_CODES` (`src/errors.ts`) with a summary, `@fix` and `@verify`. It also needs a `REMEDIATION` entry and a test that triggers it.
 - A change to a default budget changes the `Limits` section of `README.md` in the same commit.
 - A new `factor` fixture comes from SymPy (`test/reference/gen_factor.py`), not from this package.
 - Doc examples live in `README.md` and `docs/`. Run them with `bun run test:docs`.

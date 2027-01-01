@@ -7,6 +7,8 @@ import type { AbortSignalLike } from '@arki/expr/float';
 import { isFailure, UnexpectedFailure } from '@arki/failure';
 import { InvalidArgumentError, MathError, ResourceLimitError } from '@arki/math/errors';
 
+import type { CAS_ERROR_CODES } from './errors.js';
+
 export type { AbortSignalLike } from '@arki/expr/float';
 
 /** An expr AST, or a string parsed with expr's canonical `scientific` syntax. */
@@ -72,15 +74,8 @@ export type CasOptions = {
 
 export type CasResult = { readonly result: Expr; readonly conditions: readonly Condition[] };
 
-/** Why a cas verb rejected its input. Apps translate messages by this code. */
-export type CasErrorCode =
-  | 'unsupported-function'
-  | 'not-differentiable'
-  | 'not-in-domain'
-  | 'bad-variable'
-  | 'not-rational'
-  | 'not-polynomial'
-  | 'unsupported-constant';
+/** Why a cas verb rejected its input. Apps translate messages by this code. Derived from {@link CAS_ERROR_CODES}. */
+export type CasErrorCode = (typeof CAS_ERROR_CODES)[keyof typeof CAS_ERROR_CODES];
 
 const REMEDIATION: Readonly<Record<CasErrorCode, string>> = {
   'unsupported-function': 'Remove the function at `span` or compute this case numerically.',

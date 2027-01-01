@@ -8,11 +8,11 @@
     "gzip": true
   },
   {
-    "name": "@arki/cas/polynomial with exactRoots (@arki/expr and @arki/math ignored): measured 13.67 kB, since step 4 exactRoots splits by factoring over Q; +20 B on 12-05 for the `percent` node, `array` refusal and AST versions 2-3; 01-01: limit 15120 B after internal checks use invariant from @arki/failure (measured 15118 B)",
+    "name": "@arki/cas/polynomial with exactRoots (@arki/expr and @arki/math ignored): measured 13.67 kB, since step 4 exactRoots splits by factoring over Q; +20 B on 12-05 for the `percent` node, `array` refusal and AST versions 2-3; 01-01: limit 15120 B after internal checks use invariant from @arki/failure (measured 15118 B); 01-01: limit 15168 B after ExactRoots became a tagged union on `exact` (measured 15148 B)",
     "path": "dist/polynomial.js",
     "import": "{ polynomialIn, exactRoots }",
     "ignore": ["@arki/expr", "@arki/math"],
-    "limit": "15120 B",
+    "limit": "15168 B",
     "gzip": true
   },
   {
@@ -24,11 +24,11 @@
     "gzip": true
   },
   {
-    "name": "@arki/cas/polynomial with exactRoots and factor (@arki/expr and @arki/math ignored): RFC target +8 kB over polynomial without them, measured +4.18 kB (14.22 kB); 12-05: limit 15630 B after cas reads the percent node and refuses arrays (measured 15609 B); 01-01: limit 15690 B after internal checks use invariant from @arki/failure (measured 15682 B)",
+    "name": "@arki/cas/polynomial with exactRoots and factor (@arki/expr and @arki/math ignored): RFC target +8 kB over polynomial without them, measured +4.18 kB (14.22 kB); 12-05: limit 15630 B after cas reads the percent node and refuses arrays (measured 15609 B); 01-01: limit 15690 B after internal checks use invariant from @arki/failure (measured 15682 B); 01-01: limit 15748 B after ExactRoots became a tagged union on `exact` (measured 15728 B)",
     "path": "dist/polynomial.js",
     "import": "{ polynomialIn, exactRoots, factor }",
     "ignore": ["@arki/expr", "@arki/math"],
-    "limit": "15690 B",
+    "limit": "15748 B",
     "gzip": true
   },
   {
