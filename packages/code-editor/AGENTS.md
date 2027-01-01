@@ -6,8 +6,10 @@ A CodeMirror 6 editor for React with 13 themes and a theme picker. When a doc an
 
 ## Laws
 
-1. The editor reads no global state. The app passes the theme in through the `theme` prop.
-2. `getTheme` falls back to `github-dark` for an unknown id. It does not throw.
+A law marked *(types)* does not compile when broken. `src/laws.test-d.ts` proves it, and says which laws only the runtime holds.
+
+1. The editor reads no global state. The app passes the theme in through the `theme` prop. *(types: the `theme` prop takes an extension, not an id)*
+2. `getTheme` falls back to `github-dark` for an unknown id. It does not throw. *(types: it always returns a `ThemeConfig`)*
 3. `toml` and `text` render without highlighting. Do not claim highlighting for them.
 4. The `themes` entry has no React import, so it loads on Node, Bun and Deno.
 5. `react` stays a peer dependency (18 or 19). The components need a bundler because `@arki/ui` and `@arki/icons` ship TypeScript source.
