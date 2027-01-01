@@ -7,9 +7,9 @@ Never pass a float. Build amounts from strings and pass a rounding mode to every
 ## Import paths
 
 <!-- llms:start -->
-- `@arki/money`: `AmountOutOfRange`, `Currency`, `CurrencyMismatchError`, `DivisionByZeroError`, `EmptyDataError`, `ExchangeRateError`, `Factor`, `ISO_4217_VERSION`, `InputTooLarge`, `InvalidArgumentError`, `InvalidMoneyShape`, `InvalidMoneyText`; and 39 more.
+- `@arki/money`: `AmountOutOfRange`, `Currency`, `CurrencyMismatchError`, `DivisionByZeroError`, `EmptyDataError`, `ExchangeRateError`, `Factor`, `ISO_4217_VERSION`, `InputTooLarge`, `InvalidArgumentError`, `InvalidExchangeRate`, `InvalidMoneyShape`; and 43 more.
 - `@arki/money/currency`: Currencies. `Currency`, `ISO_4217_VERSION`, `assertSameCurrency`, `requireCurrency`, `toCurrency`; types `CurrencyDefinition`, `CurrencyLike`.
-- `@arki/money/errors`: Every failure this package raises on purpose extends `MathError` from `@arki/math`, so one `instanceof MathError` catches both libraries. `CurrencyMismatchError`, `DivisionByZeroError`, `EmptyDataError`, `ExchangeRateError`, `InvalidArgumentError`, `MONEY_ERROR_CODES`, `MathError`, `MoneyError`, `NumberFormatError`, `NumericRangeError`, `ProviderAmountError`, `ResourceLimitError`; and 4 more.
+- `@arki/money/errors`: Every failure this package raises on purpose extends `MathError` from `@arki/math`, so one `instanceof MathError` catches both libraries. `CurrencyMismatchError`, `DivisionByZeroError`, `EmptyDataError`, `ExchangeRateError`, `InvalidArgumentError`, `MONEY_ERROR_CODES`, `MONEY_TYPE_ERROR_CODES`, `MathError`, `MoneyError`, `MoneyTypeError`, `NumberFormatError`, `NumericRangeError`; and 7 more.
 - `@arki/money/exact`: Bridges to `@arki/math`'s exact types, for multi-step math that should round only once at the end:. `toDecimal`, `toRational`.
 - `@arki/money/format`: Localized display through `Intl.NumberFormat`. `createMoneyFormatter`, `formatMoney`, `formatMoneyToParts`; types `FormatOptions`, `MoneyFormatter`.
 - `@arki/money/parse`: Strict parsing of money typed by people: `'1.234,56 €'` in German, `'$1,234.56'` in English, `'₹1,23,456.78'` in Indian English. `createMoneyParser`, `parseMoney`; types `MoneyParser`, `ParseOptions`, `ParseSymbols`.

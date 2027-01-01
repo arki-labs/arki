@@ -10,6 +10,7 @@
  */
 
 import type { RoundingMode } from '@arki/math/rounding';
+import { invariant } from '@arki/failure';
 import { UnsupportedFeatureError } from '@arki/math/errors';
 
 import type { Money } from './money.js';
@@ -107,7 +108,7 @@ function prepare(money: Money, options: FormatOptions): [Intl.NumberFormat, `${n
   const shown = digits === money.scale ? money : money.toScale(digits, options.rounding);
   const formatter = formatterFor(shown, options, digits);
   const text = shown.toDecimalString();
-  if (!isNumericText(text)) throw new TypeError(`Unexpected decimal text ${text}`);
+  invariant(isNumericText(text), () => `Unexpected decimal text ${text}`);
   if (supportsExactStrings()) return [formatter, text];
   // Without string input, Intl converts to a double; up to 15 significant digits survive that exactly.
   if (text.replaceAll(/[-.]/g, '').replace(/^0+/, '').length > 15) {

@@ -32,6 +32,7 @@ import {
 import type { CurrencyLike } from './currency.js';
 import type { Units } from './internal/units.js';
 import { assertSameCurrency, Currency, toCurrency } from './currency.js';
+import { MONEY_TYPE_ERROR_CODES, MoneyTypeError } from './errors.js';
 import { InputTooLarge, InvalidMoneyShape, InvalidMoneyText, isMoneyFailure, RoundingNecessary } from './failures.js';
 import { orRaise } from './internal/raise.js';
 import {
@@ -104,7 +105,7 @@ export class Factor {
   readonly denominator: Units;
 
   private constructor(numerator: Units, denominator: Units, brand: typeof BRAND) {
-    if (brand !== BRAND) throw new TypeError('Use factor(value) instead of new Factor()');
+    if (brand !== BRAND) throw new MoneyTypeError(MONEY_TYPE_ERROR_CODES.privateConstructor, 'Use factor(value) instead of new Factor()');
     this.numerator = numerator;
     this.denominator = denominator;
   }
@@ -167,7 +168,7 @@ function read(value: FactorInput): void {
       return;
     }
   }
-  throw new TypeError('Expected a number, string, bigint, Decimal, Rational or Factor');
+  throw new MoneyTypeError(MONEY_TYPE_ERROR_CODES.argumentType, 'Expected a number, string, bigint, Decimal, Rational or Factor');
 }
 
 /** @internal Validates a scale the caller chose; throws `InvalidArgumentError`. */
@@ -179,7 +180,8 @@ export function checkScale(scale: number): number {
 }
 
 function refuseCoercion(): never {
-  throw new TypeError(
+  throw new MoneyTypeError(
+    MONEY_TYPE_ERROR_CODES.coercion,
     'Money cannot be turned into a number implicitly; use toDecimalString(), toMinorUnits() or toNumber()',
   );
 }
@@ -193,7 +195,7 @@ export class Money<C extends string = string> {
   readonly currency: Currency<C>;
 
   private constructor(units: Units, scale: number, currency: Currency<C>, brand: typeof BRAND) {
-    if (brand !== BRAND) throw new TypeError('Use money(amount, currency) instead of new Money()');
+    if (brand !== BRAND) throw new MoneyTypeError(MONEY_TYPE_ERROR_CODES.privateConstructor, 'Use money(amount, currency) instead of new Money()');
     this.units = units;
     this.scale = scale;
     this.currency = currency;
@@ -552,7 +554,7 @@ export class Money<C extends string = string> {
 }
 
 function badRatio(): never {
-  throw new TypeError('Ratios must be numbers, bigints or decimal strings');
+  throw new MoneyTypeError(MONEY_TYPE_ERROR_CODES.argumentType, 'Ratios must be numbers, bigints or decimal strings');
 }
 
 /** Plain decimal text at the text's own scale (at least the currency's), or a failure. */

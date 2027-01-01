@@ -2,12 +2,14 @@
  * Every failure this package raises on purpose extends `MathError` from
  * `@arki/math`, so one `instanceof MathError` catches both libraries. The
  * money-only failures also extend `MoneyError`. Wrong runtime types (a number
- * where a `Money` was required, or `money + 1`) throw the built-in `TypeError`.
- * Nothing here returns `NaN` or `null` as a hidden failure channel.
+ * where a `Money` was required, or `money + 1`) throw a {@link MoneyTypeError}:
+ * a built-in `TypeError` that carries a code too. Nothing here returns `NaN` or
+ * `null` as a hidden failure channel.
  *
  * Each class carries a stable `code` and a one-sentence `remediation`. Match
  * on the code, never on the message. The money-only codes are listed in
- * {@link MONEY_ERROR_CODES}; the shared classes keep their `ARKI_MATH_*` codes.
+ * {@link MONEY_ERROR_CODES} and {@link MONEY_TYPE_ERROR_CODES}; the shared
+ * classes keep their `ARKI_MATH_*` codes.
  */
 
 import { MathError } from '@arki/math/errors';
@@ -108,4 +110,72 @@ export class ExchangeRateError extends MoneyError {
 export class ProviderAmountError extends MoneyError {
   readonly code = MONEY_ERROR_CODES.providerAmount;
   readonly remediation = 'Round the amount to a step the provider accepts, or use a currency the provider supports.';
+}
+
+/**
+ * Stable codes of the {@link MoneyTypeError}s `@arki/money` throws when a value has the wrong runtime type. The types
+ * stop all of these at compile time, so each one means untyped data or a cast reached the call.
+ */
+export const MONEY_TYPE_ERROR_CODES = {
+  /**
+   * An argument has the wrong runtime type: an amount that is not a number, string, bigint, `Decimal`, `Rational` or
+   * `Factor`, a ratio that is not a number, bigint or decimal string, a currency that is not a code or a `Currency`,
+   * or a converter rate that is not an `ExchangeRate`.
+   *
+   * @fix Pass the type the signature names. Read outside data with `Money.parse`, `parseMoney` or `Currency.parse` first.
+   * @verify cd packages/money && bun run vitest run src/errors.test.ts
+   */
+  argumentType: 'ARKI_MONEY_E005',
+  /**
+   * The rounding mode is not one of the known names (a misspelling such as `'halfeven'`).
+   *
+   * @fix Pass one of `'halfEven'`, `'halfUp'`, `'halfDown'`, `'up'`, `'down'`, `'ceiling'`, `'floor'` or `'unnecessary'`.
+   * @verify cd packages/money && bun run vitest run src/errors.test.ts
+   */
+  roundingMode: 'ARKI_MONEY_E006',
+  /**
+   * A `Money` or `RationalMoney` was used as a plain number (`price + 1`, `+third`).
+   *
+   * @fix Use the methods (`.plus()`, `.times()`, ...), or convert on purpose with `toDecimalString()`, `toMinorUnits()`, `toNumber()` or `toMoney()`.
+   * @verify cd packages/money && bun run vitest run src/errors.test.ts
+   */
+  coercion: 'ARKI_MONEY_E007',
+  /**
+   * `new Money()`, `new Currency()`, `new Factor()`, `new ExchangeRate()`, `new RationalMoney()` or `new MoneyBag()`
+   * was called directly. Their constructors are private.
+   *
+   * @fix Build values with `money()`, `Currency.of()`, `factor()`, `exchangeRate()`, `RationalMoney.of()` or `MoneyBag.of()`.
+   * @verify cd packages/money && bun run vitest run src/errors.test.ts
+   */
+  privateConstructor: 'ARKI_MONEY_E008',
+} as const;
+
+/** The code of a {@link MoneyTypeError}. */
+export type MoneyTypeErrorCode = (typeof MONEY_TYPE_ERROR_CODES)[keyof typeof MONEY_TYPE_ERROR_CODES];
+
+/** What to do about each {@link MoneyTypeErrorCode}, in one sentence. */
+const TYPE_REMEDIATION: Readonly<Record<MoneyTypeErrorCode, string>> = {
+  ARKI_MONEY_E005: 'Pass the type the signature names, and read outside data with a parse function first.',
+  ARKI_MONEY_E006: "Pass a known rounding mode such as 'halfEven'.",
+  ARKI_MONEY_E007: 'Use the value methods, or convert on purpose with toDecimalString() or toNumber().',
+  ARKI_MONEY_E008: 'Build the value with its factory function instead of new.',
+};
+
+/**
+ * A value of the wrong runtime type reached `@arki/money`. It extends the built-in `TypeError`, so
+ * `instanceof TypeError` still holds, and carries a stable `code` and a one-sentence `remediation`.
+ * It is not a {@link MoneyError}: a wrong type is a bug in the caller, never a money outcome.
+ */
+export class MoneyTypeError extends TypeError {
+  /** Stable machine-readable code, one of {@link MONEY_TYPE_ERROR_CODES}. */
+  readonly code: MoneyTypeErrorCode;
+  /** What to do about it, in one sentence. */
+  readonly remediation: string;
+
+  constructor(code: MoneyTypeErrorCode, message: string) {
+    super(message);
+    this.name = 'MoneyTypeError';
+    this.code = code;
+    this.remediation = TYPE_REMEDIATION[code];
+  }
 }

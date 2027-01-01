@@ -17,6 +17,7 @@ import { ratio } from '@arki/math/rational';
 import type { CurrencyLike } from './currency.js';
 import type { Amount, FactorInput, MoneyJSON, MoneyOptions } from './money.js';
 import { assertSameCurrency, Currency, toCurrency } from './currency.js';
+import { MONEY_TYPE_ERROR_CODES, MoneyTypeError } from './errors.js';
 import { InputTooLarge, InvalidMoneyShape, InvalidMoneyText, isMoneyFailure } from './failures.js';
 import { MAX_INPUT_LENGTH, parseDecimal, pow10 } from './internal/units.js';
 import { Money, toFraction } from './money.js';
@@ -52,7 +53,7 @@ function readRatio(text: string) {
 }
 
 function refuseCoercion(): never {
-  throw new TypeError('RationalMoney cannot be turned into a number implicitly; settle it with toMoney()');
+  throw new MoneyTypeError(MONEY_TYPE_ERROR_CODES.coercion, 'RationalMoney cannot be turned into a number implicitly; settle it with toMoney()');
 }
 
 /** An immutable exact amount: a fraction of major units in one currency. */
@@ -62,7 +63,7 @@ export class RationalMoney<C extends string = string> {
   readonly currency: Currency<C>;
 
   private constructor(amount: Rational, currency: Currency<C>, brand: typeof BRAND) {
-    if (brand !== BRAND) throw new TypeError('Use RationalMoney.of() or RationalMoney.from() instead of new');
+    if (brand !== BRAND) throw new MoneyTypeError(MONEY_TYPE_ERROR_CODES.privateConstructor, 'Use RationalMoney.of() or RationalMoney.from() instead of new');
     this.amount = amount;
     this.currency = currency;
   }

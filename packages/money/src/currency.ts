@@ -11,7 +11,7 @@
 import { InvalidArgumentError } from '@arki/math/errors';
 
 import { ISO_4217 } from './data/iso4217.js';
-import { CurrencyMismatchError, UnknownCurrencyError } from './errors.js';
+import { CurrencyMismatchError, MONEY_TYPE_ERROR_CODES, MoneyTypeError, UnknownCurrencyError } from './errors.js';
 import { UnknownCurrency } from './failures.js';
 import { MAX_SCALE } from './internal/units.js';
 
@@ -48,7 +48,7 @@ export class Currency<C extends string = string> {
   readonly iso: boolean;
 
   private constructor(code: C, numeric: string | undefined, scale: number, iso: boolean, brand: typeof BRAND) {
-    if (brand !== BRAND) throw new TypeError('Use Currency.of(code) or Currency.custom(definition)');
+    if (brand !== BRAND) throw new MoneyTypeError(MONEY_TYPE_ERROR_CODES.privateConstructor, 'Use Currency.of(code) or Currency.custom(definition)');
     this.code = code;
     this.numeric = numeric;
     this.scale = scale;
@@ -179,7 +179,7 @@ function hasCode<C extends string>(currency: Currency, code: C): currency is Cur
 /** Accepts a `Currency` or an ISO code. */
 export function toCurrency<C extends string>(currency: CurrencyLike<C>): Currency<C> {
   if (currency instanceof Currency) return currency;
-  if (typeof currency !== 'string') throw new TypeError('Expected a currency code or a Currency');
+  if (typeof currency !== 'string') throw new MoneyTypeError(MONEY_TYPE_ERROR_CODES.argumentType, 'Expected a currency code or a Currency');
   return Currency.of(currency);
 }
 

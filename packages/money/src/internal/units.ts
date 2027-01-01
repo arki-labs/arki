@@ -12,6 +12,7 @@
 import type { RoundingMode } from '@arki/math/rounding';
 import { DivisionByZeroError, ResourceLimitError, RoundingNecessaryError } from '@arki/math/errors';
 
+import { MONEY_TYPE_ERROR_CODES, MoneyTypeError } from '../errors.js';
 import { AmountOutOfRange, InputTooLarge, InvalidMoneyText } from '../failures.js';
 
 export type Units = number | bigint;
@@ -132,7 +133,7 @@ function roundsAway(mode: RoundingMode | undefined, negative: boolean, half: -1 
     );
   }
   // Reached only from plain JavaScript with a misspelled mode.
-  throw new TypeError(`Unknown rounding mode: ${String(mode)}`);
+  throw new MoneyTypeError(MONEY_TYPE_ERROR_CODES.roundingMode, `Unknown rounding mode: ${String(mode)}`);
 }
 
 /**

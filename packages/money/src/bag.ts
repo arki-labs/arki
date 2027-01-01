@@ -17,6 +17,7 @@ import type { Converter } from './exchange.js';
 import type { MoneyJSON, MoneyOptions } from './money.js';
 import type { ExactMoney } from './rational.js';
 import { assertSameCurrency, toCurrency } from './currency.js';
+import { MONEY_TYPE_ERROR_CODES, MoneyTypeError } from './errors.js';
 import { Money } from './money.js';
 import { RationalMoney } from './rational.js';
 
@@ -31,7 +32,7 @@ export class MoneyBag {
   private readonly balances: ReadonlyMap<string, RationalMoney>;
 
   private constructor(balances: ReadonlyMap<string, RationalMoney>, brand: typeof BRAND) {
-    if (brand !== BRAND) throw new TypeError('Use MoneyBag.of() instead of new MoneyBag()');
+    if (brand !== BRAND) throw new MoneyTypeError(MONEY_TYPE_ERROR_CODES.privateConstructor, 'Use MoneyBag.of() instead of new MoneyBag()');
     this.balances = balances;
   }
 

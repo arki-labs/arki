@@ -19,7 +19,7 @@ import type { CurrencyLike } from './currency.js';
 import type { Units } from './internal/units.js';
 import type { Amount, MoneyOptions } from './money.js';
 import { assertSameCurrency, Currency, toCurrency } from './currency.js';
-import { ExchangeRateError } from './errors.js';
+import { ExchangeRateError, MONEY_TYPE_ERROR_CODES, MoneyTypeError } from './errors.js';
 import { InvalidExchangeRate, isMoneyFailure } from './failures.js';
 import { divExact, gcdUnits, mulDiv, mulUnits, parseDecimal, parseNumber, pow10, quantize } from './internal/units.js';
 import { checkScale, Money, toFraction } from './money.js';
@@ -42,7 +42,7 @@ export class ExchangeRate<B extends string = string, Q extends string = string> 
     denominator: Units,
     brand: typeof BRAND,
   ) {
-    if (brand !== BRAND) throw new TypeError('Use exchangeRate(base, quote, value) instead of new ExchangeRate()');
+    if (brand !== BRAND) throw new MoneyTypeError(MONEY_TYPE_ERROR_CODES.privateConstructor, 'Use exchangeRate(base, quote, value) instead of new ExchangeRate()');
     this.base = base;
     this.quote = quote;
     const divisor = gcdUnits(numerator, denominator);
@@ -235,7 +235,7 @@ export class Converter {
   constructor(rates: Iterable<ExchangeRate>, options: ConverterOptions = {}) {
     const map = new Map<string, ExchangeRate>();
     for (const rate of rates) {
-      if (!(rate instanceof ExchangeRate)) throw new TypeError('Expected ExchangeRate values');
+      if (!(rate instanceof ExchangeRate)) throw new MoneyTypeError(MONEY_TYPE_ERROR_CODES.argumentType, 'Expected ExchangeRate values');
       const key = pairKey(rate.base, rate.quote);
       const existing = map.get(key);
       if (existing !== undefined && !existing.eq(rate)) {

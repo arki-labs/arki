@@ -66,7 +66,13 @@ const parts = gross.allocate([1, 1, 1]); // adds back to 23.79
 | `ARKI_MONEY_E002` | `UnknownCurrencyError`  | Use an ISO 4217 code or a custom currency object          |
 | `ARKI_MONEY_E003` | `ExchangeRateError`     | Pass a rate for the pair, or opt in to `inverse` or `via` |
 | `ARKI_MONEY_E004` | `ProviderAmountError`   | Round to the provider's step or choose another currency   |
+| `ARKI_MONEY_E005` | `MoneyTypeError`        | Pass the type the signature names; parse outside data     |
+| `ARKI_MONEY_E006` | `MoneyTypeError`        | Pass a known rounding mode such as `'halfEven'`           |
+| `ARKI_MONEY_E007` | `MoneyTypeError`        | Use the methods, or `toDecimalString()` / `toNumber()`    |
+| `ARKI_MONEY_E008` | `MoneyTypeError`        | Build with `money()`, `Currency.of()` and so on, not `new` |
 | `ARKI_MATH_*`     | Shared math errors      | `RoundingNecessaryError`: pass a mode. See `@arki/math`   |
+
+`MoneyTypeError` is a `TypeError`. It means untyped data or a cast reached the call, so fix the caller. Its codes are in `MONEY_TYPE_ERROR_CODES`.
 
 Returned failures (from the `parse*` doors) are listed in `MONEY_FAILURES`, codes `money.*`; the README's "Failure behaviour" has the table.
 

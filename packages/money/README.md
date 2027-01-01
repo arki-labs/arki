@@ -287,6 +287,8 @@ Builders and arithmetic (`money`, `Money.of`, `Money.fromMinor`, `Currency.of`, 
 
 Every deliberate failure extends `MathError` from `@arki/math`, so one `instanceof` catches both libraries. Money-only errors extend `MoneyError`: `CurrencyMismatchError`, `UnknownCurrencyError`, `ExchangeRateError`, `ProviderAmountError`. Each has a stable `code` and a `remediation`; match on the code, never on the message. The money-only codes are `ARKI_MONEY_E001` (`CurrencyMismatchError`), `E002` (`UnknownCurrencyError`; the bad text is `currencyCode`), `E003` (`ExchangeRateError`) and `E004` (`ProviderAmountError`), also exported as `MONEY_ERROR_CODES`. Shared ones keep their `ARKI_MATH_*` codes: `RoundingNecessaryError`, `DivisionByZeroError`, `InvalidArgumentError`, `NumberFormatError`, `NumericRangeError`, `ResourceLimitError`, `EmptyDataError`, `UnsupportedFeatureError`.
 
+A value of the wrong runtime type throws a `MoneyTypeError`. It is a built-in `TypeError` with a `code` and a `remediation`, and it is not a `MathError`: it means untyped data or a cast reached the call. The codes are in `MONEY_TYPE_ERROR_CODES`: `ARKI_MONEY_E005` (an argument of the wrong type), `E006` (an unknown rounding mode), `E007` (`Money` or `RationalMoney` used as a plain number, such as `+price`) and `E008` (`new Money()` and the other private constructors).
+
 How to handle them:
 
 - **`RoundingNecessaryError`:** the exact result does not fit the scale. Pass a rounding mode, or let a step keep more decimals.
