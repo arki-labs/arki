@@ -50,7 +50,7 @@ export const names = Object.keys(tools); // ['pizzeria_orders_get_status']
 
 1. Pass `policy: (meta, path) => McpMeta | undefined` when the app keeps its tool policy under another meta key.
 2. Inputs and outputs are `unknown`: the policy picks the tools at boot. Use `fromRpc` when you want typed tools.
-3. A lazy router throws; resolve it with `unlazyRouter` from `@orpc/server` first.
+3. A lazy router throws `ARKI_MCP_E006`; resolve it with `unlazyRouter` from `@orpc/server` first.
 
 ### Ask for approval
 
@@ -68,8 +68,8 @@ export const names = Object.keys(tools); // ['pizzeria_orders_get_status']
 - Only annotated leaves are tools. A leaf without `asTool` is absent from the registry.
 - `access` is listing policy. The procedure middleware must authorize each call.
 - Call the gateway client. Never call the feature router directly.
-- A declared error on an exposed leaf must come from `errorMap(...)` of `@arki/failure/orpc`, and its code must match its key. Otherwise `fromRpc` fails to type check and throws a `TypeError` at build time.
-- An invalid policy, a repeated tool name and a streaming output also throw a `TypeError` when `fromRpc` builds the tools.
+- A declared error on an exposed leaf must come from `errorMap(...)` of `@arki/failure/orpc`, and its code must match its key. Otherwise `fromRpc` fails to type check and throws `ARKI_MCP_E002` or `ARKI_MCP_E003` at build time.
+- An invalid policy, a repeated tool name and a streaming output also throw a coded `McpTypeError` when the tools are built.
 - The size of a result counts the text and the structured content together. The call budget caps a tool budget.
 - Output is not parsed again. Do not add a second parse in a tool.
 - Match on the failure `code`, never on the message.
@@ -88,6 +88,19 @@ export const names = Object.keys(tools); // ['pizzeria_orders_get_status']
 | `mcp.refused`           | `fromRouter`: the procedure threw an undeclared 4xx.       | Read `data.code` and `data.message`; change the call. |
 
 With `fromRpc`, an error the contract does not declare becomes a scrubbed `UnexpectedDefect`. With `fromRouter`, only a 5xx or a plain throw does.
+
+### Build errors
+
+`fromRpc` and `fromRouter` throw an `McpTypeError` while they build the tools. It is a `TypeError` with a stable `code` and a `remediation`. Match on the code. Import `MCP_ERROR_CODES` from `@arki/mcp`.
+
+| Code            | Meaning                                                     | What to do                                              |
+| --------------- | ----------------------------------------------------------- | ------------------------------------------------------- |
+| `ARKI_MCP_E001` | A procedure's MCP policy is invalid. The message names it.  | Use `asTool(...)`, or return a valid `McpMeta`.         |
+| `ARKI_MCP_E002` | A tool's declared error is not from `errorMap(...)`.        | Build the errors with `errorMap(...)`.                  |
+| `ARKI_MCP_E003` | A declared error's definition code differs from its key.    | Use the definition's own code as the key.               |
+| `ARKI_MCP_E004` | A tool's output streams.                                    | Return one value, or keep the procedure off MCP.        |
+| `ARKI_MCP_E005` | Two procedures give the same tool name.                     | Give one a distinct `name` in its policy.               |
+| `ARKI_MCP_E006` | `fromRouter` met a lazy router.                             | Resolve it with `unlazyRouter` from `@orpc/server`.     |
 
 ## Verify
 

@@ -96,7 +96,7 @@ Ask for approval. Pass `approve` in the `ToolCall`. A tool marked `confirm: 'eli
 
 ## Failure behaviour
 
-A tool that refuses a call returns a failure value; it does not throw. `McpTool.run` returns the output or the failure. `McpTool.invoke` turns the same outcome into a `CallToolResult` with `isError: true` and the text `code: message remediation`. `fromRpc` and `fromRouter` throw a `TypeError` while they build the tools when a policy is invalid, a tool name repeats or an output streams. That is a bug in your set-up.
+A tool that refuses a call returns a failure value; it does not throw. `McpTool.run` returns the output or the failure. `McpTool.invoke` turns the same outcome into a `CallToolResult` with `isError: true` and the text `code: message remediation`. `fromRpc` and `fromRouter` throw an `McpTypeError` while they build the tools when a policy is invalid, a declared error is not canonical, a tool name repeats, an output streams or a router is lazy. That is a bug in your set-up. It is a `TypeError` with a stable `code` (`ARKI_MCP_E001` to `ARKI_MCP_E006`, listed in `MCP_ERROR_CODES`) and a `remediation`. Match on the code.
 
 | Failure (import from `@arki/mcp/orpc`) | Code | When | What you do |
 | --- | --- | --- | --- |

@@ -5,7 +5,7 @@
 ## Import paths
 
 <!-- llms:start -->
-- `@arki/mcp`: types `Access`, `Effect`, `McpTool`, `ToolCall`, `ToolName`.
+- `@arki/mcp`: `MCP_ERROR_CODES`, `McpTypeError`; types `Access`, `Effect`, `McpErrorCode`, `McpTool`, `ToolCall`, `ToolName`.
 - `@arki/mcp/contract`: `asTool`; types `McpMeta`.
 - `@arki/mcp/orpc`: `ADAPTER_FAILURES`, `ApprovalRequired`, `Cancelled`, `Forbidden`, `InvalidInput`, `InvalidResult`, `Refused`, `ResultTooLarge`, `fromRouter`, `fromRpc`; types `RouterTool`, `RpcTools`; and 1 more.
 <!-- llms:end -->

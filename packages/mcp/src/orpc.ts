@@ -21,6 +21,7 @@ import { getLogger } from '@arki/log';
 import { parse } from '@arki/schema';
 
 import type { McpMeta } from './contract.js';
+import { MCP_ERROR_CODES, McpTypeError } from './errors.js';
 import type { McpTool, ToolCall } from './tool.js';
 import { mcpPolicySchema } from './policy.js';
 import { toolResult } from './result.js';
@@ -184,24 +185,30 @@ export function fromRpc(
       if (declared === undefined) continue;
       // A wrong policy is a declaration bug, found while the tools are built (boot), never per call.
       const policy = parse(mcpPolicySchema, declared);
-      if (isFailure(policy)) throw new TypeError(`Invalid MCP policy at ${here.join('.')}`);
+      if (isFailure(policy)) throw invalidPolicy(here);
       if (policy.hidden) continue;
       for (const [code, source] of Object.entries(def.errorMap)) {
         const item: unknown = source;
         if (typeof item !== 'object' || item === null || !(RPC_FAILURE_DEFINITION in item)) {
-          throw new TypeError(`MCP tool ${here.join('.')}: error ${code} requires a canonical failure definition.`);
+          throw new McpTypeError(
+            MCP_ERROR_CODES.nonCanonicalError,
+            `MCP tool ${here.join('.')}: error ${code} requires a canonical failure definition.`,
+            'Build the errors with errorMap(...) from @arki/failure/orpc.',
+          );
         }
         const definition: unknown = item[RPC_FAILURE_DEFINITION];
         if (typeof definition !== 'function' || !('code' in definition) || definition.code !== code) {
-          throw new TypeError(
+          throw new McpTypeError(
+            MCP_ERROR_CODES.mismatchedErrorCode,
             `MCP tool ${here.join('.')}: error ${code} has a mismatched canonical failure definition.`,
+            'Use the failure definition\'s own code as the key.',
           );
         }
       }
       if (getEventIteratorSchemaDetails(def.outputSchema))
-        throw new TypeError('Streaming MCP tools are not supported.');
+        throw streamingOutput(here);
       const name = policy.name ?? `${prefix}_${snakeCase(key)}`;
-      if (Object.hasOwn(tools, name)) throw new TypeError(`Duplicate MCP tool: ${name}`);
+      if (Object.hasOwn(tools, name)) throw duplicateToolName(name);
       const run = async (input: unknown, call: ToolCall) => {
         try {
           const refused = await refusedBefore(policy, name, input, call);
@@ -278,7 +285,12 @@ export function fromRouter<R extends AnyRouter>(
     for (const [key, value] of Object.entries(router)) {
       const here = [...path, key];
       if (options.mountedPaths?.some(mount => mount.every((part, index) => here[index] === part))) continue;
-      if (isLazy(value)) throw new TypeError(`MCP: the router at ${here.join('.')} is lazy; resolve it with unlazyRouter first.`);
+      if (isLazy(value))
+        throw new McpTypeError(
+          MCP_ERROR_CODES.lazyRouter,
+          `MCP: the router at ${here.join('.')} is lazy; resolve it with unlazyRouter first.`,
+          'Resolve the router with unlazyRouter from @orpc/server first.',
+        );
       if (!isProcedure(value)) {
         if (typeof value === 'object' && value !== null) visit(value, here);
         continue;
@@ -289,11 +301,11 @@ export function fromRouter<R extends AnyRouter>(
       if (declared === undefined) continue;
       // A wrong policy is a declaration bug, found while the tools are built (boot), never per call.
       const policy = parse(mcpPolicySchema, declared);
-      if (isFailure(policy)) throw new TypeError(`Invalid MCP policy at ${here.join('.')}`);
+      if (isFailure(policy)) throw invalidPolicy(here);
       if (policy.hidden) continue;
-      if (getEventIteratorSchemaDetails(def.outputSchema)) throw new TypeError('Streaming MCP tools are not supported.');
+      if (getEventIteratorSchemaDetails(def.outputSchema)) throw streamingOutput(here);
       const name = policy.name ?? `${prefix}_${here.map(part => snakeCase(part)).join('_')}`;
-      if (Object.hasOwn(tools, name)) throw new TypeError(`Duplicate MCP tool: ${name}`);
+      if (Object.hasOwn(tools, name)) throw duplicateToolName(name);
       const run = async (input: unknown, call: ToolCall): Promise<unknown> => {
         try {
           const refused = await refusedBefore(policy, name, input, call);
@@ -373,6 +385,30 @@ function toolOf(
     invoke: async (input: unknown, call: ToolCall) =>
       toolResult(await run(input, call), Math.min(policy.budget?.maxChars ?? call.budget.maxChars, call.budget.maxChars)),
   };
+}
+
+function invalidPolicy(path: readonly string[]): McpTypeError {
+  return new McpTypeError(
+    MCP_ERROR_CODES.invalidPolicy,
+    `Invalid MCP policy at ${path.join('.')}`,
+    'Declare the procedure with asTool(...), or return a valid McpMeta from the policy option.',
+  );
+}
+
+function streamingOutput(path: readonly string[]): McpTypeError {
+  return new McpTypeError(
+    MCP_ERROR_CODES.streamingOutput,
+    `Streaming MCP tools are not supported (at ${path.join('.')}).`,
+    'Return one value from the procedure, or keep it off MCP.',
+  );
+}
+
+function duplicateToolName(name: string): McpTypeError {
+  return new McpTypeError(
+    MCP_ERROR_CODES.duplicateToolName,
+    `Duplicate MCP tool: ${name}`,
+    'Give one of the procedures a distinct name in its policy.',
+  );
 }
 
 function snakeCase(key: string): string {
