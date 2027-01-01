@@ -17,7 +17,7 @@ import { ensure } from '@arki/schema';
 import type { AppendBatch, EventLog, EventLogPosition, EventLogReads, EventLogWrites } from './event-log.js';
 import type { JournalTables } from './pg.js';
 import type { AnyEntity, AnyEventDef, DbHandle, EntityDef, EntityId, EntityTable, ReducerRow, Row } from './types.js';
-import { JournalError } from './errors.js';
+import { JournalError, ReceiptVanished } from './errors.js';
 import { eventLogPositionSchema } from './zod.js';
 import { isRowOf } from './storage.js';
 
@@ -197,11 +197,8 @@ export function createPgStore(deps: { readonly tables: JournalTables; readonly w
           .returning({ key: receiptsTable.key });
         if (inserted.length > 0) return;
         const [held] = await db.select().from(receiptsTable).where(eq(receiptsTable.key, receipt.key));
-        invariant(
-          held !== undefined,
-          () => `journal: idempotency key ${JSON.stringify(receipt.key)} vanished while it was being claimed`,
-        );
-        return held;
+        // The insert saw a holder, and a prune removed it before this read.
+        return held ?? ReceiptVanished({ command: receipt.command });
       },
 
       settle: async (

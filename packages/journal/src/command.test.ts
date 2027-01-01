@@ -16,7 +16,7 @@ import { InvalidInput, isFailure, orThrow } from '@arki/failure';
 
 import type { OrderId } from './test-support.js';
 import type { DbHandle, Row } from './types.js';
-import { CommandConflict, CommandForbidden } from './errors.js';
+import { CommandConflict, CommandForbidden, ReceiptVanished } from './errors.js';
 import { initJournal } from './journal.js';
 import {
   accountId,
@@ -709,6 +709,37 @@ describe('idempotency receipts', () => {
     );
     await expect(hooked.run(db, nested, {}, meta, { idempotencyKey: `k_nested_${next}` })).resolves.toMatchObject({ code: TransactionDefect.code, cause: { message: expect.stringContaining('has not finished') } });
     expect(await receiptOf(`k_nested_${next}`), 'the whole run rolled back').toBeNull();
+  });
+
+  it('a receipt pruned while a repeat claims its key returns ReceiptVanished, and the next repeat succeeds', async () => {
+    // Why: a prune can remove the receipt between the claim's insert, which sees the key taken, and its read of the
+    // holder. That is an expected race, not a bug: the caller gets a failure it can act on, and nothing is written.
+    // A trigger puts the prune in that exact moment: it deletes the stored receipt and skips the insert, as a
+    // conflict would, so the read that follows finds no receipt.
+    const id = orderId(++next);
+    const key = `k_vanished_${next}`;
+    expect(await journal.run(db, placePlain, { orderId: id }, meta, { idempotencyKey: key })).toEqual({ version: 1 });
+    await client.exec(`
+      CREATE FUNCTION test_prune_on_claim() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN
+        DELETE FROM journal_receipts WHERE key = NEW.key;
+        RETURN NULL;
+      END $$;
+      CREATE TRIGGER test_prune_on_claim BEFORE INSERT ON journal_receipts
+        FOR EACH ROW WHEN (NEW.key LIKE 'k_vanished_%') EXECUTE FUNCTION test_prune_on_claim();
+    `);
+    try {
+      const raced = await journal.run(db, placePlain, { orderId: id }, meta, { idempotencyKey: key });
+      expect(raced).toMatchObject({ code: 'journal.receipt_vanished', data: { command: placePlain.name } });
+      expect(ReceiptVanished.is(raced)).toBe(true);
+      expectTypeOf(raced).extract<ReceiptVanished>().toEqualTypeOf<ReceiptVanished>();
+    } finally {
+      await client.exec('DROP TRIGGER test_prune_on_claim ON journal_receipts; DROP FUNCTION test_prune_on_claim();');
+    }
+    // The failed run rolled back, the prune with it, so the repeat replays the first result.
+    expect(await journal.run(db, placePlain, { orderId: id }, meta, { idempotencyKey: key })).toEqual({ version: 1 });
+    const events = await eventsOf(id);
+    expect(events.map(e => e.type)).toEqual(['OrderPlaced']);
   });
 
   it('a bound runner takes a key per call, and pruneReceipts drops old ones', async () => {

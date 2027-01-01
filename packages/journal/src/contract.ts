@@ -10,6 +10,7 @@ export {
   CommandForbidden,
   CommandInvalid,
   CommandNotFound,
+  ReceiptVanished,
   WorkflowBusy,
   WorkflowReadMismatch,
   WorkflowStranded,

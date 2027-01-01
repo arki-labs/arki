@@ -21,7 +21,7 @@ import type { PgStore } from './store.js';
 import type { AnyEntity, CommandHookContext, DbHandle, Pending, Trace, TransactionSource } from './types.js';
 import type { Writer } from './write.js';
 import { debugCommand } from './debug.js';
-import { CommandConflict, JournalError } from './errors.js';
+import { CommandConflict, JournalError, ReceiptVanished } from './errors.js';
 import { commandId, correlationId } from './id.js';
 import { trackRefusals } from './refusals.js';
 import { isReturnedFailure } from './rollback.js';
@@ -64,7 +64,8 @@ export function createCommandRunner<
 
   /**
    * Take the key for this run, or find the run that holds it. Returns `{ replay }` with the
-   * stored result when a finished run holds the key with the same command and input.
+   * stored result when a finished run holds the key with the same command and input, and
+   * `ReceiptVanished` when the holder was pruned while this run claimed the key.
    */
   const claimReceipt = async (
     tx: DbHandle,
@@ -72,11 +73,11 @@ export function createCommandRunner<
     name: string,
     input: unknown,
     own: string,
-  ): Promise<{ readonly replay: unknown } | CommandConflict | undefined> => {
+  ) => {
     const held = await deps.store
       .bind(tx)
       .receipts.claim({ key, command: name, input: throughJson(input) ?? null, commandId: own });
-    if (held === undefined) return undefined;
+    if (held === undefined || ReceiptVanished.is(held)) return held;
     // Only a run inside this transaction can see an unfinished receipt: a concurrent one waited on the insert.
     if (held.result === null)
       throw new JournalError(
@@ -247,7 +248,7 @@ export function createCommandRunner<
                 }
                 if (key === undefined) return await handle();
                 const held = await claimReceipt(tx, key, command.name, parsed, own);
-                if (CommandConflict.is(held)) return held;
+                if (CommandConflict.is(held) || ReceiptVanished.is(held)) return held;
                 if (held !== undefined) {
                   debugCommand.debug('{commandName}: replayed from receipt {key}', {
                     commandName: command.name,

@@ -423,6 +423,21 @@ export const WorkflowRunCancelled = defineFailure('journal.workflow_run_cancelle
 /** A {@link WorkflowRunCancelled} failure value. */
 export type WorkflowRunCancelled = ReturnType<typeof WorkflowRunCancelled>;
 
+/** A run with an idempotency key found the key taken, but the receipt that held it was gone when the journal read it:
+ * a `pruneReceipts` removed it at that moment. The command did nothing and its transaction rolled back. `command` is
+ * the command that ran.
+ * @fix Run the command again with the same key. The key is free now, so the run goes ahead.
+ * @verify bun run test -- src/command.test.ts
+ */
+export const ReceiptVanished = defineFailure('journal.receipt_vanished', {
+  status: 409,
+  data: z.object({ command: z.string() }),
+  message: 'the idempotency receipt of command "{command}" vanished while it was being claimed',
+  remediation: 'Run the command again with the same key. The key is free now, so the run goes ahead.',
+});
+/** A {@link ReceiptVanished} failure value. */
+export type ReceiptVanished = ReturnType<typeof ReceiptVanished>;
+
 /** Failures owned by command execution, in addition to the command definition's inferred refusals. */
-export const COMMAND_FAILURES = [...SCHEMA_FAILURES, ...TRANSACTION_FAILURES, CommandConflict] as const;
+export const COMMAND_FAILURES = [...SCHEMA_FAILURES, ...TRANSACTION_FAILURES, CommandConflict, ReceiptVanished] as const;
 export type CommandFailure = ReturnType<(typeof COMMAND_FAILURES)[number]>;

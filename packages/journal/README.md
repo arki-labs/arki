@@ -293,6 +293,7 @@ A rule that rejects a request returns a failure value: check it with `isFailure`
 | `CommandInvalid` (`journal.invalid`) | The input has the right shape but a rule refuses it. | Answer 400. |
 | `CommandForbidden` (`journal.forbidden`) | This actor may not do this to this entity. | Answer 403. |
 | `CommandConflict` (`journal.conflict`) | The current state does not allow it, or a receipt key was reused with other input. | Answer 409. |
+| `ReceiptVanished` (`journal.receipt_vanished`) | A run with an idempotency key found the key taken, but a `pruneReceipts` removed the receipt at that moment. Nothing was written. | Run the command again with the same key. |
 | `CONFLICT`, `VERSION_MISMATCH` | The row changed under you: a stale `expectedVersion`, a lost create race, a taken unique value. | Read the row again and retry the command. |
 | `NO_ROW`, `ROW_EXISTS`, `UNKNOWN_EVENT` | The event does not fit the row: no `.create` for a new row, no `.on` for an existing one, or an event the entity does not declare. | Add the missing reducer, or fix the event. |
 | `NO_HISTORY`, `HISTORY_GAP`, `FORWARD_PENDING`, `FORWARD_DIVERGED` | The event log cannot rebuild this entity: the row predates the journal, events are missing, or a forward job is waiting. | Use the recovery verbs in the agent guide. |

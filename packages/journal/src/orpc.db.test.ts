@@ -25,7 +25,7 @@ import { TransactionCommitUncertain } from '@arki/db/transaction';
 import { AsyncSchema, InvalidInput, orThrow, UnexpectedDefect, ValidatorDefect } from '@arki/failure';
 import { errorMap, orThrowRpc } from '@arki/failure/orpc';
 
-import { CommandConflict, CommandForbidden, initJournal } from './index.js';
+import { CommandConflict, CommandForbidden, initJournal, ReceiptVanished } from './index.js';
 import { commandErrors } from './orpc.js';
 import { journalTables } from './pg.js';
 import { openJournalDb } from './testing.js';
@@ -93,7 +93,7 @@ const contract = {
     .output(z.object({ balance: z.number() }))
     .errors({
       ...transactionErrorMap,
-      ...errorMap(CommandConflict, CommandForbidden, InvalidInput, AsyncSchema, ValidatorDefect, UnexpectedDefect),
+      ...errorMap(CommandConflict, ReceiptVanished, CommandForbidden, InvalidInput, AsyncSchema, ValidatorDefect, UnexpectedDefect),
     }),
 };
 

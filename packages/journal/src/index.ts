@@ -34,6 +34,7 @@ export {
   CommandInvalid,
   CommandNotFound,
   JournalError,
+  ReceiptVanished,
   WorkflowBusy,
   WorkflowPending,
   WorkflowReadMismatch,
