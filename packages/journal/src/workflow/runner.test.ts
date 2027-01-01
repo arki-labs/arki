@@ -117,6 +117,7 @@ const running = j
   .finish();
 
 let sawAbort = false;
+let abortReason: unknown;
 const hanging = j
   .workflow('test.hanging', { version: 1, input: z.object({}) })
   .step(
@@ -125,6 +126,7 @@ const hanging = j
       await new Promise<void>(resolve => {
         signal.addEventListener('abort', () => {
           sawAbort = true;
+          abortReason = signal.reason;
           resolve();
         });
       });
@@ -381,6 +383,7 @@ describe('failure, retry and the key', () => {
     const step = await stepRow(id, 'hang');
     expect(step?.status).toBe('failed');
     expect(step?.error).toContain(Deadline.code);
+    expect(abortReason).toMatchObject({ code: Deadline.code, cause: { code: 'STEP_TIMEOUT' } });
   });
 });
 

@@ -3,9 +3,13 @@
  * `arki-error-index`: reads every error code a package defines and writes
  * `dist/errors.json`, the data behind `https://arki.dev/errors/<code>`.
  *
- * Two shapes carry a code:
+ * Three shapes carry a code:
  *  - thrown: a property of a `*_ERROR_CODES` / `*ErrorCode(s)` object whose value is a string
  *    literal (`duplicateRouterKey: 'dot.duplicate_router_key'`). The property's JSDoc is the entry.
+ *  - thrown, with its message text: a property of such an object whose value is an object literal
+ *    with string-literal `what` and `next` fields (`CONFLICT: { what: '...', next: '...' }`). The
+ *    property name is the code, `what` the summary and `next` the fix, so the error class builds its
+ *    message from the same text. The property's JSDoc holds only `@verify`.
  *  - failure: a `defineFailure('<pkg>.<code>', ...)` call. The JSDoc of its declaration is the entry.
  *
  * In the JSDoc, the summary is "what happened"; `@fix <text>` says what to do; `@verify <command>`
@@ -51,6 +55,18 @@ function readDoc(node: ts.Node): Pick<ErrorEntry, 'what' | 'fix' | 'verify'> {
     fix: tagText('fix'),
     verify: tagText('verify'),
   };
+}
+
+/** The text of a string-literal `name` field of `object`, or `''` when it has none. */
+function fieldText(object: ts.ObjectLiteralExpression, name: string): string {
+  for (const property of object.properties) {
+    if (!ts.isPropertyAssignment(property)) continue;
+    const key = property.name;
+    if (!(ts.isIdentifier(key) || ts.isStringLiteralLike(key)) || key.text !== name) continue;
+    const value = unwrap(property.initializer);
+    return ts.isStringLiteralLike(value) ? collapse(value.text) : '';
+  }
+  return '';
 }
 
 /** `{...} as const` and `satisfies` wrappers hide the object literal; peel them. */
@@ -172,17 +188,32 @@ export function readErrorEntries(sourceText: string, file: string, packageName: 
       const initializer = unwrap(node.initializer);
       if (REGISTRY_NAME.test(node.name.text) && ts.isObjectLiteralExpression(initializer)) {
         for (const property of initializer.properties) {
-          if (ts.isPropertyAssignment(property) && ts.isStringLiteralLike(unwrap(property.initializer))) {
-            const value = unwrap(property.initializer);
-            if (ts.isStringLiteralLike(value)) {
-              entries.push({
-                code: value.text,
-                package: packageName,
-                kind: 'thrown',
-                ...readDoc(property),
-                source: at(property),
-              });
-            }
+          if (!ts.isPropertyAssignment(property)) continue;
+          const value = unwrap(property.initializer);
+          if (ts.isStringLiteralLike(value)) {
+            entries.push({
+              code: value.text,
+              package: packageName,
+              kind: 'thrown',
+              ...readDoc(property),
+              source: at(property),
+            });
+          } else if (
+            ts.isObjectLiteralExpression(value) &&
+            (ts.isIdentifier(property.name) || ts.isStringLiteralLike(property.name))
+          ) {
+            // The message text is the entry: a summary or `@fix` in the JSDoc would be the same text twice.
+            const what = fieldText(value, 'what');
+            const next = fieldText(value, 'next');
+            entries.push({
+              code: property.name.text,
+              package: packageName,
+              kind: 'thrown',
+              what,
+              fix: next === '' ? null : next,
+              verify: readDoc(property).verify,
+              source: at(property),
+            });
           }
         }
       } else if (ts.isCallExpression(initializer)) {

@@ -214,6 +214,10 @@ describe('retryStep', () => {
     expect(await runRow(id)).toMatchObject({ state: 'compensating', finishedAt: null });
     expect(await stepRow(id, 'charge', 'undo')).toMatchObject({ status: 'failed' });
     expect(log).toEqual([`undo charge ${id}:charge:undo`]);
+    // While the run undoes its work, an operator cannot hand it a step result.
+    await expect(
+      journal.workflows.resolveStep(db, { runId: id, path: 'charge', result: {} }, operator),
+    ).resolves.toMatchObject({ code: TransactionDefect.code, cause: { code: 'WORKFLOW_COMPENSATING' } });
 
     broken.undoCharge = false;
     orThrow(await journal.workflows.retryStep(db, { runId: id, path: 'charge', phase: 'undo' }, operator));

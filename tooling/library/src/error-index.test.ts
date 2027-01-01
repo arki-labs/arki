@@ -72,6 +72,60 @@ describe('readErrorEntries', () => {
   });
 });
 
+const MESSAGE_REGISTRY = `
+export const DEMO_ERROR_CODES = {
+  /** @verify bun run test -- conflict */
+  CONFLICT: { what: 'the row cannot accept   this write', next: 'Run the command again' },
+  /**
+   * A summary here is not read: the message text is the entry.
+   * @fix Not read either.
+   */
+  'NO_ROW': { what: 'no row exists' },
+  computed: { what: \`a \${'b'}\`, next: 'x' },
+} as const satisfies Record<string, { readonly what: string; readonly next?: string }>;
+`;
+
+describe('registry entries that carry their message text', () => {
+  it('reads the key as the code, what as the summary, next as the fix and @verify from the JSDoc', () => {
+    // Why: an error class that builds its message from these fields must not repeat the text in a JSDoc to be indexed.
+    expect(readErrorEntries(MESSAGE_REGISTRY, 'src/m.ts', '@arki/demo')).toEqual([
+      {
+        code: 'CONFLICT',
+        package: '@arki/demo',
+        kind: 'thrown',
+        what: 'the row cannot accept this write',
+        fix: 'Run the command again',
+        verify: 'bun run test -- conflict',
+        source: 'src/m.ts:4',
+      },
+      {
+        code: 'NO_ROW',
+        package: '@arki/demo',
+        kind: 'thrown',
+        what: 'no row exists',
+        fix: null,
+        verify: null,
+        source: 'src/m.ts:9',
+      },
+      {
+        code: 'computed',
+        package: '@arki/demo',
+        kind: 'thrown',
+        what: '',
+        fix: 'x',
+        verify: null,
+        source: 'src/m.ts:10',
+      },
+    ]);
+  });
+
+  it('reports a missing next, @verify or non-literal what as ERR_E001', () => {
+    // Why: a code whose text is computed or whose fix is absent gives an agent nothing to act on.
+    const entries = readErrorEntries(MESSAGE_REGISTRY, 'src/m.ts', 'p');
+    expect(missingErrorDocs(entries).map(entry => entry.code)).toEqual(['NO_ROW', 'computed']);
+  });
+});
+
 describe('missingErrorDocs', () => {
   it('returns entries lacking @fix or @verify', () => {
     // Why: ERR_E001 fails the build on these, so an error nobody can act on does not ship.
