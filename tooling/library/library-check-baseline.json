@@ -77,11 +77,6 @@
     },
     {
       "package": "@arki/fs",
-      "error": "ERR_E004 plain throw in shipped source: src/lifecycle/storage.behavior.ts: 1",
-      "reason": "a test assertion in a vitest behaviour suite, not library code; package.json files ships the file because nothing drops *.behavior.ts; fix files with the package's next change."
-    },
-    {
-      "package": "@arki/fs",
       "error": "TYPES_E001 export \"./files\" exposes Zod types: $ZodTypeInternals, ZodEnum, ZodISODateTime, ZodLiteral, ZodNullable, ZodNumber, ZodObject, ZodOptional, ZodRecord, ZodString, ZodType, ZodURL",
       "reason": "Now-tier baseline 2026-10-17"
     },

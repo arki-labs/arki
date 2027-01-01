@@ -17,6 +17,7 @@
     "**/*.test.tsx",
     "**/*.spec.ts",
     "**/*.test-d.ts",
+    "**/*.behavior.ts",
     "**/__fixtures__/**",
     "**/__tests__/**"
   ]
