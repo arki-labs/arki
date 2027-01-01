@@ -308,6 +308,7 @@ What you will see: a `Cancelled` value when a signal aborts, a `Deadline` value 
 | `UnexpectedDefect` | `failure.unexpected_defect` | A task callback threw, or a timer provider failed. The private cause holds the exception. | Treat it as a bug. |
 | `AsyncError` | `ARKI_ASYNC_E001` | A delay is outside the supported timer range. | Pass a delay from 0 to `MAX_WAIT_MS`. |
 | `AsyncError` | `ARKI_ASYNC_E005` | `concurrency` is not a positive integer or `Infinity`. | Fix the number. |
+| `FailureError` | `ARKI_FAILURE_E008` | An internal check of this package failed. | It is a bug in `@arki/async`. Report the call. |
 
 `race` returns the first task to fulfil. A losing rejection does not replace a later fulfilled value. When every task rejects, the exceptions stay in the private aggregate cause. `all` and `mapConcurrent` keep fulfilled `Failure` values as plain elements and do not stop because of them. `debounce` and `throttle` call your function directly, so what it throws is yours to handle. They do not watch promises the callback returns.
 

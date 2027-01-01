@@ -1,4 +1,5 @@
 import type { Clock } from '@arki/clock';
+import { invariant } from '@arki/failure';
 
 import { assertWait } from './errors.js';
 import { systemClock } from './system-clock.js';
@@ -162,7 +163,7 @@ function schedule<A extends readonly unknown[]>(
     },
     pending: { get: (): boolean => timer !== undefined },
   });
-  if (!isScheduled<A>(scheduled)) throw new TypeError('unreachable: scheduled function is missing its controls');
+  invariant(isScheduled<A>(scheduled), () => 'the scheduled function is missing its controls');
   return scheduled;
 }
 

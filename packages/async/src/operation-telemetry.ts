@@ -2,7 +2,7 @@ import type { Context } from '@opentelemetry/api';
 import { context, metrics, SpanStatusCode, trace } from '@opentelemetry/api';
 
 import packageMetadata from '@arki/async/package.json' with { type: 'json' };
-import { isFailure, isFault } from '@arki/failure';
+import { invariant, isFailure, isFault } from '@arki/failure';
 
 import { systemClock } from './system-clock.js';
 
@@ -39,7 +39,7 @@ export function runObservedContext<Value>(owned: Context | undefined, run: () =>
   if (owned !== undefined) observe(() => context.with(owned, invoke));
   invoke();
   const outcome = invocation.outcome;
-  if (outcome === undefined) throw new Error('Unreachable: telemetry callback has no synchronous result');
+  invariant(outcome !== undefined, () => 'the telemetry callback has no synchronous result');
   if ('cause' in outcome) throw outcome.cause;
   return outcome.value;
 }

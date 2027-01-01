@@ -84,6 +84,7 @@ if (isFailure(outcome)) throw new Error(outcome.code);
 | `async.deadline`            | An owned scope's deadline signal aborted.         | Inspect the budget and cooperative work.                                        |
 | `async.scope_failed`        | Multiple primary or cleanup failures occurred.    | Inspect exact local members in private `cause`; wire data contains counts only. |
 | `failure.unexpected_defect` | An owned callback threw or rejected unexpectedly. | Fix the defect; inspect its private cause.                                      |
+| `ARKI_FAILURE_E008`         | An internal check of this package failed.         | A bug in `@arki/async`, not in your code. Report the call.                      |
 
 ## Verify
 

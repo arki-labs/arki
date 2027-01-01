@@ -1,7 +1,7 @@
 /** Owned resources and child work with callback-inferred failure contracts. */
 import type { Failure, FailureDefinition, FailureIn, FailureOf } from '@arki/failure';
 import { SleepCancelled } from '@arki/clock';
-import { isFailure, UnexpectedDefect } from '@arki/failure';
+import { invariant, isFailure, UnexpectedDefect } from '@arki/failure';
 
 import type { ScopeAggregate, SupervisorFailure } from './errors.js';
 import { Cancelled, Deadline, scopeAggregate } from './errors.js';
@@ -31,8 +31,8 @@ function createResource<Opened, Closed>(open: SignalTask<Opened>, close: Resourc
     async prepare(this: void, signal: AbortSignal) {
       const value = await acquire(signal);
       if (refused(value)) return value;
-      if (acquired(value)) return { value, close: () => release(value) };
-      throw new Error('Unreachable resource result');
+      invariant(acquired(value), () => 'a resource result is neither a failure nor a value');
+      return { value, close: () => release(value) };
     },
   };
 }
