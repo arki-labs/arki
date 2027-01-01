@@ -219,7 +219,7 @@ const mail = mailer({
 
 `failover` tries its transports in order:
 
-- A transport over its quota for the UTC month is skipped. When every transport is over quota, nothing is sent (`E004`). A quota is a budget; add a transport without one if you want an unlimited fallback.
+- A transport over its quota for the UTC month is skipped. When every transport is over quota, nothing is sent, and the mailer returns `MailQuotaExhausted` (code `mail.quota_exhausted`). A quota is a budget; add a transport without one if you want an unlimited fallback.
 - After a failure it tries the next transport only when the provider surely did not take the mail (`MailRejected`) and a retry can help (`data.retryable`). After a timeout the first provider may already be delivering it, and a second provider would send a duplicate, so the failure is returned instead.
 - A permanent refusal (a bad address) stops the chain.
 
