@@ -4,13 +4,15 @@ AGENTS.md = laws, docs/agent-guide.md = tasks, llms.txt = map.
 
 ## Laws
 
-1. A hint says only which table (and which granted keys) changed. Never put row data or a raw txid on the wire. Data always comes from a normal, authorized refetch.
+A law marked *(types)* does not compile when broken. `src/laws.test-d.ts` proves it, and says which laws only the runtime holds.
+
+1. A hint says only which table (and which granted keys) changed. Never put row data or a raw txid on the wire. Data always comes from a normal, authorized refetch. *(types: a hint has no field for row data)*
 2. A grant filters a hint before the stream's batch window and queue, never after. Resume or reset depends on the cursor's age only. Otherwise a hidden write changes what a client can observe.
 3. Never make a trigger function `SECURITY DEFINER`. The library never runs DDL. Apps apply `liveMigration` themselves.
 4. No `async function*` in `src/`: Hermes cannot compile it. Build streams with `pullIterator` (`src/iterator.ts`), and give each one a cleanup that runs on `return()`.
 5. Every entry except the root keeps its peers optional. `bun run test:peers` proves each entry loads with them absent.
 6. Logs go through `src/debug.ts` (`arki:live:*`), at debug level for lifecycle.
-7. Errors are thrown `LiveError` values with a stable `code` and a `remediation`. Match on the code, never on the message. A reset is not an error.
+7. Errors are thrown `LiveError` values with a stable `code` and a `remediation`. Match on the code, never on the message. A reset is not an error. *(types: a `LiveError` code is one of `LIVE_ERROR_CODES`)*
 8. Do not promise ordering inside a frame, agreement between queries or exactly-once hints. The README's Limits section says what is promised.
 9. Raw transaction ids never leave the hub. Frames carry receipts (`liveReceipts`).
 10. Every code in `LIVE_ERROR_CODES` has a JSDoc summary, `@fix` and `@verify`.

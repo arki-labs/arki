@@ -3,5 +3,5 @@
   "compilerOptions": {
     "stripInternal": true
   },
-  "exclude": ["node_modules", "dist", "**/*.test.ts", "src/tests/**"]
+  "exclude": ["node_modules", "dist", "**/*.test.ts", "**/*.test-d.ts", "src/tests/**"]
 }

@@ -74,6 +74,7 @@
     "src/**",
     "!src/**/*.test.*",
     "!src/**/*.spec.*",
+    "!src/**/*.test-d.ts",
     "!src/tests/**",
     "CHANGELOG.md",
     "README.md",
