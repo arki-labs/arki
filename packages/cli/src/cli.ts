@@ -17,6 +17,7 @@ import type { FlagSpec } from './flags.js';
 import type { ParseIssue } from './parse.js';
 import type { CommandTree, Group } from './tree.js';
 import { bugEnvelope, exitCodeOfEnvelope, failureEnvelope, okEnvelope } from './envelope.js';
+import { CLI_ERROR_CODES, CliTypeError } from './errors.js';
 import { Cancelled, ExitCode, InvalidInput, PreviewUnsupported } from './failures.js';
 import { flagsOf, GLOBAL_FLAGS, isGlobal } from './flags.js';
 import { commandHelp, groupHelp } from './help.js';
@@ -96,7 +97,11 @@ function checkTree(tree: CommandTree, where: readonly string[]): void {
     }
     for (const alias of entry.aliases ?? []) {
       if (names.has(alias)) {
-        throw new TypeError(`defineCli: "${[...where, alias].join(' ')}" is already a command or alias at this level.`);
+        throw new CliTypeError(
+          CLI_ERROR_CODES.duplicateName,
+          `defineCli: "${[...where, alias].join(' ')}" is already a command or alias at this level.`,
+          'Give each command and alias at one level its own name.',
+        );
       }
       names.add(alias);
     }

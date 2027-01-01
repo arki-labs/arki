@@ -147,6 +147,19 @@ Read [llms.txt](../llms.txt) first for the index. When this guide and `llms.txt`
 | `cli.cancelled`             | 130  | The run ended after SIGINT/SIGTERM                   | Check what changed (`outcome: unknown`), then rerun |
 | `cli.bug`                   | 1    | Something threw                                      | Read the log for the stack; fix the command         |
 
+### Thrown while defining the CLI
+
+A mistake in the program itself throws a `CliTypeError` from `defineCli` (or when a lazy command first loads). It is a `TypeError` with a `code` and a `remediation`. Match on `error.code`; the codes are in `CLI_ERROR_CODES`.
+
+| Code            | When                                                            | What to do                                              |
+| --------------- | --------------------------------------------------------------- | ------------------------------------------------------- |
+| `ARKI_CLI_E001` | A command's `input` is not an object schema                     | Use `z.object({...})`, or leave `input` out             |
+| `ARKI_CLI_E002` | `args` names a key the input does not have                      | Rename the `args` entry, or add the key to the schema   |
+| `ARKI_CLI_E003` | An input key is a global flag (`json`, `dryRun`, `yes`, ...)    | Rename the input key                                    |
+| `ARKI_CLI_E004` | An array key in `args` is not the last positional               | Move the array key to the end of `args`                 |
+| `ARKI_CLI_E005` | An alias repeats a name or alias at the same level              | Give each command and alias at one level its own name   |
+| `ARKI_CLI_E006` | `--input-file -` and `main` got no `io.stdin`                   | Returned as `cli.invalid_input`; the issue names the code. Pass `--input-json`, a path, or `io.stdin` |
+
 ## Verify
 
 ```sh

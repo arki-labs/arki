@@ -8,6 +8,8 @@
 import type { SchemaWithJson } from '@arki/schema';
 import { is, recordSchema } from '@arki/schema';
 
+import { CLI_ERROR_CODES, CliTypeError } from './errors.js';
+
 export type FlagKind = 'boolean' | 'integer' | 'number' | 'string';
 
 export type FlagSpec = {
@@ -111,17 +113,31 @@ export function isGlobal(spec: FlagSpec): boolean {
 export function flagsOf(schema: SchemaWithJson, args: readonly string[] = []): readonly FlagSpec[] {
   const json = schema['~standard'].jsonSchema.input({ target: 'draft-2020-12' });
   if (typeOf(json) !== 'object' || !is(json['properties'], recordSchema)) {
-    throw new TypeError('A command input must be an object schema.');
+    throw new CliTypeError(
+      CLI_ERROR_CODES.inputNotObject,
+      'A command input must be an object schema.',
+      'Give the command an object schema, or leave input out.',
+    );
   }
   const properties = json['properties'];
   const required = new Set(Array.isArray(json['required']) ? json['required'].map(String) : []);
   for (const key of args) {
-    if (!(key in properties)) throw new TypeError(`args names "${key}", which is not a key of the input.`);
+    if (!(key in properties)) {
+      throw new CliTypeError(
+        CLI_ERROR_CODES.unknownArg,
+        `args names "${key}", which is not a key of the input.`,
+        'Rename the entry in args to a key of the input, or add that key to the schema.',
+      );
+    }
   }
   return Object.entries(properties).map(([key, value]): FlagSpec => {
     const flag = kebabCase(key);
     if (RESERVED.has(key) || RESERVED.has(flag)) {
-      throw new TypeError(`The input key "${key}" collides with the global flag --${flag}; rename the key.`);
+      throw new CliTypeError(
+        CLI_ERROR_CODES.globalFlagCollision,
+        `The input key "${key}" collides with the global flag --${flag}; rename the key.`,
+        'Rename the input key; the global flags are reserved for every command.',
+      );
     }
     const property = is(value, recordSchema) ? value : {};
     const array = typeOf(property) === 'array';
@@ -129,7 +145,11 @@ export function flagsOf(schema: SchemaWithJson, args: readonly string[] = []): r
     const index = args.indexOf(key);
     const position = index === -1 ? undefined : index;
     if (array && position !== undefined && position !== args.length - 1) {
-      throw new TypeError(`args: the array "${key}" must be the last positional.`);
+      throw new CliTypeError(
+        CLI_ERROR_CODES.arrayNotLast,
+        `args: the array "${key}" must be the last positional.`,
+        'Move the array key to the end of args.',
+      );
     }
     return {
       key,

@@ -7,8 +7,10 @@ Rules for code in this package and for programs built on it. `@arki/dot`'s
 
 ## Laws
 
+A law marked *(types)* does not compile when broken. `src/laws.test-d.ts` proves it, and says which laws only the runtime holds.
+
 1. **Types are inferred, never written.** Input, output and services come
-   from `defineCommand`. A consumer writes no type arguments.
+   from `defineCommand`. A consumer writes no type arguments. *(types: input)*
 2. **`main` never exits the process.** `main(argv, io)` returns the exit code
    and writes only to the `io` functions it was given. `run(program)` is the
    only process boundary.
@@ -16,8 +18,10 @@ Rules for code in this package and for programs built on it. `@arki/dot`'s
    does not throw one. A throw is a bug: exit `1`, `cli.bug`.
 4. **Exit codes are API.** `0` ok, `1` bug, `2` usage, `3` failure, `4`
    retry, `5` input required, `130` interrupted. They never change meaning.
+   *(types: the set of codes)*
 5. **The envelope always has every key.** `arki.cli/1`: `ok`, `command`,
    `data`, `error`, `meta`. A missing key would break every `jq` filter.
+   *(types: the `Envelope` type)*
 6. **Help never runs a command.** `--help` and `--version` import at most one
    lazy level of the tree and never call `run`.
 7. **Stdout belongs to the envelope.** Command output goes through the

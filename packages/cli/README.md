@@ -299,6 +299,8 @@ The framework's own failures:
 | `cli.confirmation_required` | 5    | The command needs confirmation and there is no terminal. | Pass `--yes`.                               |
 | `cli.cancelled`             | 130  | `SIGINT` or `SIGTERM` ended the run.                     | Check what it changed, then run it again.   |
 
+A mistake in the program itself, such as an input key named `json` or an alias used twice, throws a `CliTypeError` from `defineCli`. It is a `TypeError` with a stable `code` from `CLI_ERROR_CODES` (`ARKI_CLI_E001` to `ARKI_CLI_E006`) and a `remediation`. The [agent guide](docs/agent-guide.md#errors) lists each code.
+
 ## Observability
 
 The process boundary only: a CLI run is the process. It reads the file or stdin you point it at, and failures are logged through `@arki/log`, so it makes no spans or metrics.
