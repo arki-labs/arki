@@ -453,6 +453,9 @@ describe('the archive reads', () => {
       await addAttempt(id, 1, new Date('2026-01-01T00:00:00Z'), 'retry', `try-1-${n}`);
       await addAttempt(id, 2, new Date('2026-01-01T00:05:00Z'), 'dead', `try-2-${n}`);
       orThrow(await ops.discard(db, id, alice));
+      // `archived_at` is the commit clock, in milliseconds on PGlite: two discards in a row can share it, and a tie
+      // falls back to the random id. Each row gets its own second, so "newest" means the same to the test and the read.
+      await db.update(tables.jobArchive).set({ archivedAt: new Date(Date.now() - (3 - n) * 1000) }).where(eq(tables.jobArchive.id, id));
       ids.push(id);
     }
     const first = await ops.archivedJobs(db, { limit: 2 });
@@ -485,6 +488,9 @@ describe('the archive reads', () => {
     const b = await deadRow();
     orThrow(await ops.retry(db, a, alice));
     orThrow(await ops.discard(db, b, alice));
+    // `at` is the commit clock, in milliseconds on PGlite: the two verbs can share it, and a tie falls back to the
+    // random id. The retry gets an earlier second, so it is the older row for the read as it is for the test.
+    await db.update(tables.jobOperations).set({ at: new Date(Date.now() - 1000) }).where(eq(tables.jobOperations.action, 'retry'));
     const jobOperationsResult2 = await ops.jobOperations(db);
     const all = jobOperationsResult2.operations;
     expect(all.map(o => o.action)).toEqual(['discard', 'retry']);
