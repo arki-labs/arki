@@ -5,7 +5,7 @@ The long form of [llms.txt](../llms.txt). When they disagree, `src/index.ts` win
 ## The model
 
 1. A failure is a frozen object `{ code, message, data, status, remediation }` with a hidden brand. A function returns it like any other value.
-2. `defineFailure(code, options)` makes a definition. Calling the definition makes a failure.
+2. `defineFailure(code, options)` makes a definition. Calling the definition makes a failure. The code is dotted, `<package>.<snake_case>`: a literal with no dot, `''` or `ok` does not compile.
 3. Success has no wrapper. The return type is `Value | Failure<...>`, inferred.
 4. The data schema is any Standard Schema; the foundation imports spec types directly and never depends on `@arki/schema`.
 5. Misuse of the package throws `FailureError`. That is a bug in the caller, not a failure.

@@ -10,7 +10,7 @@ A law marked *(types)* does not compile when broken. `src/laws.test-d.ts` proves
 2. No wrapper. Success is the value itself. Never add an `ok(...)` or a `.value` step. *(types: no `.value` step)*
 3. Write each type once. The failure union is inferred from the code. Do not write it by hand, and do not annotate a return type that inference already gives.
 4. One `defineFailure` per kind of failure. Code, status, data schema and message live there. Boundaries, `match`, `recover` and `revive` read from it.
-5. Codes are unique and dotted: `feature.reason`. `ok` is reserved.
+5. Codes are unique and dotted: `feature.reason`. `ok` is reserved. *(types: dotted, so `ok` and `''` do not compile)*
 6. Failure data is any Standard Schema. This foundation imports canonical types from `@standard-schema/spec`; it must never import `@arki/schema`. *(types: the data is a Standard Schema)*
 7. Check before use: `isFailure(x)` or `Def.is(x)`. Never rely on truthiness or `??` to drop a failure. *(types)*
 8. A discarded failure is a lint error (`failure/must-use`). The only allowed discard is `// eslint-disable-next-line failure/must-use -- <reason>`.

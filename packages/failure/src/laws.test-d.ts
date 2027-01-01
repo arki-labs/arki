@@ -7,8 +7,8 @@
  * - law 1, a failure is returned, never thrown: TypeScript does not type what a function throws;
  * - law 3, write each type once: a hand-written union or return type still compiles when it is right;
  * - law 4, one `defineFailure` per kind: two definitions of one kind both compile;
- * - law 5, unique, dotted codes and `ok` reserved: a code is any `string`, checked when it is defined
- *   (a type that refuses `ok` or an undotted literal breaks every generic wrapper that passes a code through);
+ * - law 5, in part: two definitions with one code both compile. A plain `string` code compiles too,
+ *   and the runtime check refuses it when it is `''` or `ok`;
  * - law 6, no `@arki/schema` import: an import graph is not in the types;
  * - law 8, a discarded failure: held by lint (`failure/must-use`);
  * - law 9, `accept` after a bare `isFailure`: held by lint (`failure/no-blind-accept`);
@@ -19,7 +19,7 @@
  * - law 14, precise failures and private causes: a runtime behaviour;
  * - law 15, no value in a message: a message is a `string`, and a `string` can hold a value.
  */
-import { describe, it } from 'vitest';
+import { describe, expectTypeOf, it } from 'vitest';
 import { z } from 'zod';
 
 import { defineFailure, invariant, isFailure, match, unreachable } from './index.js';
@@ -29,6 +29,7 @@ type Post = { readonly id: string; readonly title: string };
 const PostNotFound = defineFailure('post.not_found', { status: 404, data: z.object({ id: z.string() }) });
 declare const found: Post | ReturnType<typeof PostNotFound>;
 declare const fallback: Post;
+declare const fromConfig: string;
 type Kind = 'draft' | 'live';
 
 // Law 15 (checked in its test below): a missed case does not reach `unreachable`, and `invariant` narrows.
@@ -67,6 +68,21 @@ describe('the laws the compiler holds', () => {
     // @ts-expect-error -- a success is the value itself: there is no `.value` to unwrap
     const wrapped: string = found.value.title;
     void [title, wrapped];
+  });
+
+  it('law 5: a code is dotted, so `ok`, `""` and a code with no dot do not compile', () => {
+    const NotFound = defineFailure('post.not_found', { status: 404 });
+    expectTypeOf(NotFound.code).toEqualTypeOf<'post.not_found'>();
+    // @ts-expect-error -- `ok` is reserved for the success branch of `match`
+    defineFailure('ok');
+    // @ts-expect-error -- an empty code has no dot
+    defineFailure('');
+    // @ts-expect-error -- a code is `<package>.<snake_case>`, with a dot
+    defineFailure('nodot', { status: 409 });
+    // A plain `string` and a generic wrapper still compile; the runtime check guards them.
+    expectTypeOf(defineFailure(fromConfig).code).toEqualTypeOf<string>();
+    const define = <C extends string>(code: C) => defineFailure(code, { status: 409 });
+    expectTypeOf(define('post.locked').code).toEqualTypeOf<'post.locked'>();
   });
 
   it('law 6: failure data is a Standard Schema', () => {

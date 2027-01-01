@@ -78,14 +78,17 @@ describe('defineFailure', () => {
   });
 
   it('rejects codes and statuses that would break a boundary', () => {
-    // "ok" would collide with the success handler of match().
-    expect(() => defineFailure('ok')).toThrow(expect.objectContaining({ code: FAILURE_ERROR_CODES.invalidCode }));
-    expect(() => defineFailure('')).toThrow(expect.objectContaining({ code: FAILURE_ERROR_CODES.invalidCode }));
+    // "ok" would collide with the success handler of match(). A literal "ok" or "" does not
+    // compile; a plain `string` does, so the runtime check still guards it.
+    const refused: readonly string[] = ['ok', ''];
+    for (const code of refused) {
+      expect(() => defineFailure(code)).toThrow(expect.objectContaining({ code: FAILURE_ERROR_CODES.invalidCode }));
+    }
     // oRPC and HTTP refuse a 2xx/3xx error: a failure is never a success.
-    expect(() => defineFailure('x', { status: 200 })).toThrow(
+    expect(() => defineFailure('post.x', { status: 200 })).toThrow(
       expect.objectContaining({ code: FAILURE_ERROR_CODES.invalidStatus }),
     );
-    expect(() => defineFailure('x', { status: 404.5 })).toThrow(
+    expect(() => defineFailure('post.x', { status: 404.5 })).toThrow(
       expect.objectContaining({ code: FAILURE_ERROR_CODES.invalidStatus }),
     );
   });

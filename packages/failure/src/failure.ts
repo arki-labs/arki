@@ -95,6 +95,28 @@ type CheckedMessage<Message extends string, Data> = [Exclude<Placeholders<Messag
   ? Message
   : `unknown placeholder {${Exclude<Placeholders<Message>, keyof Data & string>}}: not a key of the data`;
 
+/**
+ * What a code's type finds when it is looked up: a code without a dot finds a type no string has,
+ * so the compiler prints its message.
+ */
+type CodeCheck = {
+  readonly dotted: unknown;
+  readonly undotted: {
+    readonly 'failure code: use <package>.<snake_case>, such as "post.not_found". A code with no dot, "" and "ok" are refused.': never;
+  };
+};
+
+/**
+ * `undotted` for a literal code with no dot (`'ok'`, `''`, `'nodot'`), `dotted` for a dotted code or a
+ * plain `string`. It is distributive, so a generic `C extends string` resolves through its
+ * constraint `string` to `dotted` and a wrapper that passes a code through compiles.
+ */
+type CodeShape<Code extends string> = Code extends `${string}.${string}`
+  ? 'dotted'
+  : string extends Code
+    ? 'dotted'
+    : 'undotted';
+
 /** What `defineFailure` takes besides the code. */
 export type FailureOptions<Schema extends StandardSchemaV1 | undefined, Message extends string = string> = {
   /** Schema of the data the failure carries: any Standard Schema (Zod 4, Valibot, ArkType). */
@@ -130,7 +152,7 @@ export function defineFailure<
   const Code extends string,
   Schema extends StandardSchemaV1 | undefined = undefined,
   const Message extends string = string,
->(code: Code, options?: FailureOptions<Schema, Message>): FailureDefinition<Code, PortableSchema<Schema>>;
+>(code: Code & CodeCheck[CodeShape<Code>], options?: FailureOptions<Schema, Message>): FailureDefinition<Code, PortableSchema<Schema>>;
 export function defineFailure(code: string, options: LooseOptions = {}): unknown {
   if (code === '' || code === 'ok') {
     throw new FailureError(

@@ -109,7 +109,7 @@ Names one kind of failure and returns its **definition**. Call the definition to
 | `status`      | `400`    | HTTP status a boundary answers with, 400–599.                                                                      |
 | `remediation` | none     | What the caller can do about it, in one sentence.                                                                  |
 
-The code must be unique in your app; a dotted `feature.reason` code such as `post.not_found` works well. `ok` is reserved.
+The code must be unique in your app and dotted: `feature.reason`, such as `post.not_found`. A literal code with no dot, `''` or `ok` does not compile. A plain `string` code compiles, and `defineFailure` throws `ARKI_FAILURE_E001` when it is `''` or `ok`.
 
 ```ts from="examples/posts.ts#define"
 import { z } from 'zod';
