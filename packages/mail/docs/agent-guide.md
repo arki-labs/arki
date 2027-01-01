@@ -132,6 +132,8 @@ For queued mail, assert on committed rows with `mailQueueAssertions(db, tables)`
 | `ARKI_MAIL_E009` | `enqueue` got the root database.                        |
 | `ARKI_MAIL_E010` | A stored queue row is unreadable.                       |
 
+A broken internal check throws `ARKI_FAILURE_E008` from `invariant` in `@arki/failure`. One example: a built-in template gets a non-http(s) link past its schema. It is a bug in this package, so report it. Do not catch it.
+
 ## Verify
 
 ```sh

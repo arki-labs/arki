@@ -2,6 +2,7 @@
  * One small HTML layout for the built-in templates. Every interpolated value is HTML-escaped, and
  * the button link must be http(s): a `javascript:` or `data:` link in a mail is an attack.
  */
+import { invariant } from '@arki/failure';
 
 const HTML_ESCAPES: Readonly<Record<string, string>> = {
   '&': '&amp;',
@@ -39,11 +40,12 @@ export type LayoutContent = {
 const paragraph = (text: string): string =>
   `<p style="margin:0 0 16px;font-size:15px;line-height:24px;color:#374151">${escapeHtml(text)}</p>`;
 
-/** Renders `content` as a complete HTML document. Throws on a non-http(s) action URL: that is a bug. */
+/** Renders `content` as a complete HTML document. A non-http(s) action URL fails `invariant` (`ARKI_FAILURE_E008`): the template schema checks it first, so it is a bug. */
 export function layout(content: LayoutContent): string {
-  if (content.action !== undefined && !isHttpUrl(content.action.url)) {
-    throw new TypeError('layout: the action URL must be http(s).');
-  }
+  invariant(
+    content.action === undefined || isHttpUrl(content.action.url),
+    'layout: the action URL must be http(s); the template schema checks it first.',
+  );
   const action =
     content.action === undefined
       ? ''

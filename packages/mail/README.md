@@ -348,6 +348,8 @@ A mistake in how the package is used is thrown as `MailError`, with a stable `co
 | `ARKI_MAIL_E009` | `needsTransaction` | `enqueue` got the root database.                                       | Pass the open transaction.           |
 | `ARKI_MAIL_E010` | `badQueuedData`    | A stored queue row cannot be read.                                     | Inspect and repair the row.          |
 
+A broken internal check throws `ARKI_FAILURE_E008` from `invariant` in `@arki/failure`. One example: a built-in template gets a non-http(s) link past its schema. It is a bug in this package, so report it. Do not catch it.
+
 Match on `code`, never on the message.
 
 A template validator that throws or rejects returns canonical `schema.validator_defect` (`ValidatorDefect` from `@arki/failure`). Rendering, composing, sending and enqueueing preserve this defect; it must not be retried as ordinary bad input.
