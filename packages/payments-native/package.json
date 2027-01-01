@@ -40,6 +40,7 @@
     "dist/**",
     "src/**",
     "!src/**/*.test.*",
+    "!src/**/*.test-d.ts",
     "!dist/**/*.test.*",
     "docs/**",
     "llms.txt",
