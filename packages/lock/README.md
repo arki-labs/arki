@@ -405,6 +405,7 @@ A bug or bad setup throws a `LockError` (for example a bad key). An expected pro
 | `UnexpectedDefect` | `failure.unexpected_defect` | Your callback threw. The cause is kept private. | Fix the callback. |
 | `LockError` (thrown) | `ARKI_LOCK_E006` (`config`) | Bad setup: an empty key, a `ttl` under 1 s, a bad `limit` or `weight`. | Fix the call. |
 | `LockError` (thrown) | `ARKI_LOCK_E007` (`unsupported`) | A call the store cannot back. | Pick a store that has that guarantee. |
+| `LockError` (thrown) | `ARKI_LOCK_E008` (`contract`) | A store you test with `@arki/lock/testing` broke a guarantee. | Fix the store, or declare less in its `guarantees`. |
 
 The thrown ids `ARKI_LOCK_E002` to `E005` name the same situations as the returned rows above. They are never renumbered. The fine print (cleanup, release errors, timeouts) is in [docs/failure-details.md](./docs/failure-details.md). A callback that completed keeps its result even when the release is unconfirmed.
 

@@ -354,9 +354,10 @@ describe('memoryStore permits and the contract', () => {
     for (const contractCase of cases) {
       const outcome = await contractCase.run().then(
         () => 'passed',
-        (error: unknown) => (error instanceof ContractSkip ? 'skipped' : 'failed'),
+        (error: unknown) => (error instanceof ContractSkip ? 'skipped' : error),
       );
-      expect(outcome, contractCase.name).toBe('failed');
+      expect(outcome, contractCase.name).toBeInstanceOf(LockError);
+      expect(outcome, contractCase.name).toMatchObject({ code: 'contract', errorCode: 'ARKI_LOCK_E008' });
     }
   });
 });

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { defineFailure, isFailure, UnexpectedDefect } from '@arki/failure';
 
-import { LockAborted, LockStoreFailure, createLocks } from './index.js';
+import { LockAborted, LockError, LockStoreFailure, createLocks } from './index.js';
 import { memoryStore } from './memory.js';
 
 describe('owned lock outcomes', () => {
@@ -25,6 +25,17 @@ describe('owned lock outcomes', () => {
     expect(JSON.stringify(result)).not.toContain('private credential');
     expect(calls).toBe(1);
     expect(isFailure(await locks.mutex('defect').tryAcquire())).toBe(false);
+  });
+
+  it('reads a contract check that fails inside a store call as a defect, never as a store failure, because the store broke a guarantee', async () => {
+    const inner = memoryStore();
+    const store: typeof inner = {
+      ...inner,
+      acquire: () => Promise.reject(new LockError({ code: 'contract', message: 'contract: broken', remediation: 'Fix the store.' })),
+    };
+    const result = await createLocks({ store, namespace: 'outcomes' }).mutex('contract').tryRun(() => 1);
+    expect(UnexpectedDefect.is(result)).toBe(true);
+    expect(LockStoreFailure.is(result)).toBe(false);
   });
 
   it('preserves a callback failure by identity, including cleanup failure', async () => {

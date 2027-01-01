@@ -74,6 +74,13 @@ export const LOCK_ERROR_CODES = {
    * @verify bun run test -- src/locks.test.ts
    */
   unsupported: 'ARKI_LOCK_E007',
+  /**
+   * A store under test broke a lock guarantee: a `storeContract`, `replicaCases` or `chaos` case from `@arki/lock/testing` saw an outcome the contract forbids.
+   *
+   * @fix Fix the store so it keeps the guarantee the message names, or declare less in its `guarantees` so the case is skipped.
+   * @verify bun run test -- src/memory.test.ts
+   */
+  contract: 'ARKI_LOCK_E008',
 } as const;
 
 /** Which failure a {@link LockError} is. */
@@ -182,6 +189,7 @@ export function lockFailure(error: unknown) {
   if (LockAborted.is(error) || LockLost.is(error) || LockStoreFailure.is(error) || UnexpectedDefect.is(error)) return error;
   if (error instanceof LockError) {
     if (error.code === 'config' || error.code === 'unsupported') throw error;
+    if (error.code === 'contract') return UnexpectedDefect({ cause: error });
     if (error.code === 'aborted') return LockAborted({ cause: error });
     if (error.code === 'lost') return LockLost({ detectedBy: error.detectedBy ?? 'connection' }, { cause: error });
     if (LockStoreFailure.is(error.cause)) return error.cause;

@@ -85,7 +85,7 @@ import { describeStoreContract } from '@arki/lock/testing';
 describeStoreContract('memory', () => memoryStore(), { concurrent: true });
 ```
 
-For a lease store, pass `advanceTime` (it must move the store's clock and the scheduler it shares) and `ttl`, so the expiry cases can run. A case the store cannot support is reported as skipped, with the reason. Pass a `scheduler` in the options when the store was built with one, or return a per-case `{ store, advanceTime, ttl, scheduler }` object (`CaseStore`) from `makeStore` when each case needs its own clock. `chaos(makeStore, hooks)` adds cases that need you to break something (`killHolder`, `failRenewals`, `dropConnection`, `skewClock`). `replicaCases(makeStore)` is a fast-check property that runs three replicas against one store. Both return arrays of cases. Nothing runs until you register them:
+For a lease store, pass `advanceTime` (it must move the store's clock and the scheduler it shares) and `ttl`, so the expiry cases can run. A case the store cannot support is reported as skipped, with the reason. A case the store fails throws `LockError` with code `contract` (`ARKI_LOCK_E008`), and the message names the broken guarantee. Pass a `scheduler` in the options when the store was built with one, or return a per-case `{ store, advanceTime, ttl, scheduler }` object (`CaseStore`) from `makeStore` when each case needs its own clock. `chaos(makeStore, hooks)` adds cases that need you to break something (`killHolder`, `failRenewals`, `dropConnection`, `skewClock`). `replicaCases(makeStore)` is a fast-check property that runs three replicas against one store. Both return arrays of cases. Nothing runs until you register them:
 
 ```ts
 import { memoryStore } from '@arki/lock/memory';

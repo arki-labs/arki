@@ -103,6 +103,7 @@ export async function overlap() {
 | `lock.release` | `guard.release()` failed or answered unknown.       | Check the store. A lease store frees the key after `ttl`.      |
 | `ARKI_LOCK_E006` | Bad input or setup.                                 | Fix the call named in the message.                             |
 | `ARKI_LOCK_E007` | A store lacks a capability the types could not see. | Use a store that declares it in `guarantees`.                  |
+| `ARKI_LOCK_E008` | A store under test broke a case of `@arki/lock/testing`. | Fix the store, or declare less in its `guarantees`. |
 
 ## Observability and identity
 

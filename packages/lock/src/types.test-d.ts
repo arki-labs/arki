@@ -257,7 +257,7 @@ describe('callback context and guard', () => {
 describe('LockError', () => {
   it('carries the review fields', () => {
     const error = new LockError({ code: 'lost', message: 'x', remediation: 'y', detectedBy: 'deadline' });
-    expectTypeOf(error.code).toEqualTypeOf<'aborted' | 'lost' | 'store' | 'release' | 'config' | 'unsupported'>();
+    expectTypeOf(error.code).toEqualTypeOf<'aborted' | 'lost' | 'store' | 'release' | 'config' | 'unsupported' | 'contract'>();
     expectTypeOf(error.detectedBy).toEqualTypeOf<'renewal' | 'deadline' | 'connection' | undefined>();
     expectTypeOf(error.method).toEqualTypeOf<
       'acquire' | 'release' | 'extend' | 'waitFor' | 'permits' | 'shared' | undefined

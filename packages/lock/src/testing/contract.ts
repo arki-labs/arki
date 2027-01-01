@@ -85,9 +85,15 @@ const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 const runId = Math.random().toString(36).slice(2);
 let counter = 0;
 
-/** Throw when a contract expectation fails. Runner-agnostic `assert`. */
+/** Throw `LockError` (`ARKI_LOCK_E008`, `contract`) when a contract expectation fails. Runner-agnostic `assert`. */
 export function check(condition: boolean, message: string): asserts condition {
-  if (!condition) throw new Error(`contract: ${message}`);
+  if (!condition) {
+    throw new LockError({
+      code: 'contract',
+      message: `contract: ${message}`,
+      remediation: 'Fix the store so it keeps this guarantee, or declare less in its guarantees.',
+    });
+  }
 }
 
 export function skip(reason: string): never {
