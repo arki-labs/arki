@@ -16,10 +16,12 @@
  */
 import { z } from 'zod';
 
+import { ensure } from '@arki/schema';
+
 import type { LiveReceipt } from './types.js';
 import { toBase64Url } from './cursor.js';
 import { LIVE_ERROR_CODES, liveError } from './errors.js';
-import { txIdSchema } from './schema.js';
+import { madeReceiptSchema, txIdSchema } from './schema.js';
 
 /** Turns transaction ids into receipts. One per app, shared by the hub and the mutations. */
 export type LiveReceipts = {
@@ -87,7 +89,8 @@ export function liveReceipts(options: { readonly app: string; readonly secret: s
       }
       key ??= importKey();
       const mac = await subtle.sign('HMAC', await key, encoder.encode(`${PREFIX}${app}|${txid}`));
-      return toBase64Url(new Uint8Array(mac)).slice(0, RECEIPT_LENGTH);
+      // A cut HMAC always fits the receipt schema; `ensure` brands it, and throws only on a bug.
+      return ensure(toBase64Url(new Uint8Array(mac)).slice(0, RECEIPT_LENGTH), madeReceiptSchema);
     },
   };
 }

@@ -48,7 +48,7 @@ import { isFailure } from '@arki/failure';
 import { is, recordSchema } from '@arki/schema';
 
 import type { LiveStatus } from './client.js';
-import type { LiveCursor, LiveEvent, LiveKeyKind, LiveManifest, LiveReceipt } from './types.js';
+import type { LiveCursor, LiveEvent, LiveKeyKind, LiveManifest } from './types.js';
 import { createLiveClient } from './client.js';
 import { debugReact } from './debug.js';
 import { LIVE_ERROR_CODES, liveError, ReceiptTimeout } from './errors.js';
@@ -147,7 +147,7 @@ type LiveSession = {
   register(pathKey: string): () => void;
   /** Watches the query cache for the first-fetch race and for 401/403; returns the unsubscribe. */
   watch(): () => void;
-  awaitTxId(receipt: LiveReceipt, timeoutMs: number): Promise<void | ReturnType<typeof ReceiptTimeout>>;
+  awaitTxId(receipt: string, timeoutMs: number): Promise<void | ReturnType<typeof ReceiptTimeout>>;
 };
 
 /** The live session of each `QueryClient` with a mounted provider. */
@@ -510,7 +510,7 @@ export function setLiveCursor(queryClient: QueryClient, cursor: LiveCursor | und
  */
 export function awaitTxId(
   queryClient: QueryClient,
-  receipt: LiveReceipt,
+  receipt: string,
   options: { readonly timeoutMs?: number } = {},
 ): Promise<void | ReturnType<typeof ReceiptTimeout>> {
   const session = sessions.get(queryClient);

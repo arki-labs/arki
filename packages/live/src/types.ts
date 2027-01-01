@@ -3,7 +3,9 @@
  * Plain TypeScript, so no consumer is tied to a validator. The Zod schemas
  * that check them at runtime are internal (`schema.ts`); a type test proves
  * each schema parses to exactly its type here, so the two cannot drift.
+ * The one tie to Zod is type-only: `LiveReceipt` carries Zod's `$brand`.
  */
+import type { z } from 'zod';
 
 /** One table, by schema and name: the unit every hint and every declaration is made of. Names are at most 63 bytes. */
 export type TableTag = { schema: string; table: string };
@@ -70,8 +72,11 @@ export type LiveCursor = string;
  * A transaction as a client sees it: 22 base64url characters, an HMAC of the Postgres
  * transaction id under the app's secret (`liveReceipts`). One transaction has one receipt on every
  * stream and every hub that shares the secret. It shows no order and no count: compare it, nothing else.
+ * Branded: only `liveReceipts().of` makes one, so a `receipts` whose `of` returns a plain `string`
+ * (such as the raw transaction id) does not compile. It is still a `string` wherever one is read:
+ * frames and `awaitTxId` take plain strings.
  */
-export type LiveReceipt = string;
+export type LiveReceipt = string & z.$brand<'LiveReceipt'>;
 
 /** The frames of the SSE stream. */
 export type LiveEvent =
@@ -87,13 +92,14 @@ export type LiveEvent =
   /**
    * Tables changed by commits. A tag of a scoped table names its dimension and the changed keys
    * this stream may see (never another one). `txids` are the receipts of exactly the commits that
-   * wrote one of this frame's tags (or keys): never the raw transaction ids.
+   * wrote one of this frame's tags (or keys): never the raw transaction ids. Each is a `LiveReceipt`,
+   * read as a plain string.
    */
   | {
       kind: 'change';
       cursor: LiveCursor;
       tags: { schema: string; table: string; scope?: { name: string; keys: string[] } | undefined }[];
-      txids: LiveReceipt[];
+      txids: string[];
     }
   /** The server lost its Postgres listener: reconnect (the next `hello` is a reset). */
   | { kind: 'gap' }

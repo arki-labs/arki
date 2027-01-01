@@ -14,7 +14,7 @@ A law marked *(types)* does not compile when broken. `src/laws.test-d.ts` proves
 6. Logs go through `src/debug.ts` (`arki:live:*`), at debug level for lifecycle.
 7. Errors are thrown `LiveError` values with a stable `code` and a `remediation`. Match on the code, never on the message. A reset is not an error. *(types: a `LiveError` code is one of `LIVE_ERROR_CODES`)*
 8. Do not promise ordering inside a frame, agreement between queries or exactly-once hints. The README's Limits section says what is promised.
-9. Raw transaction ids never leave the hub. Frames carry receipts (`liveReceipts`).
+9. Raw transaction ids never leave the hub. Frames carry receipts (`liveReceipts`). *(types: the hub's `receipts` must return a `LiveReceipt`, which only `liveReceipts().of` makes; one that returns the raw id does not compile)*
 10. Every code in `LIVE_ERROR_CODES` has a JSDoc summary, `@fix` and `@verify`.
 
 ## Changing this package

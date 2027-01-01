@@ -115,6 +115,9 @@ export const txIdSchema = z.string().regex(/^[1-9]\d{0,19}$/);
 /** A receipt: 22 base64url characters, an HMAC of a transaction id (`receipts.ts`). */
 export const liveReceiptSchema = z.string().regex(/^[\w-]{22}$/);
 
+/** @internal A receipt `liveReceipts().of` made: the same check, branded as `LiveReceipt`. */
+export const madeReceiptSchema = liveReceiptSchema.brand<'LiveReceipt'>();
+
 /** An opaque base64url token of 16 to 256 characters (the hub's are 75): a sealed stream position. Grants nothing. */
 export const liveCursorSchema = z.string().regex(/^[\w-]{16,256}$/);
 
