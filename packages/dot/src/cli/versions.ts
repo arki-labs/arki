@@ -40,11 +40,11 @@ export function readDotVersion(): string {
 export const TEMPLATE_VERSIONS = {
   contracts: '0.4.6',
   env: '0.2.3',
-  log: '0.5.0',
+  log: '0.5.1',
   db: '0.7.2',
-  journal: '0.6.0',
-  failure: '0.4.3',
-  ui: '0.3.0',
+  journal: '0.6.2',
+  failure: '0.4.4',
+  ui: '0.3.2',
 } as const;
 
 /** Third-party versions the templates inline through a placeholder. */
