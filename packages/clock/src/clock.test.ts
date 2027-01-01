@@ -9,7 +9,7 @@ import { CLOCK_ERROR_CODES, ClockError, SLEEP_FAILURES, SleepCancelled } from '.
 
 describe('ClockError', () => {
   it('exposes only live configuration codes after sleep cancellation moved to failure values', () => {
-    expect(Object.values(CLOCK_ERROR_CODES)).toEqual(['ARKI_CLOCK_E001', 'ARKI_CLOCK_E002']);
+    expect(Object.values(CLOCK_ERROR_CODES)).toEqual(['ARKI_CLOCK_E001', 'ARKI_CLOCK_E002', 'ARKI_CLOCK_E004']);
     // @ts-expect-error The obsolete abort exception code is deliberately retired.
     expect(CLOCK_ERROR_CODES.aborted).toBeUndefined();
   });
@@ -405,6 +405,8 @@ it('rejects a malformed promise registration handle without leaking its rejectio
   Reflect.set(clock, 'setTimer', () => Promise.reject(cause));
   const result = await clock.sleep(1);
   expect(UnexpectedDefect.is(result)).toBe(true);
+  expect(result?.cause).toMatchObject({ code: CLOCK_ERROR_CODES.invalidTimerHandle });
+  expect(result?.cause).toBeInstanceOf(ClockError);
 });
 
 

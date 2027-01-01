@@ -21,6 +21,13 @@ export const CLOCK_ERROR_CODES = {
    * @verify bun run test
    */
   invalidDelay: 'ARKI_CLOCK_E002',
+  /**
+   * A custom `Clock` returned something other than a function from `setTimer`, so the timer cannot be cancelled. `sleep` returns `UnexpectedDefect` with this error as its private `cause`. `ARKI_CLOCK_E003` is retired and never reused.
+   *
+   * @fix Make your `setTimer` return a function that cancels the timer, as `SystemClock` and `MockClock` do.
+   * @verify bun run test
+   */
+  invalidTimerHandle: 'ARKI_CLOCK_E004',
 } as const;
 
 /** The code of a {@link ClockError}. */

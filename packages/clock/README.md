@@ -149,6 +149,7 @@ A bad delay or step (a bug in your code) throws `ClockError`. A cancelled `sleep
 | --- | --- | --- | --- |
 | `ClockError` | `ARKI_CLOCK_E001` | `MockClock.advance` or `advanceAsync` gets a negative, `NaN` or non-finite step. | Pass a step of 0 or more. Use `setNow` to go back. |
 | `ClockError` | `ARKI_CLOCK_E002` | `setTimer` or `sleep` gets a delay that is negative, not finite, or above `MAX_TIMER_MS`. | Pass a valid delay. Split a longer wait into steps. |
+| `ClockError` | `ARKI_CLOCK_E004` | A custom clock's `setTimer` returned no cancel function. `sleep` returns `UnexpectedDefect` with this error as its private `cause`. | Return a function that cancels the timer. |
 | `SleepCancelled` | `clock.sleep_cancelled` | The signal aborted the sleep. The private `cause` is `signal.reason`. | Stop the work, or retry. |
 | `UnexpectedDefect` | `failure.unexpected_defect` | The timer or listener setup or cleanup broke. | Treat it as a bug and report it. |
 

@@ -6,14 +6,16 @@ The one place code asks "what time is it?" and "wake me later". Read [docs/agent
 
 ## Laws
 
+A law marked *(types)* does not compile when broken. `src/laws.test-d.ts` proves it, and says which laws only the runtime holds.
+
 1. Library and app code takes a `Clock` as an argument. It never calls `new Date()`, `Date.now()` or `setTimeout` for logic that tests need to control.
 2. The default is `SystemClock`. A test passes `MockClock`. There is no global clock and no way to install one.
 3. Time moves forward on purpose only. `MockClock.advance` and `advanceAsync` reject negative and non-finite steps with `ARKI_CLOCK_E001`. `setNow` is the only way back, and it fires no timers.
 4. A delay must be finite, zero or more, and at most `MAX_TIMER_MS`. Anything else throws `ARKI_CLOCK_E002` at once, on every clock. A mock never accepts what a real clock refuses.
 5. `now()` returns a fresh `Date` each call. No caller can change the clock by changing the value it got.
-6. An aborted `sleep` returns `SleepCancelled` with private `cause` set to `signal.reason`. The timer is cleared first.
+6. An aborted `sleep` returns `SleepCancelled` with private `cause` set to `signal.reason`. The timer is cleared first. *(types: `SleepCancelled` is in the result type of `sleep`)*
 7. The package depends only on portable `@arki/failure` and no `node:*` import. It uses `Date` and `setTimeout` only at call time, so it runs on every engine.
-8. Static setup misuse throws `ClockError`; operational sleep cancellation returns the canonical `SLEEP_FAILURES` outcome. Match definitions or codes, never messages.
+8. Static setup misuse throws `ClockError`; operational sleep cancellation returns the canonical `SLEEP_FAILURES` outcome. Match definitions or codes, never messages. *(types: the sleep outcome is exactly `SLEEP_FAILURES`, and a code outside `CLOCK_ERROR_CODES` does not compile)*
 9. Never write benchmark numbers by hand. `bun run bench --write-readme` writes them from an idle machine.
 
 ## Changing this package

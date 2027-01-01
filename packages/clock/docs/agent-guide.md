@@ -77,6 +77,7 @@ if ((await done) !== 3) throw new Error('expected three tries');
 | ----------------- | -------------------------------------------------------------- | ------------------------------------------- |
 | `ARKI_CLOCK_E001` | `advance` or `advanceAsync` got a negative or non-finite step. | Pass zero or more. Use `setNow` to go back. |
 | `ARKI_CLOCK_E002` | A delay is negative, not finite, or above `MAX_TIMER_MS`.      | Pass a valid delay. Split long waits.       |
+| `ARKI_CLOCK_E004` | A custom clock's `setTimer` returned no cancel function. `sleep` returns `UnexpectedDefect` with this error as its `cause`. | Return a function that cancels the timer. |
 | `clock.sleep_cancelled` | The signal aborted a `sleep`; private `cause` is `signal.reason`. | Handle the returned outcome. |
 
 ## Verify
@@ -89,4 +90,4 @@ bun ../../tooling/library/src/llms.ts --check
 
 Sleep waits for asynchronous cleanup returned by a provider before settling. Asynchronous listener registration rejection becomes a defect while sleep is pending; a rejection after completion is observed without changing the completed outcome. Owned sleep provider registration and cleanup defects return canonical `UnexpectedDefect` from `@arki/failure`. `SLEEP_FAILURES` contains exactly `SleepCancelled` and `UnexpectedDefect`; private causes are excluded from serialization.
 
-The retired abort exception code `ARKI_CLOCK_E003` is removed. Match returned `SleepCancelled`; `CLOCK_ERROR_CODES` contains only the live configuration errors E001 and E002.
+The retired abort exception code `ARKI_CLOCK_E003` is removed. Match returned `SleepCancelled`; `CLOCK_ERROR_CODES` contains only the live configuration errors E001, E002 and E004. E003 is never reused.

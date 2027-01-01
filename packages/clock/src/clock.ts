@@ -113,7 +113,11 @@ async function sleepOn(clock: Clock, ms: number, signal: AbortSignal | undefined
       if (typeof registered !== 'function') {
         // A malformed JS provider may return a rejecting promise instead of a handle.
         void Promise.resolve(registered).catch(() => { /* The invalid handle is reported below. */ });
-        throw new TypeError('Clock.setTimer must return a cancellation function');
+        throw new ClockError(
+          CLOCK_ERROR_CODES.invalidTimerHandle,
+          `Clock.setTimer must return a cancellation function, received ${typeof registered}`,
+          'Return a function that cancels the timer from setTimer.',
+        );
       }
       cancel = registered;
       state.registering = false;
