@@ -10,7 +10,7 @@ A law marked *(types)* does not compile when broken. `src/laws.test-d.ts` proves
 
 1. Delivery is best effort. Nothing is stored for a subscriber that was not listening. This is not a queue.
 2. One contract and one conformance suite are shared. Each backend (memory, Postgres, SQLite, Redis) is its own entry, written straight against its driver.
-3. A channel is 1 to 63 characters of `[a-z0-9_]`. A payload is at most 7999 bytes in UTF-8. Every backend enforces both the same way.
+3. A channel is 1 to 63 characters of `[a-z0-9_]`. A payload is at most 7999 bytes in UTF-8. Every backend enforces both the same way. *(types: a literal channel that is empty or holds an ASCII character outside `[a-z0-9_]` does not compile)*
 4. Only `pgPubSub` and `sqlitePubSub` have `publishIn`, and their types say so. A rolled-back `publishIn` is never delivered. *(types: only `pgPubSub` and `sqlitePubSub` have `publishIn`)*
 5. `close()` never closes the caller's database, pool or Redis client.
 6. Expected outcomes are returned failures with `pubsub.*` codes, the same set on every backend (`PUBLISH_FAILURES`, `SUBSCRIBE_FAILURES`). Only misuse throws a `FailureError`: a call after `close()`, a bad option. *(types: the failure codes are the listed set)*

@@ -28,7 +28,7 @@ Call `describePubSubContract('name', () => Promise.resolve({ pubsub, transaction
 
 ## Rules that bite
 
-- Channels are `^[a-z0-9_]{1,63}$`; payloads are at most 7999 UTF-8 bytes. Send ids, not documents.
+- Channels are `^[a-z0-9_]{1,63}$`; payloads are at most 7999 UTF-8 bytes. Send ids, not documents. A literal channel that is empty or holds an ASCII character outside `[a-z0-9_]` does not compile. A `string` channel is checked at run time.
 - `pgPubSub` behind a transaction pooler hears nothing: LISTEN needs a session.
 - `publish`, `publishIn` and `subscribe` return failures, never throw them. Check the result (`isFailure`, `Def.is` or `orThrow`) before you use it as an `Unsubscribe`. The `failure/must-use` lint rule catches a dropped one.
 - Every backend returns the same codes. A call after `close()` throws a `FailureError`.

@@ -308,7 +308,10 @@ export function describePubSubContract<Tx>(
         if (!('transaction' in subject)) return context.skip('no publishIn on this backend');
         const { pubsub, transaction } = subject;
         await transaction(async tx => {
-          expect(await pubsub.publishIn(tx, 'Bad', 'x')).toMatchObject({ code: 'pubsub.invalid_channel' });
+          // The array makes each channel a `string`, as one read at run time: a literal 'Bad' does not compile (law 3).
+          for (const channel of ['Bad']) {
+            expect(await pubsub.publishIn(tx, channel, 'x')).toMatchObject({ code: 'pubsub.invalid_channel' });
+          }
           expect(await pubsub.publishIn(tx, freshChannel(), 'x'.repeat(MAX_PAYLOAD_BYTES + 1))).toMatchObject({
             code: 'pubsub.payload_too_large',
           });

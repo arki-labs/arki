@@ -92,7 +92,7 @@ await db.transaction(async tx => {
 - A subscriber gets the messages published after its `subscribe` resolved. Nothing is replayed.
 - Order is kept per channel per publisher.
 - A rolled-back `publishIn` is never delivered.
-- A channel is 1 to 63 characters of `[a-z0-9_]`. A payload is at most 7999 bytes in UTF-8 (NOTIFY refuses 8000). Anything else is returned as `pubsub.invalid_channel` or `pubsub.payload_too_large`, and nothing is sent.
+- A channel is 1 to 63 characters of `[a-z0-9_]`. A payload is at most 7999 bytes in UTF-8 (NOTIFY refuses 8000). Anything else is returned as `pubsub.invalid_channel` or `pubsub.payload_too_large`, and nothing is sent. A literal channel that is empty or holds an ASCII character outside `[a-z0-9_]` (`'orders-changed'`) does not compile.
 - Every backend returns the same failures: `publish` and `publishIn` resolve to `PublishFailure`, `subscribe` to `SubscribeFailure`.
 - After `close()`, calls throw a `FailureError`: that is a bug in the caller. `close()` never closes your database, pool or Redis client.
 - `subscribe(channel, fn)` resolves with an `Unsubscribe` function. It also fits the `listen` option of `@arki/journal` (a journal worker's wake-up hook): `listen: fn => pubsub.subscribe(channel, fn)`.

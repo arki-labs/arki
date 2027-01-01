@@ -6,8 +6,8 @@
  * Not held by types:
  * - law 1, best-effort delivery: a runtime behaviour;
  * - law 2, one contract, one entry per backend: an import graph and a test suite;
- * - law 3, the channel and payload limits: both are a plain `string`, checked at runtime (`pubsub.invalid_channel`,
- *   `pubsub.payload_too_large`);
+ * - law 3, in part: a `string` channel, the 63-character limit, non-ASCII characters and the payload size are
+ *   checked at run time (`pubsub.invalid_channel`, `pubsub.payload_too_large`);
  * - law 4, beyond `publishIn` in the types: a rolled-back `publishIn` is never delivered is a runtime behaviour;
  * - law 5, `close()` leaves the caller's connections open: a runtime behaviour;
  * - law 6, beyond the failure codes: TypeScript does not type what a function throws;
@@ -32,7 +32,36 @@ import { sqlitePubSub } from './sqlite/index.js';
 declare const sqliteDb: LibSQLDatabase;
 declare const tx: Parameters<ReturnType<typeof pgPubSub>['publishIn']>[0];
 
+declare const runtimeChannel: string;
+declare const tenant: string;
+const ignore = (): void => undefined;
+
 describe('the laws the compiler holds', () => {
+  it('law 3: a literal channel that is empty or holds an ASCII character outside [a-z0-9_] does not compile', () => {
+    const pubsub = memoryPubSub();
+    void pubsub.publish('orders_changed', 'created');
+    void pubsub.subscribe('wake_42', ignore);
+    // @ts-expect-error -- upper case is outside [a-z0-9_]
+    void pubsub.publish('Orders', 'created');
+    // @ts-expect-error -- '-' is outside [a-z0-9_]
+    void pubsub.subscribe('orders-changed', ignore);
+    // @ts-expect-error -- a channel has 1 to 63 characters, never 0
+    void pubsub.publish('', 'created');
+    // @ts-expect-error -- ':' is outside [a-z0-9_], even with the rest unknown
+    void pubsub.publish(`orders:${tenant}`, 'created');
+    void pgPubSub({ pool: new pg.Pool() }).publishIn(tx, 'orders', 'created');
+    // @ts-expect-error -- publishIn refuses the same channels
+    void pgPubSub({ pool: new pg.Pool() }).publishIn(tx, 'orders.changed', 'created');
+
+    // A channel read at run time, a template with a valid fixed part and a generic wrapper still compile.
+    void pubsub.publish(runtimeChannel, 'created');
+    void pubsub.publish(`orders_${tenant}`, 'created');
+    const wake = <C extends string>(channel: C) => pubsub.subscribe(channel, ignore);
+    void wake('wake');
+    const send = (channel: string, payload: string) => pubsub.publish(channel, payload);
+    void send(runtimeChannel, 'created');
+  });
+
   it('law 4: only pgPubSub and sqlitePubSub have publishIn', () => {
     void pgPubSub({ pool: new pg.Pool() }).publishIn(tx, 'orders', 'created');
     void sqlitePubSub({ db: sqliteDb }).publishIn;
