@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import type { Order } from './__fixtures__/orders.js';
 import type { AnyPrincipal } from './principal.js';
 import { orderPolicies } from './__fixtures__/orders.js';
+import { AUTH_ERROR_CODES, AuthError } from './errors.js';
 import { decide, definePolicies, groupOf } from './policies.js';
 
 const principal = (id: string, roles: readonly string[] = []): AnyPrincipal => ({
@@ -58,6 +59,13 @@ describe('decide', () => {
     await expect(decide(broken, 'order.refund', principal('usr_ada'), order('open'))).rejects.toThrow('policy bug');
   });
 
+  it('a name the tree does not define throws ARKI_AUTH_E012, a bug and not a refusal', async () => {
+    await expect(decide(orderPolicies, 'order.cancel', principal('usr_ada'), order('open'))).rejects.toMatchObject({
+      code: AUTH_ERROR_CODES.policyUnknown,
+      message: 'Policy "order.cancel" is not defined.',
+    });
+  });
+
   it('a group without view goes straight to the action', async () => {
     const open = definePolicies<{ order: Order }>()({ order: { refund: () => Promise.resolve(true) } });
     await expect(decide(open, 'order.refund', principal('usr_eve'), order('open'))).resolves.toMatchObject({
@@ -70,5 +78,7 @@ describe('groupOf', () => {
   it('is the part before the first dot, and refuses a name without one', () => {
     expect(groupOf('order.refund')).toBe('order');
     expect(() => groupOf('order')).toThrow('not a policy name');
+    expect(() => groupOf('order')).toThrow(expect.objectContaining({ code: AUTH_ERROR_CODES.policyUnknown }));
+    expect(() => groupOf('order')).toThrow(AuthError);
   });
 });

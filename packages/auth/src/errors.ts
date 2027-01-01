@@ -1,7 +1,8 @@
 /**
  * Stable error codes. Boot mistakes (`E001`–`E003`, `E007`, `E009`, `E011`) throw while the auth is built; `E008`
- * is a procedure whose contract does not declare its policy; the rest are request-time failures
- * that the transports turn into their wire shape.
+ * and `E012` are policy bugs; `E013` is an engine answer the package does not expect; `E014`–`E017` come from the
+ * testing helpers; `E018` is a sign-in form asked for a method its client lacks; the rest are request-time
+ * failures that the transports turn into their wire shape.
  */
 export const AUTH_ERROR_CODES = {
   /**
@@ -87,6 +88,60 @@ export const AUTH_ERROR_CODES = {
    */
   sealKeyInvalid: 'ARKI_AUTH_E011',
   /**
+   * A policy name is not `group.action`, or names a policy the policy tree does not define. The types stop both,
+   * so it happens only for an untyped name or a tree changed at runtime. A bug.
+   *
+   * @fix Pass a name the tree from `definePolicies` defines, such as `'order.refund'`, and do not change the tree after it is built.
+   * @verify bun run test -- src/policies.test.ts
+   */
+  policyUnknown: 'ARKI_AUTH_E012',
+  /**
+   * The auth engine answered an id-token sign-in in a way the package does not expect: a status that is not a
+   * refusal, or a success with no usable bearer token.
+   *
+   * @fix Check the engine logs for the status in the message, and that `sessions.bearer` is on and the provider keys are right.
+   * @verify bun run test -- src/pg/id-token.test.ts
+   */
+  engineResponse: 'ARKI_AUTH_E013',
+  /**
+   * An `IntegrationTester` was used before it was ready: a property or method before `setup()`, or `getCaller()`
+   * before `asUser()`, `asGuest()`, `asModerator()` or `asAdmin()`.
+   *
+   * @fix Await `tester.setup()` in `beforeAll`, and pick a caller with `asUser()` (or another role) before `getCaller()`.
+   * @verify bun run test -- src/testing/integration-tester/generate-date.test.ts
+   */
+  testingNotReady: 'ARKI_AUTH_E014',
+  /**
+   * `IntegrationTester.seed` got a key that names no table in the tester's schema.
+   *
+   * @fix Use the export names of the tables in the schema you gave the tester as the keys of `seed`.
+   * @verify bun run test -- src/testing/integration-tester/clear-all-tables.test.ts
+   */
+  testingUnknownTable: 'ARKI_AUTH_E015',
+  /**
+   * A testing assertion did not hold: `lastLink` found no mail with a link from that template to that address, or
+   * `assertValidId` got a value that is not a string with the expected prefix and a body.
+   *
+   * @fix Check the code under test: that it sent the mail to that address, or that it returned an id with the right prefix.
+   * @verify bun run test -- src/testing/index.test.ts src/testing/integration-tester/generate-date.test.ts
+   */
+  testingExpectation: 'ARKI_AUTH_E016',
+  /**
+   * The Playwright global setup from `createAuthGlobalSetup` could not mint the e2e session: the endpoint answered
+   * with a status that is not 2xx.
+   *
+   * @fix Start the dev server, run it with `NODE_ENV` not `production`, and mount `createE2EHandler` at `createSessionPath`.
+   * @verify bunx playwright test (in the app, with the dev server running)
+   */
+  e2eSessionFailed: 'ARKI_AUTH_E017',
+  /**
+   * A sign-in form asked for magic-link sign-in, and the auth client has no magic-link plugin.
+   *
+   * @fix Add `'magicLink'` to the definition's `methods` so the client gets the plugin, or hide the magic-link form.
+   * @verify bun run test -- src/react/sign-in-form.test.tsx
+   */
+  methodNotEnabled: 'ARKI_AUTH_E018',
+  /**
    * No principal, or a cookie and a bearer token on one request.
    *
    * @fix Sign in, and send either the cookie or the bearer token, not both.
@@ -116,6 +171,7 @@ export const AUTH_ERROR_CODES = {
   storeUnavailable: 'ARKI_AUTH_E503',
 } as const;
 
+/** The code of an {@link AuthError}. */
 export type AuthErrorCode = (typeof AUTH_ERROR_CODES)[keyof typeof AUTH_ERROR_CODES];
 
 /** The HTTP status each code answers with. Boot codes are 500: they are bugs, never user input. */
@@ -131,6 +187,13 @@ const STATUS_BY_CODE: Readonly<Record<AuthErrorCode, number>> = {
   ARKI_AUTH_E009: 500,
   ARKI_AUTH_E010: 500,
   ARKI_AUTH_E011: 500,
+  ARKI_AUTH_E012: 500,
+  ARKI_AUTH_E013: 500,
+  ARKI_AUTH_E014: 500,
+  ARKI_AUTH_E015: 500,
+  ARKI_AUTH_E016: 500,
+  ARKI_AUTH_E017: 500,
+  ARKI_AUTH_E018: 500,
   ARKI_AUTH_E401: 401,
   ARKI_AUTH_E403: 403,
   ARKI_AUTH_E429: 429,

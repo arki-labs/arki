@@ -19,6 +19,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { FAILURE_ERROR_CODES, orThrow } from '@arki/failure';
 
+import { AUTH_ERROR_CODES } from '../../errors.js';
 import { createUserId } from '../../ids.js';
 
 import { IntegrationTester } from './integration-tester.js';
@@ -229,6 +230,16 @@ describe('IntegrationTester.clearAllTables', () => {
     await expect(tester.clearTablesByPattern('(')).rejects.toThrow(
       expect.objectContaining({ code: FAILURE_ERROR_CODES.invariant }),
     );
+    await tester.clearAllTables();
+  });
+
+  it('seed with a key that names no table in the schema throws ARKI_AUTH_E015, even for a non-table export', async () => {
+    const { tester } = await seeded();
+
+    await expect(tester.seed({ nowhere: [{ id: 1 }] })).rejects.toThrow(
+      expect.objectContaining({ code: AUTH_ERROR_CODES.testingUnknownTable }),
+    );
+    await expect(tester.seed({ widgetKind: [{ id: 1 }] })).rejects.toThrow("Table 'widgetKind' not found in schema");
     await tester.clearAllTables();
   });
 });

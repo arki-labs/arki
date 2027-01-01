@@ -84,6 +84,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** An app `beforeUserCreate` hook with a bug: it throws a plain error. */
+function crashingHook(): never {
+  throw new Error('app hook crashed');
+}
+
 describe('auth.signInWithIdToken', () => {
   it('turns a token Google signed for this app into a bearer session that auth.principal resolves', async () => {
     const userCreated = vi.fn();
@@ -101,6 +106,22 @@ describe('auth.signInWithIdToken', () => {
       // The app's `userCreated` and `signIn` observers see native sign-ins like any other.
       expect(userCreated).toHaveBeenCalledWith(expect.objectContaining({ method: 'google' }));
       expect(signIn).toHaveBeenCalledWith(expect.objectContaining({ method: 'google' }));
+    } finally {
+      await dispose();
+    }
+  });
+
+  it('throws ARKI_AUTH_E013 when the engine answers with a status that is not a refusal', async () => {
+    // An app hook that crashes makes the engine answer 403 `validation_failed`: not a wrong token, so not `null`.
+    const { auth, dispose } = await testAuth(definition, {
+      tables: authTables,
+      on: { beforeUserCreate: crashingHook },
+    });
+    try {
+      const idToken = await googleIdToken(google, {});
+      await expect(auth.signInWithIdToken({ provider: 'google', idToken, headers: new Headers() })).rejects.toThrow(
+        expect.objectContaining({ code: AUTH_ERROR_CODES.engineResponse, status: 500 }),
+      );
     } finally {
       await dispose();
     }

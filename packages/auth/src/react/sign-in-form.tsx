@@ -27,6 +27,7 @@ import { is } from '@arki/schema';
 import { z } from 'zod';
 
 import { SignInRefused } from '../boundary-failures.js';
+import { AUTH_ERROR_CODES, AuthError } from '../errors.js';
 import { useSignInForm } from './use-sign-in-form.js';
 
 export type { SignInFormSource, SignInHandlers, SignInLocalization, SignInRefusal } from './use-sign-in-form.js';
@@ -408,7 +409,9 @@ export function createSignInHandlers(
 
   return {
     onMagicLink: async email => {
-      if (authClient.signIn.magicLink === undefined) throw new Error('Magic-link sign-in is not enabled.');
+      if (authClient.signIn.magicLink === undefined) {
+        throw new AuthError(AUTH_ERROR_CODES.methodNotEnabled, 'Magic-link sign-in is not enabled.');
+      }
       return refusalOf(await authClient.signIn.magicLink({ email, callbackURL: redirectTo, ...onError }));
     },
     onPasswordSignIn: async (email, password) => {

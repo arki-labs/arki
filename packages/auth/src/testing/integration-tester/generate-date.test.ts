@@ -10,6 +10,7 @@ import type { AnyRelations } from 'drizzle-orm';
 import type { NodePgDatabase, NodePgTransaction } from 'drizzle-orm/node-postgres';
 import { describe, expect, it } from 'vitest';
 
+import { AUTH_ERROR_CODES } from '../../errors.js';
 import { createUserId } from '../../ids.js';
 import { instant, zoned } from '@arki/date';
 
@@ -152,5 +153,19 @@ describe('shape assertions', () => {
 describe('getUser before setup', () => {
   it('throws the documented "Tester not initialized" error: no users are seeded yet', () => {
     expect(() => offlineTester().getUser('user')).toThrow('Tester not initialized. Call setup() first.');
+  });
+
+  it('carries ARKI_AUTH_E014 before setup() and before a caller is chosen', async () => {
+    const tester = offlineTester();
+    const notReady = expect.objectContaining({ code: AUTH_ERROR_CODES.testingNotReady });
+    expect(() => tester.db).toThrow(notReady);
+    expect(() => tester.getCaller()).toThrow(notReady);
+    await expect(tester.seed({ users: [{}] })).rejects.toThrow(notReady);
+  });
+
+  it('carries ARKI_AUTH_E016 when assertValidId does not hold', () => {
+    expect(() => offlineTester().assertValidId('org_1', 'usr_')).toThrow(
+      expect.objectContaining({ code: AUTH_ERROR_CODES.testingExpectation }),
+    );
   });
 });

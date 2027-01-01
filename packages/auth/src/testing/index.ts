@@ -40,6 +40,7 @@ import type {
   TestUserInput,
 } from '../pg/types.js';
 import { SOCIAL_METHODS } from '../definition.js';
+import { AUTH_ERROR_CODES, AuthError } from '../errors.js';
 import { buildAuth } from '../pg/build.js';
 
 /** A secret long enough for production checks; only ever used in tests. */
@@ -185,7 +186,12 @@ export function lastLink(mail: MailSink, template: Pick<MailTemplate, 'name'>, t
   const sent = mail.sentTo(to).filter(record => record.template === template.name);
   const text = sent.at(-1)?.message.text;
   const url = text === undefined ? undefined : /https?:\/\/\S+/.exec(text)?.[0];
-  if (url === undefined) throw new Error(`No "${template.name}" mail with a link was sent to ${to}.`);
+  if (url === undefined) {
+    throw new AuthError(
+      AUTH_ERROR_CODES.testingExpectation,
+      `No "${template.name}" mail with a link was sent to ${to}.`,
+    );
+  }
   return new URL(url);
 }
 

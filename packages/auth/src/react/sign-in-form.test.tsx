@@ -5,6 +5,7 @@ import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import type { AuthDefinition } from '../definition.js';
 import type { SignInCapableAuthClient, SignInHandlers } from './sign-in-form.js';
 import { SignInRefused } from '../boundary-failures.js';
+import { AUTH_ERROR_CODES } from '../errors.js';
 import { defineAuth } from '../definition.js';
 import { createSignInHandlers, SignInForm } from './sign-in-form.js';
 
@@ -95,6 +96,17 @@ describe('createSignInHandlers', () => {
     const failing = createSignInHandlers(clientFailing({ status: 401, statusText: 'Unauthorized' }), { redirectTo: '/', onSignedIn: signedIn });
     expect(await failing.onPasswordSignIn('a@b.test', 'pw')).toMatchObject({ code: SignInRefused.code });
     expect(signedIn).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks for magic-link sign-in on a client without the plugin and throws ARKI_AUTH_E018', async () => {
+    const withoutMagicLink = {
+      signIn: { email: () => Promise.resolve({ error: null }), social: () => Promise.resolve({ error: null }) },
+    };
+    const handlers = createSignInHandlers(withoutMagicLink, { redirectTo: '/', onSignedIn: vi.fn() });
+    await expect(handlers.onMagicLink('a@b.test')).rejects.toMatchObject({
+      code: AUTH_ERROR_CODES.methodNotEnabled,
+      status: 500,
+    });
   });
 
   it('leaves the navigation to the two-factor plugin when the password sign-in still needs a code', async () => {

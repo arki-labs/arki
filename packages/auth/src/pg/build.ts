@@ -603,7 +603,9 @@ export function buildAuth<D extends AuthDefinition, T extends AuthTables>(
           if (onSessionCreated === undefined) return;
           await runObserver('sessionCreated', () => {
             const userId: unknown = Reflect.get(session, 'userId');
-            if (!isUserId<UserIdOf<T>>(userId)) throw new Error("The engine's session lacks its userId.");
+            if (!isUserId<UserIdOf<T>>(userId)) {
+              throw new AuthError(AUTH_ERROR_CODES.principalShape, "The engine's session lacks its userId.");
+            }
             return onSessionCreated({ userId, session: toPrincipalSession<SessionIdOf<T>>(session) });
           });
         },
@@ -769,14 +771,18 @@ export function buildAuth<D extends AuthDefinition, T extends AuthTables>(
         });
       }
       if (reason === 'credentials' || reason === 'unverified') return refused(reason);
-      throw new Error(
+      throw new AuthError(
+        AUTH_ERROR_CODES.engineResponse,
         `[@arki/auth] The engine answered an id-token sign-in with ${response.status}${typeof code === 'string' ? ` ${code}` : ''}.`,
       );
     }
     const token = response.headers.get('set-auth-token');
     const signedIn = token === null ? null : await principal(new Headers({ authorization: `Bearer ${token}` }));
     if (token === null || signedIn === null) {
-      throw new Error('[@arki/auth] The engine accepted the id token but returned no usable bearer token.');
+      throw new AuthError(
+        AUTH_ERROR_CODES.engineResponse,
+        '[@arki/auth] The engine accepted the id token but returned no usable bearer token.',
+      );
     }
     await replaceSession(signedInBefore, signedIn);
     if (!isFailure(requestId)) await emit.signIn({ principal: signedIn, method: provider, requestId });

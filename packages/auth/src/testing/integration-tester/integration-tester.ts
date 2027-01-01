@@ -11,6 +11,7 @@ import { is, sql } from 'drizzle-orm';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 
 import type { UserId } from '../../ids.js';
+import { AUTH_ERROR_CODES, AuthError } from '../../errors.js';
 import { createUserId } from '../../ids.js';
 import { initDb } from '@arki/db/builder';
 import { KV } from '@arki/kv';
@@ -185,7 +186,7 @@ export class IntegrationTester<
 
   get db(): TDatabase {
     if (!this._db) {
-      throw new Error('Tester not initialized. Call setup() first.');
+      throw new AuthError(AUTH_ERROR_CODES.testingNotReady, 'Tester not initialized. Call setup() first.');
     }
     return this._db;
   }
@@ -196,7 +197,7 @@ export class IntegrationTester<
    */
   protected getCurrentDb(): THandle {
     if (!this._db) {
-      throw new Error('Tester not initialized. Call setup() first.');
+      throw new AuthError(AUTH_ERROR_CODES.testingNotReady, 'Tester not initialized. Call setup() first.');
     }
     // Return transaction if one is active, otherwise return base db
     const useTransaction = !!this.currentTransaction;
@@ -214,7 +215,7 @@ export class IntegrationTester<
    */
   get repo(): TRepositories {
     if (!this._repo) {
-      throw new Error('Tester not initialized. Call setup() first.');
+      throw new AuthError(AUTH_ERROR_CODES.testingNotReady, 'Tester not initialized. Call setup() first.');
     }
     if (this.currentTransaction) {
       return this.config.createRepositories(this.currentTransaction);
@@ -233,14 +234,14 @@ export class IntegrationTester<
 
   get kv(): KV {
     if (!this._kv) {
-      throw new Error('Tester not initialized. Call setup() first.');
+      throw new AuthError(AUTH_ERROR_CODES.testingNotReady, 'Tester not initialized. Call setup() first.');
     }
     return this._kv;
   }
 
   get users(): TesterUsers {
     if (!this._users) {
-      throw new Error('Tester not initialized. Call setup() first.');
+      throw new AuthError(AUTH_ERROR_CODES.testingNotReady, 'Tester not initialized. Call setup() first.');
     }
     return this._users;
   }
@@ -598,7 +599,7 @@ export class IntegrationTester<
    */
   async clearTables(...tables: PgTable[]): Promise<void> {
     if (!this._db) {
-      throw new Error('Tester not initialized. Call setup() first.');
+      throw new AuthError(AUTH_ERROR_CODES.testingNotReady, 'Tester not initialized. Call setup() first.');
     }
 
     await this.deleteAllRows(tables);
@@ -622,7 +623,7 @@ export class IntegrationTester<
    */
   async clearAllTables(): Promise<void> {
     if (!this._db) {
-      throw new Error('Tester not initialized. Call setup() first.');
+      throw new AuthError(AUTH_ERROR_CODES.testingNotReady, 'Tester not initialized. Call setup() first.');
     }
 
     // Get all table names from schema
@@ -657,7 +658,7 @@ export class IntegrationTester<
    */
   async clearTablesByPattern(pattern: RegExp | string): Promise<void> {
     if (!this._db) {
-      throw new Error('Tester not initialized. Call setup() first.');
+      throw new AuthError(AUTH_ERROR_CODES.testingNotReady, 'Tester not initialized. Call setup() first.');
     }
 
     const regex = typeof pattern === 'string' ? compilePattern(pattern) : statelessCopy(pattern);
@@ -690,7 +691,7 @@ export class IntegrationTester<
    */
   async clearTablesExcept(...exceptTables: PgTable[]): Promise<void> {
     if (!this._db) {
-      throw new Error('Tester not initialized. Call setup() first.');
+      throw new AuthError(AUTH_ERROR_CODES.testingNotReady, 'Tester not initialized. Call setup() first.');
     }
 
     const exceptSet = new Set(exceptTables);
@@ -714,7 +715,7 @@ export class IntegrationTester<
   private async deleteAllRows(tables: readonly PgTable[]): Promise<void> {
     const db = this._db;
     if (!db) {
-      throw new Error('Tester not initialized. Call setup() first.');
+      throw new AuthError(AUTH_ERROR_CODES.testingNotReady, 'Tester not initialized. Call setup() first.');
     }
     const blocking = Object.values(this.config.schema)
       .filter((value): value is PgTable => is(value, PgTable) && !tables.includes(value))
@@ -756,7 +757,7 @@ export class IntegrationTester<
    */
   async seed<T extends Record<string, readonly object[]>>(data: T): Promise<void> {
     if (!this._db) {
-      throw new Error('Tester not initialized. Call setup() first.');
+      throw new AuthError(AUTH_ERROR_CODES.testingNotReady, 'Tester not initialized. Call setup() first.');
     }
 
     for (const [tableName, records] of Object.entries(data)) {
@@ -764,7 +765,7 @@ export class IntegrationTester<
 
       const table = this.config.schema[tableName];
       if (!is(table, PgTable)) {
-        throw new Error(`Table '${tableName}' not found in schema`);
+        throw new AuthError(AUTH_ERROR_CODES.testingUnknownTable, `Table '${tableName}' not found in schema`);
       }
 
       await this._db.insert(table).values(records);
@@ -786,7 +787,7 @@ export class IntegrationTester<
    */
   createCustomCaller(user: TestUser): TCaller {
     if (!this._db || !this.databaseConnectionString) {
-      throw new Error('Tester not initialized. Call setup() first.');
+      throw new AuthError(AUTH_ERROR_CODES.testingNotReady, 'Tester not initialized. Call setup() first.');
     }
 
     // Use current db (transaction if active) to ensure operations are isolated
@@ -943,7 +944,7 @@ export class IntegrationTester<
     }
 
     if (!this.currentCaller) {
-      throw new Error('No caller available');
+      throw new AuthError(AUTH_ERROR_CODES.testingNotReady, 'No caller available');
     }
 
     return this.currentCaller;
@@ -980,7 +981,10 @@ export class IntegrationTester<
    */
   getCaller(): TCaller {
     if (!this.currentCaller) {
-      throw new Error('No caller available. Call asUser(), asGuest(), asModerator(), or asAdmin() first.');
+      throw new AuthError(
+        AUTH_ERROR_CODES.testingNotReady,
+        'No caller available. Call asUser(), asGuest(), asModerator(), or asAdmin() first.',
+      );
     }
     return this.currentCaller;
   }
@@ -1037,7 +1041,7 @@ export class IntegrationTester<
    */
   async withTransaction(callback: () => Promise<unknown>): Promise<void> {
     if (!this._db) {
-      throw new Error('Tester not initialized. Call setup() first.');
+      throw new AuthError(AUTH_ERROR_CODES.testingNotReady, 'Tester not initialized. Call setup() first.');
     }
 
     debugTester.debug('[tester] Starting auto-rollback transaction');
@@ -1090,13 +1094,16 @@ export class IntegrationTester<
    */
   assertValidId(value: unknown, prefix: string): asserts value is string {
     if (!matchesSchema(value, stringSchema)) {
-      throw new TypeError(`Expected ID to be a string, got ${typeof value}`);
+      throw new AuthError(AUTH_ERROR_CODES.testingExpectation, `Expected ID to be a string, got ${typeof value}`);
     }
     if (!value.startsWith(prefix)) {
-      throw new Error(`Expected ID to start with '${prefix}', got '${value}'`);
+      throw new AuthError(AUTH_ERROR_CODES.testingExpectation, `Expected ID to start with '${prefix}', got '${value}'`);
     }
     if (value.length <= prefix.length) {
-      throw new Error(`Expected ID to have content after prefix '${prefix}', got '${value}'`);
+      throw new AuthError(
+        AUTH_ERROR_CODES.testingExpectation,
+        `Expected ID to have content after prefix '${prefix}', got '${value}'`,
+      );
     }
   }
 
@@ -1415,7 +1422,7 @@ export class IntegrationTester<
 
   protected buildBaseContext(): TContext {
     if (!this._db || !this._repo || !this.databaseConnectionString) {
-      throw new Error('Tester not initialized. Call setup() first.');
+      throw new AuthError(AUTH_ERROR_CODES.testingNotReady, 'Tester not initialized. Call setup() first.');
     }
 
     // Reuse the initial context when not in a transaction to avoid creating duplicate connections

@@ -97,7 +97,9 @@ describe('lastMagicLink', () => {
   it('returns the link of the latest magic-link mail, and throws when none was sent', async () => {
     const { auth, mail, dispose } = await testAuth(definition, { tables: authTables });
     try {
-      expect(() => lastMagicLink(mail, 'ada@notes.test')).toThrow();
+      expect(() => lastMagicLink(mail, 'ada@notes.test')).toThrow(
+        expect.objectContaining({ code: AUTH_ERROR_CODES.testingExpectation }),
+      );
       await auth.handler(
         new Request('http://localhost:3000/api/auth/sign-in/magic-link', {
           method: 'POST',

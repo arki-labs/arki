@@ -639,6 +639,13 @@ Auth failures are thrown as `AuthError` with a stable code. Handle each by its a
 | `ARKI_AUTH_E009` | `clientAddressRequired` | Production with no `runtime().clientIp`                                                  | boot                   |
 | `ARKI_AUTH_E010` | `socketAddressMissing` | `clientIp: { from: 'socket' }` in production and no socket address on the request       | 500                    |
 | `ARKI_AUTH_E011` | `sealKeyInvalid`      | A seal key does not parse: `runtime().sealTokens` at boot, or the key given to `sealToken`/`unsealToken` | boot, or throws at the call |
+| `ARKI_AUTH_E012` | `policyUnknown`       | A policy name is not `group.action`, or the policy tree does not define it                   | 500, a bug             |
+| `ARKI_AUTH_E013` | `engineResponse`      | The engine answered an id-token sign-in with a status that is not a refusal, or no bearer token | 500                 |
+| `ARKI_AUTH_E014` | `testingNotReady`     | An `IntegrationTester` was used before `setup()`, or `getCaller()` before a caller was picked | tests only             |
+| `ARKI_AUTH_E015` | `testingUnknownTable` | `IntegrationTester.seed` got a key that names no table in the schema                         | tests only             |
+| `ARKI_AUTH_E016` | `testingExpectation`  | `lastLink` found no mail with a link, or `assertValidId` got a bad id                        | tests only             |
+| `ARKI_AUTH_E017` | `e2eSessionFailed`    | The Playwright setup could not mint the e2e session                                          | tests only             |
+| `ARKI_AUTH_E018` | `methodNotEnabled`    | A sign-in form asked for magic-link sign-in, and the client has no magic-link plugin         | throws at the call     |
 | `ARKI_AUTH_E401` | `unauthenticated`     | No principal; a cookie and a bearer token together                                           | 401                    |
 | `ARKI_AUTH_E403` | `forbidden`           | `role()` or `verified` refused                                                               | 403                    |
 | `ARKI_AUTH_E429` | `rateLimited`         | The limiter refused                                                                          | 429 with `Retry-After` |

@@ -4,6 +4,8 @@ import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
 import { test as base, chromium } from '@playwright/test';
 
+import { AUTH_ERROR_CODES, AuthError } from '../errors.js';
+
 /**
  * Default test session endpoint mounted by `@arki/auth/tanstack-start`'s
  * `createE2EHandler`. Override via `createAuthGlobalSetup({ createSessionPath })`.
@@ -60,7 +62,8 @@ export function createAuthGlobalSetup({
 
     if (!response.ok()) {
       const body = await response.text();
-      throw new Error(
+      throw new AuthError(
+        AUTH_ERROR_CODES.e2eSessionFailed,
         `[@arki/auth] Failed to mint e2e session (${response.status()} ${response.statusText()}): ${body}\n` +
           `Endpoint: ${baseUrl}${createSessionPath}\n` +
           `Confirm the dev server is up, NODE_ENV !== 'production', and createE2EHandler is mounted.`,

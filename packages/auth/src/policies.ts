@@ -17,8 +17,11 @@
  *   },
  * });
  */
+import { invariant } from '@arki/failure';
+
 import type { AnyPrincipal } from './principal.js';
 import { AccessDenied, ResourceMissing } from './boundary-failures.js';
+import { AUTH_ERROR_CODES, AuthError } from './errors.js';
 import { log } from './log.js';
 
 /** What every policy of group `K` receives: the principal, and the subject under the group's name. */
@@ -115,7 +118,8 @@ export type Decision<S> =
 /** The group of a policy name, typed: `'order'` for `'order.refund'`. */
 export function groupOf<N extends string>(name: N): GroupOf<N> {
   const group = name.slice(0, Math.max(0, name.indexOf('.')));
-  if (!isGroupOf(name, group)) throw new Error(`"${name}" is not a policy name (group.action).`);
+  if (!isGroupOf(name, group))
+    throw new AuthError(AUTH_ERROR_CODES.policyUnknown, `"${name}" is not a policy name (group.action).`);
   return group;
 }
 
@@ -163,7 +167,7 @@ async function refusal(
   if (action === 'view') return undefined;
   const rule = rules?.[action];
   // The types only allow names in the tree; this is reached only when the tree was changed at runtime.
-  if (rule === undefined) throw new Error(`Policy "${name}" is not defined.`);
+  if (rule === undefined) throw new AuthError(AUTH_ERROR_CODES.policyUnknown, `Policy "${name}" is not defined.`);
   return (await rule(args)) ? undefined : 'forbidden';
 }
 
@@ -173,7 +177,7 @@ async function refusal(
  */
 export function keyed<K extends string, V>(key: K, value: V): Readonly<Record<K, V>> {
   const entry = { [key]: value };
-  if (!holds(entry, key, value)) throw new Error(`Could not set "${key}".`);
+  invariant(holds(entry, key, value), () => `Could not set "${key}".`);
   return entry;
 }
 
