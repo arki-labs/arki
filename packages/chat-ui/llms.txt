@@ -19,7 +19,7 @@
 - `@arki/chat-ui/agent-status`: `AgentStatus`, `AgentStatusIcon`, `agentStatusVariants`.
 - `@arki/chat-ui/code-block`: `CodeBlock`.
 - `@arki/chat-ui/markdown-message`: `MarkdownMessage`.
-- `@arki/chat-ui/tool-registry`: `ToolRegistryProvider`, `createToolRegistry`, `useToolRegistry`; types `ToolComponent`.
+- `@arki/chat-ui/tool-registry`: `CHAT_UI_ERROR_CODES`, `ChatUiError`, `ToolRegistryProvider`, `createToolRegistry`, `useToolRegistry`; types `ChatUiErrorCode`, `ToolComponent`.
 - `@arki/chat-ui/types`: Status of a tool call lifecycle. types `AgentStatusType`, `AgentStep`, `ApprovalAction`, `ApprovalResult`, `ToolCallMeta`, `ToolCallStatus`.
 - `@arki/chat-ui/styles/chat.css`
 <!-- llms:end -->

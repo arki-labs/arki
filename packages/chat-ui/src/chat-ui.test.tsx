@@ -6,7 +6,7 @@ import { ConnectionLost } from '@arki/ai';
 
 import { AgentStatus } from './agent-status';
 import { RuntimeConversation, runtimeStatusToAgentStatus } from './runtime-conversation';
-import { createToolRegistry, ToolRegistryProvider, useToolRegistry } from './tool-registry';
+import { CHAT_UI_ERROR_CODES, ChatUiError, createToolRegistry, ToolRegistryProvider, useToolRegistry } from './tool-registry';
 
 describe('runtimeStatusToAgentStatus', () => {
   it('shows executing only while a tool runs', () => {
@@ -51,6 +51,8 @@ describe('tool registry', () => {
 
   it('throws outside a provider, so a missing provider is never a silent default', () => {
     expect(() => renderToStaticMarkup(<Probe />)).toThrow('ToolRegistryProvider');
+    expect(() => renderToStaticMarkup(<Probe />)).toThrow(ChatUiError);
+    expect(() => renderToStaticMarkup(<Probe />)).toThrow(expect.objectContaining({ code: CHAT_UI_ERROR_CODES.missingToolRegistryProvider }));
   });
 
   it('returns undefined for a tool with no widget and replaces on register', () => {

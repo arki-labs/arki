@@ -38,11 +38,11 @@ Wrap the page in assistant-ui's runtime provider, then compose `ThreadRoot`, `Th
 
 ## Errors
 
-This package defines no error classes. The one thrown error is the provider check.
+The one thrown error is the provider check. It is a `ChatUiError` with a stable `code`. Match on the code, never on the message. `CHAT_UI_ERROR_CODES`, `ChatUiErrorCode` and `ChatUiError` come from `@arki/chat-ui/tool-registry`.
 
-| Error                                                        | When                            | Fix                                     |
-| ------------------------------------------------------------ | ------------------------------- | --------------------------------------- |
-| `useToolRegistry must be used within a ToolRegistryProvider` | The hook ran outside a provider | Wrap the tree in `ToolRegistryProvider` |
+| Code                | When                            | Fix                                     |
+| ------------------- | ------------------------------- | --------------------------------------- |
+| `ARKI_CHAT_UI_E001` | `useToolRegistry` ran outside a provider | Wrap the tree in `ToolRegistryProvider` |
 
 ## Verify
 

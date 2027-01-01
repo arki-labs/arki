@@ -161,7 +161,7 @@ Components do not return failures. They render what they are given. A hook used 
 
 | Failure | Code | When | What you do |
 | --- | --- | --- | --- |
-| `Error` "useToolRegistry must be used within a ToolRegistryProvider", from `useToolRegistry` in `@arki/chat-ui/tool-registry` | none | The hook runs outside a `ToolRegistryProvider`. | Wrap the tree in `ToolRegistryProvider`. |
+| `ChatUiError` from `useToolRegistry` in `@arki/chat-ui/tool-registry` | `ARKI_CHAT_UI_E001` | The hook runs outside a `ToolRegistryProvider`. | Wrap the tree in `ToolRegistryProvider`. |
 | `undefined` from `getComponent(name)` | none | A tool has no widget in the registry. | Fall back to `ToolCall`. |
 | A tool card shows an error | none | A tool call has `status: 'error'` (it shows its `error` text) or `failed` (it shows `failure.message`). | Read the text. Nothing to catch. |
 | `RuntimeConversation` shows `state.error` | none | `state.status` is `error`. | Show a retry button next to it. |

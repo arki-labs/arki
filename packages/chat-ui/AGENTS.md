@@ -4,12 +4,14 @@ AGENTS.md = laws, docs/agent-guide.md = tasks, llms.txt = map.
 
 ## Laws
 
+A law marked *(types)* does not compile when broken. `src/laws.test-d.ts` proves it, and says which laws only the runtime holds.
+
 1. Every component file starts with `'use client'`. This is a browser package; nothing here runs on a bare Node server without a React renderer.
 2. One component per subpath export, one file per component. Add the export to `package.json` `exports` and `typesVersions` together.
 3. Components wrap `@assistant-ui/react` primitives or plain elements. They do not own chat state. The runtime comes from the app.
 4. Style with `@arki/ui` tokens and `cn` from `@arki/ui/cn`. No hard-coded colours; use semantic classes.
 5. Every root element sets a `data-slot="chat-..."` attribute and spreads the remaining props.
-6. Types come from `src/types.ts` or from the source they describe (`@arki/ai`'s `RuntimeUiState`). Never copy a type here.
+6. Types come from `src/types.ts` or from the source they describe (`@arki/ai`'s `RuntimeUiState`). Never copy a type here. *(types: a widget status or conversation state that drifts from `ToolCallStatus` or `RuntimeUiState` does not compile)*
 7. Icons come from `@arki/icons/phosphor`.
 8. Markdown parsing is the consumer's job. Take a `renderText` prop; do not add a markdown dependency.
 9. `useToolRegistry` outside a provider throws. Do not return a silent default.

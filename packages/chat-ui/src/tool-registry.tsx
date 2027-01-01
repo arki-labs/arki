@@ -2,10 +2,13 @@
 
 import * as React from 'react';
 
+import type { ToolCallStatus } from './types.js';
+import { CHAT_UI_ERROR_CODES, ChatUiError } from './errors.js';
+
 type ToolComponent = React.ComponentType<{
   args: Record<string, unknown>;
   result: unknown;
-  status: 'pending' | 'running' | 'complete' | 'error';
+  status: ToolCallStatus;
 }>;
 
 type ToolRegistryContextValue = {
@@ -71,9 +74,16 @@ function ToolRegistryProvider({
 function useToolRegistry(): ToolRegistryContextValue {
   const context = React.useContext(ToolRegistryContext);
   if (!context) {
-    throw new Error('useToolRegistry must be used within a ToolRegistryProvider');
+    throw new ChatUiError(
+      CHAT_UI_ERROR_CODES.missingToolRegistryProvider,
+      'useToolRegistry must be used within a ToolRegistryProvider',
+      'Wrap the tree that renders tool calls in a ToolRegistryProvider.',
+    );
   }
   return context;
 }
 
 export { createToolRegistry, ToolRegistryProvider, useToolRegistry, type ToolComponent };
+/** The coded error `useToolRegistry` throws outside a provider, its code registry and code type. */
+export { CHAT_UI_ERROR_CODES, ChatUiError } from './errors.js';
+export type { ChatUiErrorCode } from './errors.js';
