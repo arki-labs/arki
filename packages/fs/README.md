@@ -132,7 +132,7 @@ Static bad configuration throws `FileStorageError`; it is a bug in your set-up. 
 | `StorageWriteUncertain` (`@arki/fs/storage`) | storage failure code | A write was sent and its result is unknown. The library never replays a write. | Check the object or row before you retry. |
 | `StorageCancelled` (`@arki/fs/storage`) | storage failure code | Your abort signal fired. Earlier steps stay done. | Stop, or start again. |
 
-`createUpload` can also return an id-generation failure from `@arki/contracts`. The sweep (`cleanupOrphans`) returns a failure when it cannot confirm a delete; the row keeps its cleanup duty, so a later sweep tries again. Local filesystem rules are in [docs/local-filesystem.md](docs/local-filesystem.md).
+A store that breaks its protocol (no `UploadId` from `CreateMultipartUpload`) gives `UnexpectedDefect`, with a private cause coded `ARKI_FS_E008`. `createUpload` can also return an id-generation failure from `@arki/contracts`. The sweep (`cleanupOrphans`) returns a failure when it cannot confirm a delete; the row keeps its cleanup duty, so a later sweep tries again. Local filesystem rules are in [docs/local-filesystem.md](docs/local-filesystem.md).
 
 ## Limits
 

@@ -7,7 +7,7 @@ import { z } from 'zod';
  * `failures.ts`.
  */
 
-/** Stable error codes of `@arki/fs/files` and `@arki/fs/pg`. E002–E005 and E007 are retired: those outcomes are returned failures now. */
+/** Stable error codes of `@arki/fs/files`, `@arki/fs/pg` and the storage adapters. E002–E005 and E007 are retired: those outcomes are returned failures now. */
 export const FILE_ERROR_CODES = {
   /** Bad input or config: TTL over the cap, size over the limit, mime not allowed.
    * @fix Correct the requested TTL, file size, MIME type or storage configuration to match the configured limits.
@@ -19,6 +19,12 @@ export const FILE_ERROR_CODES = {
    * @verify bun run test -- src/files/files.test.ts
    */
   unsupported: 'ARKI_FS_E006',
+  /** The object store answered a call without a field the call needs, such as `CreateMultipartUpload` with no `UploadId`.
+   * The store broke its own protocol. `putStream` returns this as the private cause of `UnexpectedDefect`, never as a throw.
+   * @fix Check that the endpoint is a real S3-compatible store and that no proxy strips the response body.
+   * @verify bun run test -- src/storage/__tests__/put-stream.test.ts
+   */
+  badStoreResponse: 'ARKI_FS_E008',
 } as const;
 
 /** The code of a {@link FileStorageError}. */

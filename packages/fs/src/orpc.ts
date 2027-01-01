@@ -61,6 +61,7 @@ export type FilesContract = typeof filesContract;
 const ORPC_CODES = {
   [FILE_ERROR_CODES.invalid]: 'BAD_REQUEST',
   [FILE_ERROR_CODES.unsupported]: 'INTERNAL_SERVER_ERROR',
+  [FILE_ERROR_CODES.badStoreResponse]: 'INTERNAL_SERVER_ERROR',
 } as const satisfies Record<FileErrorCode, string>;
 
 /** Runs one storage call; a thrown `FileStorageError` becomes the matching `ORPCError`, with the `ARKI_FS_E00x` code in `data`. */

@@ -11,8 +11,9 @@ import path from 'node:path';
 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
-import { invariant, isFailure, orThrow } from '@arki/failure';
+import { invariant, isFailure, orThrow, UnexpectedDefect } from '@arki/failure';
 
+import { FILE_ERROR_CODES, FileStorageError } from '../../files/errors.js';
 import { StorageCancelled } from '../failures.js';
 import { createLocalStorageAdapter } from '../local-adapter.js';
 import { createS3StorageAdapter, STREAM_PART_BYTES } from '../s3-adapter.js';
@@ -75,7 +76,7 @@ describe('putStream on the local adapter', () => {
 });
 
 /** An owned S3 endpoint: keeps parts per upload, builds the object on completion, forgets it on abort. */
-async function ownedBucket() {
+async function ownedBucket(options: { uploadId?: boolean } = {}) {
   const objects = new Map<string, Buffer>();
   const uploads = new Map<string, Map<number, Buffer>>();
   const calls: string[] = [];
@@ -97,7 +98,11 @@ async function ownedBucket() {
         calls.push('create');
         uploads.set('upload-1', new Map());
         response.writeHead(200, { 'content-type': 'application/xml' });
-        response.end('<InitiateMultipartUploadResult><Bucket>owned</Bucket><Key>k</Key><UploadId>upload-1</UploadId></InitiateMultipartUploadResult>');
+        response.end(
+          options.uploadId === false
+            ? '<InitiateMultipartUploadResult><Bucket>owned</Bucket><Key>k</Key></InitiateMultipartUploadResult>'
+            : '<InitiateMultipartUploadResult><Bucket>owned</Bucket><Key>k</Key><UploadId>upload-1</UploadId></InitiateMultipartUploadResult>',
+        );
         return;
       }
       if (request.method === 'PUT' && uploadId !== null) {
@@ -182,6 +187,16 @@ describe('putStream on the S3 adapter', () => {
     const result = await bucket.storage.putStream('exports/broken.zip', bytes(3 * STREAM_PART_BYTES, STREAM_PART_BYTES + MIB));
     expect(isFailure(result)).toBe(true);
     expect(bucket.calls).toEqual(['create', 'part 1', 'abort']);
+    expect(bucket.stored()).toEqual([]);
+  });
+
+  it('returns UnexpectedDefect with ARKI_FS_E008 as its cause when the store answers CreateMultipartUpload with no UploadId', async () => {
+    const bucket = await ownedBucket({ uploadId: false });
+    const result = await bucket.storage.putStream('exports/big.zip', bytes(STREAM_PART_BYTES + MIB));
+    invariant(UnexpectedDefect.is(result), 'a store that breaks its protocol is a defect');
+    invariant(result.cause instanceof FileStorageError, 'the cause is the coded error');
+    expect(result.cause.code).toBe(FILE_ERROR_CODES.badStoreResponse);
+    expect(bucket.calls).toEqual(['create']);
     expect(bucket.stored()).toEqual([]);
   });
 });

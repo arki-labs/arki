@@ -6,10 +6,12 @@ File storage adapters (S3, R2, local) and the files table on Postgres or SQLite.
 
 ## Laws
 
+A law marked *(types)* does not compile when broken. `src/laws.test-d.ts` proves it, and says which laws only the runtime holds.
+
 1. No URL is returned before its pending row commits. A row is `ready` only after the server read the object and size and type matched.
-2. Keys are derived by the server from the row. A client never picks one.
-3. Expected outcomes are returned failures. Only static bad configuration throws `FileStorageError`.
-4. `FileUnavailable` is one failure for missing and denied files, so a caller cannot probe which files exist.
+2. Keys are derived by the server from the row. A client never picks one. *(types)*
+3. Expected outcomes are returned failures. Only static bad configuration throws `FileStorageError`. *(types: every result carries its failures)*
+4. `FileUnavailable` is one failure for missing and denied files, so a caller cannot probe which files exist. *(types)*
 5. Storage I/O never runs inside a database transaction. `fileStorage` takes the root database, never a transaction.
 6. A dispatched write with no confirmed outcome is `StorageWriteUncertain`. It is never retried automatically and never reported as success.
 7. `exists()` is never proof that an object is missing. A `deleting` row is never set back to `ready`.

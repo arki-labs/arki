@@ -53,8 +53,8 @@ describe('uploadRequest', () => {
 });
 
 describe('FileStorageError', () => {
-  it('keeps only the codes something throws: E007 is retired', () => {
-    expect(Object.values(FILE_ERROR_CODES)).toEqual(['ARKI_FS_E001', 'ARKI_FS_E006']);
+  it('keeps only the codes something throws: E002-E005 and E007 are retired', () => {
+    expect(Object.values(FILE_ERROR_CODES)).toEqual(['ARKI_FS_E001', 'ARKI_FS_E006', 'ARKI_FS_E008']);
   });
 
   it('is recognised by the fileStorageError schema, plain errors are not', () => {

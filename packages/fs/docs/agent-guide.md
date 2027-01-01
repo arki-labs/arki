@@ -58,6 +58,7 @@ Six steps. The full, typechecked wiring is in `examples/files/server.ts` and `ex
 | `fs.upload_mismatch`  | Stored size, type or hash differs from the request. The row is now deleting.                                      | Upload again.                                       |
 | `ARKI_FS_E001`        | `FileStorageError`: bad input or configuration (TTL over the cap, size over the limit, MIME not allowed). Thrown. | Correct the value to fit the configured limits.     |
 | `ARKI_FS_E006`        | `FileStorageError`: the adapter cannot sign uploads (the local adapter given to `fileStorage`). Thrown.           | Use S3, R2 or MinIO.                                |
+| `ARKI_FS_E008`        | `FileStorageError`: the store answered without a field the call needs (no `UploadId`). Returned as the private cause of `UnexpectedDefect`. | Check the endpoint is a real S3-compatible store. |
 
 Storage calls also return `StorageUnavailable`, `StorageRejected`, `StorageWriteUncertain`, `StorageCancelled` and `StorageNotFound`. Reconcile `StorageWriteUncertain` before any retry. The README lists them under Failure behaviour.
 

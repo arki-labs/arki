@@ -24,6 +24,7 @@ import type {
   StoreOptions,
 } from './types.js';
 import { env } from '../env.js';
+import { FILE_ERROR_CODES, FileStorageError } from '../files/errors.js';
 import { StorageCancelled } from './failures.js';
 import { observeFs, storageErrorFacts, storageReadFailure, storageWriteFailure } from './operation.js';
 
@@ -122,7 +123,8 @@ export class S3StorageAdapter implements SignedUploadAdapter {
       const flushPart = async () => {
         if (uploadId === undefined) {
           const created = await this.client.send(new CreateMultipartUploadCommand({ ...target, ...describe }), send);
-          if (created.UploadId === undefined) throw new Error('CreateMultipartUpload returned no UploadId');
+          if (created.UploadId === undefined)
+            throw new FileStorageError(FILE_ERROR_CODES.badStoreResponse, 'CreateMultipartUpload returned no UploadId');
           uploadId = created.UploadId;
         }
         const PartNumber = parts.length + 1;
