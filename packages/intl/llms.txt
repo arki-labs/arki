@@ -6,7 +6,7 @@
 
 <!-- llms:start -->
 - `@arki/intl/language`: `getAll639_1`, `getAll639_2B`, `getAll639_2T`, `getAll639_3`, `getEnglishName`, `getIsoCodesFromNativeName`, `getName`, `getNativeName`, `isLanguageCode`, `isValid`; types `LanguageIsoCode`.
-- `@arki/intl/dictionaries`: `loadMessagesFromMultipleDictionaries`.
+- `@arki/intl/dictionaries`: A dictionary could not be loaded: a chunk failed to download or import, or a feature loader rejected. `DictionaryLoadFailed`, `loadMessagesFromMultipleDictionaries`.
 - `@arki/intl/types`: Configuration for a single locale supported by an app. types `AppLocaleConfig`, `LocalizedResourceSlug`.
 - `@arki/intl/react`: types `LinkComponent`.
 - `@arki/intl/tanstack-start`: `AppLocaleProvider`, `LocaleProvider`, `hasLocale`, `useLocale`, `useTranslations`.
