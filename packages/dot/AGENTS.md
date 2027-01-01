@@ -8,21 +8,23 @@ reasons behind them.
 
 ## Laws
 
+A law marked *(types)* does not compile when broken. `src/laws.test-d.ts` proves it, and says which laws only the runtime holds.
+
 1. **Units are the app.** There is no hidden core: no built-in service, no
    hook outside `configure → boot → start → stop → dispose`, no unit
    auto-loaded from disk. A service exists only because a unit provides it
-   (principle 2).
+   (principle 2). *(types: the five hooks, and no service that no unit provides)*
 2. **`configure` is synchronous and does no I/O.** A `configure` that returns
    a Promise returns `UnexpectedDefect` with `dot.configure_async` metadata. Async work goes in `boot` or in a
-   `provides` factory. This is what keeps `dot explain` free of side effects.
+   `provides` factory. This is what keeps `dot explain` free of side effects. *(types: synchronous)*
 3. **Providers before consumers.** Declaration order is boot order; nothing
    sorts it. The wrong order is a compile error at the mount call, and
    `dot.provider_mounted_later` (or `dot.unsatisfied_need`) when the types are erased. Never
-   "fix" it with a sort.
+   "fix" it with a sort. *(types: the order at the mount call)*
 4. **Never cast a manifest.** Check `isFailure(builder.configure())` before reading the configured
    result’s `manifest`, or read `app.manifest` on a booted app. No `as`, no `as unknown as`:
    the manifest types are exported, and a cast hides a wrong path until an
-   agent reads `null`.
+   agent reads `null`. *(types: the `isFailure` check before `manifest`)*
 5. **The kernel imports no adapter.** `src/**` never imports `@arki/db`,
    `@arki/env`, `@arki/kv`, `@arki/journal` or any other adapter. Adapters
    take `@arki/dot` as an optional peer and live in their own packages
@@ -32,7 +34,7 @@ reasons behind them.
    defects retain their original cause. Diagnostics expose phase, owner,
    legacy ID, `remediation` and `docsUrl`. Codes are never renumbered or
    reused (E009 and E010 are retired). Each code's JSDoc carries `@fix` and
-   `@verify`.
+   `@verify`. *(types: hook failures stay typed)*
 7. **Deterministic.** Same source, same manifest, byte for byte. No clock,
    no random id and no host ordering inside the manifest (principle 3).
 
