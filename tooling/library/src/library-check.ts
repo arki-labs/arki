@@ -26,7 +26,9 @@
  *
  * Every library, private or public, gets `error-index.ts`: ERR_E001 (missing
  * summary, `@fix` or `@verify`) and ERR_E002 (multiple original definitions).
- * The collector also checks ERR_E002 across packages.
+ * The collector also checks ERR_E002 across packages. It also gets
+ * `plain-throws.ts`: ERR_E004 (a `throw new Error(...)`, another built-in error
+ * class, or a thrown string in a shipped `src/` file; a coded subclass passes).
  *
  * Every library, private or public, also gets `public-types.ts`: TYPES_E001 (an
  * export entry other than `./zod` exposes Zod types), TYPES_W001 (the entry's
@@ -57,6 +59,7 @@ import { checkContractEntry } from './contract-entry';
 import { checkDocs, checkSource } from './docs';
 import { buildErrorIndex, checkErrorDocs, duplicateErrorCodes, ERR_RULES } from './error-index';
 import { leaves, readManifest } from './manifest';
+import { checkPlainThrows } from './plain-throws';
 import { checkPublicTypes } from './public-types';
 import { complain, say } from './report';
 
@@ -149,6 +152,7 @@ export function checkLibrary(dir: string, kind: Kind = 'library'): CheckResult {
   }
 
   errors.push(...checkErrorDocs(dir));
+  errors.push(...checkPlainThrows(dir, manifest));
 
   // Private packages too: wave-1 Zod targets such as ai, queue and testing are private.
   const types = checkPublicTypes(dir, manifest);
@@ -214,9 +218,13 @@ export type AllResult = {
  * ends with the list of Zod type names the export exposes; that list changes
  * whenever a dependency's build changes, while the finding (this export
  * exposes Zod) does not. So TYPES_E001 matches on the text before the list.
+ * ERR_E004 ends with the line numbers of the throws; an edit above them moves
+ * them, so it matches on the file and the count before the list.
  */
 export function findingKey(error: string): string {
-  return error.startsWith('TYPES_E001 ') ? (error.split(': ')[0] ?? error) : error;
+  if (error.startsWith('TYPES_E001 ')) return error.split(': ')[0] ?? error;
+  if (error.startsWith('ERR_E004 ')) return error.replace(/ \(line [^)]*\)$/, '');
+  return error;
 }
 
 export function checkAll(root: string, baseline: readonly BaselineEntry[]): AllResult {

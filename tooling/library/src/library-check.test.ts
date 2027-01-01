@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 import { checkAll, checkLibrary, findingKey, updateBaseline } from './library-check';
 import { leaves, readManifest } from './manifest';
+import { plainThrowLines } from './plain-throws';
 
 /** `group` is the parent folder (`fleet` for a fleet package); a random temp dir when omitted. */
 function packageDir(folder: string, manifest: object, turbo: object | null, group = ''): string {
@@ -258,5 +259,118 @@ describe('error documentation enforcement', () => {
     expect(checkAll(root, []).errors).toEqual([
       { package: '@arki/first', error: 'ERR_E002 error code has multiple definitions: post.missing' },
     ]);
+  });
+});
+
+describe('ERR_E004 plain throws in shipped source', () => {
+  // Why: agents fix errors by code; a built-in error class or a thrown string carries none.
+  it.each([
+    ['throw new Error', "throw new Error('no');"],
+    ['throw new TypeError', "throw new TypeError('no');"],
+    ['throw new RangeError', "throw new RangeError('no');"],
+    ['throw new SyntaxError', "throw new SyntaxError('no');"],
+    ['throw Error()', "throw Error('no');"],
+    ['a parenthesized throw', "throw (new Error('no'));"],
+    ['a thrown string', "throw 'no';"],
+    ['a thrown template literal', 'throw `no`;'],
+    ['a thrown template with a value', 'throw `no ${String(1)}`;'],
+  ])('refuses %s', (_form, statement) => {
+    expect(plainThrowLines(`export function f(): never {\n  ${statement}\n}\n`, 'src/a.ts')).toEqual([2]);
+  });
+
+  // Why: a coded subclass, a rethrow and an AggregateError of caught errors keep their codes.
+  it('passes coded subclasses, rethrows, AggregateError, comments and strings', () => {
+    const source = [
+      '// throw new Error("in a line comment")',
+      '/* throw new TypeError("in a block comment") */',
+      '/** @example throw new Error(report.blockedReason); */',
+      "const text = \"throw new Error('in a string')\";",
+      'const template = `throw new Error(${text})`;',
+      'export function f(error: unknown): never {',
+      "  if (text === '') throw new QueueConfigError('coded');",
+      "  if (text === 'a') throw new MoneyTypeError('coded');",
+      "  if (text === 'b') throw new AggregateError([error], 'both failed');",
+      '  throw error;',
+      '}',
+    ].join('\n');
+    expect(plainThrowLines(source, 'src/a.ts')).toEqual([]);
+  });
+
+  it('reads TSX', () => {
+    const source = "export const B = () => <button onClick={() => { throw new Error('x'); }} />;";
+    expect(plainThrowLines(source, 'src/b.tsx')).toEqual([1]);
+  });
+
+  function withSource(files: Record<string, string>, manifest: object = good): string {
+    const dir = packageDir('demo', manifest, { tags: ['foundation'] });
+    for (const [file, text] of Object.entries(files)) {
+      mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+      writeFileSync(path.join(dir, file), text);
+    }
+    return dir;
+  }
+
+  const plain = "export function f(): never {\n  throw new Error('no');\n}\nexport const g = () => {\n  throw 'no';\n};\n";
+
+  it('reports each shipped file once, with the count and the lines', () => {
+    expect(checkLibrary(withSource({ 'src/a.ts': plain })).errors).toEqual([
+      'ERR_E004 plain throw in shipped source: src/a.ts: 2 (line 2, line 5)',
+    ]);
+  });
+
+  // Why: tests and fixtures never ship, so their assertions may throw plain errors.
+  it('skips tests, type tests, specs, fixtures and test folders', () => {
+    const dir = withSource({
+      'src/a.test.ts': plain,
+      'src/a.spec.tsx': plain,
+      'src/a.test-d.ts': plain,
+      'src/a.fixture.ts': plain,
+      'src/__tests__/a.ts': plain,
+      'src/tests/a.ts': plain,
+      'src/fixtures/a.ts': plain,
+      'scripts/a.ts': plain,
+    });
+    expect(checkLibrary(dir).errors).toEqual([]);
+  });
+
+  // Why: only what npm packs reaches users; `files` decides that.
+  it('skips a src file that package.json "files" leaves out', () => {
+    const manifest = { ...good, files: ['dist/**', 'src/**', '!src/test-support.ts'] };
+    const dir = withSource({ 'src/test-support.ts': plain, 'src/a.ts': plain }, manifest);
+    expect(checkLibrary(dir).errors).toEqual(['ERR_E004 plain throw in shipped source: src/a.ts: 2 (line 2, line 5)']);
+  });
+
+  function repoWith(source: string): string {
+    const root = mkdtempSync(path.join(tmpdir(), 'arki-plain-throws-'));
+    const dir = path.join(root, 'packages', 'demo');
+    mkdirSync(path.join(dir, 'src'), { recursive: true });
+    writeFileSync(path.join(dir, 'package.json'), JSON.stringify(good));
+    writeFileSync(path.join(dir, 'turbo.json'), JSON.stringify({ tags: ['foundation'] }));
+    writeFileSync(path.join(dir, 'src', 'a.ts'), source);
+    return root;
+  }
+
+  const entry = { package: '@arki/demo', error: 'ERR_E004 plain throw in shipped source: src/a.ts: 2', reason: 'known' };
+
+  // Why: an edit above a baselined throw moves its line; that must not fail the run.
+  it('keeps a baseline entry when the throws move', () => {
+    const result = checkAll(repoWith(`// a new first line\n${plain}`), [entry]);
+    expect(result.errors).toEqual([]);
+    expect(result.stale).toEqual([]);
+  });
+
+  // Why: the baseline only shrinks; a converted throw changes the count and leaves the entry stale.
+  it('fails a stale baseline entry once a throw is converted', () => {
+    const result = checkAll(repoWith("export function f(): never {\n  throw new Error('no');\n}\n"), [entry]);
+    expect(result.stale).toEqual([entry]);
+    expect(result.errors).toEqual([
+      { package: '@arki/demo', error: 'ERR_E004 plain throw in shipped source: src/a.ts: 1 (line 2)' },
+    ]);
+  });
+
+  it('fails a new throw in a baselined file', () => {
+    const result = checkAll(repoWith(`${plain}export const h = () => {\n  throw new RangeError('no');\n};\n`), [entry]);
+    expect(result.errors).toHaveLength(1);
+    expect(result.stale).toEqual([entry]);
   });
 });

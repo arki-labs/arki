@@ -278,6 +278,7 @@ export function missingErrorDocs(entries: readonly ErrorEntry[]): ErrorEntry[] {
 export const ERR_RULES = {
   ERR_E001: 'error code lacks summary, @fix or @verify in its JSDoc',
   ERR_E002: 'error code has multiple definitions',
+  ERR_E004: 'plain throw in shipped source',
 } as const;
 
 /** Codes with more than one original definition. Re-exports create no entries. */

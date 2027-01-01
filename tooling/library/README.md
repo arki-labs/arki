@@ -175,7 +175,7 @@ Reads every error code under `src/` and writes `dist/errors.json`, the data behi
 - Thrown codes: a string property of an object named `*_ERROR_CODES` or `*ErrorCode(s)`. The property's JSDoc is the entry.
 - Failure codes: a `defineFailure('<pkg>.<code>', ...)` call. The JSDoc of its declaration is the entry.
 - In the JSDoc, the summary says what happened, `@fix` says what to do, and `@verify` gives the command that proves the fix.
-- `arki-library-check` reports ERR_E001 for each code without `@fix` or `@verify`.
+- `arki-library-check` reports ERR_E001 for each code without `@fix` or `@verify`, and ERR_E004 for each shipped file with a plain throw.
 - Not indexed: a `code:` string inside `new XError(...)`.
 
 ```sh
@@ -258,6 +258,7 @@ arki-runtimes --write-readme [--only node,bun] [--require-all]
 | DOC_E023 | README shape                                                         | License last; a contents list on a README over 300 lines; an install command before the first example.                               |
 | DOC_E024 | the *(types)* laws in AGENTS.md differ from the law checks           | Each law tagged `*(types)*` or `*(types: …)*` needs `it('law N: …')` in `src/laws.test-d.ts`, and each such check needs the tag.      |
 | SRC_E001 | string literal equals the package version                            | Read the version from `package.json` or a generated `src/version.ts` (that file is skipped). Applies to `src/**` of public packages. |
+| ERR_E004 | plain throw in shipped source                                        | Throw the package's coded error class (`*_ERROR_CODES`), or `invariant` from `@arki/failure` for a check that cannot fail. `AggregateError` of caught errors and rethrows pass. Applies to every library's shipped `src/**` (the `files` list, minus tests and fixtures). Reports file and count; the baseline matches on those, not the line numbers. |
 | DOC_W001 | forward-looking language                                             | Say what exists today. Plans go in an RFC.                                                                                           |
 | DOC_W002 | llms.txt over 60 lines                                               | Group bullets.                                                                                                                       |
 | TYPES_E001 | export entry exposes Zod types (`./zod` entries and `@arki/contracts` are exempt) | Take a Standard Schema (`@arki/schema`) in the entry, or move the Zod helper to a `./zod` subpath.                                   |

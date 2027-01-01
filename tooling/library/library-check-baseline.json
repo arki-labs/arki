@@ -36,6 +36,26 @@
       "reason": "zod producer: the package defines its data with zod and infers its types from it, by design (founder, 2026-10-16). Kept exact so a new Zod name, e.g. a zod-only accept API, still fails."
     },
     {
+      "package": "@arki/bench",
+      "error": "ERR_E004 plain throw in shipped source: src/node/worker.ts: 1",
+      "reason": "on purpose: it fires before the TypeScript resolver is registered, so no other module of the package (and so no coded error) can load yet. The host reports it as a BenchRunError."
+    },
+    {
+      "package": "@arki/dot",
+      "error": "ERR_E004 plain throw in shipped source: src/cli/render-projection.ts: 6",
+      "reason": "each throw is caught in renderProjection and returned as the coded failure ProjectionExecutionFailed, so no plain Error leaves the package; convert with the package's next change."
+    },
+    {
+      "package": "@arki/dot",
+      "error": "ERR_E004 plain throw in shipped source: src/kernel/app-instance.ts: 2",
+      "reason": "a hook returned something other than undefined or a Failure; the surrounding catch turns the Error into a coded ConfigureFailed issue or hook failure; convert with the package's next change."
+    },
+    {
+      "package": "@arki/dot",
+      "error": "ERR_E004 plain throw in shipped source: src/vite.ts: 1",
+      "reason": "the Vite plugin reports a failed build by throwing, with the coded dot failure as cause; dot has no coded error class for it yet; convert with the package's next change."
+    },
+    {
       "package": "@arki/dot",
       "error": "TYPES_E001 export \"./cli\" exposes Zod types: ZodArray, ZodBoolean, ZodDiscriminatedUnion, ZodEnum, ZodISODateTime, ZodLiteral, ZodNumber, ZodObject, ZodOptional, ZodString, ZodURL",
       "reason": "Now-tier baseline 2026-10-17"
@@ -57,6 +77,11 @@
     },
     {
       "package": "@arki/fs",
+      "error": "ERR_E004 plain throw in shipped source: src/lifecycle/storage.behavior.ts: 1",
+      "reason": "a test assertion in a vitest behaviour suite, not library code; package.json files ships the file because nothing drops *.behavior.ts; fix files with the package's next change."
+    },
+    {
+      "package": "@arki/fs",
       "error": "TYPES_E001 export \"./files\" exposes Zod types: $ZodTypeInternals, ZodEnum, ZodISODateTime, ZodLiteral, ZodNullable, ZodNumber, ZodObject, ZodOptional, ZodRecord, ZodString, ZodType, ZodURL",
       "reason": "Now-tier baseline 2026-10-17"
     },
@@ -64,6 +89,16 @@
       "package": "@arki/fs",
       "error": "TYPES_E001 export \"./orpc\" exposes Zod types: $ZodTypeInternals, ZodEnum, ZodISODateTime, ZodLiteral, ZodNullable, ZodNumber, ZodObject, ZodOptional, ZodRecord, ZodString, ZodType, ZodURL, ZodVoid",
       "reason": "zod producer: the package defines its data with zod and infers its types from it, by design (founder, 2026-10-16). Kept exact so a new Zod name, e.g. a zod-only accept API, still fails."
+    },
+    {
+      "package": "@arki/http",
+      "error": "ERR_E004 plain throw in shipped source: src/public-fetch.ts: 1",
+      "reason": "on purpose: the Fetch standard requires a TypeError for a network error; its cause is the coded failure."
+    },
+    {
+      "package": "@arki/mail",
+      "error": "ERR_E004 plain throw in shipped source: src/testing/transport-contract.ts: 1",
+      "reason": "on purpose: a test assertion in the shipped transport contract suite that adapters run in their tests."
     },
     {
       "package": "@arki/payments",
@@ -361,6 +396,11 @@
       "reason": "zod producer: the package defines its data with zod and infers its types from it, by design (founder, 2026-10-16). Kept exact so a new Zod name, e.g. a zod-only accept API, still fails."
     },
     {
+      "package": "@arki/pubsub",
+      "error": "ERR_E004 plain throw in shipped source: src/testing/contract.ts: 3",
+      "reason": "on purpose: the shipped conformance suite; a timeout assertion and two subscriber bugs the cases throw to test error isolation."
+    },
+    {
       "package": "@arki/queue",
       "error": "TYPES_E001 export \"./foreman\" exposes Zod types: ZodArray, ZodDefault, ZodISODateTime, ZodLiteral, ZodNullable, ZodNumber, ZodObject, ZodOptional, ZodString",
       "reason": "zod producer: the package defines its data with zod and infers its types from it, by design (founder, 2026-10-16). Kept exact so a new Zod name, e.g. a zod-only accept API, still fails."
@@ -384,6 +424,11 @@
       "package": "@arki/schedule",
       "error": "TYPES_E001 export \"./runtime\" exposes Zod types: ZodEnum, ZodObject",
       "reason": "zod producer: the package defines its data with zod and infers its types from it, by design (founder, 2026-10-16). Kept exact so a new Zod name, e.g. a zod-only accept API, still fails."
+    },
+    {
+      "package": "@arki/tanstack-start",
+      "error": "ERR_E004 plain throw in shipped source: src/devtools-environment.tsx: 2",
+      "reason": "on purpose: the devtools \"Throw test error\" buttons throw a plain Error to check that error capture works."
     }
   ]
 }
