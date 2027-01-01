@@ -73,6 +73,11 @@
       "import": "./dist/src/preset/index.js",
       "default": "./dist/src/preset/index.js"
     },
+    "./errors": {
+      "types": "./dist/src/errors.d.ts",
+      "import": "./dist/src/errors.js",
+      "default": "./dist/src/errors.js"
+    },
     "./package.json": "./package.json"
   },
   "scripts": {
@@ -161,6 +166,7 @@
     "src/**",
     "!src/**/*.test.*",
     "!src/**/*.spec.*",
+    "!src/**/*.test-d.ts",
     "README.md",
     "docs/api.md",
     "docs/guide.md",

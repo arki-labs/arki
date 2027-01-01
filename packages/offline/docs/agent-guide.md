@@ -72,6 +72,16 @@ Read `llms.txt` first for the map. This guide is the detail. When this guide and
 | `offline.queue_transport_unavailable`   | The transport is down.                                               | Do nothing. The queue owns the retries.                                               |
 | `offline.idempotency_store_unconfirmed` | The database did not confirm the answer was cached; it may be saved. | Reconcile the cache before retrying its write; never run the completed handler again. |
 
+These are returned as values. Using the package wrong throws instead: an `OfflineError` (or an `OfflineTypeError`) from `@arki/offline/errors`. Match on `code`.
+
+| Code                | Meaning                                                                  | What to do                                                             |
+| ------------------- | ------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
+| `ARKI_OFFLINE_E001` | `useOfflineQueue` has no `<OfflineQueueProvider>` above it.               | Wrap the app in the provider, or use `useOfflineQueueOptional`.        |
+| `ARKI_OFFLINE_E002` | `useForgetOtherUsersQueries` has no persisted provider above it.          | Call it under `PersistedQueryClientProvider` or `offline.Provider`.    |
+| `ARKI_OFFLINE_E003` | `enqueue` got an operation not marked `offlineSafe`. It is a `TypeError`. | Mark the procedure `offlineSafe` on its contract, or do not queue it.  |
+| `ARKI_OFFLINE_E004` | The stored query cache has the wrong shape.                              | Nothing. The persister drops it and the queries refetch.              |
+| `ARKI_OFFLINE_E005` | `offline.queryClient` or `offline.persistNow()` was read on the server.   | Read the request's client with `useQueryClient()`.                     |
+
 ## Verify
 
 ```sh

@@ -6,6 +6,7 @@ import { createElement, Fragment, useEffect, useState } from 'react';
 
 import type { AnyRpcClient, OfflineMutationQueue } from '../mutations/queue.js';
 import { OfflineDevPanel } from '../devtools/DevPanel.js';
+import { OFFLINE_ERROR_CODES, OfflineError } from '../errors.js';
 import { OfflineQueueProvider } from '../mutations/OfflineQueueProvider.js';
 import { createOfflineMutationQueue } from '../mutations/queue.js';
 import type { QueryCachePersistFailed } from '../query/failures.js';
@@ -94,10 +95,12 @@ export type OfflineRuntime = {
   Provider: (props: { client?: QueryClient; children: ReactNode }) => ReactNode;
 };
 
-function browserOnly(member: string): Error {
-  return new Error(
+function browserOnly(member: string): OfflineError {
+  return new OfflineError(
+    OFFLINE_ERROR_CODES.browserOnly,
     `@arki/offline: offline.${member} exists only in the browser. On the server every request gets its own ` +
       'QueryClient inside <offline.Provider>; read it with useQueryClient().',
+    'On the server read the request client with useQueryClient() inside <offline.Provider>.',
   );
 }
 

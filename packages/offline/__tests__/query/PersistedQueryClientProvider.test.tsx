@@ -8,6 +8,7 @@ import type { IdbPersister } from '../../src/query/idb-persister.ts';
 import { createIdbPersister } from '../../src/query/idb-persister.ts';
 import { PersistedQueryClientProvider } from '../../src/query/PersistedQueryClientProvider.tsx';
 import { useForgetOtherUsersQueries } from '../../src/query/useForgetOtherUsersQueries.ts';
+import { OFFLINE_ERROR_CODES } from '../../src/errors.ts';
 
 // Real IndexedDB, real localStorage and real React in real Chromium.
 
@@ -219,5 +220,12 @@ describe('useForgetOtherUsersQueries', () => {
         </QueryClientProvider>,
       ),
     ).toThrow('useForgetOtherUsersQueries needs a PersistedQueryClientProvider or an offline runtime Provider above it');
+    expect(() =>
+      render(
+        <QueryClientProvider client={client}>
+          <Owner userId="usr_a" />
+        </QueryClientProvider>,
+      ),
+    ).toThrow(expect.objectContaining({ code: OFFLINE_ERROR_CODES.persisterProviderMissing }));
   });
 });

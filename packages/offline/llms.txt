@@ -8,12 +8,13 @@
 - `@arki/offline/query`: `PersistedQueryClientProvider`, `QueryCachePersistFailed`, `createIdbPersister`, `createPersistedQueryClient`, `hydrateServerQueries`, `loadQuery`, `serializeServerQueries`, `useForgetOtherUsersQueries`, `useIsRestoring`; types `CreateIdbPersisterOptions`, `CreatePersistedQueryClientOptions`, `IdbPersister`; and 3 more.
 - `@arki/offline/mutations`: @arki/offline/mutations. `DRAIN_FAILURES`, `ENQUEUE_FAILURES`, `OFFLINE_QUEUE_FAILURES`, `OfflineQueueProvider`, `QUEUE_STORAGE_FAILURES`, `QueueAcceptanceUnconfirmed`, `QueueEffectUnconfirmed`, `QueueEncodingFailure`, `QueuePersistenceUnconfirmed`, `QueueStorageCorrupt`, `QueueStorageUnavailable`, `QueueTransportUnavailable`; and 32 more.
 - `@arki/offline/collections`: `createLocalCollection`, `createMemoryCollection`; types `LocalCollectionConfig`, `MemoryCollectionConfig`.
-- `@arki/offline/pwa`: `createStrategy`, `registerOfflineRoutes`; types `ApiRouteConfig`, `AppShellConfig`, `FetchStrategy`, `RegisterOfflineRoutesOptions`, `StaticAssetConfig`, `StrategyConfig`.
+- `@arki/offline/pwa`: `createStrategy`, `registerOfflineRoutes`; types `ApiRouteConfig`, `AppShellConfig`, `DownloadedMediaConfig`, `FetchStrategy`, `RegisterOfflineRoutesOptions`, `StaticAssetConfig`, `StrategyConfig`.
 - `@arki/offline/status`: `OfflineBanner`, `useOnlineStatus`, `useQueueDepth`; types `OfflineBannerProps`, `OfflineBannerState`, `OnlineStatus`.
 - `@arki/offline/orpc`: `IDEMPOTENCY_STORE_FAILURES`, `IdempotencyStoreUnconfirmed`, `idempotencyKeyId`, `offlineSafe`, `queueRpcClient`; types `IdempotencyKeyId`, `IdempotencyStoreFailure`, `OfflineSafeMeta`, `QueueCallContext`.
 - `@arki/offline/server`: `IdempotencyRepository`, `SqliteIdempotencyRepository`, `createIdempotencyTable`, `idempotency`, `idempotencyKeys`; types `IdempotencyDatabase`, `IdempotencyKeysTable`, `IdempotencyStore`, `IdempotentContext`, `SqliteIdempotencyDatabase`, `SqliteIdempotencyKeysTable`.
 - `@arki/offline/devtools`: `OfflineDevPanel`.
 - `@arki/offline/preset`: `createOfflineRuntime`; types `CacheOnlyConfig`, `OfflineRuntime`, `OfflineRuntimeConfig`, `QueueConfig`.
+- `@arki/offline/errors`: The codes of the errors thrown when @arki/offline is used wrong, and the two error classes. `OFFLINE_ERROR_CODES`, `OfflineError`, `OfflineTypeError`; types `OfflineErrorCode`.
 <!-- llms:end -->
 
 ## Start here

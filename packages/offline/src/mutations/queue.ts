@@ -29,8 +29,18 @@ import { createDeadLetterStore } from './dead-letter.js';
 import type { DeadLetterStore } from './dead-letter.js';
 import { createReplayLoop } from './replay.js';
 import type { ReplayLoop } from './replay.js';
+import { OFFLINE_ERROR_CODES, OfflineTypeError } from '../errors.js';
 
 const log = getLogger('arki:offline:mutations');
+
+/** The coded error for an operation whose contract is not marked `offlineSafe`. */
+function notOfflineSafe(name: string): OfflineTypeError {
+  return new OfflineTypeError(
+    OFFLINE_ERROR_CODES.notOfflineSafe,
+    `${name} is not marked offlineSafe on its contract, so it cannot be queued offline.`,
+    'Mark the procedure offlineSafe on its contract once it is safe to run twice, or do not queue it.',
+  );
+}
 
 function reportListenerError(): void {
   // Observer defects cannot replace the operation's reconciliation identity.
@@ -258,7 +268,7 @@ export function createOfflineMutationQueue(
     const op = operationOf(carrier);
     const marked: unknown = op.meta.offlineSafe;
     if (marked !== true) {
-      throw new TypeError(`${op.name} is not marked offlineSafe on its contract, so it cannot be queued offline.`);
+      throw notOfflineSafe(op.name);
     }
     const id = queuedMutationId.create();
     if (isFailure(id)) return id;
@@ -364,7 +374,7 @@ export function createOfflineMutationQueue(
       // Contract misuse remains a static definition error, before owned execution.
       const op = operationOf(carrier);
       // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- JavaScript callers can omit the static offline-safe declaration.
-      if (op.meta.offlineSafe !== true) throw new TypeError(`${op.name} is not marked offlineSafe on its contract, so it cannot be queued offline.`);
+      if (op.meta.offlineSafe !== true) throw notOfflineSafe(op.name);
       return observeEnqueue(async () => {
         try { return await enqueue(carrier, input); }
         catch (error) { return UnexpectedDefect({ cause: error }); }

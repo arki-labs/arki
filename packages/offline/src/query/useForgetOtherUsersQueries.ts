@@ -2,6 +2,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { isServer, useIsRestoring, useQueryClient } from '@tanstack/react-query';
 import { useContext, useEffect } from 'react';
 
+import { OFFLINE_ERROR_CODES, OfflineError } from '../errors.js';
 import type { IdbPersister } from './idb-persister.js';
 import { PersisterContext } from './PersistedCacheScope.js';
 
@@ -71,8 +72,10 @@ export function useForgetOtherUsersQueries(userId: string | null | undefined): v
   const persister = useContext(PersisterContext);
   // A server render has no persister (the offline runtime's server Provider is not persisted) and runs no effects.
   if (persister === null && !isServer) {
-    throw new Error(
+    throw new OfflineError(
+      OFFLINE_ERROR_CODES.persisterProviderMissing,
       'useForgetOtherUsersQueries needs a PersistedQueryClientProvider or an offline runtime Provider above it',
+      'Call the hook under PersistedQueryClientProvider or the offline runtime Provider.',
     );
   }
   const queryClient = useQueryClient();

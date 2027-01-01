@@ -11,6 +11,7 @@ vi.mock('idb-keyval', () => ({
 
 const { createOfflineRuntime } = await import('../../src/preset/createOfflineRuntime.ts');
 const { useForgetOtherUsersQueries } = await import('../../src/query/useForgetOtherUsersQueries.ts');
+const { OFFLINE_ERROR_CODES } = await import('../../src/errors.ts');
 
 const SCHEDULE_KEY = ['digest', 'preferences'];
 
@@ -45,6 +46,7 @@ describe('createOfflineRuntime on the server', () => {
     const offline = createOfflineRuntime({ tier: 'cache-only', appId: 'leak-test' });
 
     expect(() => offline.queryClient).toThrow(/only in the browser/);
+    expect(() => offline.queryClient).toThrow(expect.objectContaining({ code: OFFLINE_ERROR_CODES.browserOnly }));
   });
 });
 

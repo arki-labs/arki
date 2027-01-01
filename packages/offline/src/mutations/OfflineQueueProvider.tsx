@@ -20,6 +20,7 @@
 import { createContext, useContext } from 'react';
 import type { ReactNode } from 'react';
 
+import { OFFLINE_ERROR_CODES, OfflineError } from '../errors.js';
 import type { OfflineMutationQueue } from './queue.js';
 
 // ---------------------------------------------------------------------------
@@ -59,9 +60,11 @@ export function OfflineQueueProvider({
 export function useOfflineQueue(): OfflineQueueContextValue {
   const ctx = useContext(OfflineQueueContext);
   if (!ctx) {
-    throw new Error(
+    throw new OfflineError(
+      OFFLINE_ERROR_CODES.queueProviderMissing,
       'useOfflineQueue must be used within an <OfflineQueueProvider>. ' +
         'Wrap your app with <OfflineQueueProvider queue={queue}> to fix this.',
+      'Wrap the app in <OfflineQueueProvider queue={queue}>, or use useOfflineQueueOptional.',
     );
   }
   return ctx;

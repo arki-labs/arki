@@ -75,3 +75,10 @@ Server only: node, bun, deno. Not for the browser.
 ## @arki/offline/preset
 
 - `createOfflineRuntime`: creates a fully wired offline runtime in one call. The tier picks cache only, or cache plus queue. In the browser its `Provider` restores the cache like `PersistedQueryClientProvider`: it refetches data fetched before this page load, writes the cache at once when a mutation settles, and serves `useForgetOtherUsersQueries`.
+
+## @arki/offline/errors
+
+- `OFFLINE_ERROR_CODES`: the stable codes of the errors this package throws when it is used wrong.
+- `OfflineErrorCode`: the type of one of those codes.
+- `OfflineError`: a thrown usage mistake with `code` and `remediation`.
+- `OfflineTypeError`: the same, as a `TypeError` (an operation not marked `offlineSafe`).

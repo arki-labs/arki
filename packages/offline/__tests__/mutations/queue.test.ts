@@ -6,6 +6,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { OPERATION, operations } from '@arki/contracts/orpc';
 
 import type { AnyRpcClient } from '../../src/mutations/queue.ts';
+import { OFFLINE_ERROR_CODES } from '../../src/errors.ts';
 import { rpcContract } from '../support/rpc-contract.ts';
 import { createTestRpc, testServer } from '../support/rpc-client.ts';
 import * as idb from 'idb-keyval';
@@ -116,6 +117,8 @@ describe('OfflineMutationQueue', () => {
     /* eslint-disable @typescript-eslint/unbound-method -- Reflect.apply binds `this` to the queue explicitly */
     await expect(Reflect.apply(queue.enqueue, queue, [unmarked, {}])).rejects.toThrow(/not marked offlineSafe/);
     await expect(Reflect.apply(queue.enqueue, queue, [forged, {}])).rejects.toThrow(TypeError);
+    await expect(Reflect.apply(queue.enqueue, queue, [unmarked, {}])).rejects.toMatchObject({ code: OFFLINE_ERROR_CODES.notOfflineSafe });
+    await expect(Reflect.apply(queue.enqueue, queue, [unmarked, {}])).rejects.toThrow(TypeError);
     /* eslint-enable @typescript-eslint/unbound-method */
     expect(await get('qr')).toBeUndefined();
     queue.dispose();

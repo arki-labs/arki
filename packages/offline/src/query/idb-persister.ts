@@ -7,6 +7,7 @@ import { attempt, isFailure } from '@arki/failure';
 import { getLogger } from '@arki/log';
 import { parse } from '@arki/schema';
 
+import { OFFLINE_ERROR_CODES, OfflineError } from '../errors.js';
 import { loadOfflineSerializer } from '../serializer.js';
 import { QueryCachePersistFailed } from './failures.js';
 
@@ -80,7 +81,14 @@ export function createIdbPersister(options: CreateIdbPersisterOptions = {}): Idb
     deserialize: async (text) => {
       const serializer = await loadOfflineSerializer();
       const stored = parse(storedClientSchema, serializer.parse(text));
-      if (isFailure(stored)) throw new Error('The stored query cache does not match its shape', { cause: stored });
+      if (isFailure(stored)) {
+        throw new OfflineError(
+          OFFLINE_ERROR_CODES.storedCacheInvalid,
+          'The stored query cache does not match its shape',
+          'Nothing to do: the stored cache is dropped and the queries refetch.',
+          { cause: stored },
+        );
+      }
       return stored;
     },
   });

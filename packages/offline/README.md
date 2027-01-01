@@ -99,6 +99,16 @@ Operations return failures as values. Check them with `isFailure` from `@arki/fa
 
 `queue.enqueue()` returns a receipt or a failure. `queue.drain()` returns nothing or a failure. See [Queue outcomes](docs/guide.md#queue-outcomes).
 
+Using the package wrong throws an `OfflineError` (or an `OfflineTypeError`) with a stable `code`, from `@arki/offline/errors`:
+
+| Code                | When                                                                                   |
+| ------------------- | -------------------------------------------------------------------------------------- |
+| `ARKI_OFFLINE_E001` | `useOfflineQueue` has no `<OfflineQueueProvider>` above it.                             |
+| `ARKI_OFFLINE_E002` | `useForgetOtherUsersQueries` has no persisted provider above it, in the browser.        |
+| `ARKI_OFFLINE_E003` | `enqueue` got an operation not marked `offlineSafe`. It is a `TypeError`.               |
+| `ARKI_OFFLINE_E004` | The stored query cache has the wrong shape. The persister drops it; no caller sees it. |
+| `ARKI_OFFLINE_E005` | `offline.queryClient` or `offline.persistNow()` was read on the server.                 |
+
 ## Limits
 
 - A replayed write can run twice. Every queued procedure must be safe to run twice with the same result.
@@ -121,6 +131,7 @@ Operations return failures as values. Check them with `isFailure` from `@arki/fa
 | `@arki/offline/server`      | The `idempotency()` middleware, the idempotency table and its Postgres and SQLite repositories.        |
 | `@arki/offline/devtools`    | `OfflineDevPanel`, for development.                                                                    |
 | `@arki/offline/preset`      | `createOfflineRuntime()`, which wires the other entries.                                               |
+| `@arki/offline/errors`      | `OFFLINE_ERROR_CODES`, `OfflineError`, `OfflineTypeError`: the codes of the thrown usage mistakes.      |
 
 There is no root entry. [docs/api.md](docs/api.md) lists every export.
 

@@ -12,7 +12,8 @@ import { OPERATION, operations } from '@arki/contracts/orpc';
 
 import type { OfflineMutationQueue, QueueEvent } from '../../src/mutations/queue.ts';
 import { useOfflineMutation, useQueueStatus } from '../../src/mutations/hooks.ts';
-import { OfflineQueueProvider } from '../../src/mutations/OfflineQueueProvider.tsx';
+import { OfflineQueueProvider, useOfflineQueue } from '../../src/mutations/OfflineQueueProvider.tsx';
+import { OFFLINE_ERROR_CODES } from '../../src/errors.ts';
 import { offlineSafe } from '../../src/orpc/offline-safe-marker.ts';
 
 afterEach(() => {
@@ -94,4 +95,11 @@ it('preserves the exact failure for the caller and exposes it to the UI', async 
   expect(await act(() => result.current.mutate({ text: 'hi' }))).toBe(failure);
   expect(result.current.failure).toBe(failure);
   expect(result.current.isPending).toBe(false);
+});
+
+it('useOfflineQueue throws a coded error with no provider above it', () => {
+  vi.spyOn(console, 'error').mockImplementation(() => null);
+  expect(() => renderHook(() => useOfflineQueue())).toThrow(
+    expect.objectContaining({ code: OFFLINE_ERROR_CODES.queueProviderMissing }),
+  );
 });
