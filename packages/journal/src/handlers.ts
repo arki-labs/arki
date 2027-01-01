@@ -102,7 +102,10 @@ function defineEffect<
         const handler = ownHandler(handlers, event.type);
         // A job was queued for this type. Running nothing would acknowledge it silently.
         if (handler === undefined)
-          throw new Error(
+          throw new JournalError(
+            'BAD_DEFINITION',
+            'effect',
+            name,
             `effect "${name}" has no handler for "${event.type}", but a job was queued for it; add a handler for this event to the effect, or delete the job if the event is no longer handled`,
           );
         return await handler(event, ctx);

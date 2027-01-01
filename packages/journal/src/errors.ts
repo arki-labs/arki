@@ -106,7 +106,7 @@ const MESSAGES: Record<JournalErrorCode, { readonly what: string; readonly next:
   },
   BAD_DEFINITION: {
     what: 'a declaration is wrong',
-    next: 'Fix the declaration named in the detail. It is thrown when the module that declares it loads, or by the run of a command that writes an event outside its `writes` list, and either way no data was kept',
+    next: 'Fix the declaration named in the detail. It is thrown when the module that declares it loads, by the run of a command that writes an event outside its `writes` list, or by an effect job whose effect no longer handles its event, and no data was kept',
   },
   JOB_NOT_DEAD: {
     what: 'the job is not dead',
@@ -129,8 +129,8 @@ const MESSAGES: Record<JournalErrorCode, { readonly what: string; readonly next:
     next: 'Wait for that job to finish, or cancel it, then try again',
   },
   BAD_ARGUMENT: {
-    what: 'an argument is out of range',
-    next: 'Fix the argument named in the detail, then call again',
+    what: 'an argument is out of range, or a call breaks a rule of the API',
+    next: 'Fix the argument or the call named in the detail, then call again',
   },
   LEASE_LOST: {
     what: 'this worker no longer holds the job: its lease ran out and another worker took it, or the job was finished or removed',
@@ -183,15 +183,20 @@ const MESSAGES: Record<JournalErrorCode, { readonly what: string; readonly next:
 };
 
 /**
- * An error about one entity's row or history: a write, replay, verify or repair
- * that the journal refuses. Match on `code`, never on the message.
+ * An error the journal throws: a write, replay, verify or repair that it refuses, a wrong
+ * declaration, or a misuse. Match on `code`, never on the message.
  *
- * Not every error the journal lets out is a `JournalError`:
+ * Which errors are a `JournalError`, and which are not:
  * - A wrong definition is a `JournalError` with code `BAD_DEFINITION`, thrown when the
  *   declaration runs (a bad name, a bad key column, a duplicate reducer or handler name),
- *   or when a command writes an event its `writes` list does not declare.
- * - A misuse at run time is a plain `Error` whose message starts with `journal:` (two
- *   operations at once on one transaction, `drain` inside a transaction).
+ *   when a command writes an event its `writes` list does not declare, or when an effect
+ *   job meets an effect that no longer handles its event.
+ * - A misuse at run time is a `JournalError` with code `BAD_ARGUMENT` (a bad argument, two
+ *   operations at once on one transaction, `drain` inside a transaction, a hook that calls
+ *   `next` twice or never, a `runAt` that gives no valid Date).
+ * - A broken internal check (a saved row missing columns, a job row without its name) is a
+ *   `FailureError` from `@arki/failure` with code `ARKI_FAILURE_E008`, thrown by `invariant`.
+ *   It is a bug in the journal, not in the app: report it with the message.
  * - A misused `accept` (a value the handler never received, accepted twice, called late,
  *   or not a failure) is a `JournalError` with code `INVALID_ACCEPT`.
  * - Command input, event data or `meta` that fails its schema returns `InvalidInput`

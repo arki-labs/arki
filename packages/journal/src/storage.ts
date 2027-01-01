@@ -246,7 +246,10 @@ export function assertRoundTrips(
 
 export function assertRootDb(db: RootDb, verb: string): void {
   if (is(db, PgAsyncTransaction)) {
-    throw new Error(
+    throw new JournalError(
+      'BAD_ARGUMENT',
+      'db',
+      verb,
       `journal: ${verb} needs the root database, not a transaction: effects would run before the outer transaction commits`,
     );
   }

@@ -7,6 +7,8 @@
  * the first one outermost; registration is frozen once the journal has done work.
  * Leaf file: may import `errors` only.
  */
+import { invariant } from '@arki/failure';
+
 import { JournalError } from './errors.js';
 
 /** A hook. `next` runs the rest of the chain and the work itself. It gives no result and takes no input. */
@@ -57,7 +59,12 @@ export function createHookPoint<Ctx extends object>(what: 'command' | 'effect' |
       const next = async (): Promise<void> => {
         calls += 1;
         if (calls > 1)
-          throw new Error(`journal: a ${what} hook called next twice; next runs the ${what} and may run once`);
+          throw new JournalError(
+            'BAD_ARGUMENT',
+            'hook',
+            what,
+            `journal: a ${what} hook called next twice; next runs the ${what} and may run once`,
+          );
         try {
           await layer(index + 1);
         } catch (error) {
@@ -69,13 +76,16 @@ export function createHookPoint<Ctx extends object>(what: 'command' | 'effect' |
       // A hook that swallowed the failure would turn a rolled-back command into a success for the caller.
       if (failure !== undefined) throw failure.error;
       if (calls === 0) {
-        throw new Error(
+        throw new JournalError(
+          'BAD_ARGUMENT',
+          'hook',
+          what,
           `journal: a ${what} hook returned without calling next; call next to run the ${what}, or throw to stop it`,
         );
       }
     };
     await layer(0);
-    if (result === undefined) throw new Error(`journal: the ${what} did not run`);
+    invariant(result !== undefined, () => `journal: the ${what} did not run`);
     return result.value;
   };
 

@@ -11,6 +11,7 @@ import { and, asc, eq, getTableColumns, gt, gte, inArray, is, lte, max, sql } fr
 import { getTableConfig, PgAsyncTransaction } from 'drizzle-orm/pg-core';
 
 import { isUniqueViolation } from '@arki/db/errors';
+import { invariant } from '@arki/failure';
 import { ensure } from '@arki/schema';
 
 import type { AppendBatch, EventLog, EventLogPosition, EventLogReads, EventLogWrites } from './event-log.js';
@@ -111,9 +112,10 @@ export function createPgStore(deps: { readonly tables: JournalTables; readonly w
         const byKey = new Map<unknown, object>(saved.map(row => [Reflect.get(row, entity.key), row]));
         return rows.map(({ id }, index) => {
           const row = byKey.get(id) ?? saved[index];
-          if (row === undefined || !isRowOf(entity.table, row)) {
-            throw new Error(`journal: saving ${id} returned no complete row`);
-          }
+          invariant(
+            row !== undefined && isRowOf(entity.table, row),
+            () => `journal: saving ${id} returned no complete row`,
+          );
           return row;
         });
       },
@@ -136,7 +138,7 @@ export function createPgStore(deps: { readonly tables: JournalTables; readonly w
         const updated = await db.update(erased).set(withoutComputed(erased, values)).where(where).returning();
         const row = updated[0];
         if (row === undefined) return undefined;
-        if (!isRowOf(entity.table, row)) throw new Error(`journal: ${entity.kind} ${id} update returned a partial row`);
+        invariant(isRowOf(entity.table, row), () => `journal: ${entity.kind} ${id} update returned a partial row`);
         return row;
       },
 
@@ -195,10 +197,10 @@ export function createPgStore(deps: { readonly tables: JournalTables; readonly w
           .returning({ key: receiptsTable.key });
         if (inserted.length > 0) return;
         const [held] = await db.select().from(receiptsTable).where(eq(receiptsTable.key, receipt.key));
-        if (held === undefined)
-          throw new Error(
-            `journal: idempotency key ${JSON.stringify(receipt.key)} vanished while it was being claimed`,
-          );
+        invariant(
+          held !== undefined,
+          () => `journal: idempotency key ${JSON.stringify(receipt.key)} vanished while it was being claimed`,
+        );
         return held;
       },
 
@@ -252,11 +254,11 @@ export function createPgStore(deps: { readonly tables: JournalTables; readonly w
       }
       if (current === null) {
         const [inserted] = await rows.insertMany(entity, [{ id, values: next }]);
-        if (inserted === undefined) throw new Error(`journal: saving ${id} returned no complete row`);
+        invariant(inserted !== undefined, () => `journal: saving ${id} returned no complete row`);
         return inserted;
       }
       const updated = await rows.update(entity, id, next);
-      if (updated === undefined) throw new Error(`journal: saving ${id} returned no complete row`);
+      invariant(updated !== undefined, () => `journal: saving ${id} returned no complete row`);
       return updated;
     };
 
@@ -462,7 +464,12 @@ export function createBuiltInEventLog(deps: { readonly tables: Pick<JournalTable
           )
           .returning({ erasedAt: eventsTable.erasedAt });
         if (stamped === undefined || stamped.erasedAt === null)
-          throw new Error(`journal: erase: ${at.kind} ${at.entityId} has no event at version ${at.version}`);
+          throw new JournalError(
+            'HISTORY_GAP',
+            at.kind,
+            at.entityId,
+            `journal: erase: ${at.kind} ${at.entityId} has no event at version ${at.version}`,
+          );
         return { erasedAt: stamped.erasedAt };
       },
 

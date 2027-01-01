@@ -10,7 +10,7 @@ import { sql } from 'drizzle-orm';
 import type { IdGenerationFailure } from '@arki/contracts';
 import type { Failure, SchemaFailure } from '@arki/failure';
 import type { SchemaInput, SchemaOutput, StandardSchemaV1 } from '@arki/schema';
-import { InvalidInput, isFailure, isSchemaFailure } from '@arki/failure';
+import { InvalidInput, invariant, isFailure, isSchemaFailure } from '@arki/failure';
 import { parse } from '@arki/schema';
 
 import type { CommandContext, NextEvents, WriteInput, WriteManyInput, WriteManyItem, WriteResult } from './api.js';
@@ -65,7 +65,12 @@ function dueAt(
   if (effect.schedule.runAt !== undefined) {
     const at = effect.schedule.runAt(event);
     if (!(at instanceof Date) || Number.isNaN(at.getTime()))
-      throw new TypeError(`journal: effect "${effect.name}": runAt must return a valid Date, got ${String(at)}`);
+      throw new JournalError(
+        'BAD_ARGUMENT',
+        'effect',
+        effect.name,
+        `journal: effect "${effect.name}": runAt must return a valid Date, got ${String(at)}`,
+      );
     return { availableAt: at };
   }
   if (delaySeconds !== undefined && delaySeconds > 0)
@@ -175,9 +180,14 @@ export function createWriter<
     const route = routeOf(entity.eventStorage, deps.log);
     const transient = route.mode === 'transient';
     const forwarded = route.mode === 'forwarded';
-    for (const { expectedVersion } of items)
+    for (const { id, expectedVersion } of items)
       if (expectedVersion !== undefined && (!Number.isInteger(expectedVersion) || expectedVersion < 0))
-        throw new Error(`journal: expectedVersion must be a whole number, zero or more, got ${String(expectedVersion)}`);
+        throw new JournalError(
+          'BAD_ARGUMENT',
+          entity.kind,
+          id,
+          `journal: expectedVersion must be a whole number, zero or more, got ${String(expectedVersion)}`,
+        );
     return oneAtATime(tx, what, async () => {
       for (const { id } of items) assertExactId(entity, id);
       const meta = getValidatedMeta();
@@ -217,9 +227,10 @@ export function createWriter<
         for (const item of items) {
           const { id, expectedVersion } = item;
           const loaded = loadedOf.get(id) ?? null;
-          if (loaded !== null && !isRowOf(entity.table, loaded)) {
-            throw new Error(`journal: ${entity.kind} ${id} row is missing columns`);
-          }
+          invariant(
+            loaded === null || isRowOf(entity.table, loaded),
+            () => `journal: ${entity.kind} ${id} row is missing columns`,
+          );
           assertStoredId(entity, loaded, id);
           const row = loaded;
           // Before the rules run: a stale caller gets the answer without doing any work.
@@ -234,7 +245,10 @@ export function createWriter<
           const returned = await item.events(row, { tx: sp });
           if (isReturnedFailure(returned)) return refusal.settle(returned);
           if (!isEventList(returned))
-            throw new Error(
+            throw new JournalError(
+              'BAD_ARGUMENT',
+              entity.kind,
+              id,
               `journal: events for ${entity.kind} ${id} returned ${typeof returned}; return an array of events, or a failure`,
             );
           const pending: PendingOf<E>[] = [];
@@ -311,7 +325,12 @@ export function createWriter<
             );
           }
           if (adopting && pending.length !== 1) {
-            throw new Error(`journal: adopt ${entity.kind} ${id} needs exactly one create event, got ${pending.length}`);
+            throw new JournalError(
+              'BAD_ARGUMENT',
+              entity.kind,
+              id,
+              `journal: adopt ${entity.kind} ${id} needs exactly one create event, got ${pending.length}`,
+            );
           }
           // Adopt records the create as version 1, so the history is complete from then on.
           const baseVersion = adopting
@@ -353,7 +372,12 @@ export function createWriter<
           const firstAt = `event "${firstType}" at version ${baseVersion + 1}`;
           const first = entity.reducers.get(firstType);
           if (adopting && first?.create === undefined) {
-            throw new Error(`journal: adopt ${entity.kind} ${id}: event "${firstType}" has no .create reducer`);
+            throw new JournalError(
+              'BAD_ARGUMENT',
+              entity.kind,
+              id,
+              `journal: adopt ${entity.kind} ${id}: event "${firstType}" has no .create reducer`,
+            );
           }
           if (!adopting && first !== undefined && row !== null && first.on === undefined) {
             throw new JournalError('ROW_EXISTS', entity.kind, id, firstAt);
@@ -389,12 +413,12 @@ export function createWriter<
         // One stamp for the whole call: items in input order, each item's events in version order.
         const total = prepared.reduce((sum, item) => sum + item.eventRows.length, 0);
         const stamps = await storage.seq.stamp(total);
-        if (stamps.length !== total) throw new Error(`journal: ${stamps.length} stamps for ${total} events`);
+        invariant(stamps.length === total, () => `journal: ${stamps.length} stamps for ${total} events`);
         let stamped = 0;
         const appendedItems = prepared.map(item => {
           const appended: EventToAppend[] = item.eventRows.map(eventRow => {
             const stamp = stamps[stamped++];
-            if (stamp === undefined) throw new Error(`journal: ${stamps.length} stamps for ${total} events`);
+            invariant(stamp !== undefined, () => `journal: ${stamps.length} stamps for ${total} events`);
             return { ...eventRow, seq: stamp.seq, recordedAt: stamp.recordedAt };
           });
           const inserted: StoredEventRow[] = appended.map(event => ({ ...event, erasedAt: null }));
@@ -427,9 +451,10 @@ export function createWriter<
             decoded.push(event);
           }
           const recorded = decoded.filter(event => hasDeclaredEventType(entity, event));
-          if (recorded.length !== item.eventRows.length) {
-            throw new Error(`journal: decoding gave ${recorded.length} of ${item.eventRows.length} events`);
-          }
+          invariant(
+            recorded.length === item.eventRows.length,
+            () => `journal: decoding gave ${recorded.length} of ${item.eventRows.length} events`,
+          );
           // Adopt folds from nothing, as replay will, and must land on the stored row.
           const { row: next, recreated, reducerColumns } = fold(entity, adopting ? null : row, id, recorded, 'write');
           folded.push({ ...item, recorded, next, recreated, reducerColumns, finalVersion: baseVersion + recorded.length });
@@ -544,7 +569,7 @@ export function createWriter<
                 const generated = jobId();
                 if (isFailure(generated)) return refusal.settle(generated);
                 const stored = storedBySeq.get(event.seq);
-                if (stored === undefined) throw new Error(`journal: no stored row for event seq ${event.seq}`);
+                invariant(stored !== undefined, () => `journal: no stored row for event seq ${event.seq}`);
                 jobs.push({
                   id: generated,
                   eventSeq: transient ? null : event.seq,
@@ -643,7 +668,7 @@ export function createWriter<
     );
     if (!Array.isArray(written)) return written;
     const [only] = written;
-    if (only === undefined) throw new Error(`journal: ${what} gave no result`);
+    invariant(only !== undefined, () => `journal: ${what} gave no result`);
     return only;
   };
 

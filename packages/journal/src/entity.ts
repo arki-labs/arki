@@ -1,6 +1,8 @@
 import { getTableColumns, getTableName } from 'drizzle-orm';
 import { getTableConfig, PgColumn } from 'drizzle-orm/pg-core';
 
+import { invariant } from '@arki/failure';
+
 import type {
   AnyEventDef,
   EntityDef,
@@ -359,7 +361,7 @@ function hasKey<T extends object, K extends string>(value: T, key: K): value is 
  */
 function keyed<K extends string, Id>(key: K, id: Id): Record<K, Id> {
   const out = { [key]: id };
-  if (!hasKey(out, key)) throw new Error(`journal: key "${key}" was not set`);
+  invariant(hasKey(out, key), () => `journal: key "${key}" was not set`);
   return out;
 }
 
@@ -389,15 +391,19 @@ export function reduceOne<Tbl extends EntityTable, Meta, Key extends string>(
 ): ReducerValues<Tbl, Key> | null {
   const reducers = entity.reducers.get(event.type);
   if (state === null) {
-    if (reducers?.create === undefined)
-      throw new Error(`journal: entity "${entity.kind}" has no create reducer for "${event.type}"`);
+    invariant(
+      reducers?.create !== undefined,
+      () => `journal: entity "${entity.kind}" has no create reducer for "${event.type}"`,
+    );
     const created = definedOnly(reducers.create(event));
     reducerColumns?.clear();
     for (const key of Object.keys(created)) reducerColumns?.add(key);
     return created;
   }
-  if (reducers?.on === undefined)
-    throw new Error(`journal: entity "${entity.kind}" has no on reducer for "${event.type}"`);
+  invariant(
+    reducers?.on !== undefined,
+    () => `journal: entity "${entity.kind}" has no on reducer for "${event.type}"`,
+  );
   const patch = reducers.on(withEntityIdentity(entity, state, id, event.version - 1), event);
   if (patch === null) {
     reducerColumns?.clear();

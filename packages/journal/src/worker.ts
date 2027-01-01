@@ -11,7 +11,7 @@ import type { IdGenerationFailure } from '@arki/contracts';
 import type { Failure } from '@arki/failure';
 import type { SchemaOutput, StandardSchemaV1 } from '@arki/schema';
 import { Cancelled } from '@arki/async';
-import { attempt, isFailure, orThrow } from '@arki/failure';
+import { attempt, invariant, isFailure, orThrow } from '@arki/failure';
 import { backoff } from '@arki/resilience';
 import { ensure } from '@arki/schema';
 
@@ -77,7 +77,7 @@ const jobLabel = (job: JobRow): string => job.effect ?? job.jobName ?? job.id;
 
 /** What a runner sees of a `queue` row. */
 const scheduledJob = (job: JobRow): ScheduledJob => {
-  if (job.jobName === null) throw new Error(`journal: queue job ${job.id} has no job name`);
+  invariant(job.jobName !== null, () => `journal: queue job ${job.id} has no job name`);
   return { id: job.id, name: job.jobName, args: job.args, attempt: job.attempts };
 };
 
@@ -260,9 +260,8 @@ export function createDrain<Meta extends StandardSchemaV1<unknown, Record<string
     signal: AbortSignal,
   ): Promise<{ readonly outcome: unknown; readonly retryReason: unknown }> => {
     // The check constraint sets both on every effect row; this narrows them once.
-    if (job.effect === null || job.args === null)
-      throw new Error(`journal: effect job ${job.id} has no effect or event`);
-    if (effect === undefined) throw new Error(`effect "${job.effect}" is not registered`);
+    invariant(job.effect !== null && job.args !== null, () => `journal: effect job ${job.id} has no effect or event`);
+    invariant(effect !== undefined, () => `journal: effect "${String(job.effect)}" is not registered`);
     // The job's own copy of the stored row, never `journal_events`: the entity may keep no event
     // rows. Decoded as replay decodes a row, so the upcasters apply to a job from an older release.
     const eventRow = ensure(job.args, storedEventRowSchema, { at: `journal: effect job ${job.id} args` });
@@ -318,13 +317,15 @@ export function createDrain<Meta extends StandardSchemaV1<unknown, Record<string
    * something else wrote to the log: `FORWARD_DIVERGED`, and the job dies at once.
    */
   const runForward = async (job: JobRow): Promise<void> => {
-    if (job.jobName === null || job.streamPosition === null)
-      throw new Error(`journal: forward job ${job.id} has no entity kind or stream position`);
+    invariant(
+      job.jobName !== null && job.streamPosition !== null,
+      () => `journal: forward job ${job.id} has no entity kind or stream position`,
+    );
     const log = forwarded.get(job.jobName);
-    if (log === undefined) throw new Error(`journal: forward job ${job.id}: no event log for "${job.jobName}"`);
+    invariant(log !== undefined, () => `journal: forward job ${job.id}: no event log for "${String(job.jobName)}"`);
     const { events } = ensure(job.args, forwardArgsSchema, { at: `journal: forward job ${job.id} args` });
     const [first] = events;
-    if (first === undefined) throw new Error(`journal: forward job ${job.id} carries no events`);
+    invariant(first !== undefined, () => `journal: forward job ${job.id} carries no events`);
     const expectedVersion = job.streamPosition;
     const top = await log.highestVersion(first.kind, first.entityId);
     if (top < expectedVersion)
@@ -467,7 +468,7 @@ export function createDrain<Meta extends StandardSchemaV1<unknown, Record<string
       let outcome: unknown;
       let retryReason: unknown;
       if (job.kind === 'queue') {
-        if (runner === undefined) throw new Error(`journal: queue job ${job.id} was claimed without a runner`);
+        invariant(runner !== undefined, () => `journal: queue job ${job.id} was claimed without a runner`);
         outcome = await runner.run(scheduledJob(job), { db, signal: ownSignal });
         retryReason = outcome;
       } else if (job.kind === 'forward') {
@@ -655,7 +656,7 @@ export function createCatchUp<
       .from(cursorsTable)
       .where(eq(cursorsTable.name, name))
       .for('update');
-    if (row === undefined) throw new Error(`journal: cursor "${name}" vanished while locked`);
+    invariant(row !== undefined, () => `journal: cursor "${name}" vanished while locked`);
     return row.position;
   };
 
@@ -844,7 +845,10 @@ export function createWorkers<AppDb extends RootDb>(deps: WorkerDeps<AppDb>) {
     assertRootDb(db, 'worker');
     deps.checkServices(opts?.services);
     if (deps.tapNames.length > 0 && opts?.listen === undefined && opts?.taps !== false)
-      throw new Error(
+      throw new JournalError(
+        'BAD_ARGUMENT',
+        'worker',
+        'listen',
         `journal: this journal has taps (${deps.tapNames.join(', ')}) but the worker has no \`listen\`; taps fire only from the wake channel. Wire LISTEN on journal.wakeChannel, or pass { taps: false } for a worker that runs jobs only`,
       );
     const pollMs = opts?.pollMs ?? DEFAULT_POLL_MS;

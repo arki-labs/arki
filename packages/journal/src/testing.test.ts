@@ -285,7 +285,9 @@ describe('workflowHarness, one job at a time', () => {
   });
 
   it('release says what was due when nothing fits', async () => {
-    await expect(h.release(job => job.effect === 'no.such.effect')).rejects.toThrow(/no due job fits/);
+    await expect(h.release(job => job.effect === 'no.such.effect')).rejects.toThrow(
+      expect.objectContaining({ code: 'BAD_ARGUMENT', message: expect.stringContaining('no due job fits') }),
+    );
   });
 
   it('tickTo moves time to a stored moment: one second short leaves the timer waiting', async () => {

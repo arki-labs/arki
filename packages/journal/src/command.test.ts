@@ -443,7 +443,12 @@ describe('journal.run', () => {
           journal.write(tx, order, b, { meta, events: placePair }),
         ]),
       ),
-    ).rejects.toThrow(`journal: write to order ${b} started on a transaction`);
+    ).rejects.toThrow(
+      expect.objectContaining({
+        code: 'BAD_ARGUMENT',
+        message: expect.stringContaining(`journal: write to order ${b} started on a transaction`),
+      }),
+    );
     expect(await rowsOf(a)).toEqual([]);
     expect(await rowsOf(b)).toEqual([]);
   });

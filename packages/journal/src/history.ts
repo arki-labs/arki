@@ -8,7 +8,7 @@ import { and, eq, sql } from 'drizzle-orm';
 
 import type { SchemaFailure } from '@arki/failure';
 import type { SchemaOutput, StandardSchemaV1 } from '@arki/schema';
-import { InvalidInput, isFailure, isSchemaFailure } from '@arki/failure';
+import { InvalidInput, invariant, isFailure, isSchemaFailure } from '@arki/failure';
 
 import type { ForgetOptions, ForgetResult, ReplayResult, VerifyResult } from './api.js';
 import type { EventLog, EventLogPosition, JoinedLog } from './event-log.js';
@@ -335,9 +335,10 @@ export function createHistory<Meta extends StandardSchemaV1<unknown, Record<stri
     await assertNothingForwarding(db, entity, id, 'verify');
     const loaded = await deps.store.bind(db).rows.load(entity, id, false);
     assertStoredId(entity, loaded, id);
-    if (loaded !== null && !isRowOf(entity.table, loaded)) {
-      throw new Error(`journal: ${entity.kind} ${id} row is missing columns`);
-    }
+    invariant(
+      loaded === null || isRowOf(entity.table, loaded),
+      () => `journal: ${entity.kind} ${id} row is missing columns`,
+    );
     const actual = loaded;
     const replayed = await replayFrom(db, entity, id, actual);
     if (isFailure(replayed)) return replayed;

@@ -140,7 +140,7 @@ describe('taps', () => {
     });
     const journal = j.compose({ taps: [live] });
     expect(journal.catalog.taps).toEqual(['live-orders']);
-    expect(() => journal.worker(db)).toThrow('has taps');
+    expect(() => journal.worker(db)).toThrow(expect.objectContaining({ code: 'BAD_ARGUMENT', message: expect.stringContaining('has taps') }));
     expect(() => journal.worker(db, { taps: false })).not.toThrow();
 
     const worker = journal.worker(db, { pollMs: 60_000, listen: listenOn(journal.wakeChannel) });

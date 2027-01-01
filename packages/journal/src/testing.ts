@@ -13,6 +13,7 @@ import { drizzle } from 'drizzle-orm/pglite';
 import type { JournalTables } from './pg.js';
 import type { RetentionAge } from './retention.js';
 import type { RootDb } from './types.js';
+import { JournalError } from './errors.js';
 import { parseAge } from './retention.js';
 
 /**
@@ -134,7 +135,12 @@ function harnessMembers<Db extends RootDb>(
       const job = due.find(candidate => pick(candidate));
       if (job === undefined) {
         const names = due.map(candidate => `${candidate.effect} ${candidate.type}`).join(', ');
-        throw new Error(`workflowHarness: no due job fits; due: ${names === '' ? 'none' : names}`);
+        throw new JournalError(
+          'BAD_ARGUMENT',
+          'workflowHarness',
+          'release',
+          `workflowHarness: no due job fits; due: ${names === '' ? 'none' : names}`,
+        );
       }
       const { jobs } = runtime().tables;
       const others = inArray(
@@ -167,7 +173,12 @@ function harnessMembers<Db extends RootDb>(
         if (drained === 0) return ran;
         ran += drained;
       }
-      throw new Error(`workflowHarness: jobs were still due after ${MAX_DRAINS} drains`);
+      throw new JournalError(
+        'BAD_ARGUMENT',
+        'workflowHarness',
+        'drain',
+        `workflowHarness: jobs were still due after ${MAX_DRAINS} drains`,
+      );
     },
     /**
      * A process restart: the database keeps every row, and `setup` runs again, so the journal, its hooks and the

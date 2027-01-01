@@ -22,6 +22,7 @@ import { TransactionDefect } from '@arki/db/contract';
 import {
   defineFailure,
   InvalidInput,
+  invariant,
   isAsyncSchemaFailure,
   isFailure,
   isSchemaFailure,
@@ -4136,9 +4137,10 @@ export function createWorkflows<
         ...detail,
         run: { ...detail.run, input: input.value, output, results },
       };
-      if (!isCheckedRead(def, read, checkedFields)) {
-        throw new Error(`journal: def.read of "${def.name}" left a schema of the definition unchecked`);
-      }
+      invariant(
+        isCheckedRead(def, read, checkedFields),
+        () => `journal: def.read of "${def.name}" left a schema of the definition unchecked`,
+      );
       return read;
     };
 
@@ -4490,7 +4492,7 @@ export function createWorkflows<
       try {
         if (node.options.key !== undefined) key = node.options.key(build(data.key)(ctx.signal));
         if (typeof key !== 'string' || key === '')
-          throw new Error('the step key function must return a non-empty string');
+          throw new JournalError('BAD_ARGUMENT', 'step', data.path, 'the step key function must return a non-empty string');
       } catch (error) {
         return failed(error, false);
       }
@@ -4657,7 +4659,7 @@ export function createWorkflows<
     ): Promise<Verdict> {
       const wakeAtOf = (due: Date) => {
         if (!(due instanceof Date) || Number.isNaN(due.getTime())) {
-          throw new TypeError(`node '${node.name}' needs a valid Date to wake at`);
+          throw new JournalError('BAD_ARGUMENT', 'node', node.name, `node '${node.name}' needs a valid Date to wake at`);
         }
         return due.toISOString();
       };
@@ -5047,9 +5049,13 @@ export function createWorkflows<
       }
       // A stop or a lost lease aborts the body too. That is not the step failing: leave the job to be run again.
       if (ctx.signal.aborted) {
-        throw new Error(`journal: the worker stopped or lost its lease during step '${data.path}'`, {
-          cause: ctx.signal.reason,
-        });
+        throw new JournalError(
+          'LEASE_LOST',
+          'workflow',
+          runId,
+          `journal: the worker stopped or lost its lease during step '${data.path}'`,
+          { cause: ctx.signal.reason },
+        );
       }
       const outcome = failureOutcome(node, row.maxAttempts, verdict, data.attempt, step.key ?? data.key);
       const checkpointed = await ctx.run(checkpoint, { ...at, outcome }, meta);

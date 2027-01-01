@@ -112,7 +112,7 @@ describe('command hooks', () => {
     const id = orderId(++next);
     await expect(twice.run(db, placeOrder, { orderId: id }, meta)).resolves.toMatchObject({
       code: TransactionDefect.code,
-      cause: { message: expect.stringContaining('called next twice') },
+      cause: { code: 'BAD_ARGUMENT', message: expect.stringContaining('called next twice') },
     });
     expect(await rowOf(id), 'the error after next rolled the write back').toBeNull();
 
@@ -121,7 +121,7 @@ describe('command hooks', () => {
     const skipped = orderId(++next);
     await expect(skipping.run(db, placeOrder, { orderId: skipped }, meta)).resolves.toMatchObject({
       code: TransactionDefect.code,
-      cause: { message: expect.stringContaining('without calling next') },
+      cause: { code: 'BAD_ARGUMENT', message: expect.stringContaining('without calling next') },
     });
     expect(await rowOf(skipped)).toBeNull();
   });

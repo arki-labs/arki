@@ -7,6 +7,7 @@ import { and, arrayContains, asc, count, eq, gt, inArray, isNull, ne, not, or, s
 import { z } from 'zod';
 
 import type { StandardSchemaV1 } from '@arki/schema';
+import { invariant } from '@arki/failure';
 
 import type { JournalDefinitions } from '../api.js';
 import type { JournalTables } from '../pg.js';
@@ -243,7 +244,7 @@ export function createLimitGate(tables: Pick<JournalTables, 'workflowRuns' | 'li
   /** Which limit blocks a start, if any, waiting for each lock (see `check`). */
   const blocking = async (tx: Locker, start: GateStart): Promise<LimitBlock | undefined> => {
     const found = await check(tx, start, waitLock);
-    if (found === 'locked') throw new Error('journal: a waiting advisory lock cannot be refused');
+    invariant(found !== 'locked', 'journal: a waiting advisory lock cannot be refused');
     return found;
   };
 

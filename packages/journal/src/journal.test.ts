@@ -681,7 +681,7 @@ describe('replay, verify, repair', () => {
     const noCreate = db.transaction(tx =>
       journal.adopt(tx, order, id, { meta, events: () => [OrderPaid({ amount: 1 })] }),
     );
-    await expect(noCreate).rejects.toThrow('has no .create reducer');
+    await expect(noCreate).rejects.toSatisfy((e: unknown) => isJournalError(e, 'BAD_ARGUMENT'));
     expect(await versions(id)).toEqual([]);
   });
 

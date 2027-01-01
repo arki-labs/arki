@@ -203,7 +203,12 @@ export function postgresEvents(deps: { readonly db: DbHandle; readonly tables: E
         )
         .returning({ erasedAt: eventsTable.erasedAt });
       if (stamped === undefined || stamped.erasedAt === null)
-        throw new Error(`journal: erase: ${at.kind} ${at.entityId} has no event at version ${at.version}`);
+        throw new JournalError(
+          'HISTORY_GAP',
+          at.kind,
+          at.entityId,
+          `journal: erase: ${at.kind} ${at.entityId} has no event at version ${at.version}`,
+        );
       return { erasedAt: stamped.erasedAt };
     },
   };

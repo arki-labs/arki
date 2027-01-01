@@ -2,10 +2,12 @@
  * The guard that allows one journal operation per transaction at a time.
  * Its `WeakMap` is the only module-level state in the library, and it must stay
  * module-scoped: see the comment on it.
- * Imports nothing from this package. `write` and `command` import it.
+ * Imports only `errors` from this package. `write` and `command` import it.
  */
 import { is } from 'drizzle-orm';
 import { PgAsyncTransaction } from 'drizzle-orm/pg-core';
+
+import { JournalError } from './errors.js';
 
 /** Passed to `then` twice: waits for a promise to settle, whether it resolves or rejects. */
 const ignoreSettlement = (): undefined => undefined;
@@ -29,7 +31,10 @@ export function oneAtATime<T>(handle: object, what: string, work: () => Promise<
   const busy = inFlight.get(handle);
   if (busy !== undefined) {
     return busy.then(ignoreSettlement, ignoreSettlement).then(() => {
-      throw new Error(
+      throw new JournalError(
+        'BAD_ARGUMENT',
+        'transaction',
+        what,
         `journal: ${what} started on a transaction that already has a journal operation in flight; await operations on one transaction one at a time`,
       );
     });

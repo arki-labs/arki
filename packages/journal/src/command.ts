@@ -79,7 +79,10 @@ export function createCommandRunner<
     if (held === undefined) return undefined;
     // Only a run inside this transaction can see an unfinished receipt: a concurrent one waited on the insert.
     if (held.result === null)
-      throw new Error(
+      throw new JournalError(
+        'BAD_ARGUMENT',
+        'command',
+        name,
         `journal: idempotency key ${JSON.stringify(key)} is held by a run of "${held.command}" that has not finished; a key cannot be reused inside its own transaction`,
       );
     if (held.command !== name)
@@ -270,7 +273,10 @@ export function createCommandRunner<
           if (unfinished > 0) {
             const count = unfinished;
             await Promise.allSettled(started);
-            throw new Error(
+            throw new JournalError(
+              'BAD_ARGUMENT',
+              'command',
+              command.name,
               `journal: command "${command.name}" returned with ${count} journal operation${count === 1 ? '' : 's'} still running; await every write and run before the handler returns`,
             );
           }

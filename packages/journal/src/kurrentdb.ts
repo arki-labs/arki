@@ -99,7 +99,12 @@ export function kurrentEvents(deps: { readonly client: KurrentDBClient; readonly
   const { client } = deps;
   const prefix = deps.prefix ?? '';
   if (prefix.includes('-'))
-    throw new Error(`journal: kurrentEvents: the prefix ${JSON.stringify(prefix)} must not contain "-"`);
+    throw new JournalError(
+      'BAD_ARGUMENT',
+      'kurrentEvents',
+      JSON.stringify(prefix),
+      `journal: kurrentEvents: the prefix ${JSON.stringify(prefix)} must not contain "-"`,
+    );
 
   const streamName = (kind: string, entityId: string): string => {
     if (kind.includes('-'))

@@ -6,6 +6,7 @@
  */
 import type { JournalTables } from './pg.js';
 import type { DbHandle, EventStorage } from './types.js';
+import { JournalError } from './errors.js';
 
 /** An event as a log stores and returns it: the `journal_events` row shape. */
 export type StoredEvent = JournalTables['events']['$inferSelect'];
@@ -120,7 +121,8 @@ export type ForwardLag = {
 
 /** The log's global order. Async projections and `rerun` walk it; a log without one cannot serve them. */
 export function globalOrderOf(log: EventLogReads, what: string): NonNullable<EventLogReads['all']> {
-  if (log.all === undefined) throw new Error(`journal: ${what} needs an event log with a global order`);
+  if (log.all === undefined)
+    throw new JournalError('BAD_ARGUMENT', 'eventLog', what, `journal: ${what} needs an event log with a global order`);
   return log.all;
 }
 
