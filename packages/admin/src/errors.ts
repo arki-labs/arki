@@ -139,8 +139,47 @@ export class ModuleError extends Error {
   }
 }
 
-/** A module's own coded failure. Server error messages are private at the dispatcher boundary. */
-export function moduleError(code: string, status: number, message: string, remediation: string): ModuleError {
+type Digit = '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9';
+
+/** The text of every HTTP error status, 400 to 599. A fraction, a sign or a fourth digit does not match. */
+type ErrorStatusText = `${'4' | '5'}${Digit}${Digit}`;
+
+/**
+ * What a status's type finds when it is looked up: a literal outside 400 to 599 finds a type no
+ * number has, so the compiler prints its message.
+ */
+type StatusCheck = {
+  readonly inRange: unknown;
+  readonly outOfRange: {
+    readonly 'module error status: use an HTTP error status from 400 to 599, such as 409.': never;
+  };
+};
+
+/**
+ * `outOfRange` for a literal status outside 400 to 599 (`200`, `600`, `404.5`), `inRange` for a
+ * status from 400 to 599 or a plain `number`. It is distributive, so a generic `S extends number`
+ * resolves through its constraint and a wrapper that passes a status through compiles. A plain
+ * `number` and a union that mixes good and bad literals are checked at runtime only.
+ */
+type StatusShape<S extends number> = S extends number
+  ? number extends S
+    ? 'inRange'
+    : `${S}` extends ErrorStatusText
+      ? 'inRange'
+      : 'outOfRange'
+  : never;
+
+/**
+ * A module's own coded failure. Server error messages are private at the dispatcher boundary.
+ * A literal `status` outside 400 to 599 does not compile; any other status outside it throws
+ * `ARKI_ADMIN_E014`.
+ */
+export function moduleError<S extends number>(
+  code: string,
+  status: S & StatusCheck[StatusShape<S>],
+  message: string,
+  remediation: string,
+): ModuleError {
   if (code.trim() === '') {
     throw new AdminError(ADMIN_ERROR_CODES.invalidConfig, 'A module error needs a code.', 'Pass the module\'s own code.');
   }

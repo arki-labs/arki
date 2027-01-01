@@ -58,7 +58,7 @@ console.log(pizzeria.id, await pizzaCount.run({}, {}));
 
 ### Refuse with a module's own code
 
-1. Call `moduleError('MY_CODE', 409, message, remediation)` and throw it from `execute`.
+1. Call `moduleError('MY_CODE', 409, message, remediation)` and throw it from `execute`. The status is 400 to 599; a literal outside that range does not compile.
 2. Run error text through `redactSecrets` before it reaches the wire.
 
 ### Show a screen without Foreman code

@@ -8,7 +8,7 @@ A law marked *(types)* does not compile when broken. `src/laws.test-d.ts` proves
 
 1. Every failure the package raises on purpose is an `AdminError` with a code from `ADMIN_ERROR_CODES`. Match on the code, never on the message. *(types: the code is one of `ADMIN_ERROR_CODES`)*
 2. Never renumber an `ARKI_ADMIN_E0xx` code.
-3. A module refuses a request with `moduleError(code, status, message, remediation)`. The status is 400 to 599.
+3. A module refuses a request with `moduleError(code, status, message, remediation)`. The status is 400 to 599. *(types: a literal status outside 400 to 599)*
 4. Server error messages and private causes never reach the wire. A plain `Error` from app code answers `ARKI_ADMIN_E015`.
 5. With none of the four `FOREMAN_*` keys set, `/api/foreman/*` answers 404. With some set, construction throws `ARKI_ADMIN_E014`.
 6. An execute runs at most once per `executionId`. The receipt is claimed before the action runs and settled before the response is sent.

@@ -6,7 +6,7 @@
  * Not held by types:
  * - law 1, beyond the code's type: that every deliberate failure is an `AdminError` is what the code throws, and TypeScript does not type throws;
  * - law 2, no renumbered code: a review rule on `ADMIN_ERROR_CODES`;
- * - law 3, the 400 to 599 status: `moduleError` takes a `number` and checks the range at runtime (`ARKI_ADMIN_E014`);
+ * - law 3, beyond a literal status: a plain `number`, and a union that mixes good and bad literals, are checked at runtime (`ARKI_ADMIN_E014`);
  * - law 4, nothing private on the wire: a runtime behaviour of the dispatcher;
  * - law 5, the 404 and `ARKI_ADMIN_E014`: the `FOREMAN_*` keys are read from the environment at runtime;
  * - law 6, one run per `executionId`: a receipt store behaviour, held by the receipt tests;
@@ -21,11 +21,12 @@ import { describe, it } from 'vitest';
 
 import { z } from '@arki/contracts';
 
-import { ADMIN_ERROR_CODES, AdminError, defineModule, defineRead, defineSignal } from './module.ts';
+import { ADMIN_ERROR_CODES, AdminError, defineModule, defineRead, defineSignal, moduleError } from './module.ts';
 import { PANEL_RENDERER } from './panels.ts';
 
 // Compile-time only: tsc checks this file, vitest does not run it.
 declare const error: AdminError;
+declare const status: number;
 const Board = (): null => null;
 
 const today = defineRead({
@@ -46,6 +47,24 @@ describe('the laws the compiler holds', () => {
     // @ts-expect-error -- no admin code has this value, so the match can never be true
     const unknown = error.code === 'ARKI_ADMIN_E999';
     void [coded, madeUp, known, unknown];
+  });
+
+  it('law 3: moduleError takes a status from 400 to 599; a literal outside that range does not compile', () => {
+    moduleError('SHOP_E001', 409, 'Order ord_1 is already shipped.', 'Reload the order.');
+    moduleError('SHOP_E002', 400, 'Bad order.', 'Fix the order.');
+    moduleError('SHOP_E003', 599, 'Upstream failed.', 'Retry later.');
+    // @ts-expect-error -- 200 is a success status, not a refusal
+    moduleError('SHOP_E001', 200, 'Order ord_1 is already shipped.', 'Reload the order.');
+    // @ts-expect-error -- 399 is below the HTTP error range
+    moduleError('SHOP_E001', 399, 'Order ord_1 is already shipped.', 'Reload the order.');
+    // @ts-expect-error -- 600 is above the HTTP error range
+    moduleError('SHOP_E001', 600, 'Order ord_1 is already shipped.', 'Reload the order.');
+    // @ts-expect-error -- a status is a whole number
+    moduleError('SHOP_E001', 409.5, 'Order ord_1 is already shipped.', 'Reload the order.');
+    // A plain `number` and a generic wrapper compile; the runtime checks them (`ARKI_ADMIN_E014`).
+    moduleError('SHOP_E001', status, 'Order ord_1 is already shipped.', 'Reload the order.');
+    const refuse = <S extends number>(httpStatus: S) => moduleError('SHOP_E001', httpStatus, 'Refused.', 'Reload the order.');
+    void refuse;
   });
 
   it('law 8: a read, action and signal take a Standard Schema, from any library, and nothing else', () => {
