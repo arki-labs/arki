@@ -64,38 +64,38 @@
     "gzip": true
   },
   {
-    "name": "@arki/cas/polynomial (polynomialIn, exactRoots) with @arki/expr parse/print and the @arki/math subpaths: measured 25.73 kB (step 4 added factoring); 12-05: limit 28820 B after expr grew with the percent, Excel and array nodes; cas reads them (measured 28795 B)",
+    "name": "@arki/cas/polynomial (polynomialIn, exactRoots) with @arki/expr parse/print and the @arki/math subpaths: measured 25.73 kB (step 4 added factoring); 12-05: limit 28820 B after expr grew with the percent, Excel and array nodes; cas reads them (measured 28795 B); 01-01: limit 29200 B after @arki/math gave every thrown error a stable code (MathTypeError, E012-E016) and cas checks use invariant (measured 29179 B)",
     "path": "dist/polynomial.js",
     "import": "{ polynomialIn, exactRoots }",
-    "limit": "28820 B",
+    "limit": "29200 B",
     "gzip": true
   },
   {
-    "name": "@arki/cas/simplify with @arki/expr parse/print and the @arki/math subpaths: measured 22.89 kB; 12-05: limit 25930 B after expr grew with the percent, Excel and array nodes; cas reads them (measured 25905 B)",
+    "name": "@arki/cas/simplify with @arki/expr parse/print and the @arki/math subpaths: measured 22.89 kB; 12-05: limit 25930 B after expr grew with the percent, Excel and array nodes; cas reads them (measured 25905 B); 01-01: limit 26220 B after @arki/math gave every thrown error a stable code (MathTypeError, E012-E016) and cas checks use invariant (measured 26200 B)",
     "path": "dist/simplify.js",
     "import": "{ simplify }",
-    "limit": "25930 B",
+    "limit": "26220 B",
     "gzip": true
   },
   {
-    "name": "@arki/cas/derivative with @arki/expr parse/print and the @arki/math subpaths: measured 26.19 kB; 12-05: limit 29260 B after expr grew with the percent, Excel and array nodes; cas reads them (measured 29235 B)",
+    "name": "@arki/cas/derivative with @arki/expr parse/print and the @arki/math subpaths: measured 26.19 kB; 12-05: limit 29260 B after expr grew with the percent, Excel and array nodes; cas reads them (measured 29235 B); 01-01: limit 29630 B after @arki/math gave every thrown error a stable code (MathTypeError, E012-E016) and cas checks use invariant (measured 29606 B)",
     "path": "dist/derivative.js",
     "import": "{ derivative }",
-    "limit": "29260 B",
+    "limit": "29630 B",
     "gzip": true
   },
   {
-    "name": "@arki/cas/derivation with @arki/expr parse/print and the @arki/math subpaths: measured 28.02 kB; 12-05: limit 31120 B after expr grew with the percent, Excel and array nodes; cas reads them (measured 31100 B); 12-24: limit 31140 B after the dependency upgrade (measured 31126 B)",
+    "name": "@arki/cas/derivation with @arki/expr parse/print and the @arki/math subpaths: measured 28.02 kB; 12-05: limit 31120 B after expr grew with the percent, Excel and array nodes; cas reads them (measured 31100 B); 12-24: limit 31140 B after the dependency upgrade (measured 31126 B); 01-01: limit 31490 B after @arki/math gave every thrown error a stable code (MathTypeError, E012-E016) and cas checks use invariant (measured 31470 B)",
     "path": "dist/derivation.js",
     "import": "{ derivation }",
-    "limit": "31140 B",
+    "limit": "31490 B",
     "gzip": true
   },
   {
-    "name": "@arki/cas/polynomial factor with @arki/expr parse/print and the @arki/math subpaths: measured 24.91 kB; 12-05: limit 28000 B after expr grew with the percent, Excel and array nodes; cas reads them (measured 27973 B)",
+    "name": "@arki/cas/polynomial factor with @arki/expr parse/print and the @arki/math subpaths: measured 24.91 kB; 12-05: limit 28000 B after expr grew with the percent, Excel and array nodes; cas reads them (measured 27973 B); 01-01: limit 28360 B after @arki/math gave every thrown error a stable code (MathTypeError, E012-E016) and cas checks use invariant (measured 28340 B)",
     "path": "dist/polynomial.js",
     "import": "{ factor }",
-    "limit": "28000 B",
+    "limit": "28360 B",
     "gzip": true
   }
 ]
