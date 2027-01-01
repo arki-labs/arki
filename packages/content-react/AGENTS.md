@@ -6,7 +6,9 @@ React components for content pages and the `useSearch` hook. When a doc and the 
 
 ## Laws
 
-1. `useSearch` returns `SearchUnavailable` or `SearchResponseMalformed` as values. It never throws for a bad response.
+A law marked *(types)* does not compile when broken. `src/laws.test-d.ts` proves it, and says which laws only the runtime holds.
+
+1. `useSearch` returns `SearchUnavailable` or `SearchResponseMalformed` as values. It never throws for a bad response. *(types: `failure` is one of the two, as a value)*
 2. `useSearch` aborts a request still in flight when a new one starts. An abort is not shown to the user as an error.
 3. The package has one entry, `@arki/content-react`. It is bundler-only because it imports `@arki/ui` and `@arki/icons`, which ship TypeScript source.
 4. It renders what `@arki/content-build` produces. It does not compile MDX and does not build a search index.
