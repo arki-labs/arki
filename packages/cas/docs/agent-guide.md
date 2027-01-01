@@ -57,6 +57,7 @@ const { result, conditions } = orThrow(simplify('sqrt(x^2)', { assume: { x: 'non
 | `CasError` `not-rational`, `not-polynomial` | The input has the wrong shape               | Pass a rational function or a polynomial         |
 | `CasError` `unsupported-constant`           | A constant cas cannot zero-test             | Replace it with a name                           |
 | `CasLimitError`                             | A budget was exceeded                       | Reject the input, or raise the budget on purpose |
+| `FailureError` `ARKI_FAILURE_E008`          | A cas bug: an internal check failed         | Report it with the input; do not catch it        |
 
 Text failures, returned by a verb given a string (`CAS_TEXT_FAILURES`; `parse`'s own failure can come back too):
 

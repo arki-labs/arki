@@ -7,6 +7,7 @@
 import type { Expr, Node, Span } from '@arki/expr';
 import type { Rational } from '@arki/math/rational';
 import { walk } from '@arki/expr';
+import { invariant } from '@arki/failure';
 
 import type { Generator, RatFun } from './context.js';
 import type { CasInput, CasOptions, CasResult, Condition } from './core.js';
@@ -410,7 +411,7 @@ function factorOrThrow(input: CasInput, variable: string, options: CasOptions): 
   let product = constant(ONE);
   for (const { p, multiplicity } of found) product = multiply(product, power(p, multiplicity, ctx.budget), ctx.budget);
   const rest = divideExact(value.num, product, ctx.budget);
-  if (rest === undefined) throw new Error('cas invariant: the factors do not divide the input');
+  invariant(rest !== undefined, () => 'cas invariant: the factors do not divide the input');
   const sorted = found
     .map(({ p, multiplicity }) => ({ factor: exprOf(emitter.polyNode(p), ctx), multiplicity, degree: degreeIn(p, x) }))
     .sort((a, b) => a.degree - b.degree || (a.factor.source < b.factor.source ? -1 : 1));

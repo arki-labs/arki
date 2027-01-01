@@ -14,6 +14,7 @@
  */
 import type { BinaryNode, CallNode, Expr, Node } from '@arki/expr';
 import type { Rational } from '@arki/math/rational';
+import { invariant } from '@arki/failure';
 import { InvalidArgumentError } from '@arki/math/errors';
 import { ratio } from '@arki/math/rational';
 
@@ -348,7 +349,7 @@ export class Differentiator {
       case 'number':
       case 'name':
       case 'group': {
-        throw new Error('cas invariant: leaves and groups are handled before a rule is chosen');
+        invariant(false, () => 'cas invariant: leaves and groups are handled before a rule is chosen');
       }
     }
   }
@@ -722,7 +723,7 @@ export function differentiateOrders(
     }
   }
   const final = orders.at(-1);
-  if (final === undefined) throw new Error('cas invariant: at least one order was differentiated');
+  invariant(final !== undefined, () => 'cas invariant: at least one order was differentiated');
   const conditions = final.normal?.conditions ?? lostConditions(ctx, domain, final.rawValue, new Readable(ctx));
   return { ctx, orders, result, conditions: mergeConditions(conditions, differentiable) };
 }

@@ -9,6 +9,7 @@
  * Internal module; re-exported by `@arki/cas/polynomial`.
  */
 import type { Expr, Node } from '@arki/expr';
+import { invariant } from '@arki/failure';
 import { InvalidArgumentError } from '@arki/math/errors';
 import { Rational } from '@arki/math/rational';
 
@@ -62,7 +63,7 @@ const TRIAL_LIMIT = 10_000n;
 
 function exactQuotient(a: Poly, b: Poly, ctx: Context): Poly {
   const q = divideExact(a, b, ctx.budget);
-  if (q === undefined) throw new Error('cas invariant: a gcd did not divide its input');
+  invariant(q !== undefined, () => 'cas invariant: a gcd did not divide its input');
   return q;
 }
 

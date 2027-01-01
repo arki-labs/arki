@@ -13,6 +13,7 @@
  * order, shown by switching the rules on one at a time.
  */
 import type { Expr, Node } from '@arki/expr';
+import { invariant } from '@arki/failure';
 
 import type { CasInput, CasOptions, CasResult, Condition } from './core.js';
 import type { DerivativeRule, Order, RawStep } from './differentiate.js';
@@ -323,8 +324,7 @@ function derivationOrThrow(input: CasInput, variable: string, options: Derivatio
   for (const [i, order] of run.orders.entries()) {
     const normal = order.normal;
     const root = order.steps?.[0];
-    if (normal === undefined || root === undefined)
-      throw new Error('cas invariant: a derivation records and normalizes every order');
+    invariant(normal !== undefined && root !== undefined, () => 'cas invariant: a derivation records and normalizes every order');
     const tree = fromRaw(root, order, run, new Map());
     const simplified = simplification(order, normal, run);
     drafts.push({
@@ -337,7 +337,7 @@ function derivationOrThrow(input: CasInput, variable: string, options: Derivatio
     });
   }
   const first = run.orders[0];
-  if (first === undefined) throw new Error('cas invariant: at least one order was differentiated');
+  invariant(first !== undefined, () => 'cas invariant: at least one order was differentiated');
   const top: Draft = {
     rule: { kind: 'derivation', order: run.orders.length },
     key: 'derivation',

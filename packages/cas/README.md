@@ -288,6 +288,7 @@ A verb given an `Expr` you built throws on a bug or a bad input. A verb given a 
 | --- | --- | --- | --- |
 | `CasError` from `@arki/cas` | `unsupported-function`, `not-differentiable`, `not-in-domain`, `bad-variable`, `not-rational`, `not-polynomial`, `unsupported-constant` | The input is outside what the verb handles. An Excel array constant (`{1,2}`) is `unsupported-function`. | Show the `span` and the one-sentence `remediation`. |
 | `CasLimitError` from `@arki/cas` | none; has `budget`, `limit`, `actual` | The input went over a budget. | Reject the input, or raise the budget on purpose. |
+| `FailureError` from `@arki/failure` | `ARKI_FAILURE_E008` | A bug in cas: an internal check failed. No input should cause it. | Report it with the input. Do not catch it. |
 | `UnsupportedText` | `cas.unsupported_text` | The text parses, but the verb does not handle it, such as `floor(x)` given to `derivative`. | Show the `cause` (a `CasError`). |
 | `OverCasBudget` | `cas.over_budget` | The text went over a budget. The `cause` is a `CasLimitError`. | As for `CasLimitError`. |
 | `NoCasValue` | `cas.no_value` | The text parses, but it has no value, such as `x/0`, or a number grew too big. | Ask for other input. |

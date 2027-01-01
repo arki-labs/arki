@@ -8,27 +8,27 @@
     "gzip": true
   },
   {
-    "name": "@arki/cas/polynomial with exactRoots (@arki/expr and @arki/math ignored): measured 13.67 kB, since step 4 exactRoots splits by factoring over Q; +20 B on 12-05 for the `percent` node, `array` refusal and AST versions 2-3",
+    "name": "@arki/cas/polynomial with exactRoots (@arki/expr and @arki/math ignored): measured 13.67 kB, since step 4 exactRoots splits by factoring over Q; +20 B on 12-05 for the `percent` node, `array` refusal and AST versions 2-3; 01-01: limit 15120 B after internal checks use invariant from @arki/failure (measured 15118 B)",
     "path": "dist/polynomial.js",
     "import": "{ polynomialIn, exactRoots }",
     "ignore": ["@arki/expr", "@arki/math"],
-    "limit": "15060 B",
+    "limit": "15120 B",
     "gzip": true
   },
   {
-    "name": "@arki/cas/polynomial factor (@arki/expr and @arki/math ignored): measured 12.77 kB; 12-05: limit 14160 B after cas reads the percent node and refuses arrays (measured 14131 B)",
+    "name": "@arki/cas/polynomial factor (@arki/expr and @arki/math ignored): measured 12.77 kB; 12-05: limit 14160 B after cas reads the percent node and refuses arrays (measured 14131 B); 01-01: limit 14220 B after internal checks use invariant from @arki/failure (measured 14214 B)",
     "path": "dist/polynomial.js",
     "import": "{ factor }",
     "ignore": ["@arki/expr", "@arki/math"],
-    "limit": "14160 B",
+    "limit": "14220 B",
     "gzip": true
   },
   {
-    "name": "@arki/cas/polynomial with exactRoots and factor (@arki/expr and @arki/math ignored): RFC target +8 kB over polynomial without them, measured +4.18 kB (14.22 kB); 12-05: limit 15630 B after cas reads the percent node and refuses arrays (measured 15609 B)",
+    "name": "@arki/cas/polynomial with exactRoots and factor (@arki/expr and @arki/math ignored): RFC target +8 kB over polynomial without them, measured +4.18 kB (14.22 kB); 12-05: limit 15630 B after cas reads the percent node and refuses arrays (measured 15609 B); 01-01: limit 15690 B after internal checks use invariant from @arki/failure (measured 15682 B)",
     "path": "dist/polynomial.js",
     "import": "{ polynomialIn, exactRoots, factor }",
     "ignore": ["@arki/expr", "@arki/math"],
-    "limit": "15630 B",
+    "limit": "15690 B",
     "gzip": true
   },
   {
@@ -48,19 +48,19 @@
     "gzip": true
   },
   {
-    "name": "@arki/cas/derivative (includes simplify; no step code; @arki/expr and @arki/math ignored): RFC target 15 kB, measured 15.84 kB; 12-05: limit 17300 B after cas reads the percent node and refuses arrays (measured 17273 B)",
+    "name": "@arki/cas/derivative (includes simplify; no step code; @arki/expr and @arki/math ignored): RFC target 15 kB, measured 15.84 kB; 12-05: limit 17300 B after cas reads the percent node and refuses arrays (measured 17273 B); 01-01: limit 17360 B after internal checks use invariant from @arki/failure (measured 17349 B)",
     "path": "dist/derivative.js",
     "import": "{ derivative }",
     "ignore": ["@arki/expr", "@arki/math"],
-    "limit": "17300 B",
+    "limit": "17360 B",
     "gzip": true
   },
   {
-    "name": "@arki/cas/derivation (@arki/expr and @arki/math ignored): RFC target derivative + 5 kB, measured 17.91 kB (+2.07 kB); 12-05: limit 19340 B after cas reads the percent node and refuses arrays (measured 19320 B); 12-24: limit 19360 B after the dependency upgrade (measured 19345 B)",
+    "name": "@arki/cas/derivation (@arki/expr and @arki/math ignored): RFC target derivative + 5 kB, measured 17.91 kB (+2.07 kB); 12-05: limit 19340 B after cas reads the percent node and refuses arrays (measured 19320 B); 12-24: limit 19360 B after the dependency upgrade (measured 19345 B); 01-01: limit 19420 B after internal checks use invariant from @arki/failure (measured 19407 B)",
     "path": "dist/derivation.js",
     "import": "{ derivation, ruleFormula, TEMPLATE_KEYS }",
     "ignore": ["@arki/expr", "@arki/math"],
-    "limit": "19360 B",
+    "limit": "19420 B",
     "gzip": true
   },
   {

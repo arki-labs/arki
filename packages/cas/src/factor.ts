@@ -17,6 +17,7 @@
  *
  * Internal module.
  */
+import { invariant } from '@arki/failure';
 import { isPrime } from '@arki/math/integer';
 import { createRandom } from '@arki/math/random';
 
@@ -51,7 +52,7 @@ function inverse(a: number, p: number): number {
     const q = Math.floor(r0 / r1);
     [r0, r1, s0, s1] = [r1, r0 - q * r1, s1, s0 - q * s1];
   }
-  if (r0 !== 1) throw new Error('cas invariant: inverting a multiple of p');
+  invariant(r0 === 1, () => 'cas invariant: inverting a multiple of p');
   return mod(s0, p);
 }
 
@@ -119,7 +120,7 @@ function fpBezout(a: Fp, b: Fp, p: number, budget: Budget): [Fp, Fp] {
     [t0, t1] = [t1, fpSub(t0, fpMul(q, t1, p, budget), p)];
   }
   const unit = inverse(r0[0] ?? 0, p);
-  if (r0.length !== 1) throw new Error('cas invariant: Bezout of non-coprime factors');
+  invariant(r0.length === 1, () => 'cas invariant: Bezout of non-coprime factors');
   return [s0.map(c => (c * unit) % p), t0.map(c => (c * unit) % p)];
 }
 
@@ -395,7 +396,7 @@ export function squareFree(f: Zx, budget: Budget): [Zx, number][] | undefined {
   if (a0 === undefined) return undefined;
   let b = exactQuotient(f, a0);
   const c = exactQuotient(df, a0);
-  if (b === undefined || c === undefined) throw new Error('cas invariant: a gcd did not divide its input');
+  invariant(b !== undefined && c !== undefined, () => 'cas invariant: a gcd did not divide its input');
   let d = zSub(c, derivative(b));
   const out: [Zx, number][] = [];
   for (let i = 1; b.length > 1; i++) {
@@ -404,7 +405,7 @@ export function squareFree(f: Zx, budget: Budget): [Zx, number][] | undefined {
     if (a.length > 1) out.push([primitive(a), i]);
     const nextB = exactQuotient(b, a);
     const nextC = d.length === 0 ? [] : exactQuotient(d, a);
-    if (nextB === undefined || nextC === undefined) throw new Error('cas invariant: a gcd did not divide its input');
+    invariant(nextB !== undefined && nextC !== undefined, () => 'cas invariant: a gcd did not divide its input');
     b = nextB;
     d = zSub(nextC, derivative(b));
   }
@@ -442,7 +443,7 @@ function choosePrime(f: Zx, budget: Budget): { p: number; parts: [Fp, number][] 
     if (best === undefined || count < best.count) best = { p, parts, count };
     if (count === 1) break;
   }
-  if (best === undefined) throw new Error('cas invariant: no prime keeps a square-free polynomial square-free');
+  invariant(best !== undefined, () => 'cas invariant: no prime keeps a square-free polynomial square-free');
   return best;
 }
 
