@@ -28,9 +28,12 @@ export {
   ValidationError,
   ConfigurationError,
   ToolOutputError,
+  AIUsageError,
+  AI_ERROR_CODES,
   isAIError,
   getErrorMessage,
 } from './errors.js';
+export type { AIErrorCode } from './errors.js';
 
 // Expected failures, returned (not thrown)
 export {

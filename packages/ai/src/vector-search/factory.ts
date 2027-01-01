@@ -4,6 +4,8 @@
 
 import type { EmbeddingSpace } from '@arki/embeddings';
 
+import { invariant } from '@arki/failure';
+
 import type { VectorSearchProvider } from '../types.js';
 import type { QdrantConfig } from '../validation.js';
 import { debugVector } from '../debug.js';
@@ -41,10 +43,8 @@ export function createVectorProvider<TMetadata = Record<string, unknown>>(
 
   switch (config.type) {
     case 'qdrant': {
-      if (!config.config) {
-        debugVector.debug('[Factory] Qdrant provider requires configuration');
-        throw new Error('Qdrant provider requires configuration');
-      }
+      // The type makes `config` required for qdrant, so a missing one is a bug in the caller's types.
+      invariant(config.config, () => 'createVectorProvider: the qdrant provider needs a config');
       debugVector.debug('[Factory] Initializing Qdrant provider');
       return new QdrantVectorProvider<TMetadata>(config.config, { space: config.space });
     }
@@ -59,7 +59,7 @@ export function createVectorProvider<TMetadata = Record<string, unknown>>(
       const _exhaustive: never = config;
       void _exhaustive; // Mark as used
       debugVector.debug('[Factory] Unknown provider type');
-      throw new Error(`Unknown provider type`);
+      invariant(false, () => 'createVectorProvider: unknown provider type');
     }
   }
 }

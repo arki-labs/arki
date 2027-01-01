@@ -11,6 +11,7 @@ import { MockLanguageModelV4 } from 'ai/test';
 
 import type { LLMProviderWithUsage } from '../ai-service/types.js';
 import { adaptLanguageModel } from '../ai-service/factory.js';
+import { AI_ERROR_CODES, AIUsageError } from '../errors.js';
 
 /** One part of a model stream, read from the mock model so `@ai-sdk/provider` stays a dev-only dependency. */
 type StreamPart = Awaited<ReturnType<MockLanguageModelV4['doStream']>>['stream'] extends ReadableStream<infer Part> ? Part : never;
@@ -126,7 +127,10 @@ export function createFakeLLMProvider(options: FakeLLMProviderOptions): FakeLLMP
     else {
       scripted = answers[calls.length - 1];
       if (scripted === undefined) {
-        throw new Error(`createFakeLLMProvider: call ${calls.length} has no scripted answer (${answers.length} given)`);
+        throw new AIUsageError(
+          AI_ERROR_CODES.unscriptedCall,
+          `createFakeLLMProvider: call ${calls.length} has no scripted answer (${answers.length} given)`,
+        );
       }
     }
     if (typeof scripted === 'string') return { text: scripted };

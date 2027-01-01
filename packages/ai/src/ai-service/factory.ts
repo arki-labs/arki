@@ -33,6 +33,7 @@ import { isFailure } from '@arki/failure';
 import { parseAsync } from '@arki/schema';
 
 import type { ProviderFailure } from '../failures.js';
+import { AI_ERROR_CODES, AIUsageError } from '../errors.js';
 import type { LLMProviderName } from './provider-names.js';
 import type {
   GenerateOptions,
@@ -150,9 +151,9 @@ export function createLLMProvider(config: LLMProviderConfig = {}): LLMProviderWi
   const model = resolveLlmModel(config);
 
   if (config.baseURL && !['openai', 'ollama'].includes(providerName))
-    throw new Error('baseURL requires openai or ollama provider');
+    throw new AIUsageError(AI_ERROR_CODES.baseUrlProvider, `baseURL requires the openai or ollama provider, not ${providerName}`);
   if ((config.think !== undefined || config.contextLength !== undefined) && providerName !== 'ollama')
-    throw new Error('think and contextLength are Ollama settings: use them with the ollama provider');
+    throw new AIUsageError(AI_ERROR_CODES.ollamaOnlySetting, `think and contextLength are Ollama settings: use them with the ollama provider, not ${providerName}`);
   let languageModel: LanguageModel | ((signal?: AbortSignal) => LanguageModel);
 
   switch (providerName) {

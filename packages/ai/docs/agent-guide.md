@@ -158,6 +158,12 @@ Use `llm(() => config)` from `@arki/ai/dot`. It provides `llm` (an `LLMProviderW
 | `GENERATION_ERROR`              | `GenerationError`                                                               | Check the provider and the model; read `cause`.                                                                                   |
 | `VALIDATION_ERROR`              | `ValidationError`                                                               | Read `validationErrors` and fix the input.                                                                                        |
 | `TOOL_OUTPUT_ERROR`             | `ToolOutputError`                                                               | Fix the tool's `execute` so it matches `output`.                                                                                  |
+| `ARKI_AI_E001`                  | `AIUsageError` (thrown by `createLLMProvider`)                                  | `baseURL` works only with `openai` and `ollama`. Drop it, or change the provider. |
+| `ARKI_AI_E002`                  | `AIUsageError` (thrown by `createLLMProvider`)                                  | `think` and `contextLength` work only with `ollama`. Drop them, or change the provider. |
+| `ARKI_AI_E003`                  | `AIUsageError` (thrown by a `createFakeLLMProvider` model)                      | The code under test made more calls than `answers` holds. Add an answer, or stop the extra call. |
+| `ARKI_FAILURE_E008`             | `FailureError` from `invariant` (thrown by `createVectorProvider`)              | A bug: an untyped config reached it (qdrant with no `config`, or an unknown `type`). Fix the caller's types. |
+
+`AIUsageError` has `code` (one of `AI_ERROR_CODES`) and `remediation`. It extends `AIError`. Match on `code`, never on the message.
 
 ## Verify
 
