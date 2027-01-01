@@ -53,12 +53,12 @@ export type PubSub = {
    * Sends `payload` to the channel's subscribers now. Resolves once the backend accepted it, or to
    * `pubsub.invalid_channel`, `pubsub.payload_too_large` or `pubsub.publish_failed`; nothing was sent then.
    */
-  publish<const C extends string>(channel: Channel<C>, payload: string): Promise<void | PublishFailure>;
+  publish<C extends string>(channel: Channel<C>, payload: string): Promise<void | PublishFailure>;
   /**
    * Resolves once the subscription is live: every later publish on `channel` reaches `onMessage`.
    * Resolves to `pubsub.invalid_channel` or `pubsub.subscribe_failed` instead; nothing is subscribed then.
    */
-  subscribe<const C extends string>(channel: Channel<C>, onMessage: OnMessage): Promise<Unsubscribe | SubscribeFailure>;
+  subscribe<C extends string>(channel: Channel<C>, onMessage: OnMessage): Promise<Unsubscribe | SubscribeFailure>;
   /** Stops every subscription and frees the backend's connections. Later calls throw a `FailureError`. */
   close(): Promise<void>;
 };
@@ -69,5 +69,5 @@ export type TransactionalPubSub<Tx> = PubSub & {
    * Sent when `tx` commits; dropped if it rolls back. Returns the same failures as `publish`. A
    * returned failure does not roll `tx` back: throw it inside the transaction if it must.
    */
-  publishIn<const C extends string>(tx: Tx, channel: Channel<C>, payload: string): Promise<void | PublishFailure>;
+  publishIn<C extends string>(tx: Tx, channel: Channel<C>, payload: string): Promise<void | PublishFailure>;
 };

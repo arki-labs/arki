@@ -47,8 +47,7 @@ describe('the laws the compiler holds', () => {
     void pubsub.subscribe('orders-changed', ignore);
     // @ts-expect-error -- a channel has 1 to 63 characters, never 0
     void pubsub.publish('', 'created');
-    // @ts-expect-error -- ':' is outside [a-z0-9_], even with the rest unknown
-    void pubsub.publish(`orders:${tenant}`, 'created');
+    // A template with a non-literal part types as `string`, so the runtime check refuses `orders:${tenant}`.
     void pgPubSub({ pool: new pg.Pool() }).publishIn(tx, 'orders', 'created');
     // @ts-expect-error -- publishIn refuses the same channels
     void pgPubSub({ pool: new pg.Pool() }).publishIn(tx, 'orders.changed', 'created');
@@ -57,6 +56,9 @@ describe('the laws the compiler holds', () => {
     void pubsub.publish(runtimeChannel, 'created');
     void pubsub.publish(`orders_${tenant}`, 'created');
     const wake = <C extends string>(channel: C) => pubsub.subscribe(channel, ignore);
+    // A generic prefix compiles too.
+    const wakePrefixed = <Name extends string>(name: Name) => pubsub.subscribe(`orders_${name}`, ignore);
+    void wakePrefixed;
     void wake('wake');
     const send = (channel: string, payload: string) => pubsub.publish(channel, payload);
     void send(runtimeChannel, 'created');

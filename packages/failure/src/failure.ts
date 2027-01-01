@@ -149,7 +149,7 @@ export type FailureOptions<Schema extends StandardSchemaV1 | undefined, Message 
  * //    ^? (id: PostId) => Promise<Post | Failure<'post.not_found', { id: PostId }>>
  */
 export function defineFailure<
-  const Code extends string,
+  Code extends string,
   Schema extends StandardSchemaV1 | undefined = undefined,
   const Message extends string = string,
 >(code: Code & CodeCheck[CodeShape<Code>], options?: FailureOptions<Schema, Message>): FailureDefinition<Code, PortableSchema<Schema>>;

@@ -73,15 +73,17 @@ describe('the laws the compiler holds', () => {
     // @ts-expect-error -- a job name is its queue name, and a queue name cannot hold ':'
     q.job.name('mail:welcome');
     q.job.name(`mail.${userId}`);
-    // @ts-expect-error -- the template type `mail:${string}` shows the colon
-    q.job.name(`mail:${userId}`);
+    // A template with a non-literal part types as `string`, so `mail:${userId}` compiles; the runtime check throws ARKI_QUEUE_E020.
     q.schedule.cron('0 3 * * *').name('mail.nightly').job(welcome).data({ userId: 'u1' });
     // @ts-expect-error -- a schedule name becomes a queue name too
     q.schedule.cron('0 3 * * *').name('mail:nightly').job(welcome).data({ userId: 'u1' });
     // A plain `string` and a generic wrapper still compile; the runtime checks them.
     const named = <C extends string>(name: C) => q.job.name(name).input(input);
     const plain = (name: string) => q.job.name(name).input(input);
-    void [named, plain];
+    // A template with a generic part and no colon compiles too (a wrapper that prefixes the name).
+    const prefixed = <Name extends string>(name: Name) => q.job.name(`agents.${name}`).input(input);
+    const prefixedSchedule = <Name extends string>(name: Name) => q.schedule.cron('0 3 * * *').name(`agents.${name}`);
+    void [named, plain, prefixed, prefixedSchedule];
   });
 
   it('law 6: runAfter and runAt take the caller transaction, never the root database', async () => {

@@ -195,7 +195,7 @@ export function parseEveryInterval(value: ScheduleInterval): number {
 export function defineSchedule<
   TContext = undefined,
   TResult = unknown,
-  const TName extends string = string,
+  TName extends string = string,
   const TDurable extends boolean = false,
 >(
   options: DefineScheduleOptions<TContext, TResult, TName, TDurable>,
@@ -211,7 +211,7 @@ export function defineSchedule<
 export function defineSchedule<
   TContext = undefined,
   TResult = unknown,
-  const TName extends string = string,
+  TName extends string = string,
   const TWith extends readonly unknown[] = readonly [],
   const TDurable extends boolean = false,
 >(
@@ -287,12 +287,12 @@ export type {
 export type { ScheduleAround, ScheduleStage, ScheduleStep } from './with.js';
 
 export type ScheduleBuilder<TContext> = {
-  define<TResult, const TName extends string, const TDurable extends boolean = false>(
+  define<TResult, TName extends string, const TDurable extends boolean = false>(
     options: DefineScheduleOptions<TContext, TResult, TName, TDurable>,
   ): ScheduleDef<TContext, TResult, TName>;
   define<
     TResult,
-    const TName extends string,
+    TName extends string,
     const TWith extends readonly unknown[],
     const TDurable extends boolean = false,
   >(

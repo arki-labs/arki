@@ -75,9 +75,11 @@ describe('the laws the compiler holds', () => {
     // A generic wrapper that passes a name through still compiles and keeps the literal.
     const durableNamed = <C extends string>(name: C) => defineSchedule({ name, every: '5m', durable: true, handler });
     expectTypeOf(durableNamed('law6.wrapped').name).toEqualTypeOf<'law6.wrapped'>();
+    // A generic prefix compiles too.
+    const durablePrefixed = <Name extends string>(name: Name) => defineSchedule({ name: `law6.${name}`, every: '5m', durable: true, handler });
+    void durablePrefixed;
     // @ts-expect-error -- a durable name is a BullMQ queue name, which cannot hold ':'
     defineSchedule({ name: 'law6:nightly', cron: '0 3 * * *', durable: true, handler });
-    // @ts-expect-error -- a template whose type shows ':' is refused too
-    defineSchedule({ name: `law6:${plainName}`, every: '5m', durable: true, handler });
+    // A template with a non-literal part types as `string`, so the runtime check (ARKI_SCHEDULE_E001) refuses `law6:${plainName}`.
   });
 });

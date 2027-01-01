@@ -82,6 +82,9 @@ describe('the laws the compiler holds', () => {
     // A plain `string` and a generic wrapper still compile; the runtime check guards them.
     expectTypeOf(defineFailure(fromConfig).code).toEqualTypeOf<string>();
     const define = <C extends string>(code: C) => defineFailure(code, { status: 409 });
+    // A generic prefix compiles too (a wrapper that builds `<package>.<name>`).
+    const definePrefixed = <Name extends string>(name: Name) => defineFailure(`post.${name}`, { status: 409 });
+    void definePrefixed;
     expectTypeOf(define('post.locked').code).toEqualTypeOf<'post.locked'>();
   });
 

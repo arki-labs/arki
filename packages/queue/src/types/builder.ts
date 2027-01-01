@@ -28,9 +28,11 @@ type QueueNameCheck = {
 };
 
 /**
- * A job or schedule name `N`, refused at compile time when its type shows a ':' (`'mail:welcome'`,
- * `` `mail:${string}` ``). A plain `string` compiles, and so does a generic wrapper that passes
- * `<C extends string>(c: C)` through: the lookup resolves through the constraint of `C`.
+ * A job or schedule name `N`, refused at compile time when it is a literal with a ':'
+ * (`'mail:welcome'`). A plain `string` compiles, and so do a generic wrapper `<C extends string>(c: C)`
+ * and a generic prefix `` `agents.${name}` ``. The type parameter is not `const` on purpose: a
+ * `const` one types a generic template as `string` against `N & QueueNameCheck[N]` and refuses it.
+ * The cost is that `` `mail:${id}` `` types as `string` and only the runtime check refuses it.
  */
 type QueueName<N extends string> = N & QueueNameCheck[N];
 
@@ -129,7 +131,7 @@ export type JobBuilderDef<TContext, TContextOut, TMeta extends QueueMeta, TFailu
    * whose type shows a ':' does not compile; at runtime any character outside letters, digits
    * and `_ - . /` throws `ARKI_QUEUE_E020`.
    */
-  name<const TName extends string>(
+  name<TName extends string>(
     name: QueueName<TName>,
   ): JobBuilderNeedsInput<TContext, TContextOut, TMeta, TFailure>;
 };
@@ -364,7 +366,7 @@ export type ScheduleBuilderDef<TContext, TContextOut, TMeta extends QueueMeta> =
    * Name the schedule (defaults to `<job name>-schedule` for `.job()`; required for an inline handler).
    * The name becomes a queue name, so a name whose type shows a ':' does not compile.
    */
-  name<const TName extends string>(name: QueueName<TName>): ScheduleBuilderNamed<TContext, TContextOut, TMeta>;
+  name<TName extends string>(name: QueueName<TName>): ScheduleBuilderNamed<TContext, TContextOut, TMeta>;
 };
 
 /**
@@ -383,7 +385,7 @@ export type ScheduleBuilderWithMiddleware<TContext, TContextOut, TMeta extends Q
    * Set name for inline handler. It is the name of the job the schedule runs, so a name whose
    * type shows a ':' does not compile.
    */
-  name<const TName extends string>(name: QueueName<TName>): ScheduleBuilderNeedsInput<TContext, TContextOut, TMeta>;
+  name<TName extends string>(name: QueueName<TName>): ScheduleBuilderNeedsInput<TContext, TContextOut, TMeta>;
 };
 
 /**
