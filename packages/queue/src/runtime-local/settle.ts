@@ -2,6 +2,7 @@
 import type { PGlite } from '@electric-sql/pglite';
 import type { JobAttempt, PgBoss } from 'pg-boss';
 
+import { QUEUE_CONFIG_ERROR_CODES, QueueConfigError } from '../errors.ts';
 import { buildPgBossAdapter } from './adapter.ts';
 
 /**
@@ -18,7 +19,12 @@ export async function settlePgBossFailure(
   output: object,
   delay?: number,
 ): Promise<void> {
-  if (!/^[a-z_]\w*$/i.test(schema)) throw new Error(`Invalid pg-boss schema name: ${schema}`);
+  if (!/^[a-z_]\w*$/i.test(schema))
+    throw new QueueConfigError({
+      code: QUEUE_CONFIG_ERROR_CODES.invalidPgBossSchema,
+      message: `Invalid pg-boss schema name: ${schema}`,
+      remediation: 'Use letters, digits and _ only, not starting with a digit (for example "pgboss").',
+    });
   await pglite.transaction(async tx => {
     const claimed = await tx.query<{ id: string }>(
       `update ${schema}.job set retry_limit = $4, retry_delay = 0, retry_backoff = false

@@ -9,6 +9,7 @@ import type { JobContext, JobLike } from './types/job.ts';
 import type { JobMiddleware, MiddlewareResult } from './types/middleware.ts';
 import type { QueueMeta } from './types/queue.ts';
 import { debugMiddleware, observeQueue } from './debug.ts';
+import { QUEUE_MIDDLEWARE_ERROR_CODES, QueueMiddlewareError } from './errors.ts';
 
 /**
  * Run a job's middleware chain around its handler (onion order).
@@ -48,7 +49,12 @@ export async function executeMiddlewareChain<TContext, TContextOut, TOutput, TMi
   const createNext = (index: number, ctx: unknown) => {
     let called = false;
     return async (opts?: { ctx?: unknown }): Promise<MiddlewareResult<unknown>> => {
-      if (called) throw new Error('Job middleware called next() more than once.');
+      if (called)
+        throw new QueueMiddlewareError({
+          code: QUEUE_MIDDLEWARE_ERROR_CODES.nextCalledTwice,
+          message: 'Job middleware called next() more than once.',
+          remediation: 'Call next() once and return its result, or return a failure without calling it.',
+        });
       called = true;
       // If context was provided, use it
       const currentContext = opts?.ctx === undefined ? ctx : opts.ctx;
@@ -90,12 +96,21 @@ export async function executeMiddlewareChain<TContext, TContextOut, TOutput, TMi
       );
 
       if (!isMiddlewareResult(result)) {
-        if (!isFailure<unknown>(result)) throw new Error('Job middleware returned an invalid protocol value.');
+        if (!isFailure<unknown>(result))
+          throw new QueueMiddlewareError({
+            code: QUEUE_MIDDLEWARE_ERROR_CODES.invalidMiddlewareResult,
+            message: 'Job middleware returned an invalid protocol value.',
+            remediation: 'Return the value of next() or a failure built with defineFailure.',
+          });
         output = result;
         return { ctx: currentContext, output: result };
       }
       if ('output' in result && !Object.is(result.output, output))
-        throw new Error('Job middleware replaced next().output; return a defined failure directly.');
+        throw new QueueMiddlewareError({
+          code: QUEUE_MIDDLEWARE_ERROR_CODES.replacedNextOutput,
+          message: 'Job middleware replaced next().output; return a defined failure directly.',
+          remediation: "Return next()'s result unchanged; to refuse, return a defined failure directly.",
+        });
       return result;
     };
   };

@@ -17,7 +17,8 @@ import { orThrow } from '@arki/failure';
 
 import type { InternalScheduleDefinition } from '../schedule-builder.ts';
 import type { QueueInstance } from '../types/builder.ts';
-import { QUEUE_DEFINITION_ERROR_CODES } from '../errors.ts';
+import { QUEUE_CONFIG_ERROR_CODES, QUEUE_DEFINITION_ERROR_CODES } from '../errors.ts';
+import { pgBossFailedJobSource } from '../foreman/index.ts';
 import { createRuntimeLocalQueueInstance, initQueue } from './index.ts';
 
 type TestContext = { userId: string };
@@ -61,6 +62,18 @@ async function scheduleRows(): Promise<{ name: string; key: string; data: unknow
   );
   return result.rows;
 }
+
+describe('runtime-local pg-boss schema name', () => {
+  // WHY: the schema name is written into SQL text, so anything but a plain identifier must stop before a query runs.
+  it('refuses a schema name that is not a plain SQL identifier, with ARKI_QUEUE_E025', () => {
+    const code = { code: QUEUE_CONFIG_ERROR_CODES.invalidPgBossSchema };
+    expect(() => createRuntimeLocalQueueInstance({ pglite, schema: 'jobs; drop', createContext: () => ({}) })).toThrow(
+      expect.objectContaining(code),
+    );
+    expect(() => pgBossFailedJobSource({ pglite, schema: '1jobs' })).toThrow(expect.objectContaining(code));
+    expect(() => createRuntimeLocalQueueInstance({ pglite, schema: 'jobs_2', createContext: () => ({}) })).not.toThrow();
+  });
+});
 
 describe('runtime-local schedules trigger their job', () => {
   it("sends to the job's own queue, one keyed entry per schedule, and runs the job's middleware", async () => {

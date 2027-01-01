@@ -10,7 +10,7 @@ A law marked *(types)* does not compile when broken. `src/laws.test-d.ts` proves
 2. An expected refusal is a returned `@arki/failure` value, never a throw. A throw is a defect and follows the job's retry like any thrown error.
 3. Retry lives in one option: `.options({ retry })`, a `Backoff` from `@arki/resilience`. Never pass `attempts` or `backoff` through `bullmqOptions`. *(types: `retry` is a `Backoff`; a `bullmqOptions` written in place refuses `attempts` and `backoff`)*
 4. `trigger()` and `enqueue()` return an id or a `JobTriggerFailure`. Never use the id before the check. After `QueueAcceptanceUnknown`, look for the job by its key before sending it again. *(types: the check before use)*
-5. A job name is its queue name. Use dots, never a colon. Version it (`mail.welcome.v1`) so a rename is deliberate.
+5. A job name is its queue name. Use dots, never a colon. Version it (`mail.welcome.v1`) so a rename is deliberate. *(types: no colon in a name whose type shows it)*
 6. `runAfter` and `runAt` take the caller's transaction, never the root database (`OUTBOX_E001`). *(types)*
 7. Outbox args are plain JSON. Validation of stored args uses the job's own input schema. *(types: the args are the job's input)*
 8. Every input check goes through a Standard Schema. Never hand-write a guard on a job's input. *(types: `.input()` takes only a Standard Schema)*

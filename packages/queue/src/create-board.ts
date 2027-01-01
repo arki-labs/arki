@@ -21,8 +21,8 @@ import { HonoAdapter } from '@bull-board/hono';
  * const app = new Hono();
  *
  * // Create or import your BullMQ Queue instances
- * const emailQueue = new Queue('notifications:send-email', { connection });
- * const orderQueue = new Queue('orders:process', { connection });
+ * const emailQueue = new Queue('notifications.send-email', { connection });
+ * const orderQueue = new Queue('orders.process', { connection });
  *
  * // Create board with your queues
  * const { adapter } = createBoard({

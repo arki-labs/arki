@@ -16,6 +16,24 @@ import type { JobMiddleware, MiddlewareFunction } from './middleware.ts';
 import type { QueueConfig, QueueMeta } from './queue.ts';
 import type { AroundJobMiddleware, FitsContext, StepJobMiddleware } from '../step.ts';
 
+/** The type a name with ':' must have to compile. No string has it, so the compiler shows this message. */
+type NameCannotHoldColon = {
+  readonly 'A job or schedule name is its queue name, and a queue name cannot hold ":". Use dots: "mail.welcome.v1".': never;
+};
+
+/** Looked up by name: a name whose type shows a ':' finds `NameCannotHoldColon`, any other name finds `unknown`. */
+type QueueNameCheck = {
+  readonly [name: string]: unknown;
+  readonly [name: `${string}:${string}`]: NameCannotHoldColon;
+};
+
+/**
+ * A job or schedule name `N`, refused at compile time when its type shows a ':' (`'mail:welcome'`,
+ * `` `mail:${string}` ``). A plain `string` compiles, and so does a generic wrapper that passes
+ * `<C extends string>(c: C)` through: the lookup resolves through the constraint of `C`.
+ */
+type QueueName<N extends string> = N & QueueNameCheck[N];
+
 /**
  * Queue builder returned by initQueue
  * Similar to tRPC's initTRPC builder
@@ -107,9 +125,13 @@ export type JobBuilderDef<TContext, TContextOut, TMeta extends QueueMeta, TFailu
   ): JobBuilderDef<TContext, TContextOut2, TMeta, TFailure | TNextFailure>;
 
   /**
-   * Set the job name (starts the chainable builder)
+   * Set the job name (starts the chainable builder). A job name is its queue name, so a name
+   * whose type shows a ':' does not compile; at runtime any character outside letters, digits
+   * and `_ - . /` throws `ARKI_QUEUE_E020`.
    */
-  name(name: string): JobBuilderNeedsInput<TContext, TContextOut, TMeta, TFailure>;
+  name<const TName extends string>(
+    name: QueueName<TName>,
+  ): JobBuilderNeedsInput<TContext, TContextOut, TMeta, TFailure>;
 };
 
 /**
@@ -339,9 +361,10 @@ export type ScheduleBuilderDef<TContext, TContextOut, TMeta extends QueueMeta> =
   job<TInput>(job: JobDefinition<TInput, unknown, never>): ScheduleJobWrapper<TInput>;
 
   /**
-   * Name the schedule (defaults to `<job name>-schedule` for `.job()`; required for an inline handler)
+   * Name the schedule (defaults to `<job name>-schedule` for `.job()`; required for an inline handler).
+   * The name becomes a queue name, so a name whose type shows a ':' does not compile.
    */
-  name(name: string): ScheduleBuilderNamed<TContext, TContextOut, TMeta>;
+  name<const TName extends string>(name: QueueName<TName>): ScheduleBuilderNamed<TContext, TContextOut, TMeta>;
 };
 
 /**
@@ -357,9 +380,10 @@ export type ScheduleBuilderWithMiddleware<TContext, TContextOut, TMeta extends Q
   ): ScheduleBuilderWithMiddleware<TContext, TContextOut2, TMeta>;
 
   /**
-   * Set name for inline handler
+   * Set name for inline handler. It is the name of the job the schedule runs, so a name whose
+   * type shows a ':' does not compile.
    */
-  name(name: string): ScheduleBuilderNeedsInput<TContext, TContextOut, TMeta>;
+  name<const TName extends string>(name: QueueName<TName>): ScheduleBuilderNeedsInput<TContext, TContextOut, TMeta>;
 };
 
 /**

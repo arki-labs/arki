@@ -44,6 +44,12 @@ export const OUTBOX_ERROR_CODES = {
    * @verify bun run test -- src/outbox/outbox.spec.ts
    */
   duplicateName: 'OUTBOX_E007',
+  /**
+   * A keyed write hit its dedupe key, but no row with that key was there to return: it was removed while the write ran.
+   * @fix Run the business transaction again; the retry either finds the row or writes a new one.
+   * @verify bun run test -- src/outbox/outbox.spec.ts
+   */
+  conflictRowMissing: 'OUTBOX_E008',
 } as const;
 
 export type OutboxErrorCode = (typeof OUTBOX_ERROR_CODES)[keyof typeof OUTBOX_ERROR_CODES];
@@ -60,6 +66,8 @@ const REMEDIATIONS: Readonly<Record<OutboxErrorCode, string>> = {
     "The stored args no longer pass the job's schema, so the job is dead without running. Fix the schema or the row, then journal.retry(db, id, { actor }); version job names when their input changes.",
   OUTBOX_E006: 'Register the job in the registry the outbox runner was built from.',
   OUTBOX_E007: 'Give every job in the registry its own name: the name is how a stored row finds its job.',
+  OUTBOX_E008:
+    'The row that held this dedupe key was removed while the write ran. Run the business transaction again; it finds the row or writes a new one.',
 };
 
 /** What makes an `Error` an {@link OutboxError}: one of the codes above and a remediation text. */

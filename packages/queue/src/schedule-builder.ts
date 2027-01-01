@@ -277,7 +277,7 @@ function createScheduleBuilderChain<TContext, TContextOut, TMeta extends QueueMe
         throw new QueueDefinitionError({
           code: QUEUE_DEFINITION_ERROR_CODES.missingName,
           message: 'Schedule name is required. Call .name() first.',
-          remediation: 'Call .name("feature:task") on the schedule before .handler().',
+          remediation: 'Call .name("feature.task") on the schedule before .handler(); a schedule name is a queue name, so use dots, never ":".',
         });
       }
 

@@ -179,7 +179,10 @@ export function outbox(options: OutboxOptions): Outbox {
         .from(jobs)
         .where(and(eq(jobs.jobName, name), eq(jobs.dedupeKey, key ?? '')));
       if (existing === undefined)
-        throw new Error(`outbox: "${name}" key ${JSON.stringify(key)} conflicted but no row holds it`);
+        throw outboxError(
+          OUTBOX_ERROR_CODES.conflictRowMissing,
+          `outbox: "${name}" key ${JSON.stringify(key)} conflicted but no row holds it`,
+        );
       return { id: existing.id, deduplicated: true };
     }
     // Delivered at commit, dropped on rollback; identical payloads in one transaction coalesce.

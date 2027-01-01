@@ -7,8 +7,8 @@
  * - law 1, a handler passes `ctx.job.id` as its idempotency key: TypeScript cannot force a value to be used;
  * - law 2, a refusal is returned, not thrown: TypeScript does not type what a function throws;
  * - law 3, beyond a written-in-place literal: a `JobsOptions` value that holds `attempts` still fits `bullmqOptions`;
- * - law 5, no colon in a job name: `.name()` takes any `string`, and the builder throws `ARKI_QUEUE_E020`
- *   (a type that refuses a literal ':' breaks every generic wrapper that passes a name through);
+ * - law 5, beyond a name whose type shows ':': a colon inside a plain `string` is caught at runtime (`ARKI_QUEUE_E020`),
+ *   and versioning the name is a naming choice;
  * - law 7, plain JSON: the args are the job's input type, and the runtime refuses what is not JSON;
  * - law 9, `next()` once and no substituted `output`: a call count and a replaced field are not in the types;
  * - law 10, a flow is a tree: `dependsOn` is a list of strings, checked when the flow is built (`ARKI_QUEUE_E017`);
@@ -38,6 +38,7 @@ const welcome = q.job
   .input(input)
   .handler(() => Promise.resolve({ sent: true }));
 const schedule = outbox({ tables: journalTables() });
+declare const userId: string;
 const isInput = (value: unknown): value is { userId: string } => typeof value === 'object' && value !== null;
 
 describe('the laws the compiler holds', () => {
@@ -65,6 +66,22 @@ describe('the laws the compiler holds', () => {
     if (isFailure(triggered) || isFailure(enqueued)) return;
     const ids: readonly QueueJobId[] = [triggered, enqueued];
     void [unchecked, uncheckedToo, ids];
+  });
+
+  it('law 5: a job or schedule name whose type shows a colon does not compile', () => {
+    q.job.name('mail.welcome.v2');
+    // @ts-expect-error -- a job name is its queue name, and a queue name cannot hold ':'
+    q.job.name('mail:welcome');
+    q.job.name(`mail.${userId}`);
+    // @ts-expect-error -- the template type `mail:${string}` shows the colon
+    q.job.name(`mail:${userId}`);
+    q.schedule.cron('0 3 * * *').name('mail.nightly').job(welcome).data({ userId: 'u1' });
+    // @ts-expect-error -- a schedule name becomes a queue name too
+    q.schedule.cron('0 3 * * *').name('mail:nightly').job(welcome).data({ userId: 'u1' });
+    // A plain `string` and a generic wrapper still compile; the runtime checks them.
+    const named = <C extends string>(name: C) => q.job.name(name).input(input);
+    const plain = (name: string) => q.job.name(name).input(input);
+    void [named, plain];
   });
 
   it('law 6: runAfter and runAt take the caller transaction, never the root database', async () => {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { QUEUE_CONFIG_ERROR_CODES } from './errors.ts';
 import { parseRedisConnection } from './redis-connection.ts';
 
 describe('Redis connection URL semantics', () => {
@@ -47,5 +48,17 @@ describe('Redis connection URL semantics', () => {
     'redis://user:%zz@localhost',
   ])('rejects invalid connection %s before creating queues', connection => {
     expect(() => parseRedisConnection(connection)).toThrow();
+  });
+
+  it.each([
+    ['https://localhost', QUEUE_CONFIG_ERROR_CODES.unsupportedConnectionScheme],
+    ['redis://localhost?db=2', QUEUE_CONFIG_ERROR_CODES.unsupportedConnectionOptions],
+    ['redis://localhost#options', QUEUE_CONFIG_ERROR_CODES.unsupportedConnectionOptions],
+    ['redis://localhost:0', QUEUE_CONFIG_ERROR_CODES.invalidConnectionAddress],
+    ['redis:///0', QUEUE_CONFIG_ERROR_CODES.invalidConnectionAddress],
+    ['redis://localhost/1.5', QUEUE_CONFIG_ERROR_CODES.invalidConnectionDatabase],
+    ['redis://localhost/9007199254740992', QUEUE_CONFIG_ERROR_CODES.invalidConnectionDatabase],
+  ])('names the mistake in %s with code %s', (connection, code) => {
+    expect(() => parseRedisConnection(connection)).toThrow(expect.objectContaining({ code, remediation: expect.any(String) }));
   });
 });

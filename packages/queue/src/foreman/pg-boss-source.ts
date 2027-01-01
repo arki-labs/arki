@@ -1,6 +1,7 @@
 import type { PGlite } from '@electric-sql/pglite';
 
 import type { FailedJobRecord, FailedJobSource } from './source.ts';
+import { QUEUE_CONFIG_ERROR_CODES, QueueConfigError } from '../errors.ts';
 
 const DEFAULT_SCHEMA = 'infra_pg_boss';
 const SAFE_SCHEMA = /^[a-z_]\w*$/i;
@@ -54,7 +55,12 @@ export function pgBossFailedJobSource(options: PgBossFailedJobSourceOptions): Fa
   const scoped = name !== undefined;
   const lookup = scoped ? "name = $2 and coalesce(data->>'key', id::text) = $1" : 'id::text = $1';
   const identityValues = (id: string) => (scoped ? [id, name] : [id]);
-  if (!SAFE_SCHEMA.test(schema)) throw new Error(`Invalid pg-boss schema name: ${schema}`);
+  if (!SAFE_SCHEMA.test(schema))
+    throw new QueueConfigError({
+      code: QUEUE_CONFIG_ERROR_CODES.invalidPgBossSchema,
+      message: `Invalid pg-boss schema name: ${schema}`,
+      remediation: 'Use letters, digits and _ only, not starting with a digit (for example "pgboss").',
+    });
 
   // The revision is computed in SQL so the same expression guards the retry UPDATE. completed_on printed by Postgres keeps
   // microseconds that a JS Date would drop; retry_count moves when the job fails again.

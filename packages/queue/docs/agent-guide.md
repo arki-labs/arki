@@ -85,7 +85,7 @@ Here `scheduling` is `outboxPlugin({ tables })`. A feature lists its jobs with `
 - Return expected refusals as `@arki/failure` values. A throw is a defect and follows the job's retry (`upTo(2)` runs it up to 3 times). A returned failure retries only what `.options({ retry: ... .while(Definition) })` selects.
 - `trigger()` and `enqueue()` return an id or a `JobTriggerFailure`. Check the result before you use the id.
 - `QueueAcceptanceUnknown` means the acknowledgement was lost. Look for the job by its key before you send it again.
-- A job name is its queue name. Use dots, never a colon: BullMQ refuses `:` and pg-boss accepts only letters, digits, `_`, `-`, `.` and `/`.
+- A job name is its queue name. Use dots, never a colon: BullMQ refuses `:` and pg-boss accepts only letters, digits, `_`, `-`, `.` and `/`. A literal name with `:` does not compile, for a job or a schedule.
 - Version job names (`mail.welcome.v1`). A worker claims only the names its registry knows.
 - `runAfter(tx, ...)` takes a transaction, never the root database (`OUTBOX_E001`).
 - Outbox args are stored as plain JSON.
@@ -107,6 +107,22 @@ Each error has a `code` and a `.remediation`. Test with `isOutboxError(e)`.
 | `OUTBOX_E005` | `badStoredArgs`    | Stored args no longer pass the schema. The job goes dead at once.        |
 | `OUTBOX_E006` | `unknownJob`       | A job name is not in the registry.                                       |
 | `OUTBOX_E007` | `duplicateName`    | Two jobs in the registry share a name.                                   |
+| `OUTBOX_E008` | `conflictRowMissing` | A keyed write hit its key, but the row was removed meanwhile. Run the transaction again. |
+
+### Configuration and middleware errors (thrown)
+
+Each error has a `code` and a `remediation`. Match on `code`, never on the message.
+
+- `QueueConfigError` (`QUEUE_CONFIG_ERROR_CODES`) is thrown before any connection opens.
+  - `ARKI_QUEUE_E021`: the connection URL is not `redis://` or `rediss://`.
+  - `ARKI_QUEUE_E022`: the connection URL has a `?query` or `#fragment`. Pass other options as a `RedisOptions` object.
+  - `ARKI_QUEUE_E023`: the connection URL has no host, or a port outside 1 to 65535.
+  - `ARKI_QUEUE_E024`: the connection URL path is not a database number.
+  - `ARKI_QUEUE_E025`: a pg-boss schema name is not letters, digits and `_`.
+- `QueueMiddlewareError` (`QUEUE_MIDDLEWARE_ERROR_CODES`) is thrown inside the job run, so the job fails with `UnexpectedDefect`.
+  - `ARKI_QUEUE_E026`: a middleware called `next()` twice.
+  - `ARKI_QUEUE_E027`: a middleware returned neither `next()`'s result nor a failure.
+  - `ARKI_QUEUE_E028`: a middleware changed `next().output`. Return a failure instead.
 
 ### Returned outcomes
 

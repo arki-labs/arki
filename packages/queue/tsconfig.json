@@ -22,7 +22,8 @@
     "src/job-conformance.spec.ts",
     "src/schedule-port.test.ts",
     "src/runtime-local/settle.spec.ts",
-    "src/step.spec.ts"
+    "src/step.spec.ts",
+    "src/middleware-protocol.spec.ts"
   ],
   "exclude": ["node_modules", "**/*.spec.ts", "**/*.test.ts"]
 }

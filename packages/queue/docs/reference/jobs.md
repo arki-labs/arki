@@ -265,7 +265,7 @@ const rateLimitedJob = authJob.use(rateLimitMiddleware);
 
 ### 3. Job Naming
 
-Use the pattern `featureName.jobType`. A job name is also its queue name. BullMQ refuses a queue name with a colon, and pg-boss (runtime-local) accepts only letters, digits, `_`, `-`, `.` and `/`. A name with another character throws `ARKI_QUEUE_E020` when the job is declared:
+Use the pattern `featureName.jobType`. A job name is also its queue name. BullMQ refuses a queue name with a colon, and pg-boss (runtime-local) accepts only letters, digits, `_`, `-`, `.` and `/`. A literal name with a colon does not compile. A name with another bad character, or a colon inside a plain `string`, throws `ARKI_QUEUE_E020` when the job is declared:
 
 ```ts skip="excerpt: it uses names this page does not define"
 'notifications.send-email';

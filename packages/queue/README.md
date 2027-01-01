@@ -225,6 +225,14 @@ A refusal you expect is a returned value. A bug in your declaration is a thrown 
 | Declaration (thrown) | `ARKI_QUEUE_E018` | The flow `enqueue` input does not match the flow schema. | Pass input the flow schema accepts. |
 | Declaration (thrown) | `ARKI_QUEUE_E019` | The queue client is missing. | Mount the queue unit before the one that uses it. |
 | Declaration (thrown) | `ARKI_QUEUE_E020` | A job name has a character the backend refuses (such as `:`). | Use letters, digits and `_ - . /`, for example `orders.process`. |
+| Configuration (thrown) | `ARKI_QUEUE_E021` | The connection URL is not `redis://` or `rediss://`. | Use one of those two schemes. |
+| Configuration (thrown) | `ARKI_QUEUE_E022` | The connection URL has a `?query` or a `#fragment`. | Remove it. Pass other options as a `RedisOptions` object. |
+| Configuration (thrown) | `ARKI_QUEUE_E023` | The connection URL has no host, or a port outside 1 to 65535. | Give a host and a valid port. |
+| Configuration (thrown) | `ARKI_QUEUE_E024` | The connection URL path is not a database number. | End it with `/N`, or leave the path empty. |
+| Configuration (thrown) | `ARKI_QUEUE_E025` | A pg-boss schema name is not a plain SQL name. | Use letters, digits and `_`, not starting with a digit. |
+| Middleware (thrown) | `ARKI_QUEUE_E026` | A middleware called `next()` twice. | Call `next()` once. |
+| Middleware (thrown) | `ARKI_QUEUE_E027` | A middleware returned neither `next()`'s result nor a failure. | Return one of those two. |
+| Middleware (thrown) | `ARKI_QUEUE_E028` | A middleware changed `next().output`. | Return `next()`'s result unchanged, or return a failure. |
 | Foreman retry | `ARKI_QUEUE_E014` | The job changed after the preview was approved. | Refresh the preview and approve again. |
 | Foreman retry | `ARKI_QUEUE_E015` | The job is no longer failed. | Refresh and pick a job that is still failed. |
 | Foreman retry | `ARKI_QUEUE_E016` | The module has no queue under that key. | Use a registered queue key. |
@@ -234,6 +242,7 @@ A refusal you expect is a returned value. A bug in your declaration is a thrown 
 | Outbox (thrown) | `OUTBOX_E005` | Stored args do not match the registered schema. | Repair the row, or restore the old schema. Version job names when inputs change. |
 | Outbox (thrown) | `OUTBOX_E006` | A row names a job the runner does not know. | Register the job in the runner's registry. |
 | Outbox (thrown) | `OUTBOX_E007` | Two jobs in the outbox registry share a name. | Give each a unique name. |
+| Outbox (thrown) | `OUTBOX_E008` | A keyed write hit its key, but the row was removed while the write ran. | Run the transaction again. |
 
 Test an outbox error with `isOutboxError`. Codes not in the table are not used.
 
@@ -241,7 +250,7 @@ Test an outbox error with `isOutboxError`. Codes not in the table are not used.
 
 - **Delivery is at least once.** After a worker dies, the job runs again from the start with `ctx.job.attemptsMade` one higher. Boundary: a handler that sends mail and then crashes before it settles sends the mail twice unless it passes `ctx.job.id` as the idempotency key.
 - **A flow is a tree.** A step can be the dependency of one other step. A step that two steps depend on throws `ARKI_QUEUE_E017` at `.build()`.
-- **Job names.** A job name is its queue name. BullMQ refuses a name with `:`. pg-boss accepts only letters, digits, `_`, `-`, `.` and `/`. `orders.ship` works on every lane. `orders:ship` throws `ARKI_QUEUE_E020` when the job is declared.
+- **Job names.** A job name is its queue name. BullMQ refuses a name with `:`. pg-boss accepts only letters, digits, `_`, `-`, `.` and `/`. `orders.ship` works on every lane. `q.job.name('orders:ship')` does not compile. A name with `:` held in a plain `string` throws `ARKI_QUEUE_E020` when the job is declared.
 - **Runtime-local has no flows and no interval schedules.** It skips them with a warning. Use cron schedules.
 - **Outbox args are plain JSON, at most 256 KiB** (`maxArgsBytes`). A `Date`, `Map`, `bigint` or class instance returns `schema.invalid_input`.
 - **Outbox order is not promised.** Priority 1 to 10 picks the claim order, but `SKIP LOCKED` is not FIFO. A steady stream of high-priority rows can starve low ones.

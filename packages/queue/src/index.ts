@@ -108,13 +108,18 @@ export type {
 // Constants
 export { QUEUE_PRIORITIES } from './types/index.ts';
 
-// Coded errors for declaration mistakes and invalid enqueue input
+// Coded errors for declaration mistakes, invalid enqueue input, bad configuration and middleware misuse
 export {
+  QUEUE_CONFIG_ERROR_CODES,
   QUEUE_DEFINITION_ERROR_CODES,
   QUEUE_INPUT_ERROR_CODES,
+  QUEUE_MIDDLEWARE_ERROR_CODES,
+  QueueConfigError,
   QueueDefinitionError,
   QueueInputError,
+  QueueMiddlewareError,
 } from './errors.ts';
+export type { QueueConfigErrorCode, QueueMiddlewareErrorCode } from './errors.ts';
 
 // Cron pattern helpers
 export { CronPatterns } from './cron-patterns.ts';
