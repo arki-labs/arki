@@ -204,13 +204,13 @@ const MESSAGES: Record<JournalErrorCode, { readonly what: string; readonly next:
  *   `journal.run` returns it.
  * An error thrown by an effect is caught by `drain` and stored on the job.
  */
-export class JournalError extends Error {
-  readonly code: JournalErrorCode;
+export class JournalError<Code extends JournalErrorCode = JournalErrorCode> extends Error {
+  readonly code: Code;
   readonly kind: string;
   readonly entityId: string;
 
   /** The message reads: `CODE: what happened (kind id): detail. What to do next.` */
-  constructor(code: JournalErrorCode, kind: string, entityId: string, detail?: string, options?: ErrorOptions) {
+  constructor(code: Code, kind: string, entityId: string, detail?: string, options?: ErrorOptions) {
     const { what, next } = MESSAGES[code];
     const where = `${code}: ${what} (${kind} ${entityId})`;
     const happened = detail === undefined ? where : `${where}: ${detail}`;
@@ -222,7 +222,14 @@ export class JournalError extends Error {
   }
 }
 
-export function isJournalError(error: unknown, code?: JournalErrorCode): error is JournalError {
+/**
+ * True when `error` is a {@link JournalError}, and, with `code`, one with that code.
+ * A code narrows the error: after `isJournalError(error, 'CONFLICT')`, `error.code` is `'CONFLICT'`.
+ */
+export function isJournalError<const Code extends JournalErrorCode = JournalErrorCode>(
+  error: unknown,
+  code?: Code,
+): error is JournalError<Code> {
   return error instanceof JournalError && (code === undefined || error.code === code);
 }
 

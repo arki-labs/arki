@@ -43,8 +43,11 @@ export type DbHandle = {
  * The root database only. A Drizzle transaction has `rollback()`, so it does
  * not fit. `drain` and `worker` need this: inside a transaction their claim
  * would be a savepoint and handlers would run before the outer commit.
+ * The property's type is the compile error a transaction gets: it names law 5.
  */
-export type RootDb = DbHandle & { readonly rollback?: undefined };
+export type RootDb = DbHandle & {
+  readonly rollback?: 'journal law 5: drain and worker take the root database, never a transaction';
+};
 
 /**
  * A database or transaction whose nested transactions have type `Tx`. The

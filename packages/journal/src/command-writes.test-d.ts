@@ -6,7 +6,16 @@ import type { SchemaFailure } from '@arki/failure';
 import { defineFailure } from '@arki/failure';
 
 import type { CommandFailure } from './errors.js';
-import type { AnyEventDef, Command, CommandContext, CommandWrite, DbHandle, EventsOf, WriteResult } from './index.js';
+import type {
+  AnyEventDef,
+  Command,
+  CommandContext,
+  CommandWrite,
+  DbHandle,
+  EventsOf,
+  UndeclaredWrite,
+  WriteResult,
+} from './index.js';
 import type { orders } from './test-support.js';
 import { CommandNotFound } from './index.js';
 import { j, meta, order, orderId, OrderNoted, OrderPaid } from './test-support.js';
@@ -30,6 +39,15 @@ describe('a command declares the events it writes', () => {
       // @ts-expect-error the list holds for an async `events` too.
       write(order, input.id, () => Promise.resolve([OrderNoted({ note: 'n' })])),
     );
+  });
+
+  it('the compile error for an undeclared event names it and says where to add it', () => {
+    expectTypeOf<UndeclaredWrite<typeof OrderNoted | typeof OrderPaid, typeof OrderPaid>['writes']>().toEqualTypeOf<
+      "add OrderNoted to this command's writes list"
+    >();
+    // A declared event gets no twin, and a write outside a command (every event declared) gets none either.
+    expectTypeOf<UndeclaredWrite<typeof OrderPaid, typeof OrderPaid>>().toBeNever();
+    expectTypeOf<UndeclaredWrite<typeof OrderNoted, AnyEventDef>>().toBeNever();
   });
 
   it('writes: [] is a command that only runs children, and write takes no event', () => {

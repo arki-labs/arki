@@ -230,6 +230,16 @@ export type RunOptions = CallOptions & {
   readonly correlationId?: string;
 };
 /**
+ * What a command's `write` says about an event of the entity that the command does not list
+ * in `writes`. It has the event's `type`, so the compile error picks it and shows the fix.
+ * No real event has a `writes` property, so nothing ever fits it.
+ */
+export type UndeclaredWrite<E extends AnyEventDef, Declared extends AnyEventDef> = E extends AnyEventDef
+  ? E['type'] extends Declared['type']
+    ? never
+    : PendingOf<E> & { readonly writes: `add ${E['type']} to this command's writes list` }
+  : never;
+/**
  * The type of `context.write`. `events` returns events of `entity` that the command declares in `writes`.
  * A helper that takes `write` names what it writes: `CommandWrite<Meta, Tx, typeof OrderPlaced>`, and a
  * command can pass its own `write` only when it declares at least those events.
@@ -245,7 +255,7 @@ export type CommandWrite<
   Tbl extends EntityTable,
   E extends AnyEventDef,
   Key extends string,
-  Returned extends readonly ((PendingOf<E> & PendingOf<Declared>) | SchemaFailure)[] | Failure,
+  Returned extends readonly ((PendingOf<E> & PendingOf<Declared>) | UndeclaredWrite<E, Declared> | SchemaFailure)[] | Failure,
 >(
   entity: EntityDef<K, Tbl, E, MetaOut, Key>,
   id: EntityId<Tbl, Key>,

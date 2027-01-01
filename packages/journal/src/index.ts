@@ -22,6 +22,7 @@ export type {
   ForgetOptions,
   ForgetResult,
   NextEvents,
+  UndeclaredWrite,
   WriteInput,
   WriteOptions,
   WriteResult,

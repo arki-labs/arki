@@ -4,7 +4,7 @@
  * line compile, the directive is unused, tsc reports TS2578 and `bun run typecheck` fails.
  *
  * Held elsewhere by type tests:
- * - a command writes only the events in its `writes`: `command-writes.test-d.ts`;
+ * - a command writes only the events in its `writes`, and the error says which to add: `command-writes.test-d.ts`;
  * - a mutating verb and `run` need `meta` with an actor: `journal.test-d.ts`, `write-many.test-d.ts`;
  * - an effect has no `run`: `journal.test-d.ts`;
  * - a workflow's missing service fails `compose`: `compose-workflows.test-d.ts`.
@@ -17,11 +17,12 @@
  * - `rerun` of a projection that reads a transient entity: the runtime throws `NO_HISTORY`.
  */
 import type { PgliteDatabase } from 'drizzle-orm/pglite';
-import { describe, it } from 'vitest';
+import { describe, expectTypeOf, it } from 'vitest';
 import { z } from 'zod';
 
 import { orThrow } from '@arki/failure';
 
+import type { JournalErrorCode, RootDb } from './index.js';
 import { isJournalError, need } from './index.js';
 import { initJournal } from './journal.js';
 import { orders, tables } from './test-support.js';
@@ -51,9 +52,18 @@ describe('the laws the compiler holds', () => {
     isJournalError(new Error('x'), 'CONFLICT');
     // @ts-expect-error -- 'CONFLICTT' is not a journal error code
     isJournalError(new Error('x'), 'CONFLICTT');
+
+    // The code narrows the error: inside the branch, `code` is that one code.
+    const error: unknown = new Error('x');
+    if (isJournalError(error, 'CONFLICT')) {
+      expectTypeOf(error.code).toEqualTypeOf<'CONFLICT'>();
+    }
+    if (isJournalError(error)) expectTypeOf(error.code).toEqualTypeOf<JournalErrorCode>();
   });
 
   it('law 5: drain and worker take the root database, never a transaction', async () => {
+    // The compile error a transaction gets names the law.
+    expectTypeOf<NonNullable<RootDb['rollback']>>().toExtend<`journal law 5: ${string}`>();
     orThrow(await journal.drain(appDb));
     // @ts-expect-error -- a transaction has `rollback()`, so it is not a root database
     orThrow(await journal.drain(appTx));
