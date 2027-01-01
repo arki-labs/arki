@@ -6,11 +6,13 @@ Feed parsing and writing, post search and sorted content collections. When a doc
 
 ## Laws
 
-1. `parseFeed` returns a failure. It never throws on bad input.
+A law marked *(types)* does not compile when broken. `src/laws.test-d.ts` proves it, and says which laws only the runtime holds.
+
+1. `parseFeed` returns a failure. It never throws on bad input. *(types: the failure is checked before the feed is used)*
 2. `parseFeed` refuses DOCTYPE and entity declarations. Do not add a way around it.
 3. The default limits are 10 MiB of text and 10,000 items. A change to a default is a breaking change.
 4. The package has no framework dependency. Do not import React or a router.
-5. `contentQueries` returns sorted copies. It never mutates the input collections.
+5. `contentQueries` returns sorted copies. It never mutates the input collections. *(types: the input lists are readonly)*
 6. Every error code has JSDoc with a summary, `@fix` and `@verify`.
 7. Types are written once and inferred everywhere.
 8. A public export is never deleted because nothing uses it. This is a general-purpose library.
