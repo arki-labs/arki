@@ -17,7 +17,7 @@
 - `@arki/fs/storage/index`: Storage - Factory. `FILE_READ_FAILURES`, `STORAGE_READ_FAILURES`, `STORAGE_WRITE_FAILURES`, `StorageCancelled`, `StorageNotFound`, `StorageRejected`, `StorageUnavailable`, `StorageWriteUncertain`, `createLocalStorageAdapter`, `createR2Storage`, `createS3StorageAdapter`, `createStorage`; and 13 more.
 - `@arki/fs/storage/local-adapter`: `LocalStorageAdapter`, `createLocalStorageAdapter`.
 - `@arki/fs/storage/r2`: Storage - Cloudflare R2 Preset. `createR2Storage`; types `R2StorageConfig`.
-- `@arki/fs/storage/s3-adapter`: `S3StorageAdapter`, `createS3StorageAdapter`.
+- `@arki/fs/storage/s3-adapter`: `S3StorageAdapter`, `STREAM_PART_BYTES`, `createS3StorageAdapter`.
 - `@arki/fs/storage/types`: types `LocalStorageConfig`, `S3StorageConfig`, `SignedUploadAdapter`, `SignedUrlOptions`, `StorageAdapter`, `StorageCallOptions`, `StorageConfig`, `StorageReadFailure`, `StorageWriteFailure`, `StoreOptions`, `StoredFile`, `StoredFileMetadata`.
 - `@arki/fs/files`: the portable half of the files table. `CONFIRM_UPLOAD_FAILURES`, `CREATE_UPLOAD_FAILURES`, `FILE_ERROR_CODES`, `FILE_READ_FAILURES`, `FILE_URL_FAILURES`, `FileStorageError`, `FileUnavailable`, `FileWrongState`, `REMOVE_FILE_FAILURES`, `STORAGE_READ_FAILURES`, `STORAGE_WRITE_FAILURES`, `StorageCancelled`; and 25 more.
 - `@arki/fs/orpc`: the files table over oRPC, contract-first. `filesContract`, `filesRouter`, `filesUploadClient`; types `FilesContract`.
