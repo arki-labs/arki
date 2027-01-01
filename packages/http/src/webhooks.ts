@@ -22,11 +22,11 @@ import { z } from 'zod';
 
 import type { IdOf } from '@arki/contracts';
 import { defineId } from '@arki/contracts';
-import { isFailure, UnexpectedDefect } from '@arki/failure';
+import { invariant, isFailure, UnexpectedDefect } from '@arki/failure';
 
 import type { WebhookFailure, WebhookSignFailure, WebhookVerifyFailure } from './webhook-failures.js';
 import { fromBase64, readCapped, toBase64, toHex } from './bytes.js';
-import { HTTP_ERROR_CODES, HttpConfigError } from './error.js';
+import { HTTP_ERROR_CODES, HttpConfigError, HttpTypeError } from './error.js';
 import { RequestCancelled } from './failures.js';
 import {
   WEBHOOK_VERIFY_FAILURES,
@@ -44,7 +44,7 @@ export const webhookDeliveryId = defineId('', { kind: 'http.webhook.delivery', f
 export type WebhookDeliveryId = IdOf<typeof webhookDeliveryId>;
 
 // Re-exported so code that imports only this entry (not the server root) can match the codes.
-export { HTTP_ERROR_CODES, HttpConfigError, HttpError } from './error.js';
+export { HTTP_ERROR_CODES, HttpConfigError, HttpError, HttpTypeError } from './error.js';
 
 /** A request to check: its headers and the exact bytes of its body. */
 export type WebhookMessage = { readonly headers: Headers; readonly body: Uint8Array<ArrayBuffer> };
@@ -179,9 +179,17 @@ const cryptoOperation = async (operation: 'importKey' | 'verify' | 'sign' | 'dig
 
 /** Constructing a view checks real buffer slots and rejects detached buffers. */
 const cryptoBytes = (value: unknown, length: number): Uint8Array<ArrayBuffer> => {
-  if (!(value instanceof ArrayBuffer)) throw new TypeError('Web Crypto returned an invalid buffer.');
+  if (!(value instanceof ArrayBuffer)) throw new HttpTypeError({
+    code: HTTP_ERROR_CODES.invalidWebCrypto,
+    message: 'Web Crypto returned an invalid buffer.',
+    remediation: 'Use the runtime\'s own globalThis.crypto, or a polyfill that follows the Web Crypto standard.',
+  });
   const bytes = new Uint8Array(value);
-  if (bytes.length !== length) throw new TypeError('Web Crypto returned an invalid buffer length.');
+  if (bytes.length !== length) throw new HttpTypeError({
+    code: HTTP_ERROR_CODES.invalidWebCrypto,
+    message: 'Web Crypto returned an invalid buffer length.',
+    remediation: 'Use the runtime\'s own globalThis.crypto, or a polyfill that follows the Web Crypto standard.',
+  });
   return bytes;
 };
 
@@ -200,7 +208,11 @@ function defineScheme<TId extends string | undefined>(parts: SchemeParts<TId>): 
           ]);
           if (isFailure(outcome)) return outcome;
           if (typeof CryptoKey === 'undefined' || !(outcome.result instanceof CryptoKey))
-            throw new TypeError('Web Crypto returned an invalid key.');
+            throw new HttpTypeError({
+              code: HTTP_ERROR_CODES.invalidWebCrypto,
+              message: 'Web Crypto returned an invalid key.',
+              remediation: 'Use the runtime\'s own globalThis.crypto, or a polyfill that follows the Web Crypto standard.',
+            });
           result.push(outcome.result);
         }
         return result;
@@ -236,7 +248,11 @@ function defineScheme<TId extends string | undefined>(parts: SchemeParts<TId>): 
             const outcome = await cryptoOperation('verify', ['HMAC', key, bytes, signed]);
             if (isFailure(outcome)) return outcome;
             if (typeof outcome.result !== 'boolean')
-              throw new TypeError('Web Crypto returned an invalid verification result.');
+              throw new HttpTypeError({
+                code: HTTP_ERROR_CODES.invalidWebCrypto,
+                message: 'Web Crypto returned an invalid verification result.',
+                remediation: 'Use the runtime\'s own globalThis.crypto, or a polyfill that follows the Web Crypto standard.',
+              });
             if (outcome.result) {
               matched = true;
               break;
@@ -257,7 +273,11 @@ function defineScheme<TId extends string | undefined>(parts: SchemeParts<TId>): 
       observeWebhook('http.webhook.sign', async () => {
         const timestamp = options.timestamp ?? Math.floor(Date.now() / 1000);
         if (!Number.isSafeInteger(timestamp) || timestamp < 0)
-          throw new TypeError('Webhook signing time must be Unix seconds.');
+          throw new HttpTypeError({
+            code: HTTP_ERROR_CODES.invalidWebhookOption,
+            message: 'Webhook signing time must be Unix seconds.',
+            remediation: 'Pass timestamp in whole seconds ≥ 0, such as Math.floor(Date.now() / 1000).',
+          });
         const id = options.id ?? (parts.needsId ? webhookDeliveryId.create() : '');
         if (isFailure(id)) return id;
         const stamp = parts.stamp(id, String(timestamp));
@@ -265,7 +285,8 @@ function defineScheme<TId extends string | undefined>(parts: SchemeParts<TId>): 
         const imported = await keys();
         if (isFailure(imported)) return imported;
         const [key] = imported;
-        if (key === undefined) throw new TypeError('Webhook signing key is missing.');
+        // The scheme's factory refuses an empty secret list (E012), so a signing key is always there.
+        invariant(key !== undefined, 'Webhook signing key is missing.');
         const outcome = await cryptoOperation('sign', ['HMAC', key, withPrefix(stamp.prefix, bytes)]);
         if (isFailure(outcome)) return outcome;
         const mac = cryptoBytes(
@@ -456,7 +477,11 @@ export function verifyWebhook<TId extends string | undefined>(
     observeWebhook('http.webhook.request', async () => {
       if (cancelled(req)) return RequestCancelled();
       if (!Number.isSafeInteger(maxBodyBytes) || maxBodyBytes < 0)
-        throw new TypeError('Webhook body limit must be a nonnegative integer.');
+        throw new HttpTypeError({
+          code: HTTP_ERROR_CODES.invalidWebhookOption,
+          message: 'Webhook body limit must be a nonnegative integer.',
+          remediation: 'Pass maxBodyBytes as a whole number of bytes ≥ 0, or leave it out for 1 MiB.',
+        });
       let body: Uint8Array<ArrayBuffer> | undefined;
       try {
         body = await readCapped(req.clone().body, maxBodyBytes);
@@ -474,7 +499,11 @@ export function verifyWebhook<TId extends string | undefined>(
       if (cancelled(req)) return RequestCancelled();
       if (isFailure(verified)) {
         if (WEBHOOK_VERIFY_FAILURES.some(definition => definition.is(verified))) return verified;
-        throw new TypeError('Webhook scheme returned an undeclared failure.');
+        throw new HttpTypeError({
+          code: HTTP_ERROR_CODES.invalidWebhookResult,
+          message: 'Webhook scheme returned an undeclared failure.',
+          remediation: 'Return one of WEBHOOK_VERIFY_FAILURES, or { id, timestamp, body } with body as a Uint8Array.',
+        });
       }
       if (
         typeof verified !== 'object' ||
@@ -484,7 +513,11 @@ export function verifyWebhook<TId extends string | undefined>(
         (verified.timestamp !== undefined && (!Number.isSafeInteger(verified.timestamp) || verified.timestamp < 0)) ||
         !(verified.body instanceof Uint8Array)
       )
-        throw new TypeError('Webhook scheme returned an invalid result.');
+        throw new HttpTypeError({
+          code: HTTP_ERROR_CODES.invalidWebhookResult,
+          message: 'Webhook scheme returned an invalid result.',
+          remediation: 'Return one of WEBHOOK_VERIFY_FAILURES, or { id, timestamp, body } with body as a Uint8Array.',
+        });
       return { webhook: verified };
     });
 }

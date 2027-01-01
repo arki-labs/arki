@@ -708,6 +708,7 @@ Rules:
 - A handler that throws something else answers 500 with `ARKI_HTTP_E500`. The message is redacted unless `NODE_ENV=development`.
 - Boot and shutdown problems (`E0NN`) do not reach the wire. They surface in `app.diagnostics`.
 - `listen` and `stop` reject with a coded error you can catch.
+- A mistake in a value you pass throws an `HttpConfigError`, or an `HttpTypeError` (a `TypeError`) for a value of the wrong type. Both carry `code`, `remediation` and `docsUrl`. `HttpErrorCode` is the union of `HTTP_ERROR_CODES`.
 
 See [Error codes](#error-codes) for the full list.
 
@@ -724,7 +725,11 @@ Stable API — match on codes, never parse messages.
 | `ARKI_HTTP_E008` | a bundle token's service was missing at boot (erased composition only) |
 | `ARKI_HTTP_E011` | a route contract is inconsistent (params vs path, headers, responses). Thrown by `route.*()` |
 | `ARKI_HTTP_E012` | a webhook scheme has no secret, an empty one, or one it cannot decode. Thrown when the scheme is created |
-| `ARKI_HTTP_E013` | a contract schema cannot describe itself as JSON Schema (no `~standard.jsonSchema`, or the conversion threw). Thrown by `toOpenApi` / `contractMeta`; fix with `withJsonSchema` |
+| `ARKI_HTTP_E013` | a contract schema cannot describe itself as JSON Schema (no `~standard.jsonSchema`, the conversion threw, or it gave data that is not plain JSON). Thrown by `toOpenApi` / `contractMeta`; fix with `withJsonSchema` |
+| `ARKI_HTTP_E015` | Web Crypto returned a key, buffer or verify result of the wrong shape (often a broken polyfill). A webhook call returns it as the `cause` of `UnexpectedDefect` |
+| `ARKI_HTTP_E016` | a webhook option is out of range: a `sign` timestamp that is not whole Unix seconds, or a `maxBodyBytes` that is not a whole number ≥ 0 |
+| `ARKI_HTTP_E017` | a custom webhook scheme's `verify` returned a failure that is not a webhook failure, or a result without a byte `body` |
+| `ARKI_HTTP_E018` | `FETCH_ALLOW_HOSTS` is set while `NODE_ENV` is `production`. Thrown by `fetchAllowedHosts` |
 | `ARKI_HTTP_E400` | request validation failed (params/headers/query/body) or body is not valid JSON |
 | `ARKI_HTTP_E401` / `E403` | credential / permission rejection (thrown by your steps) |
 | `ARKI_HTTP_E404` | no route matches |

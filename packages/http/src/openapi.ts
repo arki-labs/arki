@@ -12,7 +12,7 @@ import type { StandardSchemaV1 } from '@arki/schema';
 import { hasJsonSchema, is, isStandardSchema, plainObjectSchema } from '@arki/schema';
 
 import type { ContractLike } from './contract.js';
-import { HTTP_ERROR_CODES, HttpConfigError } from './error.js';
+import { HTTP_ERROR_CODES, HttpConfigError, HttpTypeError } from './error.js';
 import { openApiPaths, pathPlaceholders } from './path.js';
 import { isRawOutput } from './raw.js';
 import type { Fields, Wire } from './wire.js';
@@ -174,12 +174,27 @@ function toJsonObject(value: unknown): JsonObject {
   try {
     serialized = JSON.stringify(value);
   } catch (error) {
-    throw new TypeError('Value must be JSON-serializable manifest data.', { cause: error });
+    throw new HttpTypeError({
+      code: HTTP_ERROR_CODES.noJsonSchema,
+      message: 'Value must be JSON-serializable manifest data.',
+      remediation: JSON_SCHEMA_REMEDIATION,
+      cause: error,
+    });
   }
-  if (serialized === undefined) throw new TypeError('Value must be a JSON-serializable object.');
+  if (serialized === undefined) {
+    throw new HttpTypeError({
+      code: HTTP_ERROR_CODES.noJsonSchema,
+      message: 'Value must be a JSON-serializable object.',
+      remediation: JSON_SCHEMA_REMEDIATION,
+    });
+  }
   const parsed = JSON.parse(serialized) as unknown;
   if (!isJsonObject(parsed) || !jsonDeepEqual(value, parsed)) {
-    throw new TypeError('Value must be a JSON-serializable object without lossy coercions.');
+    throw new HttpTypeError({
+      code: HTTP_ERROR_CODES.noJsonSchema,
+      message: 'Value must be a JSON-serializable object without lossy coercions.',
+      remediation: JSON_SCHEMA_REMEDIATION,
+    });
   }
   return parsed;
 }

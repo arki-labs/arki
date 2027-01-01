@@ -95,6 +95,34 @@ export const HTTP_ERROR_CODES = {
    */
   noJsonSchema: 'ARKI_HTTP_E013',
   /**
+   * The runtime's Web Crypto returned a value of the wrong shape (a key, a buffer or a verify result), so a webhook cannot be signed or checked. Usually a broken polyfill.
+   *
+   * @fix Use the runtime's own `globalThis.crypto`, or a polyfill that follows the Web Crypto standard.
+   * @verify bun run test -- src/tests/webhooks.test.ts
+   */
+  invalidWebCrypto: 'ARKI_HTTP_E015',
+  /**
+   * A webhook option is out of range: a `sign` timestamp that is not whole Unix seconds ≥ 0, or a `maxBodyBytes` that is not a whole number ≥ 0.
+   *
+   * @fix Pass `timestamp` in whole seconds (`Math.floor(Date.now() / 1000)`), and `maxBodyBytes` as a whole number of bytes.
+   * @verify bun run test -- src/tests/webhooks.test.ts
+   */
+  invalidWebhookOption: 'ARKI_HTTP_E016',
+  /**
+   * A custom webhook scheme's `verify` returned a failure that is not a webhook failure, or a result without a byte `body`.
+   *
+   * @fix Return one of `WEBHOOK_VERIFY_FAILURES`, or `{ id, timestamp, body }` with `body` as a `Uint8Array`.
+   * @verify bun run test -- src/tests/webhooks.test.ts
+   */
+  invalidWebhookResult: 'ARKI_HTTP_E017',
+  /**
+   * `FETCH_ALLOW_HOSTS` is set while `NODE_ENV` is `production`. The variable turns off the private-address guard, so it is for tests only.
+   *
+   * @fix Unset `FETCH_ALLOW_HOSTS` in production, or run the test with another `NODE_ENV`.
+   * @verify bun run test -- src/tests/public-fetch.test.ts
+   */
+  allowHostsInProduction: 'ARKI_HTTP_E018',
+  /**
    * Request validation failed (params, headers, query or body), or the body is not valid JSON. Answers 400.
    *
    * @fix Send a request that matches the contract. The error `issues` list each failing field.
@@ -201,6 +229,9 @@ export const HTTP_ERROR_CODES = {
   invalidResponse: 'ARKI_HTTP_E511',
 } as const;
 
+/** A code of `HTTP_ERROR_CODES`. */
+export type HttpErrorCode = (typeof HTTP_ERROR_CODES)[keyof typeof HTTP_ERROR_CODES];
+
 const docsUrlFor = (code: string): string => `https://arki.dev/http/errors/${code.toLowerCase().replaceAll('_', '-')}`;
 
 /**
@@ -265,6 +296,30 @@ export class HttpConfigError extends Error {
     this.code = fields.code;
     this.remediation = fields.remediation;
     this.docsUrl = fields.docsUrl ?? docsUrlFor(fields.code);
+  }
+}
+
+/**
+ * A coded value of the wrong type given to `@arki/http`: a webhook option, a custom scheme's
+ * result, data for a manifest, or a broken Web Crypto. It is a `TypeError`, with the same
+ * `code`, `remediation` and `docsUrl` as {@link HttpConfigError}.
+ */
+export class HttpTypeError extends TypeError {
+  readonly code: HttpErrorCode;
+  readonly remediation: string;
+  readonly docsUrl: string;
+
+  constructor(fields: {
+    readonly code: HttpErrorCode;
+    readonly message: string;
+    readonly remediation: string;
+    readonly cause?: unknown;
+  }) {
+    super(fields.message, fields.cause === undefined ? {} : { cause: fields.cause });
+    this.name = 'HttpTypeError';
+    this.code = fields.code;
+    this.remediation = fields.remediation;
+    this.docsUrl = docsUrlFor(fields.code);
   }
 }
 

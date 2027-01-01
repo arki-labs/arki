@@ -68,10 +68,11 @@ export {
   HTTP_ERROR_CODES,
   HttpConfigError,
   HttpError,
+  HttpTypeError,
   orThrowHttp,
   toErrorResponse,
 } from './error.js';
-export type { HttpErrorEnvelope } from './error.js';
+export type { HttpErrorCode, HttpErrorEnvelope } from './error.js';
 
 export { contractMeta, toOpenApi } from './openapi.js';
 export type { OpenApiInfo, RouteMeta } from './openapi.js';

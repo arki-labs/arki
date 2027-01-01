@@ -1,7 +1,9 @@
 import type { Agent as UndiciAgent, fetch as undiciFetch } from 'undici/index.js';
 import ipaddr from 'ipaddr.js';
 
-import { isFailure } from '@arki/failure';
+import { invariant, isFailure } from '@arki/failure';
+
+import { HTTP_ERROR_CODES, HttpConfigError } from './error.js';
 
 import {
   NetworkFailure,
@@ -65,7 +67,11 @@ export function fetchAllowedHosts(
     .map(host => host.trim().toLowerCase())
     .filter(host => host !== '');
   if (listed.length > 0 && env['NODE_ENV'] === 'production')
-    throw new Error(`${FETCH_ALLOW_HOSTS_ENV} is for tests only; refusing to run in production.`);
+    throw new HttpConfigError({
+      code: HTTP_ERROR_CODES.allowHostsInProduction,
+      message: `${FETCH_ALLOW_HOSTS_ENV} is for tests only; refusing to run in production.`,
+      remediation: `Unset ${FETCH_ALLOW_HOSTS_ENV} in production, or run the test with another NODE_ENV.`,
+    });
   return new Set(listed);
 }
 
@@ -190,7 +196,7 @@ function connectOrder(addresses: readonly ResolvedAddress[]): readonly ResolvedA
 
 /** An undici agent that can only connect to this one checked address. */
 function pinnedAgent(Agent: typeof UndiciAgent, address: ResolvedAddress | undefined): UndiciAgent {
-  if (address === undefined) throw new Error('A pinned connection needs an address.');
+  invariant(address !== undefined, 'A pinned connection needs an address.');
   return new Agent({
     connect: {
       autoSelectFamily: false,
@@ -395,6 +401,7 @@ export function publicFetch(options: { maxBytes?: number; timeoutMs?: number; tr
         });
     if (isFailure(result)) {
       if (RequestCancelled.is(result)) throw signal.reason;
+      // A fetch network error is a TypeError by the Fetch standard; its `cause` is the coded failure.
       throw new TypeError(result.message, { cause: result });
     }
     return new Response(NULL_BODY_STATUSES.has(result.status) ? null : result.bytes, {

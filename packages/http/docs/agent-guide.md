@@ -93,6 +93,10 @@ The full table is in `README.md` under "Error codes", and every code has `@fix` 
 | `ARKI_HTTP_E400` | Request validation failed.                         | Send a request that fits the contract. |
 | `http.idempotency_key_reused` | An idempotency key was reused for another request. | Use a new key.                         |
 | `ARKI_HTTP_E510` | A `Response` without `output: raw()`.              | Declare `raw()`.                       |
+| `ARKI_HTTP_E016` | A webhook option is out of range.                  | Pass whole seconds and whole bytes.    |
+| `ARKI_HTTP_E018` | `FETCH_ALLOW_HOSTS` is set in production.          | Unset it outside tests.                |
+
+A value of the wrong type throws an `HttpTypeError`. It is a `TypeError` with the same `code`, `remediation` and `docsUrl` as `HttpConfigError`. Inside a webhook call it comes back as the `cause` of `UnexpectedDefect`.
 
 ## Verify
 
