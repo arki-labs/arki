@@ -10,6 +10,7 @@ import type { Instant, PlainDate, Timeline } from './types.js';
 import { instant, plainDate } from './core.js';
 import { InvalidNativeDate, unknownTimeZone } from './failures.js';
 import { isValidTimeZone } from './internal/system-zone.js';
+import { DATE_ERROR_CODES, DateError } from './errors.js';
 
 /** The instant a `Date` represents. */
 export function fromDate(value: Date): Instant {
@@ -80,7 +81,11 @@ export function toPickerDate(value: PlainDate, basis: DateBasis = LOCAL): Date {
     }
   }
   if (!pickerFields(result, basis).equals(value)) {
-    throw new RangeError(`${value.toString()} cannot be represented as a Date in the ${basis.basis} basis`);
+    throw new DateError(
+      DATE_ERROR_CODES.notRepresentable,
+      `${value.toString()} cannot be represented as a Date in the ${basis.basis} basis`,
+      'Use another basis, or pick a day that exists in the zone.',
+    );
   }
   return result;
 }

@@ -41,6 +41,7 @@ import { addPoint, comparePoints, isCalendarUnit } from './internal/point.js';
 import { startOfWeekDate } from './internal/week.js';
 import { startOfZoned } from './internal/zoned.js';
 import { isDuration, isInstant, ISO_WEEK, isPlainDate, isPlainDateTime, isZonedDateTime } from './types.js';
+import { DATE_ERROR_CODES, DateError, DateTypeError } from './errors.js';
 
 export type ArithmeticOptions = Readonly<{ overflow?: Overflow }>;
 export type SetOptions = Readonly<{ overflow?: Overflow; disambiguation?: Disambiguation }>;
@@ -141,7 +142,11 @@ function startOfDate(date: PlainDate, unit: CalendarUnit, rules: WeekRules): Pla
 function startOfPoint(value: Point, unit: Unit, rules: WeekRules): Point {
   if (isCalendarUnit(unit)) {
     if (isInstant(value))
-      throw new RangeError(`startOf(${unit}) needs a zone — project the Instant with inZone() first`);
+      throw new DateError(
+        DATE_ERROR_CODES.missingTimeZone,
+        `startOf(${unit}) needs a zone — project the Instant with inZone() first`,
+        'Project the Instant with inZone() first.',
+      );
     if (isPlainDate(value)) return startOfDate(value, unit, rules);
     if (isZonedDateTime(value)) {
       const fast = startOfZoned(value, unit, rules);
@@ -151,7 +156,12 @@ function startOfPoint(value: Point, unit: Unit, rules: WeekRules): Point {
     if (isPlainDateTime(value)) return date.toPlainDateTime();
     return date.toZonedDateTime({ timeZone: value.timeZoneId });
   }
-  if (isPlainDate(value)) throw new RangeError(`startOf(${unit}) is not defined for a PlainDate`);
+  if (isPlainDate(value))
+    throw new DateError(
+      DATE_ERROR_CODES.noTimeOfDay,
+      `startOf(${unit}) is not defined for a PlainDate`,
+      'Use a date unit, or turn the PlainDate into a PlainDateTime first.',
+    );
   return value.round({ smallestUnit: unit, roundingMode: 'floor' });
 }
 
@@ -269,7 +279,11 @@ function roundTime(
 
 function assertCalendarIncrement(unit: Unit, increment: number): void {
   if (increment !== 1)
-    throw new RangeError(`Rounding to ${String(increment)} ${unit}s is not supported; calendar units round to 1`);
+    throw new DateError(
+      DATE_ERROR_CODES.unsupportedIncrement,
+      `Rounding to ${String(increment)} ${unit}s is not supported; calendar units round to 1`,
+      'Drop increment for calendar units.',
+    );
 }
 
 function roundPoint(
@@ -281,7 +295,12 @@ function roundPoint(
   const increment = options?.increment ?? 1;
   const rules = options?.week ?? ISO_WEEK;
   if (!isCalendarUnit(unit)) {
-    if (isPlainDate(value)) throw new RangeError(`Cannot round a PlainDate to ${unit}`);
+    if (isPlainDate(value))
+      throw new DateError(
+        DATE_ERROR_CODES.noTimeOfDay,
+        `Cannot round a PlainDate to ${unit}`,
+        'Round a PlainDate to a date unit.',
+      );
     const tie: TemporalRoundingMode = options?.tie === 'earlier' ? 'halfFloor' : 'halfCeil';
     return roundTime(value, unit, increment, mode === 'round' ? tie : mode);
   }
@@ -314,7 +333,11 @@ function spanNanoseconds(from: Point, to: Point): bigint {
       BigInt(d.nanoseconds)
     );
   }
-  throw new TypeError('spanNanoseconds needs two values of the same kind');
+  throw new DateTypeError(
+    DATE_ERROR_CODES.mixedKinds,
+    'spanNanoseconds needs two values of the same kind',
+    'Convert both values to the same kind first.',
+  );
 }
 
 /** Round down to the unit (or to a multiple of it via `increment`). Same as `startOf` for calendar units. */
@@ -354,19 +377,30 @@ function isDateUnit(unit: DurationUnit): unit is DateUnit {
 
 function untilPoint(from: Point, to: Point, largestUnit: DurationUnit): Duration {
   if (isPlainDate(from) && isPlainDate(to)) {
-    if (!isDateUnit(largestUnit)) throw new RangeError(`A PlainDate difference cannot be measured in ${largestUnit}s`);
+    if (!isDateUnit(largestUnit))
+      throw new DateError(
+        DATE_ERROR_CODES.noTimeOfDay,
+        `A PlainDate difference cannot be measured in ${largestUnit}s`,
+        'Measure a PlainDate difference in days, weeks, months or years.',
+      );
     return from.until(to, { largestUnit });
   }
   if (isPlainDateTime(from) && isPlainDateTime(to)) return from.until(to, { largestUnit });
   if (isZonedDateTime(from) && isZonedDateTime(to)) return from.until(to, { largestUnit });
   if (isInstant(from) && isInstant(to)) {
     if (isDateUnit(largestUnit))
-      throw new RangeError(
+      throw new DateError(
+        DATE_ERROR_CODES.missingTimeZone,
         `An Instant difference cannot be measured in ${largestUnit}s — project it with inZone() first`,
+        'Project both Instants with inZone() first.',
       );
     return from.until(to, { largestUnit });
   }
-  throw new TypeError('diff needs two values of the same kind');
+  throw new DateTypeError(
+    DATE_ERROR_CODES.mixedKinds,
+    'diff needs two values of the same kind',
+    'Convert both values to the same kind first.',
+  );
 }
 
 /** Temporal needs a calendar anchor to total months/years; an Instant has none. */

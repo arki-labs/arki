@@ -1,5 +1,6 @@
 import type { Amount, Duration } from '../types.js';
 import { isDuration, Temporal } from '../types.js';
+import { DATE_ERROR_CODES, DateError } from '../errors.js';
 
 /**
  * What Temporal's `add`/`subtract` accept. A plain field object is passed
@@ -27,7 +28,12 @@ export function toDurationInput(amount: Amount | Duration): DurationInput {
   if (isDuration(amount)) return amount;
   if (amount.quarters === undefined) return amount;
   const { quarters, months = 0, ...rest } = amount;
-  if (!Number.isInteger(quarters)) throw new RangeError(`quarters must be an integer, received ${String(quarters)}`);
+  if (!Number.isInteger(quarters))
+    throw new DateError(
+      DATE_ERROR_CODES.invalidNumber,
+      `quarters must be an integer, received ${String(quarters)}`,
+      'Pass a whole number of quarters.',
+    );
   return { ...rest, months: months + quarters * 3 };
 }
 

@@ -46,6 +46,7 @@ import { format } from './format.js';
 import { resolveLocale } from './internal/locale.js';
 import { Temporal } from './types.js';
 import { isValidTimeZone } from './zone.js';
+import { DATE_ERROR_CODES, DateError } from './errors.js';
 
 /** Locale (BCP 47, default `'en-US'`) whose month, weekday and AM/PM words are accepted. */
 export type ParseOptions = Readonly<{ locale?: string }>;
@@ -334,7 +335,11 @@ function compile(operation: Operation, pattern: string, options: ParseOptions | 
       // Ordinal forms (`do`, `Mo`, …) are not parsed.
       const matcher = chunk.endsWith('o') ? undefined : tokenMatcher(chunk, locale);
       if (matcher === undefined) {
-        throw new RangeError(`${operation}: unsupported pattern token "${chunk}"; wrap literal text in single quotes`);
+        throw new DateError(
+          DATE_ERROR_CODES.unsupportedToken,
+          `${operation}: unsupported pattern token "${chunk}"; wrap literal text in single quotes`,
+          'Use a supported token, or wrap literal text in single quotes.',
+        );
       }
       matchers.push(matcher);
       letters.add(chunk.charAt(0));
@@ -353,21 +358,46 @@ function has(plan: Plan, ...letters: string[]): boolean {
 
 function checkPattern(plan: Plan): void {
   const { operation, pattern } = plan;
-  if (!has(plan, 'y')) throw new RangeError(`${operation}: pattern "${pattern}" has no year token (y)`);
+  if (!has(plan, 'y'))
+    throw new DateError(
+      DATE_ERROR_CODES.invalidPattern,
+      `${operation}: pattern "${pattern}" has no year token (y)`,
+      'Add a year token (y).',
+    );
   if (has(plan, 'D')) {
     if (has(plan, 'M', 'L', 'd')) {
-      throw new RangeError(`${operation}: pattern "${pattern}" mixes day of year (D) with month or day tokens`);
+      throw new DateError(
+        DATE_ERROR_CODES.invalidPattern,
+        `${operation}: pattern "${pattern}" mixes day of year (D) with month or day tokens`,
+        'Use either D, or M and d, not both.',
+      );
     }
   } else {
-    if (!has(plan, 'M', 'L')) throw new RangeError(`${operation}: pattern "${pattern}" has no month token (M or L)`);
-    if (!has(plan, 'd')) throw new RangeError(`${operation}: pattern "${pattern}" has no day token (d)`);
+    if (!has(plan, 'M', 'L'))
+      throw new DateError(
+        DATE_ERROR_CODES.invalidPattern,
+        `${operation}: pattern "${pattern}" has no month token (M or L)`,
+        'Add a month token (M or L).',
+      );
+    if (!has(plan, 'd'))
+      throw new DateError(
+        DATE_ERROR_CODES.invalidPattern,
+        `${operation}: pattern "${pattern}" has no day token (d)`,
+        'Add a day token (d).',
+      );
   }
   if (has(plan, 'h', 'K') && !has(plan, 'a')) {
-    throw new RangeError(`${operation}: pattern "${pattern}" uses a 12-hour token (h or K) without an AM/PM token (a)`);
+    throw new DateError(
+      DATE_ERROR_CODES.invalidPattern,
+      `${operation}: pattern "${pattern}" uses a 12-hour token (h or K) without an AM/PM token (a)`,
+      'Add an AM/PM token (a), or use H for 24-hour time.',
+    );
   }
   if (operation !== 'parseZoned' && has(plan, 'X', 'x')) {
-    throw new RangeError(
+    throw new DateError(
+      DATE_ERROR_CODES.invalidPattern,
       `${operation}: pattern "${pattern}" has an offset token, which names an exact instant; use parseZoned`,
+      'Use parseZoned for text with an offset.',
     );
   }
 }

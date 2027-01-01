@@ -23,6 +23,7 @@ import { assertSameKind } from './internal/kind.js';
 import { comparePoints, isCalendarUnit } from './internal/point.js';
 import { startOf } from './math.js';
 import { isInstant, ISO_WEEK, isPlainDate, isPlainDateTime, isZonedDateTime } from './types.js';
+import { DATE_ERROR_CODES, DateError, DateTypeError } from './errors.js';
 
 function equalsPoint(a: Point, b: Point): boolean {
   assertSameKind(a, b, 'equals');
@@ -80,7 +81,12 @@ export type SameOptions = Readonly<{
 
 function toBucketable(value: Point, timeZone: string | undefined, unit: string): Civil {
   if (isInstant(value)) {
-    if (!timeZone) throw new TypeError(`isSame(${unit}) on Instants needs a timeZone option`);
+    if (!timeZone)
+      throw new DateTypeError(
+        DATE_ERROR_CODES.missingTimeZone,
+        `isSame(${unit}) on Instants needs a timeZone option`,
+        'Pass the timeZone option, or project both Instants with inZone() first.',
+      );
     return value.toZonedDateTimeISO(timeZone);
   }
   if (isZonedDateTime(value) && timeZone) return value.withTimeZone(timeZone);
@@ -128,8 +134,10 @@ export function isSame(a: Point, b: Point, unit: Unit, options?: SameOptions): b
   const left = toBucketable(a, options?.timeZone, unit);
   const right = toBucketable(b, options?.timeZone, unit);
   if (isZonedDateTime(left) && isZonedDateTime(right) && left.timeZoneId !== right.timeZoneId) {
-    throw new TypeError(
+    throw new DateTypeError(
+      DATE_ERROR_CODES.missingTimeZone,
       `isSame(${unit}) across zones ${left.timeZoneId} and ${right.timeZoneId} needs an explicit timeZone option`,
+      'Pass a timeZone option so both values are bucketed in one zone.',
     );
   }
   if (isCalendarUnit(unit)) {
@@ -137,7 +145,12 @@ export function isSame(a: Point, b: Point, unit: Unit, options?: SameOptions): b
     // far cheaper than rebuilding zoned midnights.
     return startOf(plainDate(left), unit, options).equals(startOf(plainDate(right), unit, options));
   }
-  if (isPlainDate(left) || isPlainDate(right)) throw new RangeError(`isSame(${unit}) is not defined for a PlainDate`);
+  if (isPlainDate(left) || isPlainDate(right))
+    throw new DateError(
+      DATE_ERROR_CODES.noTimeOfDay,
+      `isSame(${unit}) is not defined for a PlainDate`,
+      'Compare PlainDates by day, week, month, quarter or year.',
+    );
   return equalsPoint(startOf(left, unit, options), startOf(right, unit, options));
 }
 
@@ -164,7 +177,12 @@ export function isBetween<T extends Point>(
   end: NoInfer<T>,
   options?: Readonly<{ bounds?: Bounds }>,
 ): boolean {
-  if (comparePoints(start, end) > 0) throw new RangeError('isBetween: start is after end');
+  if (comparePoints(start, end) > 0)
+    throw new DateError(
+      DATE_ERROR_CODES.reversedRange,
+      'isBetween: start is after end',
+      'Pass the earlier bound as start.',
+    );
   const bounds = options?.bounds ?? '[)';
   const lower = comparePoints(value, start);
   const upper = comparePoints(value, end);
@@ -185,7 +203,12 @@ export function max<T extends Point>(values: readonly [T, ...T[]]): T {
 
 /** `value` limited to `[minimum, maximum]`. */
 export function clamp<T extends Point>(value: T, minimum: NoInfer<T>, maximum: NoInfer<T>): T {
-  if (comparePoints(minimum, maximum) > 0) throw new RangeError('clamp: minimum is after maximum');
+  if (comparePoints(minimum, maximum) > 0)
+    throw new DateError(
+      DATE_ERROR_CODES.reversedRange,
+      'clamp: minimum is after maximum',
+      'Pass the earlier bound as minimum.',
+    );
   if (comparePoints(value, minimum) < 0) return minimum;
   if (comparePoints(value, maximum) > 0) return maximum;
   return value;

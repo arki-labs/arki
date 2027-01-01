@@ -5,7 +5,7 @@
 ## Import paths
 
 <!-- llms:start -->
-- `@arki/date`: Date and time math on Temporal values: constructors, arithmetic, calendar, intervals, business days, formatting, parsing and relative text. `DATE_TEXT_OPERATIONS`, `DATE_TEXT_REASONS`, `DEFAULT_BUSINESS_CALENDAR`, `DEFAULT_WEEKEND`, `DateValue`, `ISO_WEEK`, `InvalidDateText`, `InvalidNativeDate`, `NATIVE_DATE_REASONS`, `SUNDAY_WEEK`, `Temporal`, `UnknownTimeZone`; and 225 more.
+- `@arki/date`: Date and time math on Temporal values: constructors, arithmetic, calendar, intervals, business days, formatting, parsing and relative text. `DATE_ERROR_CODES`, `DATE_TEXT_OPERATIONS`, `DATE_TEXT_REASONS`, `DEFAULT_BUSINESS_CALENDAR`, `DEFAULT_WEEKEND`, `DateError`, `DateTypeError`, `DateValue`, `ISO_WEEK`, `InvalidDateText`, `InvalidNativeDate`, `NATIVE_DATE_REASONS`; and 230 more.
 - `@arki/date/types`: Shared vocabulary for @arki/date. `ISO_WEEK`, `SUNDAY_WEEK`, `Temporal`, `isDuration`, `isInstant`, `isPlainDate`, `isPlainDateTime`, `isPoint`, `isZonedDateTime`, `kindOf`; types `Amount`, `AmountFor`; and 28 more.
 - `@arki/date/core`: Construction and parsing. `fromMillis`, `fromUnix`, `instant`, `parseISO`, `plainDate`, `plainDateTime`, `toISO`, `toInstant`, `toMillis`, `toPlainDate`, `toUnix`, `zoned`; and 2 more.
 - `@arki/date/interop`: The native `Date` boundary. `fromDate`, `fromPickerDate`, `systemTimeZone`, `toDate`, `toPickerDate`; types `DateBasis`.
@@ -13,7 +13,7 @@
 - `@arki/date/calendar`: Calendar facts: weekdays, week numbers, quarters, leap years, age. `DEFAULT_WEEKEND`, `age`, `calendarDaysBetween`, `dayOfWeek`, `dayOfYear`, `daysInMonth`, `daysInYear`, `easter`, `isLeapYear`, `isWeekday`, `isWeekend`, `isoWeek`; and 9 more.
 - `@arki/date/compare`: Equality, ordering and predicates. `clamp`, `compareAsc`, `compareDesc`, `equals`, `isAfter`, `isBefore`, `isBetween`, `isSame`, `isSameDay`, `isSameMonth`, `isSameOrAfter`, `isSameOrBefore`; and 8 more.
 - `@arki/date/zone`: Time-zone projection. `atTime`, `inZone`, `isValidTimeZone`, `offset`, `offsetMinutes`, `reinterpretZone`, `toUTC`.
-- `@arki/date/duration`: Durations: construction, field algebra, normalization, totals and human-readable text. `absDuration`, `addDuration`, `compareDurations`, `days`, `duration`, `formatDurationISO`, `formatDurationIntl`, `hours`, `humanizeDuration`, `isNegativeDuration`, `isZeroDuration`, `milliseconds`; and 15 more.
+- `@arki/date/duration`: Durations: construction, field algebra, normalization, totals and human-readable text. `absDuration`, `addDuration`, `compareDurations`, `days`, `duration`, `formatDurationISO`, `formatDurationIntl`, `hours`, `humanizeDuration`, `isNegativeDuration`, `isZeroDuration`, `milliseconds`; and 16 more.
 - `@arki/date/interval`: Interval algebra over half-open ranges `[start, end)`. `abuts`, `contains`, `each`, `gap`, `gapsBetween`, `intersection`, `interval`, `intervalEquals`, `intervalLength`, `isEmptyInterval`, `mergeIntervals`, `overlaps`; and 10 more.
 - `@arki/date/business`: Business-day arithmetic: weekends and holidays. `DEFAULT_BUSINESS_CALENDAR`, `addBusinessDays`, `businessCalendar`, `businessDaysBetween`, `businessDaysIn`, `isBusinessDay`, `nextBusinessDay`, `previousBusinessDay`, `subBusinessDays`; types `BusinessCalendar`, `BusinessCalendarOptions`.
 - `@arki/date/format`: Formatting: Unicode LDML patterns (`format`), ISO 8601 text (`formatISO`) and locale-native output (`formatIntl`). `format`, `formatISO`, `formatIntl`, `formatRange`; types `FormatIntlOptions`, `FormatOptions`.

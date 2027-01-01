@@ -26,6 +26,7 @@ import { resolveLocale } from './internal/locale.js';
 import { offsetAt } from './internal/offsets.js';
 import { systemTimeZone } from './interop.js';
 import { isInstant, isPlainDate, isPlainDateTime, isZonedDateTime, Temporal } from './types.js';
+import { DATE_ERROR_CODES, DateError } from './errors.js';
 
 /** Locale (BCP 47, default `'en-US'`) and time zone (IANA id) for formatting. */
 export type FormatOptions = Readonly<{ locale?: string; timeZone?: string }>;
@@ -44,7 +45,12 @@ function kindName(value: Point): string {
 
 function instantOf(value: Date): Temporal.Instant {
   const milliseconds = value.getTime();
-  if (Number.isNaN(milliseconds)) throw new RangeError('Invalid time value');
+  if (Number.isNaN(milliseconds))
+    throw new DateError(
+      DATE_ERROR_CODES.invalidDateObject,
+      'Invalid time value',
+      'Check the Date before formatting it.',
+    );
   return Temporal.Instant.fromEpochMilliseconds(milliseconds);
 }
 
@@ -54,14 +60,20 @@ function toSubject(value: Point | Date, timeZone: string | undefined, operation:
   if (isInstant(value)) return value.toZonedDateTimeISO(timeZone ?? systemTimeZone());
   if (isZonedDateTime(value)) {
     if (timeZone !== undefined && timeZone !== value.timeZoneId) {
-      throw new RangeError(
+      throw new DateError(
+        DATE_ERROR_CODES.zoneMismatch,
         `${operation}: timeZone "${timeZone}" does not match the ZonedDateTime's zone "${value.timeZoneId}"`,
+        'Drop the timeZone option, or move the value with withTimeZone() first.',
       );
     }
     return value.withCalendar('iso8601');
   }
   if (timeZone !== undefined) {
-    throw new RangeError(`${operation}: a ${kindName(value)} has no time zone; drop the timeZone option`);
+    throw new DateError(
+      DATE_ERROR_CODES.noTimeZone,
+      `${operation}: a ${kindName(value)} has no time zone; drop the timeZone option`,
+      'Drop the timeZone option.',
+    );
   }
   return value.withCalendar('iso8601');
 }
@@ -147,7 +159,12 @@ function plainFields(value: PlainDate | PlainDateTime): Fields {
 function toFields(value: Point | Date, timeZone: string | undefined, withNanos: boolean): Fields {
   if (value instanceof Date) {
     const epochMs = value.getTime();
-    if (Number.isNaN(epochMs)) throw new RangeError('Invalid time value');
+    if (Number.isNaN(epochMs))
+      throw new DateError(
+        DATE_ERROR_CODES.invalidDateObject,
+        'Invalid time value',
+        'Check the Date before formatting it.',
+      );
     return zonedFields(epochMs, 0, timeZone ?? systemTimeZone());
   }
   if (isInstant(value)) {
@@ -157,13 +174,21 @@ function toFields(value: Point | Date, timeZone: string | undefined, withNanos: 
   if (isZonedDateTime(value)) {
     const zone = value.timeZoneId;
     if (timeZone !== undefined && timeZone !== zone) {
-      throw new RangeError(`format: timeZone "${timeZone}" does not match the ZonedDateTime's zone "${zone}"`);
+      throw new DateError(
+        DATE_ERROR_CODES.zoneMismatch,
+        `format: timeZone "${timeZone}" does not match the ZonedDateTime's zone "${zone}"`,
+        'Drop the timeZone option, or move the value with withTimeZone() first.',
+      );
     }
     const [epochMs, nanos] = splitEpoch(value, withNanos);
     return zonedFields(epochMs, nanos, zone);
   }
   if (timeZone !== undefined) {
-    throw new RangeError(`format: a ${kindName(value)} has no time zone; drop the timeZone option`);
+    throw new DateError(
+      DATE_ERROR_CODES.noTimeZone,
+      `format: a ${kindName(value)} has no time zone; drop the timeZone option`,
+      'Drop the timeZone option.',
+    );
   }
   return plainFields(value);
 }
@@ -220,7 +245,11 @@ function partOf(
   // whole formatted text is that field, so `format` is exact.
   const alone = (type === 'month' || type === 'weekday') && parts.length === 1 && parts[0]?.type === 'literal';
   if (alone) return formatter.format(epochMs);
-  throw new RangeError(`format: locale "${locale}" produced no ${type} text`);
+  throw new DateError(
+    DATE_ERROR_CODES.runtimeUnsupported,
+    `format: locale "${locale}" produced no ${type} text`,
+    'Use a runtime with full Intl locale data, or a numeric token.',
+  );
 }
 
 /**
@@ -297,8 +326,10 @@ function zoneName(locale: string, value: Fields, width: 'short' | 'long'): strin
   const part = formatter.formatToParts(value.epochMs).find(candidate => candidate.type === 'timeZoneName');
   if (part === undefined) {
     // Hermes V1 splits "GMT+2" into literal parts and never emits a `timeZoneName` part.
-    throw new RangeError(
+    throw new DateError(
+      DATE_ERROR_CODES.runtimeUnsupported,
       `format: this runtime's Intl.DateTimeFormat#formatToParts cannot isolate the time zone name for locale "${locale}"; use the numeric offset tokens (xxx, XXX) instead`,
+      'Use the numeric offset tokens (xxx, XXX).',
     );
   }
   return part.value;
@@ -335,13 +366,21 @@ function offsetShort(minutes: number, delimiter: string): string {
 
 function needWall(value: Fields, token: string): Fields {
   if (value.kind === 'PlainDate')
-    throw new RangeError(`format: token "${token}" needs a time of day, but the value is a PlainDate`);
+    throw new DateError(
+      DATE_ERROR_CODES.noTimeOfDay,
+      `format: token "${token}" needs a time of day, but the value is a PlainDate`,
+      'Drop time tokens, or format a PlainDateTime.',
+    );
   return value;
 }
 
 function needZone(value: Fields, token: string): Fields {
   if (value.kind !== 'ZonedDateTime') {
-    throw new RangeError(`format: token "${token}" needs a time zone, but the value is a ${value.kind}`);
+    throw new DateError(
+      DATE_ERROR_CODES.noTimeZone,
+      `format: token "${token}" needs a time zone, but the value is a ${value.kind}`,
+      'Drop zone tokens, or format a ZonedDateTime or an Instant.',
+    );
   }
   return value;
 }
@@ -460,7 +499,11 @@ function formatToken(token: string, value: Fields, locale: string): string {
       return zoneName(locale, needZone(value, token), length <= 3 ? 'short' : 'long');
     }
     default: {
-      throw new RangeError(`format: unsupported pattern token "${token}"; wrap literal text in single quotes`);
+      throw new DateError(
+        DATE_ERROR_CODES.unsupportedToken,
+        `format: unsupported pattern token "${token}"; wrap literal text in single quotes`,
+        'Use a supported token, or wrap literal text in single quotes.',
+      );
     }
   }
 }
@@ -616,10 +659,18 @@ export function formatIntl(value: Point | Date, options: FormatIntlOptions = {})
   if (isPlainDate(subject)) {
     const timeOption = TIME_OPTIONS.find(key => intl[key] !== undefined);
     if (timeOption !== undefined) {
-      throw new RangeError(`formatIntl: a PlainDate has no time of day; drop the "${timeOption}" option`);
+      throw new DateError(
+        DATE_ERROR_CODES.noTimeOfDay,
+        `formatIntl: a PlainDate has no time of day; drop the "${timeOption}" option`,
+        'Drop the time options for a PlainDate.',
+      );
     }
   } else if (intl.timeZoneName !== undefined) {
-    throw new RangeError('formatIntl: a PlainDateTime has no time zone; drop the "timeZoneName" option');
+    throw new DateError(
+      DATE_ERROR_CODES.noTimeZone,
+      'formatIntl: a PlainDateTime has no time zone; drop the "timeZoneName" option',
+      'Drop the timeZoneName option.',
+    );
   }
   // Plain values: render their fields as a UTC wall clock so no zone shifts them.
   return dateTimeFormat(locale, { ...intl, timeZone: 'UTC' }).format(subject.toZonedDateTime('UTC').epochMilliseconds);
@@ -628,7 +679,11 @@ export function formatIntl(value: Point | Date, options: FormatIntlOptions = {})
 /** `Intl.DateTimeFormat#formatRange` is missing on some engines (Hermes V1): fail with a clear error, not "undefined is not a function". */
 function rangeFormatter(formatter: Intl.DateTimeFormat): Intl.DateTimeFormat {
   if (typeof Reflect.get(formatter, 'formatRange') !== 'function') {
-    throw new RangeError('formatRange: Intl.DateTimeFormat#formatRange is not available in this runtime');
+    throw new DateError(
+      DATE_ERROR_CODES.runtimeUnsupported,
+      'formatRange: Intl.DateTimeFormat#formatRange is not available in this runtime',
+      'Format each end with formatIntl on this runtime.',
+    );
   }
   return formatter;
 }
@@ -647,7 +702,11 @@ export function formatRange(start: Point | Date, end: Point | Date, options: For
   const to = toSubject(end, timeZone, 'formatRange');
   if (isZonedDateTime(from) && isZonedDateTime(to)) {
     if (from.timeZoneId !== to.timeZoneId) {
-      throw new RangeError(`formatRange: both ends must share a zone (${from.timeZoneId} vs ${to.timeZoneId})`);
+      throw new DateError(
+        DATE_ERROR_CODES.zoneMismatch,
+        `formatRange: both ends must share a zone (${from.timeZoneId} vs ${to.timeZoneId})`,
+        'Move one end with withTimeZone() so both share a zone.',
+      );
     }
     return rangeFormatter(dateTimeFormat(locale, { ...intl, timeZone: from.timeZoneId })).formatRange(
       from.epochMilliseconds,
@@ -655,15 +714,27 @@ export function formatRange(start: Point | Date, end: Point | Date, options: For
     );
   }
   if (isZonedDateTime(from) || isZonedDateTime(to) || isPlainDate(from) !== isPlainDate(to)) {
-    throw new RangeError('formatRange: both ends must be the same kind of value');
+    throw new DateError(
+      DATE_ERROR_CODES.mixedKinds,
+      'formatRange: both ends must be the same kind of value',
+      'Convert both ends to the same kind first.',
+    );
   }
   if (isPlainDate(from)) {
     const timeOption = TIME_OPTIONS.find(key => intl[key] !== undefined);
     if (timeOption !== undefined) {
-      throw new RangeError(`formatRange: a PlainDate has no time of day; drop the "${timeOption}" option`);
+      throw new DateError(
+        DATE_ERROR_CODES.noTimeOfDay,
+        `formatRange: a PlainDate has no time of day; drop the "${timeOption}" option`,
+        'Drop the time options for a PlainDate.',
+      );
     }
   } else if (intl.timeZoneName !== undefined) {
-    throw new RangeError('formatRange: a PlainDateTime has no time zone; drop the "timeZoneName" option');
+    throw new DateError(
+      DATE_ERROR_CODES.noTimeZone,
+      'formatRange: a PlainDateTime has no time zone; drop the "timeZoneName" option',
+      'Drop the timeZoneName option.',
+    );
   }
   return rangeFormatter(dateTimeFormat(locale, { ...intl, timeZone: 'UTC' })).formatRange(
     from.toZonedDateTime('UTC').epochMilliseconds,

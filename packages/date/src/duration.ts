@@ -27,6 +27,7 @@ import { boundedInput, InvalidDateText } from './failures.js';
 import { durationFormat, hasDurationFormat, listFormat, numberFormat } from './internal/intl.js';
 import { resolveLocale } from './internal/locale.js';
 import { isPlainDate, Temporal } from './types.js';
+import { DATE_ERROR_CODES, DateError } from './errors.js';
 
 /** The anchor Temporal needs to measure calendar units (months have 28–31 days, days 23–25 hours). */
 export type RelativeToOptions = Readonly<{ relativeTo?: PlainDate | ZonedDateTime }>;
@@ -131,10 +132,12 @@ function combine(a: Duration, b: Duration, direction: 1 | -1, operation: string)
 
   const signs = [signOf(totalMonths), signOf(totalDays), signOf(totalNs)].filter(s => s !== 0);
   if (signs.some(s => s !== signs[0])) {
-    throw new RangeError(
+    throw new DateError(
+      DATE_ERROR_CODES.needsRelativeTo,
       `${operation} produced fields with mixed signs (${a.toString()} ${direction === 1 ? '+' : '−'} ${b.toString()}). ` +
         'Converting between months, days and hours needs an anchor. Recipe: ' +
         'addDuration(normalizeDuration(a, { relativeTo: date }), normalizeDuration(b, { relativeTo: date })), or add both to the date and diff.',
+      'Normalize both durations with a relativeTo date first.',
     );
   }
 
@@ -182,7 +185,11 @@ export function subDuration(a: Duration, b: Duration): Duration {
 function scaled(value: number, factor: number): number {
   const result = value * factor;
   if (!Number.isSafeInteger(result)) {
-    throw new RangeError(`multiplyDuration overflowed: ${String(value)} × ${String(factor)} is not a safe integer`);
+    throw new DateError(
+      DATE_ERROR_CODES.durationOverflow,
+      `multiplyDuration overflowed: ${String(value)} × ${String(factor)} is not a safe integer`,
+      'Use a smaller factor.',
+    );
   }
   return unsignedZero(result);
 }
@@ -190,7 +197,11 @@ function scaled(value: number, factor: number): number {
 /** Every field times `factor` (a safe integer). Fields are scaled as-is, never re-balanced. */
 export function multiplyDuration(d: Duration, factor: number): Duration {
   if (!Number.isSafeInteger(factor)) {
-    throw new RangeError(`multiplyDuration needs a safe integer factor, received ${String(factor)}`);
+    throw new DateError(
+      DATE_ERROR_CODES.invalidNumber,
+      `multiplyDuration needs a safe integer factor, received ${String(factor)}`,
+      'Pass a whole-number factor.',
+    );
   }
   return Temporal.Duration.from({
     years: scaled(d.years, factor),
@@ -268,12 +279,17 @@ const EXACT_NS: Readonly<Record<Exclude<DurationUnit, 'year' | 'month'>, bigint>
 };
 
 function assertUnitOrder(units: readonly DurationUnit[]): void {
-  if (units.length === 0) throw new RangeError('toUnits needs at least one unit');
+  if (units.length === 0)
+    throw new DateError(DATE_ERROR_CODES.invalidUnits, 'toUnits needs at least one unit', 'Pass at least one unit.');
   let previous = -1;
   for (const unit of units) {
     const rank = UNIT_ORDER.indexOf(unit);
     if (rank <= previous) {
-      throw new RangeError(`toUnits needs distinct units from largest to smallest, received [${units.join(', ')}]`);
+      throw new DateError(
+        DATE_ERROR_CODES.invalidUnits,
+        `toUnits needs distinct units from largest to smallest, received [${units.join(', ')}]`,
+        'List distinct units from largest to smallest.',
+      );
     }
     previous = rank;
   }
@@ -332,8 +348,10 @@ function exactUnits(d: Duration, units: readonly DurationUnit[]): Map<DurationUn
   }
 
   if (monthsLeft !== 0 || nsLeft !== 0n) {
-    throw new RangeError(
+    throw new DateError(
+      DATE_ERROR_CODES.needsRelativeTo,
       `toUnits cannot convert between months and days in ${d.toString()} without an anchor — pass { relativeTo }.`,
+      'Pass { relativeTo }.',
     );
   }
   return out;
@@ -408,7 +426,11 @@ export function humanizeDuration(d: Duration, options?: HumanizeOptions): string
   const units = options?.units ?? HUMANIZE_UNITS;
   const maximumUnits = options?.maximumUnits;
   if (maximumUnits !== undefined && (!Number.isSafeInteger(maximumUnits) || maximumUnits < 1)) {
-    throw new RangeError(`maximumUnits must be a positive integer, received ${String(maximumUnits)}`);
+    throw new DateError(
+      DATE_ERROR_CODES.invalidNumber,
+      `maximumUnits must be a positive integer, received ${String(maximumUnits)}`,
+      'Pass a maximumUnits of 1 or more.',
+    );
   }
   const values = toUnits(d, units, { relativeTo: options?.relativeTo });
   const nonzero = units.flatMap(unit => {
@@ -437,8 +459,10 @@ export type DurationIntlOptions = Readonly<{ locale?: string }> & Readonly<Intl.
  */
 export function formatDurationIntl(d: Duration, options: DurationIntlOptions = {}): string {
   if (!hasDurationFormat()) {
-    throw new RangeError(
+    throw new DateError(
+      DATE_ERROR_CODES.runtimeUnsupported,
       'formatDurationIntl: Intl.DurationFormat is not available in this runtime; use humanizeDuration',
+      'Use humanizeDuration, which needs no Intl.DurationFormat.',
     );
   }
   const { locale: requested, ...intl } = options;

@@ -22,6 +22,7 @@ import type SuperJSON from 'superjson';
 
 import type { Duration, Instant, PlainDate, PlainDateTime, ZonedDateTime } from './types.js';
 import { isDuration, isInstant, isPlainDate, isPlainDateTime, isZonedDateTime, Temporal } from './types.js';
+import { DATE_ERROR_CODES, DateTypeError } from './errors.js';
 
 type TemporalValue = Instant | ZonedDateTime | PlainDate | PlainDateTime | Duration;
 
@@ -85,7 +86,11 @@ const CODECS: readonly Codec[] = [
  */
 function decode(codec: Codec, serialized: unknown): TemporalValue {
   if (typeof serialized !== 'string') {
-    throw new TypeError(`${codec.name}: expected ISO text on the wire, received ${typeof serialized}`);
+    throw new DateTypeError(
+      DATE_ERROR_CODES.invalidWireValue,
+      `${codec.name}: expected ISO text on the wire, received ${typeof serialized}`,
+      'Register the same serializers on the client and the server.',
+    );
   }
   return codec.parse(serialized);
 }

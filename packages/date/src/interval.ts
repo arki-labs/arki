@@ -21,6 +21,7 @@ import { assertSameKind, sameKind } from './internal/kind.js';
 import { addPoint, comparePoints } from './internal/point.js';
 import { diff, nextBoundary } from './math.js';
 import { isPlainDate, isPoint } from './types.js';
+import { DATE_ERROR_CODES, DateError } from './errors.js';
 
 /**
  * A half-open range `[start, end)`: `start` is included, `end` is **excluded**.
@@ -84,7 +85,11 @@ export function interval<T extends Point>(start: T, end: NoInfer<T>, options?: I
   const first = bounds.startsWith('(') ? bump(start) : start;
   const last = bounds.endsWith(']') ? bump(end) : end;
   if (cmp(first, last) > 0) {
-    throw new RangeError(`interval: start ${first.toString()} is after end ${last.toString()}`);
+    throw new DateError(
+      DATE_ERROR_CODES.reversedRange,
+      `interval: start ${first.toString()} is after end ${last.toString()}`,
+      'Pass the earlier value as start.',
+    );
   }
   return make(first, last);
 }
@@ -226,13 +231,21 @@ export function intervalLength<T extends Point>(
 function maxItemsOf(options: IterateOptions | undefined, operation: string): number {
   const limit = options?.maxItems ?? DEFAULT_MAX_ITEMS;
   if (!Number.isSafeInteger(limit) || limit < 0) {
-    throw new RangeError(`${operation}: maxItems must be a non-negative integer, received ${String(limit)}`);
+    throw new DateError(
+      DATE_ERROR_CODES.invalidNumber,
+      `${operation}: maxItems must be a non-negative integer, received ${String(limit)}`,
+      'Pass a maxItems of 0 or more.',
+    );
   }
   return limit;
 }
 
-function tooMany(operation: string, limit: number): RangeError {
-  return new RangeError(`${operation}: more than ${String(limit)} items; raise maxItems or use a larger step`);
+function tooMany(operation: string, limit: number): DateError {
+  return new DateError(
+    DATE_ERROR_CODES.tooManyItems,
+    `${operation}: more than ${String(limit)} items; raise maxItems or use a larger step`,
+    'Raise maxItems, or use a larger step.',
+  );
 }
 
 function* splitPieces<T extends Point>(
@@ -245,7 +258,12 @@ function* splitPieces<T extends Point>(
   let count = 0;
   while (cmp(cursor, i.end) < 0) {
     const boundary = nextBoundary(cursor, unit, options);
-    if (cmp(boundary, cursor) <= 0) throw new RangeError(`splitByUnit: no progress past ${cursor.toString()}`);
+    if (cmp(boundary, cursor) <= 0)
+      throw new DateError(
+        DATE_ERROR_CODES.noProgress,
+        `splitByUnit: no progress past ${cursor.toString()}`,
+        'Split by a unit whose boundaries move forward in this zone.',
+      );
     if (count >= limit) throw tooMany('splitByUnit', limit);
     const end = earlier(boundary, i.end);
     yield make(cursor, end);
@@ -292,11 +310,20 @@ function assertStep(step: Amount, operation: string): void {
     const value = step[field];
     if (value === undefined) continue;
     if (!Number.isSafeInteger(value) || value < 0) {
-      throw new RangeError(`${operation}: step.${field} must be a non-negative integer, received ${String(value)}`);
+      throw new DateError(
+        DATE_ERROR_CODES.invalidNumber,
+        `${operation}: step.${field} must be a non-negative integer, received ${String(value)}`,
+        'Give each step field a whole number of 0 or more.',
+      );
     }
     if (value > 0) progress = true;
   }
-  if (!progress) throw new RangeError(`${operation}: the step needs at least one nonzero field`);
+  if (!progress)
+    throw new DateError(
+      DATE_ERROR_CODES.noProgress,
+      `${operation}: the step needs at least one nonzero field`,
+      'Give the step at least one positive field.',
+    );
 }
 
 function* anchoredValues<T extends Point>(
@@ -316,7 +343,11 @@ function* anchoredValues<T extends Point>(
     const value = sameKind(i.start, addPoint(i.start, toDurationInput(scaled(n))));
     if (cmp(value, i.end) >= 0) return;
     if (previous !== undefined && cmp(value, previous) <= 0) {
-      throw new RangeError(`${operation}: the step does not move ${previous.toString()} forward`);
+      throw new DateError(
+        DATE_ERROR_CODES.noProgress,
+        `${operation}: the step does not move ${previous.toString()} forward`,
+        'Use a step that moves forward from every value.',
+      );
     }
     if (n >= limit) throw tooMany(operation, limit);
     yield value;

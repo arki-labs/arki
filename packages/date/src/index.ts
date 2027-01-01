@@ -11,6 +11,8 @@ export * from './interval.js';
 export * from './business.js';
 export * from './format.js';
 export * from './parse.js';
+export { DATE_ERROR_CODES, DateError, DateTypeError } from './errors.js';
+export type { DateErrorCode } from './errors.js';
 export {
   DATE_TEXT_OPERATIONS,
   DATE_TEXT_REASONS,

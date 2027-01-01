@@ -87,6 +87,7 @@ import {
 import { relative } from './relative.js';
 import { ISO_WEEK, isZonedDateTime } from './types.js';
 import { inZone, offset, reinterpretZone } from './zone.js';
+import { DATE_ERROR_CODES, DateError, DateTypeError } from './errors.js';
 
 export type DateContextOptions = Readonly<{
   timeZone?: string;
@@ -113,7 +114,11 @@ function resolve(input: DateLike, timeZone: string): ZonedDateTime {
   if (isZonedDateTime(input)) return input;
   if (typeof input === 'string') {
     if (DATE_ONLY.test(input)) {
-      throw new RangeError(`date() is for moments; "${input}" is a calendar date — use plainDate() instead`);
+      throw new DateError(
+        DATE_ERROR_CODES.wrongTextShape,
+        `date() is for moments; "${input}" is a calendar date — use plainDate() instead`,
+        'Use plainDate() for a calendar date.',
+      );
     }
     if (ZONE_ANNOTATION.test(input)) return zoned(input);
   }
@@ -175,7 +180,11 @@ export class DateValue {
   /** Numeric coercion is a bug waiting to happen; use `toInstant().epochMilliseconds`. */
   [Symbol.toPrimitive](hint: string): string {
     if (hint === 'number')
-      throw new TypeError('DateValue cannot be coerced to a number; use toInstant().epochMilliseconds');
+      throw new DateTypeError(
+        DATE_ERROR_CODES.numberCoercion,
+        'DateValue cannot be coerced to a number; use toInstant().epochMilliseconds',
+        'Read toInstant().epochMilliseconds instead.',
+      );
     return this.toString();
   }
 

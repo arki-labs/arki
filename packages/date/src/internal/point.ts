@@ -1,6 +1,7 @@
 import type { CalendarUnit, Overflow, Point, Unit } from '../types.js';
 import type { DurationInput } from './amount.js';
 import { isInstant, isPlainDate, isPlainDateTime, isZonedDateTime, Temporal } from '../types.js';
+import { DATE_ERROR_CODES, DateTypeError } from '../errors.js';
 
 /** Temporal ordering of two same-kind points (zoned values compare by instant). */
 export function comparePoints(a: Point, b: Point): number {
@@ -8,7 +9,11 @@ export function comparePoints(a: Point, b: Point): number {
   if (isPlainDateTime(a) && isPlainDateTime(b)) return Temporal.PlainDateTime.compare(a, b);
   if (isZonedDateTime(a) && isZonedDateTime(b)) return Temporal.ZonedDateTime.compare(a, b);
   if (isInstant(a) && isInstant(b)) return Temporal.Instant.compare(a, b);
-  throw new TypeError('compare needs two values of the same kind');
+  throw new DateTypeError(
+    DATE_ERROR_CODES.mixedKinds,
+    'compare needs two values of the same kind',
+    'Convert both values to the same kind first.',
+  );
 }
 
 /** `value + amount` for any point; Temporal rejects calendar fields on an Instant. */

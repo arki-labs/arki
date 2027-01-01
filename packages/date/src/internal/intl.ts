@@ -7,6 +7,7 @@
  */
 
 import { remember } from './cache.js';
+import { DATE_ERROR_CODES, DateError } from '../errors.js';
 
 /** Maximum cached formatters per family. */
 export const INTL_CACHE_LIMIT = 100;
@@ -41,7 +42,12 @@ function hasIntl(name: 'ListFormat' | 'RelativeTimeFormat'): boolean {
 }
 
 function requireIntl(name: 'ListFormat' | 'RelativeTimeFormat'): void {
-  if (!hasIntl(name)) throw new RangeError(`Intl.${name} is not available in this runtime`);
+  if (!hasIntl(name))
+    throw new DateError(
+      DATE_ERROR_CODES.runtimeUnsupported,
+      `Intl.${name} is not available in this runtime`,
+      'Use a runtime with this Intl API, or load a polyfill.',
+    );
 }
 
 export function listFormat(locale: string, options: Intl.ListFormatOptions): Intl.ListFormat {

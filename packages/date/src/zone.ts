@@ -8,6 +8,7 @@ import type { ZonedOptions } from './core.js';
 import type { PlainDate, Timeline, TimeParts, ZonedDateTime } from './types.js';
 import { instant, plainDateTime } from './core.js';
 import { Temporal } from './types.js';
+import { DATE_ERROR_CODES, DateError } from './errors.js';
 
 /**
  * The same instant, shown in another zone. `timeZone` is the caller's own value:
@@ -18,7 +19,12 @@ export function inZone(value: Timeline | Date, timeZone: string): ZonedDateTime 
   // A Date goes straight to its ZonedDateTime, without an intermediate Instant.
   if (value instanceof Date) {
     const ms = value.getTime();
-    if (Number.isNaN(ms)) throw new RangeError('instant() received an invalid Date');
+    if (Number.isNaN(ms))
+      throw new DateError(
+        DATE_ERROR_CODES.invalidDateObject,
+        'instant() received an invalid Date',
+        'Check the Date before the call.',
+      );
     return new Temporal.ZonedDateTime(BigInt(ms) * 1_000_000n, timeZone);
   }
   return instant(value).toZonedDateTimeISO(timeZone);

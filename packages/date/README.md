@@ -119,12 +119,14 @@ Parsers return a failure value for bad outside text. Builders throw for a bad va
 | `InvalidDateText` from `parseISO`, `parseDate`, `parseDateTime`, `parseZoned` | `date.invalid_text` | The text does not match. `data.reason` says why (`no_match`, `invalid_date`, `not_iso`, ...). `data.input` is the text cut to 64 characters. | Show the user an error. |
 | `InvalidNativeDate` from `fromPickerDate` | `date.invalid_native_date` | The `Date` is an Invalid Date. | Treat the picker value as empty. |
 | `UnknownTimeZone` from a parser | `date.unknown_time_zone` | The zone name is unknown. | Check names with `isValidTimeZone`. |
-| `RangeError` from a builder | none | A bad value: month 13, `2026-02-30`, an unknown time zone. A zone-less string given to `zoned`. `{ overflow: 'reject' }` or `{ disambiguation: 'reject' }` turned a clamp or a DST choice into an error. `startOf` or `endOf` leave Temporal's range. | Fix the value. |
-| `TypeError` | none | Mixed kinds, such as a `PlainDate` compared with an `Instant`. | Convert one side first. |
-| `Error` from `format` | none | An unknown format token, a time token on a `PlainDate`, or a zone token on a value with no zone. | Fix the pattern. |
+| `DateError` (a `RangeError`) | `ARKI_DATE_E001` to `ARKI_DATE_E025` | A mistake of your own: a zone-less string given to `zoned`, a reversed range, a bad number, an unknown format token, a time token on a `PlainDate`. | Read `error.remediation`, then fix the call. |
+| `DateTypeError` (a `TypeError`) | `ARKI_DATE_E001`, `ARKI_DATE_E002`, `ARKI_DATE_E021`, `ARKI_DATE_E022`, `ARKI_DATE_E025` | Mixed kinds, such as a `PlainDate` compared with an `Instant`. A missing zone argument. | Convert one side first. |
+| `RangeError` from Temporal | none | A bad value Temporal refuses: month 13, `2026-02-30`, an unknown time zone. `{ overflow: 'reject' }` or `{ disambiguation: 'reject' }` turned a clamp or a DST choice into an error. `startOf` or `endOf` leave Temporal's range. | Fix the value. |
+
+The thrown codes live in `DATE_ERROR_CODES`. `DateErrorCode` is their union. Match on `error.code`, never on the message. The [agent guide](docs/agent-guide.md#thrown-codes) lists every code with what to do.
 
 ```ts run
-import { InvalidDateText, parseDate, plainDate } from '@arki/date';
+import { DATE_ERROR_CODES, DateError, InvalidDateText, parseDate, plainDate, zoned } from '@arki/date';
 
 const parsed = parseDate('nope', 'yyyy-MM-dd');
 if (!InvalidDateText.is(parsed) || parsed.data.reason !== 'no_match') throw new Error('expected InvalidDateText');
@@ -133,6 +135,12 @@ try {
   throw new Error('expected a RangeError');
 } catch (error) {
   if (!(error instanceof RangeError)) throw error;
+}
+try {
+  zoned('2026-05-20T09:30');
+  throw new Error('expected a DateError');
+} catch (error) {
+  if (!(error instanceof DateError) || error.code !== DATE_ERROR_CODES.missingTimeZone) throw error;
 }
 ```
 

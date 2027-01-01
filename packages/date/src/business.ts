@@ -16,6 +16,7 @@ import { plainDate } from './core.js';
 import { epochDay, epochDayKey, weekdayOfEpochDay } from './internal/days.js';
 import { sameKind } from './internal/kind.js';
 import { Temporal } from './types.js';
+import { DATE_ERROR_CODES, DateError } from './errors.js';
 
 /**
  * Which weekdays are off and which dates are holidays. `holidays` holds ISO
@@ -48,10 +49,19 @@ export function businessCalendar(options?: BusinessCalendarOptions): BusinessCal
   const requested: readonly Weekday[] = options?.weekend ?? [6, 7];
   const weekend = [...new Set(requested)].sort((a, b) => a - b);
   for (const day of weekend) {
-    if (!isWeekdayNumber(day)) throw new RangeError(`businessCalendar: ${String(day)} is not an ISO weekday (1–7)`);
+    if (!isWeekdayNumber(day))
+      throw new DateError(
+        DATE_ERROR_CODES.invalidNumber,
+        `businessCalendar: ${String(day)} is not an ISO weekday (1–7)`,
+        'List weekend days as ISO weekdays, Monday = 1 to Sunday = 7.',
+      );
   }
   if (weekend.length === 7)
-    throw new RangeError('businessCalendar: a weekend of all seven days leaves no business days');
+    throw new DateError(
+      DATE_ERROR_CODES.noBusinessDays,
+      'businessCalendar: a weekend of all seven days leaves no business days',
+      'Leave at least one weekday out of weekend.',
+    );
   const holidays = new Set<string>();
   for (const holiday of options?.holidays ?? []) holidays.add(dateKey(plainDate(holiday)));
   return Object.freeze({ weekend: Object.freeze(weekend), holidays });
@@ -67,7 +77,11 @@ export function isBusinessDay(value: Civil, calendar: BusinessCalendar = DEFAULT
 
 function assertCount(count: number, operation: string): void {
   if (!Number.isSafeInteger(count))
-    throw new RangeError(`${operation}: count must be a safe integer, received ${String(count)}`);
+    throw new DateError(
+      DATE_ERROR_CODES.invalidNumber,
+      `${operation}: count must be a safe integer, received ${String(count)}`,
+      'Pass a whole number of business days.',
+    );
 }
 
 /**
@@ -80,7 +94,11 @@ function walk<T extends Civil>(value: T, count: number, calendar: BusinessCalend
   if (count === 0) return value;
   // A hand-built calendar can skip `businessCalendar()`; with all seven weekdays off the walk below never ends.
   if (new Set(calendar.weekend).size >= 7) {
-    throw new RangeError('business days: a weekend of all seven days leaves no business days');
+    throw new DateError(
+      DATE_ERROR_CODES.noBusinessDays,
+      'business days: a weekend of all seven days leaves no business days',
+      'Build the calendar with businessCalendar() and leave at least one weekday out.',
+    );
   }
   const direction = Math.sign(count);
   const hasHolidays = calendar.holidays.size > 0;
