@@ -69,6 +69,9 @@ bun run layers            # dependency layer rules
 bun run changeset         # record a version bump
 ```
 
+Never run prettier or any other formatter. How code looks does not matter, and a
+formatter rewrites whole files that other agents are editing.
+
 Install a dependency inside the package folder (`bun add <dep>`), never at the
 root. Shared versions live in the root `catalog` / `catalogs`.
 
