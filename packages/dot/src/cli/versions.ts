@@ -38,7 +38,7 @@ export function readDotVersion(): string {
  * placeholder is `{{<camelCaseKey>Version}}` (see `new.ts`).
  */
 export const TEMPLATE_VERSIONS = {
-  contracts: '0.4.5',
+  contracts: '0.4.6',
   env: '0.2.3',
   log: '0.5.0',
   db: '0.7.2',
