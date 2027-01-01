@@ -35,6 +35,7 @@ import type {
   IdTable,
   JobRunner,
   JournalWorker,
+  KeepsHistory,
   KeyName,
   Needs,
   NoNeeds,
@@ -459,23 +460,23 @@ export type Journal<
    * so `replay`, `verify` and `repair` work from then on. Projections run and effects
    * are queued as for any write, because the event is the app's own.
    */
-  adopt<K extends string, Tbl extends EntityTable, E extends AnyEventDef, Key extends string>(
+  adopt<K extends string, Tbl extends EntityTable, E extends AnyEventDef, Key extends string, Storage extends EventStorage>(
     tx: Tx,
-    entity: EntityDef<K, Tbl, E, SchemaOutput<Meta>, Key>,
+    entity: EntityDef<K, Tbl, E, SchemaOutput<Meta>, Key, Storage> & KeepsHistory<Storage>,
     id: EntityId<Tbl, Key>,
     input: WriteInput<Tbl, E, Meta, Tx>,
   ): Promise<WriteResult<Tbl, E, SchemaOutput<Meta>, Key> | SchemaFailure | IdGenerationFailure>;
   /** Rebuild the row from the log in memory. `throughVersion` is the last version applied. */
-  replay<K extends string, Tbl extends EntityTable, E extends AnyEventDef, Key extends string>(
+  replay<K extends string, Tbl extends EntityTable, E extends AnyEventDef, Key extends string, Storage extends EventStorage>(
     db: DbHandle,
-    entity: EntityDef<K, Tbl, E, SchemaOutput<Meta>, Key>,
+    entity: EntityDef<K, Tbl, E, SchemaOutput<Meta>, Key, Storage> & KeepsHistory<Storage>,
     id: EntityId<Tbl, Key>,
     opts?: { readonly throughVersion?: number },
   ): Promise<ReplayResult<Tbl, E, SchemaOutput<Meta>, Key> | SchemaFailure>;
   /** Replay and compare with the stored row on the columns the reducers produce. */
-  verify<K extends string, Tbl extends EntityTable, E extends AnyEventDef, Key extends string>(
+  verify<K extends string, Tbl extends EntityTable, E extends AnyEventDef, Key extends string, Storage extends EventStorage>(
     db: DbHandle,
-    entity: EntityDef<K, Tbl, E, SchemaOutput<Meta>, Key>,
+    entity: EntityDef<K, Tbl, E, SchemaOutput<Meta>, Key, Storage> & KeepsHistory<Storage>,
     id: EntityId<Tbl, Key>,
   ): Promise<VerifyResult<Tbl, Key> | SchemaFailure>;
   /**
@@ -488,9 +489,9 @@ export type Journal<
    * job is queued: the app owns its read models. Running it twice is safe. `opts.only` narrows
    * the erase to the events it picks; the others keep their data.
    */
-  forget<K extends string, Tbl extends EntityTable, E extends AnyEventDef, Key extends string>(
+  forget<K extends string, Tbl extends EntityTable, E extends AnyEventDef, Key extends string, Storage extends EventStorage>(
     db: DbHandle,
-    entity: EntityDef<K, Tbl, E, SchemaOutput<Meta>, Key>,
+    entity: EntityDef<K, Tbl, E, SchemaOutput<Meta>, Key, Storage> & KeepsHistory<Storage>,
     id: EntityId<Tbl, Key>,
     opts?: ForgetOptions<SchemaOutput<Meta>>,
   ): Promise<ForgetResult<Tbl> | SchemaFailure>;
@@ -503,9 +504,9 @@ export type Journal<
    */
   pruneReceipts(db: DbHandle, opts: { readonly before: Date }): Promise<number | IdGenerationFailure>;
   /** Lock the row, replay, save the result. Writes no event, runs no projection, creates no job. */
-  repair<K extends string, Tbl extends EntityTable, E extends AnyEventDef, Key extends string>(
+  repair<K extends string, Tbl extends EntityTable, E extends AnyEventDef, Key extends string, Storage extends EventStorage>(
     db: DbHandle,
-    entity: EntityDef<K, Tbl, E, SchemaOutput<Meta>, Key>,
+    entity: EntityDef<K, Tbl, E, SchemaOutput<Meta>, Key, Storage> & KeepsHistory<Storage>,
     id: EntityId<Tbl, Key>,
   ): Promise<Row<Tbl> | null | SchemaFailure>;
   /**
@@ -545,9 +546,9 @@ export type Journal<
    * log keeps its copy. Refused while forward jobs of the kind wait (`FORWARD_PENDING`) and for a
    * log without a global order. Safe to run again after a crash: appends repeat as no-ops.
    */
-  copyLog<K extends string, Tbl extends EntityTable, E extends AnyEventDef, Key extends string>(
+  copyLog<K extends string, Tbl extends EntityTable, E extends AnyEventDef, Key extends string, Storage extends EventStorage>(
     db: DbHandle,
-    entity: EntityDef<K, Tbl, E, SchemaOutput<Meta>, Key>,
+    entity: EntityDef<K, Tbl, E, SchemaOutput<Meta>, Key, Storage> & KeepsHistory<Storage>,
     opts: { readonly to: 'stored' | EventLog; readonly batchSize?: number },
   ): Promise<{ readonly events: number }>;
   /** Walk the log after position `after` (`null` or left out: from the start) and call one inline projection's handlers, a batch per transaction. Async projections use `reset` and `catchUp`. */
@@ -723,6 +724,8 @@ export type JournalDefinitions<
   Meta extends StandardSchemaV1<unknown, Record<string, unknown>>,
   Tx extends TransactionSource<Tx> = DbHandle,
   AppDb extends RootDb = RootDb,
+  /** The journal's `events` default, as `initJournal` was given it. An entity without its own setting has this one. */
+  Events extends EventStorage = EventStorage,
 > = {
   /**
    * An event. `schema` and each upcaster's `from` are Standard Schemas, parsed sync
@@ -739,20 +742,20 @@ export type JournalDefinitions<
    * `events` default. A transient entity has no history: replay, verify, repair, forget, rerun,
    * adopt, async projections and taps are refused for it.
    */
-  entity<K extends string, Tbl extends IdTable>(
+  entity<K extends string, Tbl extends IdTable, Storage extends EventStorage = Events>(
     kind: K,
     table: Tbl,
-    options?: { readonly events?: EventStorage },
-  ): EntityBuilder<K, Tbl, never, SchemaOutput<Meta>, 'id'>;
+    options?: { readonly events?: Storage },
+  ): EntityBuilder<K, Tbl, never, SchemaOutput<Meta>, 'id', never, Storage>;
   /**
    * The key column is the one `table` holds under the property name `options.key`:
    * a non-null string column that is the primary key or unique.
    */
-  entity<K extends string, Tbl extends EntityTable, Key extends KeyName<Tbl>>(
+  entity<K extends string, Tbl extends EntityTable, Key extends KeyName<Tbl>, Storage extends EventStorage = Events>(
     kind: K,
     table: Tbl,
-    options: { readonly key: Key & SingleKey<Key>; readonly events?: EventStorage },
-  ): EntityBuilder<K, Tbl, never, SchemaOutput<Meta>, Key>;
+    options: { readonly key: Key & SingleKey<Key>; readonly events?: Storage },
+  ): EntityBuilder<K, Tbl, never, SchemaOutput<Meta>, Key, never, Storage>;
   /**
    * A command: `input` (any Standard Schema) is parsed async (`parseAsync`) before
    * the handler runs, like the command's `meta`; the handler's

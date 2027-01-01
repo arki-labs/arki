@@ -342,12 +342,17 @@ describe('refusals', () => {
     const id = orderId(++next);
     orThrow(await db.transaction(tx => journal.write(tx, draft, id, { meta, events: place })));
     const noHistory = expect.objectContaining({ code: 'NO_HISTORY', message: expect.stringContaining('transient') });
+    // @ts-expect-error -- a transient entity's type refuses the verb too; this test proves the runtime does
     await expect(journal.replay(db, draft, id)).rejects.toEqual(noHistory);
+    // @ts-expect-error -- a transient entity's type refuses the verb too; this test proves the runtime does
     await expect(journal.verify(db, draft, id)).rejects.toEqual(noHistory);
+    // @ts-expect-error -- a transient entity's type refuses the verb too; this test proves the runtime does
     await expect(journal.repair(db, draft, id)).rejects.toEqual(noHistory);
+    // @ts-expect-error -- a transient entity's type refuses the verb too; this test proves the runtime does
     await expect(journal.forget(db, draft, id)).rejects.toEqual(noHistory);
     await expect(journal.rerun(db, draftStats)).rejects.toEqual(noHistory);
     await expect(
+      // @ts-expect-error -- a transient entity's type refuses the verb too; this test proves the runtime does
       db.transaction(tx => journal.adopt(tx, draft, orderId(++next), { meta, events: place })),
     ).rejects.toEqual(noHistory);
     // The row is untouched by the refusals.

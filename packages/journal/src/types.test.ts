@@ -55,8 +55,9 @@ expectTypeOf<OrderEvents['type']>().toEqualTypeOf<'OrderPlaced' | 'OrderPaid' | 
 expectTypeOf<keyof ProjectionHandlers<typeof order, Meta>>().toEqualTypeOf<
   'OrderPlaced' | 'OrderPaid' | 'OrderNoted' | 'OrderCancelled'
 >();
-expectTypeOf<RecordedOf<typeof OrderPaid, Meta>['data']>().toEqualTypeOf<{ amount: number }>();
-expectTypeOf<RecordedOf<typeof OrderPaid, Meta>['meta']>().toEqualTypeOf<Meta>();
+// A recorded event is frozen at runtime, so its types are read-only: `data` all the way down, `meta` at the top.
+expectTypeOf<RecordedOf<typeof OrderPaid, Meta>['data']>().toEqualTypeOf<{ readonly amount: number }>();
+expectTypeOf<RecordedOf<typeof OrderPaid, Meta>['meta']>().toEqualTypeOf<Readonly<Meta>>();
 expectTypeOf<PendingOf<typeof OrderPlaced>['data']>().toEqualTypeOf<{ customerId: string; total: number }>();
 // `events` may only return declared events: Unrelated is not in the union.
 expectTypeOf<PendingOf<OrderEvents>['type']>().toEqualTypeOf<
@@ -467,7 +468,7 @@ void statements;
 
 type PaidSchema = z.ZodObject<{ amount: z.ZodInt }>;
 expectTypeOf<Recorded<'OrderPaid', z.output<PaidSchema>, { actorId: string }>['data']>().toEqualTypeOf<{
-  amount: number;
+  readonly amount: number;
 }>();
 
 it('calling an event definition validates and returns a pending event', () => {

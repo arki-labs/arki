@@ -30,7 +30,7 @@ describe('.waitFor with on, as types', () => {
         expectTypeOf(results.paid).toEqualTypeOf<{ readonly via: 'order'; readonly event: PaidOrNoted }>();
         expectTypeOf(results.paid.event.entityId).toEqualTypeOf<OrderId>();
         expectTypeOf(results.paid.event.recordedAt).toEqualTypeOf<Date>();
-        expectTypeOf(results.paid.event.meta).toEqualTypeOf<Meta>();
+        expectTypeOf(results.paid.event.meta).toEqualTypeOf<Readonly<Meta>>();
         return 1;
       })
       .finish();
@@ -53,10 +53,10 @@ describe('.waitFor with on, as types', () => {
         }
         expectTypeOf(first.event.entityId).toEqualTypeOf<OrderId>();
         if (first.event.type === 'OrderPaid') {
-          expectTypeOf(first.event.data).toEqualTypeOf<{ amount: number }>();
+          expectTypeOf(first.event.data).toEqualTypeOf<{ readonly amount: number }>();
           return first.event.data.amount;
         }
-        expectTypeOf(first.event.data).toEqualTypeOf<{ note: string }>();
+        expectTypeOf(first.event.data).toEqualTypeOf<{ readonly note: string }>();
         // @ts-expect-error `amount` is on `OrderPaid`, and this branch is `OrderNoted`
         return first.event.data.amount;
       });

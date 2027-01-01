@@ -28,6 +28,7 @@ const tagged = j.entity('tagged', orders).create(Tagged, e => ({
 const sortsInPlace = j.projection('sorts-in-place', tagged, {
   Tagged: (_tx, e) => {
     // The defect under test: an in-place sort must fail, not reorder what the next handler sees.
+    // @ts-expect-error -- the types refuse it too; this test proves the runtime does
     e.data.items.sort();
   },
 });
@@ -50,6 +51,7 @@ const reassigns = j.entity('reassigns', orders).create(Tagged, e => {
 });
 
 const mutatesNested = j.entity('mutates-nested', orders).create(Tagged, e => {
+  // @ts-expect-error -- the types refuse it too; this test proves the runtime does
   e.data.items.push('x');
   return { customerId: 'c', total: 0, status: 'placed' };
 });
@@ -62,6 +64,7 @@ const watcher = j.effect('watcher', tagged, {
       Object.isFrozen(e.data.items),
       Object.isFrozen(e.meta),
     );
+    // @ts-expect-error -- the types refuse it too; this test proves the runtime does
     if (mutateInEffect) e.data.items.push('x');
   },
 });
@@ -91,7 +94,7 @@ const rowCounts = async (id: ReturnType<typeof orderId>) => {
   return { events: events.length, rows: rows.length };
 };
 
-const expectFrozen = (e: { data: { items: string[] }; meta: object }) => {
+const expectFrozen = (e: { data: { items: readonly string[] }; meta: object }) => {
   expect(Object.isFrozen(e)).toBe(true);
   expect(Object.isFrozen(e.data)).toBe(true);
   expect(Object.isFrozen(e.data.items)).toBe(true);

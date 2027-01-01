@@ -92,10 +92,10 @@ const emptyMeta: StandardSchemaV1<Record<string, never>, Record<string, never>> 
 type EmptyMeta = typeof emptyMeta;
 
 /** `initJournal` options other than `meta` and `db`. `events` is the journal default; each entity may override it. */
-type InitOptions = {
+type InitOptions<Events extends EventStorage> = {
   readonly tables: JournalTables;
   readonly retention?: JobRetention;
-  readonly events?: EventStorage;
+  readonly events?: Events;
 };
 
 /**
@@ -131,27 +131,39 @@ export type TxOf<Db extends RootDb> = Parameters<Parameters<Db['transaction']>[0
  * default) or only passed through the write (`'transient'`); `j.entity(kind, table, { events })`
  * overrides it per entity. Workflow runs always store their events.
  */
-export function initJournal<const Source extends DbTypeSource = RootDb>(
-  options: InitOptions & { readonly db?: Source },
-): JournalDefinitions<EmptyMeta, TxOf<DbOf<Source>>, DbOf<Source>>;
+export function initJournal<const Source extends DbTypeSource = RootDb, Events extends EventStorage = 'stored'>(
+  options: InitOptions<Events> & { readonly db?: Source },
+): JournalDefinitions<EmptyMeta, TxOf<DbOf<Source>>, DbOf<Source>, Events>;
 export function initJournal<
   Meta extends StandardSchemaV1<unknown, Record<string, unknown>>,
   const Source extends DbTypeSource = RootDb,
+  Events extends EventStorage = 'stored',
 >(
-  options: InitOptions & { readonly meta: Meta; readonly db?: Source },
-): JournalDefinitions<Meta, TxOf<DbOf<Source>>, DbOf<Source>>;
+  options: InitOptions<Events> & { readonly meta: Meta; readonly db?: Source },
+): JournalDefinitions<Meta, TxOf<DbOf<Source>>, DbOf<Source>, Events>;
 export function initJournal<
   Meta extends StandardSchemaV1<unknown, Record<string, unknown>>,
   const Source extends DbTypeSource = RootDb,
+  Events extends EventStorage = 'stored',
 >(
-  options: InitOptions & { readonly meta?: Meta; readonly db?: Source },
+  options: InitOptions<Events> & { readonly meta?: Meta; readonly db?: Source },
 ):
-  | JournalDefinitions<Meta, TxOf<DbOf<Source>>, DbOf<Source>>
-  | JournalDefinitions<EmptyMeta, TxOf<DbOf<Source>>, DbOf<Source>> {
+  | JournalDefinitions<Meta, TxOf<DbOf<Source>>, DbOf<Source>, Events | 'stored'>
+  | JournalDefinitions<EmptyMeta, TxOf<DbOf<Source>>, DbOf<Source>, Events | 'stored'> {
   const eventStorage = options.events ?? 'stored';
   return options.meta === undefined
-    ? createInit<EmptyMeta, TxOf<DbOf<Source>>, DbOf<Source>>(emptyMeta, options.tables, options.retention, eventStorage)
-    : createInit<Meta, TxOf<DbOf<Source>>, DbOf<Source>>(options.meta, options.tables, options.retention, eventStorage);
+    ? createInit<EmptyMeta, TxOf<DbOf<Source>>, DbOf<Source>, Events | 'stored'>(
+        emptyMeta,
+        options.tables,
+        options.retention,
+        eventStorage,
+      )
+    : createInit<Meta, TxOf<DbOf<Source>>, DbOf<Source>, Events | 'stored'>(
+        options.meta,
+        options.tables,
+        options.retention,
+        eventStorage,
+      );
 }
 
 /** A table with a column called `id`. The check is real; the guard narrows to `IdTable`. */
@@ -164,25 +176,26 @@ function createInit<
   Meta extends StandardSchemaV1<unknown, Record<string, unknown>>,
   Tx extends TransactionSource<Tx>,
   AppDb extends RootDb,
+  Events extends EventStorage,
 >(
   metaSchema: Meta,
   tables: JournalTables,
   retention: JobRetention | undefined,
-  defaultEventStorage: EventStorage,
-): JournalDefinitions<Meta, Tx, AppDb> {
+  defaultEventStorage: Events,
+): JournalDefinitions<Meta, Tx, AppDb, Events> {
   type MetaOut = SchemaOutput<Meta>;
   /** Per entity kind, the log its forward jobs append to: the worker reads it to run them. */
   const forwardedLogs = new Map<string, ForwardedLog>();
-  function entity<K extends string, Tbl extends IdTable>(
+  function entity<K extends string, Tbl extends IdTable, Storage extends EventStorage = Events>(
     kind: K,
     table: Tbl,
-    options?: { readonly events?: EventStorage },
-  ): EntityBuilder<K, Tbl, never, MetaOut, 'id'>;
-  function entity<K extends string, Tbl extends EntityTable, Key extends KeyName<Tbl>>(
+    options?: { readonly events?: Storage },
+  ): EntityBuilder<K, Tbl, never, MetaOut, 'id', never, Storage>;
+  function entity<K extends string, Tbl extends EntityTable, Key extends KeyName<Tbl>, Storage extends EventStorage = Events>(
     kind: K,
     table: Tbl,
-    options: { readonly key: Key & SingleKey<Key>; readonly events?: EventStorage },
-  ): EntityBuilder<K, Tbl, never, MetaOut, Key>;
+    options: { readonly key: Key & SingleKey<Key>; readonly events?: Storage },
+  ): EntityBuilder<K, Tbl, never, MetaOut, Key, never, Storage>;
   function entity<K extends string, Tbl extends EntityTable>(
     kind: K,
     table: Tbl,
@@ -202,7 +215,7 @@ function createInit<
       forwardedLogs.set(kind, eventStorage);
     }
     if (options?.key !== undefined) {
-      return defineEntity<K, Tbl, MetaOut, string>(kind, table, options.key, eventStorage);
+      return defineEntity<K, Tbl, MetaOut, string, EventStorage>(kind, table, options.key, eventStorage);
     }
     if (!hasIdColumn(table)) {
       throw new JournalError(
@@ -212,7 +225,7 @@ function createInit<
         `journal: entity "${kind}": table "${getTableName(table)}" has no "id" column; pass { key: 'columnName' }`,
       );
     }
-    return defineEntity<K, Tbl, MetaOut, 'id'>(kind, table, 'id', eventStorage);
+    return defineEntity<K, Tbl, MetaOut, 'id', EventStorage>(kind, table, 'id', eventStorage);
   }
   const command: JournalDefinitions<Meta, Tx, AppDb>['command'] = (name, input, options, handler) => {
     const { writes, authorize, output } = options;

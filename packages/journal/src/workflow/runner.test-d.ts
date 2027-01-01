@@ -168,8 +168,8 @@ describe('startOn, as types', () => {
         timing: 'after-commit',
         id: e => {
           expectTypeOf(e.entityId).toEqualTypeOf<OrderId>();
-          expectTypeOf(e.data).toEqualTypeOf<{ customerId: string; total: number }>();
-          expectTypeOf(e.meta).toEqualTypeOf<{ actorId: string }>();
+          expectTypeOf(e.data).toEqualTypeOf<{ readonly customerId: string; readonly total: number }>();
+          expectTypeOf(e.meta).toEqualTypeOf<{ readonly actorId: string }>();
           return e.entityId;
         },
         input: e => ({ orderId: e.entityId, total: e.data.total }),

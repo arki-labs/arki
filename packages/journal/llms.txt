@@ -5,7 +5,7 @@
 ## Import paths
 
 <!-- llms:start -->
-- `@arki/journal`: `BATCH_LIMIT`, `COMMAND_FAILURES`, `CommandConflict`, `CommandForbidden`, `CommandInvalid`, `CommandNotFound`, `JournalError`, `LIMIT_BOUNDS`, `LIMIT_BUSY_REASONS`, `LIMIT_KEY_TTL`, `RUN_FIELD_LIMITS`, `RUN_OVERRIDE_LIMITS`; and 165 more.
+- `@arki/journal`: `BATCH_LIMIT`, `COMMAND_FAILURES`, `CommandConflict`, `CommandForbidden`, `CommandInvalid`, `CommandNotFound`, `JournalError`, `LIMIT_BOUNDS`, `LIMIT_BUSY_REASONS`, `LIMIT_KEY_TTL`, `RUN_FIELD_LIMITS`, `RUN_OVERRIDE_LIMITS`; and 167 more.
 - http/* (2 paths): The HTTP response cache on Postgres: `@arki/http/idempotency` stores a finished response here and replays it when the same `Idempotency-Key` comes again. `@arki/journal/http`, `@arki/journal/http/webhooks`.
 - one path each: `@arki/journal/pg`, `@arki/journal/foreman`, `@arki/journal/dot`, `@arki/journal/errors`, `@arki/journal/contract`, `@arki/journal/orpc`, `@arki/journal/projection`, `@arki/journal/event-map`, `@arki/journal/testing`, `@arki/journal/event-log-contract`, `@arki/journal/postgres`, `@arki/journal/kurrentdb`, `@arki/journal/zod`.
 <!-- llms:end -->
@@ -44,7 +44,7 @@
 - Version 1 means created by the journal. A row from before starts at version 2. `adopt` gives it version 1.
 - Events are stored unless the entity says `events: 'transient'`. A transient entity has no history verbs: they throw `NO_HISTORY`. `workflow.run` always stores its events.
 - Another store: `events: log`, `postgresEvents` or `kurrentEvents` (no `-` in the kind, no `forget`). A log outside the transaction is forwarded; history verbs throw `FORWARD_PENDING` until it ran. Switching stores is a migration with `copyLog`.
-- Pass ids exactly as stored. Events are frozen: copy before you change.
+- Pass ids exactly as stored. Events are frozen, in the types too (`Frozen`): copy before you change. A history verb on an entity typed `events: 'transient'` does not compile.
 - A workflow step runs at least once. The step body owns idempotency: pass `ctx.key` to the provider. Compose workflows once per `initJournal()`; pass `owner: import.meta.url` so a dev server's re-run of the composing module replaces them.
 - `.waitFor` waits for an app event and takes each event once per run. It stores a pointer, so `forget` reaches it. The table is `workflow_waits`.
 - `limits: { transitions }` caps a run at 1000 by default. A node past the cap does not run; the run ends `failed` with `WorkflowTransitionLimit`.

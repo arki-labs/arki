@@ -21,8 +21,8 @@ const meta = z.object({ actorId: z.string() });
 type Meta = typeof meta;
 type AppDb = PgliteDatabase;
 type AppTx = Parameters<Parameters<AppDb['transaction']>[0]>[0];
-/** What `initJournal.tx<AppTx>().db<AppDb>().create({ tables, meta })` returned. */
-type Typed = JournalDefinitions<Meta, AppTx, AppDb>;
+/** What `initJournal.tx<AppTx>().db<AppDb>().create({ tables, meta })` returned, with the `events` default it was given (none: `'stored'`). */
+type Typed = JournalDefinitions<Meta, AppTx, AppDb, 'stored'>;
 
 declare const appDb: AppDb;
 declare function getDb(): AppDb;

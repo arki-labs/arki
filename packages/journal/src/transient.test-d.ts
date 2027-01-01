@@ -17,6 +17,12 @@ describe('the events setting, as types', () => {
     j.entity('b', profiles, { key: 'accountId', events: 'stored' });
     // @ts-expect-error 'off' is not a storage choice
     j.entity('c', orders, { events: 'off' });
-    expectTypeOf(order.eventStorage).toEqualTypeOf<EventStorage>();
+    // Why: the history verbs read the setting from the type (`KeepsHistory`), so it must stay exact.
+    expectTypeOf(order.eventStorage).toEqualTypeOf<'stored'>();
+    expectTypeOf(j.entity('d', orders, { events: 'transient' }).eventStorage).toEqualTypeOf<'transient'>();
+    expectTypeOf(initJournal({ tables, events: 'transient' }).entity('e', orders).eventStorage).toEqualTypeOf<'transient'>();
+    expectTypeOf(
+      initJournal({ tables, events: 'transient' }).entity('f', orders, { events: 'stored' }).eventStorage,
+    ).toEqualTypeOf<'stored'>();
   });
 });

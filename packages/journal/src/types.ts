@@ -117,6 +117,24 @@ export type EntityId<Tbl extends EntityTable, Key extends string = 'id'> = Extra
 export type ReducerRow<Tbl extends EntityTable, Key extends string = 'id'> = ReducerValues<Tbl, Key> &
   Readonly<Record<Key, EntityId<Tbl, Key>>> & { readonly version: number };
 
+/**
+ * A value as `deepFreeze` leaves it: arrays and plain objects are read-only all the way down.
+ * A function, a `Date`, a `Map`, a `Set`, a `RegExp` and binary data keep their own type,
+ * because `deepFreeze` does not reach inside them.
+ */
+export type Frozen<T> = T extends (...args: never[]) => unknown
+  ? T
+  : T extends Date | ReadonlyMap<unknown, unknown> | ReadonlySet<unknown> | RegExp | ArrayBuffer | ArrayBufferView
+    ? T
+    : T extends readonly unknown[]
+      ? // A plain array as `readonly T[]`, a tuple position by position. The split keeps recursive types (`z.json()`) finite.
+        number extends T['length']
+        ? readonly Frozen<T[number]>[]
+        : { readonly [I in keyof T]: Frozen<T[I]> }
+      : T extends object
+        ? { readonly [P in keyof T]: Frozen<T[P]> }
+        : T;
+
 /** A validated event that has not been written yet. */
 export type Pending<T extends string = string, Data = unknown> = {
   readonly type: T;
@@ -153,12 +171,15 @@ export type Trace = {
   readonly correlationId: string;
 };
 
-/** What reducers and handlers receive: the event as stored in the log. */
+/**
+ * What reducers and handlers receive: the event as stored in the log. It is frozen at runtime
+ * (`deepFreeze`), so its `data` and `meta` are read-only all the way down: copy before you change.
+ */
 export type Recorded<T extends string = string, Data = unknown, Meta = unknown, Id extends string = string> = Pending<
   T,
-  Data
+  Frozen<Data>
 > &
-  RecordedStamp<Meta, Id>;
+  RecordedStamp<Readonly<Meta>, Id>;
 
 /**
  * An event definition. Calling it validates the data and returns a pending
@@ -216,7 +237,7 @@ export type AnyEventDef = EventDef<string, StandardSchemaV1>;
 /** The pending form of one or more event definitions. Distributes over unions. */
 export type PendingOf<D> = D extends AnyEventDef ? Pending<D['type'], SchemaOutput<D['schema']>> : never;
 /** The recorded form of one or more event definitions. */
-export type RecordedOf<D, Meta, Id extends string = string> = PendingOf<D> & RecordedStamp<Meta, Id>;
+export type RecordedOf<D, Meta, Id extends string = string> = Frozen<PendingOf<D>> & RecordedStamp<Readonly<Meta>, Id>;
 
 /**
  * What an `.on` reducer returns: the columns that changed. `null` deletes the
@@ -227,7 +248,7 @@ export type Patch<Tbl extends EntityTable, Key extends string = 'id'> = Partial<
 /** A create reducer receives no row. It builds the first row from the event. */
 export type CreateReducer<Tbl extends EntityTable, Meta, Key extends string = 'id'> = BivariantFn<
   [event: Recorded<string, unknown, Meta>],
-  ReducerValues<Tbl, Key>
+  Frozen<ReducerValues<Tbl, Key>>
 >;
 /**
  * An `.on` reducer may receive a row loaded from the table or a row rebuilt in
@@ -237,7 +258,7 @@ export type CreateReducer<Tbl extends EntityTable, Meta, Key extends string = 'i
  */
 export type OnReducer<Tbl extends EntityTable, Meta, Key extends string = 'id'> = BivariantFn<
   [row: Row<Tbl> | ReducerRow<Tbl, Key>, event: Recorded<string, unknown, Meta>],
-  Patch<Tbl, Key> | null
+  Frozen<Patch<Tbl, Key>> | null
 >;
 /** The reducers declared for one event type. Both may be set: the fold picks by state. */
 export type Reducers<Tbl extends EntityTable, Meta, Key extends string = 'id'> = {
@@ -262,6 +283,7 @@ export type EntityDef<
   E extends AnyEventDef,
   Meta,
   Key extends string = 'id',
+  Storage extends EventStorage = EventStorage,
 > = {
   readonly kind: K;
   readonly table: Tbl;
@@ -274,12 +296,20 @@ export type EntityDef<
   /** The longest id the key holds, in code points, decided once when the entity is defined. */
   readonly keyLimit: KeyLimit;
   /** Resolved once when the entity is defined: the entity's own setting, else the journal's default. */
-  readonly eventStorage: EventStorage;
+  readonly eventStorage: Storage;
   readonly events: ReadonlyMap<string, AnyEventDef>;
   readonly reducers: ReadonlyMap<string, Reducers<Tbl, Meta, Key>>;
   /** Phantom: the union of event definitions this entity accepts. Never set at runtime. */
   readonly $events?: E;
 };
+/**
+ * What a history verb (`replay`, `verify`, `repair`, `forget`, `adopt`, `copyLog`) asks of an
+ * entity's type: nothing, unless it says `events: 'transient'`. Such an entity keeps no events,
+ * so the verb has nothing to read, and the call does not compile. The message is the type.
+ */
+export type KeepsHistory<Storage extends EventStorage> = [Storage] extends ['transient']
+  ? { readonly eventStorage: "stored: a transient entity keeps no events, so this verb has nothing to read" }
+  : unknown;
 export type AnyEntity<Meta = unknown> = EntityDef<string, EntityTable, AnyEventDef, Meta, string>;
 
 /** The event definitions an entity accepts, read from its phantom `$events`. */

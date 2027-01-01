@@ -18,9 +18,9 @@ describe('startOn is typed in the standalone workflow(), as it is in j.workflow'
         timing: 'after-commit',
         id: event => {
           expectTypeOf(event.type).toEqualTypeOf<'OrderPlaced'>();
-          expectTypeOf(event.data).toEqualTypeOf<{ customerId: string; total: number }>();
+          expectTypeOf(event.data).toEqualTypeOf<{ readonly customerId: string; readonly total: number }>();
           expectTypeOf(event.entityId).toEqualTypeOf<`ord_${string}`>();
-          expectTypeOf(event.meta).toEqualTypeOf<{ actorId: string }>();
+          expectTypeOf(event.meta).toEqualTypeOf<{ readonly actorId: string }>();
           return `welcome:${event.entityId}`;
         },
         input: event => ({ orderId: event.entityId, total: event.data.total }),
@@ -37,7 +37,7 @@ describe('startOn is typed in the standalone workflow(), as it is in j.workflow'
         event: OrderPlaced,
         timing: 'after-commit',
         id: event => {
-          expectTypeOf(event.data).toEqualTypeOf<{ customerId: string; total: number }>();
+          expectTypeOf(event.data).toEqualTypeOf<{ readonly customerId: string; readonly total: number }>();
           return event.entityId;
         },
         input: event => ({ orderId: event.entityId, total: event.data.total }),

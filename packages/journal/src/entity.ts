@@ -7,6 +7,7 @@ import type {
   EntityId,
   EntityTable,
   EventStorage,
+  Frozen,
   KeyColumn,
   KeyLimit,
   Patch,
@@ -60,12 +61,13 @@ export type EntityBuilder<
   Meta,
   Key extends string = 'id',
   CreateResults = never,
-> = OnOnlyEntityBuilder<Kind, Tbl, EventDefs, Meta, Key, CreateResults> & {
+  Storage extends EventStorage = EventStorage,
+> = OnOnlyEntityBuilder<Kind, Tbl, EventDefs, Meta, Key, CreateResults, Storage> & {
   /** A create reducer receives no row. It builds the first row from the event. */
-  create<AddedEvent extends AnyEventDef, CreateResult extends ReducerValues<Tbl, Key>>(
+  create<AddedEvent extends AnyEventDef, CreateResult extends Frozen<ReducerValues<Tbl, Key>>>(
     event: AddedEvent,
     reduce: (event: RecordedOf<AddedEvent, Meta, EntityId<Tbl, Key>>) => CreateResult,
-  ): EntityBuilder<Kind, Tbl, EventDefs | AddedEvent, Meta, Key, CreateResults | CreateResult>;
+  ): EntityBuilder<Kind, Tbl, EventDefs | AddedEvent, Meta, Key, CreateResults | CreateResult, Storage>;
 };
 
 /** An entity after its first `.on`: only more `.on` reducers may follow. */
@@ -76,7 +78,8 @@ export type OnOnlyEntityBuilder<
   Meta,
   Key extends string = 'id',
   CreateResults = never,
-> = EntityDef<Kind, Tbl, EventDefs, Meta, Key> & {
+  Storage extends EventStorage = EventStorage,
+> = EntityDef<Kind, Tbl, EventDefs, Meta, Key, Storage> & {
   /**
    * An `.on` reducer always receives the reducer-shaped state: the insert shape plus
    * the key column and `version`. Columns with database defaults may be absent unless
@@ -88,8 +91,8 @@ export type OnOnlyEntityBuilder<
     reduce: (
       row: OnReducerRow<Tbl, Key, CreateResults>,
       event: RecordedOf<AddedEvent, Meta, EntityId<Tbl, Key>>,
-    ) => Patch<Tbl, Key> | null,
-  ): OnOnlyEntityBuilder<Kind, Tbl, EventDefs | AddedEvent, Meta, Key, CreateResults>;
+    ) => Frozen<Patch<Tbl, Key>> | null,
+  ): OnOnlyEntityBuilder<Kind, Tbl, EventDefs | AddedEvent, Meta, Key, CreateResults, Storage>;
 };
 
 /** The two facts `KeyColumn` states: the column holds a string and is not null. */
@@ -206,26 +209,45 @@ function keyColumnOf(kind: string, table: EntityTable, key: string): KeyColumn {
 
 /**
  * Standalone, it cannot see a journal default, so `eventStorage` is `'stored'` unless given.
- * `journal.entity` resolves the journal's default and passes it here.
+ * `journal.entity` resolves the entity's own setting, else the journal's default, and passes it
+ * here. Its type becomes the entity's `Storage`, which the history verbs read (`KeepsHistory`).
  */
 export function defineEntity<Kind extends string, Tbl extends EntityTable, Meta, Key extends string>(
   kind: Kind,
   table: Tbl,
   key: Key,
-  eventStorage: EventStorage = 'stored',
-): EntityBuilder<Kind, Tbl, never, Meta, Key> {
+): EntityBuilder<Kind, Tbl, never, Meta, Key, never, 'stored'>;
+export function defineEntity<
+  Kind extends string,
+  Tbl extends EntityTable,
+  Meta,
+  Key extends string,
+  Storage extends EventStorage,
+>(kind: Kind, table: Tbl, key: Key, eventStorage: Storage): EntityBuilder<Kind, Tbl, never, Meta, Key, never, Storage>;
+export function defineEntity<
+  Kind extends string,
+  Tbl extends EntityTable,
+  Meta,
+  Key extends string,
+  Storage extends EventStorage,
+>(
+  kind: Kind,
+  table: Tbl,
+  key: Key,
+  eventStorage?: Storage,
+): EntityBuilder<Kind, Tbl, never, Meta, Key, never, Storage | 'stored'> {
   assertStoredName('entity kind', kind);
   const keyColumn = keyColumnOf(kind, table, key);
   const uuidKey = sqlTypeOf(keyColumn) === 'uuid';
   const keyLimit = keyLimitOf(keyColumn);
-  return builder<Kind, Tbl, never, Meta, Key, never>(
+  return builder<Kind, Tbl, never, Meta, Key, never, Storage | 'stored'>(
     kind,
     table,
     key,
     keyColumn,
     uuidKey,
     keyLimit,
-    eventStorage,
+    eventStorage ?? 'stored',
     new Map(),
     new Map(),
     null,
@@ -239,6 +261,7 @@ function builder<
   Meta,
   Key extends string,
   CreateResults,
+  Storage extends EventStorage,
 >(
   kind: Kind,
   table: Tbl,
@@ -246,18 +269,18 @@ function builder<
   keyColumn: KeyColumn,
   uuidKey: boolean,
   keyLimit: KeyLimit,
-  eventStorage: EventStorage,
+  eventStorage: Storage,
   events: ReadonlyMap<string, AnyEventDef>,
   reducers: ReadonlyMap<string, Reducers<Tbl, Meta, Key>>,
   /** The first `.on` event type, once one is declared. `.create` is refused after it. */
   firstOn: string | null,
-): EntityBuilder<Kind, Tbl, EventDefs, Meta, Key, CreateResults> {
+): EntityBuilder<Kind, Tbl, EventDefs, Meta, Key, CreateResults, Storage> {
   const declare = <AddedEvent extends AnyEventDef, Next>(
     event: AddedEvent,
     next: Reducers<Tbl, Meta, Key>,
     sealedBy: string | null,
-  ): EntityBuilder<Kind, Tbl, EventDefs | AddedEvent, Meta, Key, Next> =>
-    builder<Kind, Tbl, EventDefs | AddedEvent, Meta, Key, Next>(
+  ): EntityBuilder<Kind, Tbl, EventDefs | AddedEvent, Meta, Key, Next, Storage> =>
+    builder<Kind, Tbl, EventDefs | AddedEvent, Meta, Key, Next, Storage>(
       kind,
       table,
       key,
@@ -269,10 +292,10 @@ function builder<
       new Map([...reducers, [event.type, next]]),
       sealedBy,
     );
-  const create = <AddedEvent extends AnyEventDef, CreateResult extends ReducerValues<Tbl, Key>>(
+  const create = <AddedEvent extends AnyEventDef, CreateResult extends Frozen<ReducerValues<Tbl, Key>>>(
     event: AddedEvent,
     reduce: (event: RecordedOf<AddedEvent, Meta, EntityId<Tbl, Key>>) => CreateResult,
-  ): EntityBuilder<Kind, Tbl, EventDefs | AddedEvent, Meta, Key, CreateResults | CreateResult> => {
+  ): EntityBuilder<Kind, Tbl, EventDefs | AddedEvent, Meta, Key, CreateResults | CreateResult, Storage> => {
     if (firstOn !== null) {
       throw new JournalError(
         'BAD_DEFINITION',
@@ -297,8 +320,8 @@ function builder<
     reduce: (
       row: OnReducerRow<Tbl, Key, CreateResults>,
       event: RecordedOf<AddedEvent, Meta, EntityId<Tbl, Key>>,
-    ) => Patch<Tbl, Key> | null,
-  ): OnOnlyEntityBuilder<Kind, Tbl, EventDefs | AddedEvent, Meta, Key, CreateResults> => {
+    ) => Frozen<Patch<Tbl, Key>> | null,
+  ): OnOnlyEntityBuilder<Kind, Tbl, EventDefs | AddedEvent, Meta, Key, CreateResults, Storage> => {
     const current = reducers.get(event.type) ?? {};
     if (current.on !== undefined) {
       throw new JournalError(
