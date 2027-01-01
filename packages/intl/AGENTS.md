@@ -6,7 +6,9 @@ Locale helpers: language lookups, a slug registry, dictionary loading and a TanS
 
 ## Laws
 
-1. A lookup that finds nothing returns `undefined`. It does not throw.
+A law marked *(types)* does not compile when broken. `src/laws.test-d.ts` proves it, and says which laws only the runtime holds.
+
+1. A lookup that finds nothing returns `undefined`. It does not throw. *(types: the result includes `undefined`)*
 2. `getLocalizedUrl` returns the English URL unchanged when the target locale is the default or has no slug.
 3. An unknown locale falls back to the default locale's messages. Keys such as `__proto__` never match.
 4. Only `@arki/intl/tanstack-start` imports React. `react` stays an optional peer.
