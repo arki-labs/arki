@@ -13,6 +13,9 @@ import type {
   RecordToPath,
   Serializable,
   SnakeToCamel,
+  TS_ERROR_CODES,
+  TsError,
+  TsErrorCode,
   Without,
 } from './index.js';
 import { lazyObject, once } from './index.js';
@@ -77,3 +80,7 @@ expectTypeOf<number>().not.toExtend<Size>();
 // once and lazyObject keep the type of what they wrap.
 expectTypeOf(once(() => ({ ready: true }))).toEqualTypeOf<() => { ready: boolean }>();
 expectTypeOf(lazyObject(() => ({ url: 'postgres://db' }))).toEqualTypeOf<{ url: string }>();
+
+// A TsError's code is one of the TS_ERROR_CODES values.
+expectTypeOf<TsErrorCode>().toEqualTypeOf<(typeof TS_ERROR_CODES)[keyof typeof TS_ERROR_CODES]>();
+expectTypeOf<TsError['code']>().toEqualTypeOf<TsErrorCode>();

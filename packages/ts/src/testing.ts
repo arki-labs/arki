@@ -9,6 +9,8 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
+import { TS_ERROR_CODES, TsError } from './errors.js';
+
 /** Options for {@link expectImportPure}. */
 export type ImportPurityOptions = {
   /** Subprocess runtime binary (default `'bun'`). */
@@ -46,7 +48,11 @@ const SENTINEL = 'ARKI_IMPORT_PURE';
  */
 export function expectImportPure(entryPaths: readonly string[], options: ImportPurityOptions = {}): void {
   if (entryPaths.length === 0) {
-    throw new Error('expectImportPure: no entry paths given — the assertion would be vacuous.');
+    throw new TsError(
+      TS_ERROR_CODES.noEntryPaths,
+      'expectImportPure: no entry paths given — the assertion would be vacuous.',
+      'Pass at least one absolute path of a module to import.',
+    );
   }
 
   const script =
@@ -69,13 +75,26 @@ export function expectImportPure(entryPaths: readonly string[], options: ImportP
 
   const detail = `\n--- stdout ---\n${result.stdout}\n--- stderr ---\n${result.stderr}`;
   if (result.error) {
-    throw new Error(`expectImportPure: subprocess failed to run: ${result.error.message}${detail}`);
+    throw new TsError(
+      TS_ERROR_CODES.runtimeFailed,
+      `expectImportPure: subprocess failed to run: ${result.error.message}${detail}`,
+      'Install the runtime or put it on PATH, or raise timeoutMs.',
+      { cause: result.error },
+    );
   }
   if (/error|Invalid environment/i.test(result.stderr)) {
-    throw new Error(`expectImportPure: import observed the environment or threw.${detail}`);
+    throw new TsError(
+      TS_ERROR_CODES.importNotPure,
+      `expectImportPure: import observed the environment or threw.${detail}`,
+      'Move the module-scope work the output names behind once or lazyObject.',
+    );
   }
   if (!result.stdout.includes(SENTINEL) || result.status !== 0) {
-    throw new Error(`expectImportPure: import did not complete cleanly (exit ${String(result.status)}).${detail}`);
+    throw new TsError(
+      TS_ERROR_CODES.importIncomplete,
+      `expectImportPure: import did not complete cleanly (exit ${String(result.status)}).${detail}`,
+      'Remove the process.exit or the hanging work at module scope.',
+    );
   }
 }
 
@@ -113,7 +132,13 @@ function resolveLocal(from: string, specifier: string): string {
   const found = [base, `${base}.ts`, `${base}.tsx`, `${base}/index.ts`, `${base}/index.tsx`].find(
     (candidate) => /\.tsx?$/.test(candidate) && existsSync(candidate),
   );
-  if (found === undefined) throw new Error(`runtimeImportGraph: cannot resolve ${specifier} from ${from}`);
+  if (found === undefined) {
+    throw new TsError(
+      TS_ERROR_CODES.unresolvedImport,
+      `runtimeImportGraph: cannot resolve ${specifier} from ${from}`,
+      'Fix the import path, or add the missing file.',
+    );
+  }
   return found;
 }
 

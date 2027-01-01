@@ -6,6 +6,8 @@ Helper types for shapes, casing and dotted paths, plus `once`, `lazyObject`, `re
 
 ## Laws
 
+A law marked *(types)* does not compile when broken. `src/laws.test-d.ts` proves it, and says which laws only the runtime holds.
+
 1. A type is public only if `src/types.test-d.ts` asserts it with `expectTypeOf`. A new type without an assertion does not merge.
 2. A promise in the README ("a wrong path is a compile error") is an assertion in `src/types.test-d.ts`, with `@ts-expect-error` for the negative case. Never write a negative claim only in prose.
 3. Types are cheap to resolve. Measure a change to a deep helper with `bun run bench` (instantiation counts) and never write the numbers by hand.
@@ -13,7 +15,7 @@ Helper types for shapes, casing and dotted paths, plus `once`, `lazyObject`, `re
 5. The portable entries (`.`, `/utils`, `/prettify`) import nothing from `node:*`. Only `/testing` may.
 6. Runtime code stays tiny: `once`, `resolveLazy`, `lazyObject`. It must run on Hermes, so a `Proxy` is fine and a `node:` import is not.
 7. `once` does not remember a synchronous throw. `lazyObject` binds methods to the real instance. A change to either needs a test in `src/lazy.test.ts`.
-8. Each helper handles plain objects and string keys. Do not grow one into a general library. Point to `type-fest` for the rest.
+8. Each helper handles plain objects and string keys. Do not grow one into a general library. Point to `type-fest` for the rest. *(types: a path goes through plain objects by string key only)*
 9. Never delete a public export to quiet a check. Libraries here are general-purpose products.
 
 ## Changing this package

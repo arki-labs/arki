@@ -125,20 +125,20 @@ if (settings.url !== 'postgres://localhost/app' || count() !== 1) throw new Erro
 
 ## Failure behaviour
 
-The types never throw. A wrong use is a compile error: `PathValue<Config, 'http.missing'>` fails with TS2344, and the message lists the valid paths. The runtime helpers throw only what your code throws, and the test helpers throw a plain `Error`. The package defines no error codes.
+The types never throw. A wrong use is a compile error: `PathValue<Config, 'http.missing'>` fails with TS2344, and the message lists the valid paths. The runtime helpers throw only what your code throws, and the test helpers throw a `TsError` with a stable `code` from `TS_ERROR_CODES`.
 
 | Failure | Code | When | What you do |
 | --- | --- | --- | --- |
 | Compile error TS2344 or TS2589 | none | A path is wrong, or a type nests too deep. | Fix the path or flatten the type. |
-| `Error` from `runtimeImportGraph` | none | A relative import does not resolve to a `.ts` or `.tsx` file. | Fix the import path. |
-| `Error` from `expectImportPure` | none | An import reads the environment, throws, does not finish, or you pass no entry paths. | Read the subprocess output in the message and remove the side effect. |
+| `TsError` from `runtimeImportGraph` | `ARKI_TS_E005` | A relative import does not resolve to a `.ts` or `.tsx` file. | Fix the import path. |
+| `TsError` from `expectImportPure` | `ARKI_TS_E001` to `ARKI_TS_E004` | No entry paths (`E001`), the runtime did not start (`E002`), an import read the environment or threw (`E003`), or it did not finish (`E004`). | Read the subprocess output in the message and remove the side effect. |
 
 Details for the helpers:
 
 - `once(compute)`: a synchronous throw is not remembered, so the next call retries. A rejected promise that `compute` returns is remembered. Add your own retry when an async boot may fail.
 - `lazyObject(build)`: `build` runs on the first property access, so a failure appears there, not at import. The next access retries.
-- `runtimeImportGraph` throws a plain `Error` when a relative import does not resolve to a `.ts`/`.tsx` file.
-- `expectImportPure` throws a plain `Error` with the subprocess output when an import reads the environment, throws or does not finish. It also throws when you pass no entry paths. The package defines no error codes.
+- `runtimeImportGraph` throws a `TsError` (`ARKI_TS_E005`) when a relative import does not resolve to a `.ts`/`.tsx` file.
+- `expectImportPure` throws a `TsError` with the subprocess output when an import reads the environment, throws or does not finish. It also throws when you pass no entry paths. The `code` says which.
 
 ## Observability
 

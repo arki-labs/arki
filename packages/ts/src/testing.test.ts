@@ -3,7 +3,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { runtimeImportGraph } from './testing.js';
+import type { TsErrorCode } from './index.js';
+import { TS_ERROR_CODES, TsError } from './index.js';
+import { expectImportPure, runtimeImportGraph } from './testing.js';
 
 // A small module tree on disk, shaped like an API contract that must stay browser-safe.
 const root = mkdtempSync(path.join(tmpdir(), 'arki-ts-import-graph-'));
@@ -60,5 +62,45 @@ describe('runtimeImportGraph', () => {
   it('throws on a relative import it cannot resolve', () => {
     const broken = write('broken.ts', "import { gone } from './gone';");
     expect(() => runtimeImportGraph(broken)).toThrow(/cannot resolve \.\/gone/);
+    expect(thrownCode(() => runtimeImportGraph(broken))).toBe(TS_ERROR_CODES.unresolvedImport);
+  });
+});
+
+/** The code of what `check` threw, or `null` when it threw no `TsError`. */
+function thrownCode(check: () => unknown): TsErrorCode | null {
+  try {
+    check();
+  } catch (error) {
+    return error instanceof TsError ? error.code : null;
+  }
+  return null;
+}
+
+// Each way an import can fail the purity check has its own code, so an agent fixes it by code.
+describe('expectImportPure codes', () => {
+  it('passes a module that observes nothing', () => {
+    const pure = write('pure.ts', 'export const value = 1;');
+    expect(thrownCode(() => expectImportPure([pure]))).toBeNull();
+  });
+
+  it('ARKI_TS_E001: no entry paths', () => {
+    expect(thrownCode(() => expectImportPure([]))).toBe(TS_ERROR_CODES.noEntryPaths);
+  });
+
+  it('ARKI_TS_E002: a runtime that does not start', () => {
+    const pure = write('pure-2.ts', 'export const value = 1;');
+    expect(thrownCode(() => expectImportPure([pure], { runtime: 'arki-no-such-runtime' }))).toBe(
+      TS_ERROR_CODES.runtimeFailed,
+    );
+  });
+
+  it('ARKI_TS_E003: an import that throws at module scope', () => {
+    const throwing = write('throwing.ts', "throw new Error('boom');");
+    expect(thrownCode(() => expectImportPure([throwing]))).toBe(TS_ERROR_CODES.importNotPure);
+  });
+
+  it('ARKI_TS_E004: an import that exits before the end', () => {
+    const exiting = write('exiting.ts', 'process.exit(0);');
+    expect(thrownCode(() => expectImportPure([exiting]))).toBe(TS_ERROR_CODES.importIncomplete);
   });
 });

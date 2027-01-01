@@ -61,9 +61,15 @@ expectTypeOf<DeepSnakeToCamel<ApiUser>>().toEqualTypeOf<{ userName: string; home
 
 ## Errors
 
+The `@arki/ts/testing` helpers throw a `TsError` with a stable `code` and a `remediation`. Match on `error.code`; the codes are in `TS_ERROR_CODES`. The types never throw. `once` and `lazyObject` throw only what your callback throws.
+
 | Code     | Meaning                                       | What to do                                                                   |
 | -------- | --------------------------------------------- | ---------------------------------------------------------------------------- |
-| none     | The package defines no error codes.           | Types fail at compile time. Runtime helpers throw what your callback throws. |
+| `ARKI_TS_E001` | `expectImportPure` got no entry paths. | Pass at least one module path. |
+| `ARKI_TS_E002` | `expectImportPure` could not start the runtime, or hit `timeoutMs`. | Put the runtime on `PATH`, or raise `timeoutMs`. |
+| `ARKI_TS_E003` | An import wrote an error: it read the environment or threw. | Move the module-scope work behind `once` or `lazyObject`. |
+| `ARKI_TS_E004` | An import did not finish cleanly (early or non-zero exit). | Remove the `process.exit` or hanging work at module scope. |
+| `ARKI_TS_E005` | `runtimeImportGraph` cannot resolve a relative import. | Fix the import path, or add the file. |
 | `TS2344` | A path is not in `RecordToPath<T>`.           | Fix the path. The message lists the valid ones.                              |
 | `TS2589` | A deep helper hit the compiler's depth limit. | Flatten the input type or apply the helper per branch.                       |
 
