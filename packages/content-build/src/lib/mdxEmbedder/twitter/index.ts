@@ -1,6 +1,7 @@
 import { z } from '@arki/contracts';
 
 import type { TweetEmbed } from '../embeds.js';
+import { CONTENT_BUILD_ERROR_CODES, ContentBuildError } from '../../../errors.js';
 import { parseWith } from '../utils.js';
 
 /** A tweet as its snapshot stores it: the syndication API's answer, cut to the fields the tweet card shows. */
@@ -34,6 +35,6 @@ export async function fetchTweet(embed: TweetEmbed): Promise<TweetSnapshot> {
   const response = await fetch(
     `https://cdn.syndication.twimg.com/tweet-result?id=${embed.id}&token=${getToken(embed.id)}`,
   );
-  if (!response.ok) throw new Error(`Twitter answered ${response.status} ${response.statusText}`);
+  if (!response.ok) throw new ContentBuildError(CONTENT_BUILD_ERROR_CODES.embedFetch, `Twitter answered ${response.status} ${response.statusText}`);
   return parseWith(tweetSnapshotSchema, await response.json(), `Twitter's answer for ${embed.url}`);
 }

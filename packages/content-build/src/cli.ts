@@ -11,12 +11,14 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 
+import { CONTENT_BUILD_ERROR_CODES, ContentBuildError } from './errors.js';
 import { CONTENT_CONFIG_FILE, createContentBuilder } from './lib/content-builder.js';
 import { snapshotEmbeds } from './lib/mdxEmbedder/snapshot.js';
 
 async function snapshot(): Promise<number> {
   if (!existsSync(CONTENT_CONFIG_FILE)) {
-    throw new Error(
+    throw new ContentBuildError(
+      CONTENT_BUILD_ERROR_CODES.wrongFolder,
       `run from the app folder, the one with ${CONTENT_CONFIG_FILE} (the current folder is ${process.cwd()})`,
     );
   }

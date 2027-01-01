@@ -7,6 +7,7 @@ import { unified } from 'unified';
 import { VFile } from 'vfile';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { CONTENT_BUILD_ERROR_CODES } from '../errors';
 import mdxEmbedder from './mdxEmbedder/index';
 import staticImages from './static-images';
 
@@ -39,8 +40,8 @@ describe('async MDX plugins', () => {
   it('mdxEmbedder rejects when an embed has no snapshot', { timeout: 5000 }, async () => {
     const processor = unified().use(remarkParse).use(mdxEmbedder);
 
-    await expect(
-      processor.run(processor.parse('https://github.com/acme/widgets/issues/1'), postFile()),
-    ).rejects.toThrow('has no snapshot');
+    const run = processor.run(processor.parse('https://github.com/acme/widgets/issues/1'), postFile());
+    await expect(run).rejects.toThrow('has no snapshot');
+    await expect(run).rejects.toMatchObject({ code: CONTENT_BUILD_ERROR_CODES.missingSnapshot });
   });
 });

@@ -2,10 +2,12 @@ import type { Paragraph } from 'mdast';
 
 import { z } from '@arki/contracts';
 
+import { CONTENT_BUILD_ERROR_CODES, ContentBuildError } from '../../errors.js';
+
 /** `value` checked against `schema`; throws naming `what` and every mismatch when it does not fit. */
 export function parseWith<T>(schema: z.ZodType<T>, value: unknown, what: string): T {
   const result = schema.safeParse(value);
-  if (!result.success) throw new Error(`${what} does not match the expected shape:\n${z.prettifyError(result.error)}`);
+  if (!result.success) throw new ContentBuildError(CONTENT_BUILD_ERROR_CODES.invalidSnapshot, `${what} does not match the expected shape:\n${z.prettifyError(result.error)}`);
   return result.data;
 }
 

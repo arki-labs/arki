@@ -11,6 +11,7 @@ import { getLogger } from '@arki/log';
 
 import type { Embed } from './embeds.js';
 import { changelogs } from '../../collections/changelog.js';
+import { CONTENT_BUILD_ERROR_CODES, ContentBuildError } from '../../errors.js';
 import { posts } from '../../collections/post.js';
 import { EMBEDS_FOLDER, findEmbeds, snapshotFile } from './embeds.js';
 import { fetchGitHubItem } from './github/index.js';
@@ -41,7 +42,7 @@ function parseMdx(body: string, document: string): Root {
   try {
     return mdxParser.parse(body);
   } catch (error) {
-    throw new Error(`${document}: not valid MDX`, { cause: error });
+    throw new ContentBuildError(CONTENT_BUILD_ERROR_CODES.invalidMdx, `${document}: not valid MDX`, { cause: error });
   }
 }
 

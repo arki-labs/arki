@@ -109,7 +109,7 @@ const { html, headings } = await compileMarkdown(document.content, {
 
 ## Failure behaviour
 
-This is build tooling. It throws and exits non-zero instead of returning failure values.
+This is build tooling. It throws and exits non-zero instead of returning failure values. Every thrown error is a `ContentBuildError` with a stable `code` (`ARKI_CONTENT_BUILD_E001` to `E009`, listed in `CONTENT_BUILD_ERROR_CODES`) and a one-sentence `remediation`. The [agent guide](docs/agent-guide.md#errors) lists each code.
 
 | Failure | When | What you do |
 | --- | --- | --- |

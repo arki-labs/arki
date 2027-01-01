@@ -5,6 +5,8 @@ import { createBuilder } from '@content-collections/core';
 
 import { getLogger } from '@arki/log';
 
+import { CONTENT_BUILD_ERROR_CODES, ContentBuildError } from '../errors.js';
+
 const logger = getLogger('arki:content-build');
 
 /** The config file every app keeps in its root folder, next to `package.json`. */
@@ -38,13 +40,15 @@ function documentPath(collection: AnyContent, file: string): string {
   return 'filePath' in collection ? collection.filePath : path.join(collection.directory, file);
 }
 
-/** Thrown by {@link ContentBuilder.build} when any content file failed. `problems` lists one line per file. */
-export class ContentBuildError extends Error {
+/**
+ * Thrown by {@link ContentBuilder.build} when any content file failed, with code `ARKI_CONTENT_BUILD_E002`.
+ * `problems` lists one line per file.
+ */
+export class ContentProblemsError extends ContentBuildError {
   readonly problems: readonly string[];
 
   constructor(problems: readonly string[]) {
-    super(`content build failed:\n${problems.map(problem => `  ${problem}`).join('\n')}`);
-    this.name = 'ContentBuildError';
+    super(CONTENT_BUILD_ERROR_CODES.contentInvalid, `content build failed:\n${problems.map(problem => `  ${problem}`).join('\n')}`);
     this.problems = problems;
   }
 }
@@ -53,7 +57,7 @@ export class ContentBuildError extends Error {
 export type ContentBuildStats = { collections: number; documents: number; ms: number };
 
 export type ContentBuilder = {
-  /** Builds every collection. Rejects with {@link ContentBuildError} when a file failed to read, parse, validate or transform. */
+  /** Builds every collection. Rejects with {@link ContentProblemsError} when a file failed to read, parse, validate or transform. */
   build: () => Promise<ContentBuildStats>;
   /**
    * Rebuilds after one file changed. A file in a document's own folder (a component, an image) rebuilds that
@@ -83,7 +87,8 @@ export async function createContentBuilder(configPath: string): Promise<ContentB
   const configFile = path.resolve(configPath);
   const root = path.dirname(configFile);
   if (root !== process.cwd()) {
-    throw new Error(
+    throw new ContentBuildError(
+      CONTENT_BUILD_ERROR_CODES.wrongFolder,
       `@arki/content-build: run from ${root}, the folder of ${path.basename(configFile)} (the current folder is ${process.cwd()})`,
     );
   }
@@ -113,7 +118,7 @@ export async function createContentBuilder(configPath: string): Promise<ContentB
     build: async () => {
       await builder.build();
       const found = takeProblems();
-      if (found.length > 0) throw new ContentBuildError(found);
+      if (found.length > 0) throw new ContentProblemsError(found);
       return lastBuild;
     },
     sync: async (modification, filePath) => {

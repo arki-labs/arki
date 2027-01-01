@@ -3,6 +3,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import sharp from 'sharp';
 
+import { CONTENT_BUILD_ERROR_CODES, ContentBuildError } from '../errors.js';
 import createPlaceholder from './placeholder.js';
 
 const cacheDir = path.join('.content-collections', 'cache', 'images');
@@ -38,11 +39,11 @@ const fetchImage = async (imageUrl: string, limits: RemoteImageLimits): Promise<
   const { timeoutMs = 15_000, maxBytes: maxBytes = 20 * 1024 * 1024 } = limits;
   const response = await fetch(imageUrl, { signal: AbortSignal.timeout(timeoutMs) });
   if (!response.ok) {
-    throw new Error(`failed to fetch ${imageUrl}`);
+    throw new ContentBuildError(CONTENT_BUILD_ERROR_CODES.imageFetch, `failed to fetch ${imageUrl}`);
   }
   const declared = Number(response.headers.get('content-length'));
   if (declared > maxBytes) {
-    throw new Error(`${imageUrl} is ${String(declared)} bytes; the limit is ${String(maxBytes)}`);
+    throw new ContentBuildError(CONTENT_BUILD_ERROR_CODES.imageTooLarge, `${imageUrl} is ${String(declared)} bytes; the limit is ${String(maxBytes)}`);
   }
   const reader = response.body?.getReader();
   if (reader === undefined) return Buffer.alloc(0);
@@ -54,7 +55,7 @@ const fetchImage = async (imageUrl: string, limits: RemoteImageLimits): Promise<
     received += value.byteLength;
     if (received > maxBytes) {
       await reader.cancel();
-      throw new Error(`${imageUrl} is larger than ${String(maxBytes)} bytes`);
+      throw new ContentBuildError(CONTENT_BUILD_ERROR_CODES.imageTooLarge, `${imageUrl} is larger than ${String(maxBytes)} bytes`);
     }
     chunks.push(value);
   }

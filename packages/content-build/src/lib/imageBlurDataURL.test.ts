@@ -6,6 +6,7 @@ import path from 'node:path';
 import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { CONTENT_BUILD_ERROR_CODES } from '../errors';
 import resolveImageBlurDataURL from './imageBlurDataURL';
 
 async function writeImage(file: string, color: { r: number; g: number; b: number }) {
@@ -87,7 +88,9 @@ describe('resolveImageBlurDataURL', () => {
         response.flushHeaders();
       });
 
-      await expect(resolveImageBlurDataURL('posts', 'post', url, { maxBytes: 1024 })).rejects.toThrow(/the limit is/);
+      const refused = resolveImageBlurDataURL('posts', 'post', url, { maxBytes: 1024 });
+      await expect(refused).rejects.toThrow(/the limit is/);
+      await expect(refused).rejects.toMatchObject({ code: CONTENT_BUILD_ERROR_CODES.imageTooLarge });
     });
 
     it('stops reading when the server hides the size and streams more than the cap', async () => {

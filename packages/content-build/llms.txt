@@ -5,7 +5,7 @@
 ## Import paths
 
 <!-- llms:start -->
-- `@arki/content-build/config`: `addIdToHeadings`, `compileMDX`, `compileMarkdown`, `defineCollection`, `defineContentConfig`, `resolveImageBlurDataURL`; types `CompileMarkdownOptions`, `CompiledMarkdown`, `GetTypeByName`, `MarkdownHeading`, `Meta`.
+- `@arki/content-build/config`: `CONTENT_BUILD_ERROR_CODES`, `ContentBuildError`, `addIdToHeadings`, `compileMDX`, `compileMarkdown`, `defineCollection`, `defineContentConfig`, `resolveImageBlurDataURL`; types `CompileMarkdownOptions`, `CompiledMarkdown`, `ContentBuildErrorCode`, `GetTypeByName`; and 2 more.
 - `@arki/content-build/presets`: `changelogs`, `faqs`, `legals`, `marketing`, `posts`; types `Changelog`, `Faq`, `Legal`, `Post`.
 - `@arki/content-build/vite`: `contentPlugin`.
 <!-- llms:end -->

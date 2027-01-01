@@ -42,7 +42,22 @@ Read `llms.txt` first for the map. This guide is the detail. When this guide and
 
 ## Errors
 
-This package throws instead of returning failures. It has no error codes.
+This package throws instead of returning failures. Every error it throws is a `ContentBuildError` (from `@arki/content-build/config`). It has a stable `code` from `CONTENT_BUILD_ERROR_CODES` and a one-sentence `remediation`. Match on the code, not the message.
+
+| Code | Meaning | What to do |
+| --- | --- | --- |
+| `ARKI_CONTENT_BUILD_E001` | The build ran outside the folder of `content.config.ts`. | Run it from the app folder. |
+| `ARKI_CONTENT_BUILD_E002` | Content files failed. The error lists one line per file. | Fix each file named. |
+| `ARKI_CONTENT_BUILD_E003` | A remote cover image did not answer with success. | Check the URL, or use a local image. |
+| `ARKI_CONTENT_BUILD_E004` | A remote cover image is over `maxBytes` (20 MiB). | Use a smaller image. |
+| `ARKI_CONTENT_BUILD_E005` | An embed has no snapshot. | Run `arki-content snapshot` and commit `src/content/.embeds/`. |
+| `ARKI_CONTENT_BUILD_E006` | `arki-content snapshot` could not parse a document as MDX. | Fix the document's MDX. |
+| `ARKI_CONTENT_BUILD_E007` | A snapshot, or GitHub's or Twitter's answer, has the wrong shape. | Run `arki-content snapshot` again. |
+| `ARKI_CONTENT_BUILD_E008` | `GITHUB_TOKEN` is not set for a GitHub embed. | Set it, then snapshot again. |
+| `ARKI_CONTENT_BUILD_E009` | GitHub or Twitter answered with an error status. | Check the URL, the token and the network. |
+
+Inside a build, an error from one file (a missing snapshot, a cover that is too large) becomes one line of `ARKI_CONTENT_BUILD_E002`. That line holds the message, not the code.
+
 
 | Situation                                                  | Result                                                                                         | What to do                                                                  |
 | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |

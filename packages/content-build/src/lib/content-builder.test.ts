@@ -3,7 +3,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { ContentBuildError, createContentBuilder } from './content-builder';
+import { CONTENT_BUILD_ERROR_CODES } from '../errors';
+import { ContentProblemsError, createContentBuilder } from './content-builder';
 
 // The fixture lives inside the package so its config can import `@content-collections/core` from node_modules.
 const cacheFolder = fileURLToPath(new URL('../../.cache', import.meta.url));
@@ -52,8 +53,9 @@ describe('createContentBuilder', () => {
     const content = await createContentBuilder(path.join(app, 'content.config.ts'));
 
     const failure: unknown = await content.build().catch((error: unknown) => error);
-    expect(failure).toBeInstanceOf(ContentBuildError);
-    expect(failure instanceof ContentBuildError ? failure.problems.join('\n') : '').toContain(
+    expect(failure).toBeInstanceOf(ContentProblemsError);
+    expect(failure).toMatchObject({ code: CONTENT_BUILD_ERROR_CODES.contentInvalid });
+    expect(failure instanceof ContentProblemsError ? failure.problems.join('\n') : '').toContain(
       path.join('notes', 'broken.md'),
     );
   });
@@ -69,5 +71,8 @@ describe('createContentBuilder', () => {
   it('refuses to run outside the config folder', async () => {
     process.chdir(cacheFolder);
     await expect(createContentBuilder(path.join(app, 'content.config.ts'))).rejects.toThrow('run from');
+    await expect(createContentBuilder(path.join(app, 'content.config.ts'))).rejects.toMatchObject({
+      code: CONTENT_BUILD_ERROR_CODES.wrongFolder,
+    });
   });
 });

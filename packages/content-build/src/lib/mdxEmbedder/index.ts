@@ -7,6 +7,7 @@ import type { VFile } from 'vfile';
 
 import { is, recordSchema } from '@arki/schema';
 import type { Embed } from './embeds.js';
+import { CONTENT_BUILD_ERROR_CODES, ContentBuildError } from '../../errors.js';
 import { EMBEDS_FOLDER, findEmbeds, SNAPSHOT_SCRIPT, snapshotFile } from './embeds.js';
 import { gitHubItemSchema } from './github/index.js';
 import { tweetProps, tweetSnapshotSchema } from './twitter/index.js';
@@ -41,7 +42,7 @@ async function embedFromSnapshots(tree: Root, file: VFile): Promise<void> {
   for (const { paragraph, embed } of findEmbeds(tree)) {
     const snapshot = path.join(EMBEDS_FOLDER, snapshotFile(embed));
     if (!existsSync(snapshot)) {
-      throw new Error(`${documentName(file)}: embed ${embed.url} has no snapshot (${snapshot}); ${fix}`);
+      throw new ContentBuildError(CONTENT_BUILD_ERROR_CODES.missingSnapshot, `${documentName(file)}: embed ${embed.url} has no snapshot (${snapshot}); ${fix}`);
     }
     const what = `${documentName(file)}: snapshot ${snapshot} for ${embed.url} (to refresh it, ${fix})`;
     const data: unknown = JSON.parse(await readFile(snapshot, 'utf8'));
