@@ -6,12 +6,14 @@ Tools for MCP servers, built from oRPC contract procedures. When a doc and the c
 
 ## Laws
 
-1. A procedure is a tool only when `asTool` marked it. Nothing is exposed by default.
+A law marked *(types)* does not compile when broken. `src/laws.test-d.ts` proves it, and says which laws only the runtime holds.
+
+1. A procedure is a tool only when `asTool` marked it. Nothing is exposed by default. *(types: `fromRpc` gives no tool for an unmarked procedure)*
 2. `access` and `hidden` describe listing. The procedure middleware authorizes every call, and `hidden` is not a security boundary.
 3. Tools run through the gateway client, so root and procedure middleware stay the owners. The adapter never calls the feature router directly.
-4. A refused call returns a failure value (`mcp.forbidden`, `mcp.approval_required`, `mcp.invalid_input`, `mcp.cancelled`, `mcp.result_too_large`, `mcp.internal`). It does not throw.
+4. A refused call returns a failure value (`mcp.forbidden`, `mcp.approval_required`, `mcp.invalid_input`, `mcp.cancelled`, `mcp.result_too_large`, `mcp.internal`). It does not throw. *(types: the failure is in the `run` result type)*
 5. Missing access or missing approval fails closed before the gateway runs.
-6. Every declared error on an exposed tool must come from a canonical `errorMap(...)` definition whose code matches its key.
+6. Every declared error on an exposed tool must come from a canonical `errorMap(...)` definition whose code matches its key. *(types: for `fromRpc`)*
 7. Successful output is not parsed a second time. The native client already applied the output transforms.
 8. `ToolCall` is trusted host context. No field of it comes from tool arguments.
 9. This package owns no tables and no MCP server. The OAuth tables belong to `@better-auth/oauth-provider`.
