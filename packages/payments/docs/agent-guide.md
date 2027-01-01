@@ -104,6 +104,8 @@ ID generators return their successful ID or the canonical `IdGenerationFailure` 
 
 A thrown `PaymentProviderError` carries `code`, `providerCode` and `retryable`.
 
+A broken internal check throws `ARKI_FAILURE_E008` (`invariant` from `@arki/failure`). It is a bug, never a case to handle. This package has no thrown codes of its own.
+
 ## Verify
 
 ```sh

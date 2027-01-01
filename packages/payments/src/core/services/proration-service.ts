@@ -1,7 +1,7 @@
 import type { Instant } from '@arki/date';
 import { fromDate, isAfter, isBefore, now, toDate, toMillis } from '@arki/date';
 import type { FailureOf } from '@arki/failure';
-import { isFailure } from '@arki/failure';
+import { invariant, isFailure } from '@arki/failure';
 import { max, Money } from '@arki/money';
 import { formatMoney } from '@arki/money/format';
 import { z } from '@arki/contracts';
@@ -246,9 +246,7 @@ export class ProrationService {
       remainingTime.remainingMs,
       remainingTime.totalPeriodMs - remainingTime.remainingMs,
     ]);
-    if (!remaining) {
-      throw new Error('allocate returned no parts');
-    }
+    invariant(remaining !== undefined, () => '[@arki/payments] allocate returned no parts');
     return remaining;
   }
 
