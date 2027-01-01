@@ -108,40 +108,38 @@ function resolveUrl(config: KvDotOptions): string | undefined {
 
 const probeValue = z.literal('ok');
 
-/** Set, read back and delete one key; resolves only if the value survived the round trip. */
-async function roundTrip(client: KV): Promise<void> {
+/** Set, read back and delete one key: `undefined` when the value survived the round trip, else the reason it did not. */
+async function roundTrip(client: KV): Promise<string | undefined> {
   const key = 'arki-kv-dot-probe';
   const written = await client.set(key, 'ok', 5);
-  if (isFailure(written)) throw new Error(written.message);
+  if (isFailure(written)) return written.message;
   const value = await client.get(key, probeValue);
   const deleted = await client.delete(key);
-  if (isFailure(value)) throw new Error(value.message);
-  if (isFailure(deleted)) throw new Error(deleted.message);
-  if (value !== 'ok') throw new Error(`read back ${JSON.stringify(value)} instead of "ok"`);
+  if (isFailure(value)) return value.message;
+  if (isFailure(deleted)) return deleted.message;
+  if (value !== 'ok') return `read back ${JSON.stringify(value)} instead of "ok"`;
+  return undefined;
 }
 
 /** Fail boot with `probeFailed` (round trip failed or timed out), closing the client first. */
 async function probe(client: KV, timeoutMs: number): Promise<KV> {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error(`no answer within ${timeoutMs} ms`)), timeoutMs);
+  const timeout = new Promise<string>(resolve => {
+    timer = setTimeout(() => resolve(`no answer within ${timeoutMs} ms`), timeoutMs);
   });
-  try {
-    await Promise.race([roundTrip(client), timeout]);
-    return client;
-  } catch (error) {
-    // The probe failure is the error that matters; a close failure on top of it adds nothing.
-    // eslint-disable-next-line failure/must-use -- see above
-    await client.close();
-    throw new DotUnitError({
-      code: KV_PLUGIN_ERROR_CODES.probeFailed,
-      message: `[kv] KV connection probe failed: ${error instanceof Error ? error.message : String(error)}`,
-      remediation: 'Check that the KV URL is correct and that Redis is reachable from this process.',
-      docsUrl: 'https://arki.dev/dot/errors/arki-kv-plugin-e002',
-    });
-  } finally {
-    clearTimeout(timer);
-  }
+  const reason = await Promise.race([roundTrip(client), timeout])
+    .catch((error: unknown) => (error instanceof Error ? error.message : String(error)))
+    .finally(() => clearTimeout(timer));
+  if (reason === undefined) return client;
+  // The probe failure is the error that matters; a close failure on top of it adds nothing.
+  // eslint-disable-next-line failure/must-use -- see above
+  await client.close();
+  throw new DotUnitError({
+    code: KV_PLUGIN_ERROR_CODES.probeFailed,
+    message: `[kv] KV connection probe failed: ${reason}`,
+    remediation: 'Check that the KV URL is correct and that Redis is reachable from this process.',
+    docsUrl: 'https://arki.dev/dot/errors/arki-kv-plugin-e002',
+  });
 }
 
 /** Open the client for `url`; with `probe: true`, only once a round trip worked. */

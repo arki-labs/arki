@@ -7,7 +7,7 @@ import { RateLimiterMemory, RateLimiterRedis } from 'rate-limiter-flexible';
 
 import type { SchemaOutput, StandardSchemaV1 } from '@arki/schema';
 import type { Failure } from '@arki/failure';
-import { attempt, InvalidInput, isFailure } from '@arki/failure';
+import { attempt, InvalidInput, invariant, isFailure } from '@arki/failure';
 import { formatIssues, parse } from '@arki/schema';
 
 import { debugKV, debugLimiter } from './debug.js';
@@ -430,7 +430,8 @@ export class KV {
         STREAM_FIELD,
         JSON.stringify(value),
       );
-      if (id === null) throw new Error('Redis XADD returned no id');
+      // XADD gives null only with NOMKSTREAM, which is never sent.
+      invariant(id !== null, () => 'Redis XADD returned no id');
       return id;
     });
   }
