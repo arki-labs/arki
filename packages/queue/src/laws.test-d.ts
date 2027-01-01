@@ -78,7 +78,7 @@ describe('the laws the compiler holds', () => {
     orThrow(await schedule.runAt(appDb, welcome, { userId: 'u1' }, new Date()));
   });
 
-  it("law 7: outbox args are the job's own input", async () => {
+  it('law 7: outbox args are the input of the job', async () => {
     await appDb.transaction(async tx => {
       orThrow(await schedule.runAfter(tx, welcome, { userId: 'u1' }));
       // @ts-expect-error -- `user` is not a field of the job's input
