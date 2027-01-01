@@ -45,18 +45,42 @@ export type ScheduleRun = { readonly lock?: ScheduleLock };
 /** The handler's resolved value is kept on a `ran` result (`ScheduleRunResult`). */
 type ScheduleHandler<TContext, TResult> = (ctx: TContext, run: ScheduleRun) => Promise<TResult>;
 
-type BaseScheduleOptionsWithContext<TContext, TResult, TName extends string> = Omit<BaseScheduleOptions, 'name'> & {
-  readonly name: TName;
+/** The type a durable name with ':' must have to compile. No string has it, so the compiler shows this message. */
+type DurableNameCannotHoldColon = {
+  readonly 'A durable schedule name is its queue name, and a queue name cannot hold ":". Use dots: "billing.nightly".': never;
+};
+
+/** Looked up by name: a name whose type shows a ':' finds `DurableNameCannotHoldColon`, any other name finds `unknown`. */
+type DurableNameCheck = {
+  readonly [name: string]: unknown;
+  readonly [name: `${string}:${string}`]: DurableNameCannotHoldColon;
+};
+
+/**
+ * A schedule name `TName`, refused at compile time when `durable` is the literal `true` and the
+ * name's type shows a ':' (`'billing:nightly'`, `` `billing:${string}` ``). An in-process name may
+ * hold ':'. A plain `string` name, a `boolean` durable flag and a generic wrapper that passes
+ * `<C extends string>(c: C)` through still compile: the runtime check (`ARKI_SCHEDULE_E001`) holds them.
+ */
+type ScheduleName<TName extends string, TDurable extends boolean> = TName &
+  ([TDurable] extends [true] ? DurableNameCheck[TName] : unknown);
+
+type BaseScheduleOptionsWithContext<TContext, TResult, TName extends string, TDurable extends boolean> = Omit<
+  BaseScheduleOptions,
+  'name' | 'durable'
+> & {
+  readonly name: ScheduleName<TName, TDurable>;
+  readonly durable?: TDurable;
   readonly handler: ScheduleHandler<TContext, TResult>;
 };
 
 /** The definition options for a handler that receives `THandlerContext`. */
-type ScheduleOptionsOf<THandlerContext, TResult, TName extends string> =
-  | (BaseScheduleOptionsWithContext<THandlerContext, TResult, TName> & {
+type ScheduleOptionsOf<THandlerContext, TResult, TName extends string, TDurable extends boolean = boolean> =
+  | (BaseScheduleOptionsWithContext<THandlerContext, TResult, TName, TDurable> & {
       readonly cron: string;
       readonly every?: never;
     })
-  | (BaseScheduleOptionsWithContext<THandlerContext, TResult, TName> & {
+  | (BaseScheduleOptionsWithContext<THandlerContext, TResult, TName, TDurable> & {
       readonly every: ScheduleInterval;
       readonly cron?: never;
     });
@@ -65,7 +89,8 @@ export type DefineScheduleOptions<
   TContext = undefined,
   TResult = unknown,
   TName extends string = string,
-> = ScheduleOptionsOf<TContext, TResult, TName> & {
+  TDurable extends boolean = boolean,
+> = ScheduleOptionsOf<TContext, TResult, TName, TDurable> & {
   /** Steps and arounds to run before the handler. See the `with` overload of {@link defineSchedule}. */
   readonly with?: never;
 };
@@ -167,8 +192,13 @@ export function parseEveryInterval(value: ScheduleInterval): number {
   return amount * 3_600_000;
 }
 
-export function defineSchedule<TContext = undefined, TResult = unknown, const TName extends string = string>(
-  options: DefineScheduleOptions<TContext, TResult, TName>,
+export function defineSchedule<
+  TContext = undefined,
+  TResult = unknown,
+  const TName extends string = string,
+  const TDurable extends boolean = false,
+>(
+  options: DefineScheduleOptions<TContext, TResult, TName, TDurable>,
 ): ScheduleDef<TContext, TResult, TName>;
 /**
  * With `with: [...]`: steps and arounds, plain functions listed directly, run in
@@ -183,8 +213,9 @@ export function defineSchedule<
   TResult = unknown,
   const TName extends string = string,
   const TWith extends readonly unknown[] = readonly [],
+  const TDurable extends boolean = false,
 >(
-  options: ScheduleOptionsOf<ContextAfter<TContext, TWith>, TResult, TName> & {
+  options: ScheduleOptionsOf<ContextAfter<TContext, TWith>, TResult, TName, TDurable> & {
     readonly with: TWith & CheckedStages<TContext, TWith>;
   },
 ): ScheduleDef<TContext, TResult | StageRefusals<TWith>, TName>;
@@ -256,11 +287,16 @@ export type {
 export type { ScheduleAround, ScheduleStage, ScheduleStep } from './with.js';
 
 export type ScheduleBuilder<TContext> = {
-  define<TResult, const TName extends string>(
-    options: DefineScheduleOptions<TContext, TResult, TName>,
+  define<TResult, const TName extends string, const TDurable extends boolean = false>(
+    options: DefineScheduleOptions<TContext, TResult, TName, TDurable>,
   ): ScheduleDef<TContext, TResult, TName>;
-  define<TResult, const TName extends string, const TWith extends readonly unknown[]>(
-    options: ScheduleOptionsOf<ContextAfter<TContext, TWith>, TResult, TName> & {
+  define<
+    TResult,
+    const TName extends string,
+    const TWith extends readonly unknown[],
+    const TDurable extends boolean = false,
+  >(
+    options: ScheduleOptionsOf<ContextAfter<TContext, TWith>, TResult, TName, TDurable> & {
       readonly with: TWith & CheckedStages<TContext, TWith>;
     },
   ): ScheduleDef<TContext, TResult | StageRefusals<TWith>, TName>;

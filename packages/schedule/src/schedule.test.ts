@@ -323,8 +323,10 @@ describe('durable schedules', () => {
   });
 
   it('rejects a durable name with ":" at declaration, because the backend uses it as a queue name', () => {
+    // A plain `string` name compiles; only its runtime value holds the ':'.
+    const name = ['billing', 'nightly'].join(':');
     try {
-      defineSchedule({ name: 'billing:nightly', cron: '0 3 * * *', durable: true, handler: () => Promise.resolve() });
+      defineSchedule({ name, cron: '0 3 * * *', durable: true, handler: () => Promise.resolve() });
       throw new Error('Expected a durable name with ":" to throw.');
     } catch (error) {
       expect(error).toBeInstanceOf(ScheduleError);

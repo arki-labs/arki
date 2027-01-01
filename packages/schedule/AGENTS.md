@@ -11,7 +11,7 @@ A law marked *(types)* does not compile when broken. `src/laws.test-d.ts` proves
 3. The runtime never retries a handler. A retry is the caller's or the durable backend's job. *(types: a schedule takes no retry option)*
 4. An in-process schedule skips a tick that falls due while the app is down. Only `durable: true` catches up, and then as one run.
 5. Durable delivery is at least once. A handler with an external effect passes its own idempotency key.
-6. A durable name has no `:`, because BullMQ forbids it in a queue name (`ARKI_SCHEDULE_E001`).
+6. A durable name has no `:`, because BullMQ forbids it in a queue name (`ARKI_SCHEDULE_E001`). *(types: a durable name whose type shows a `:`)*
 7. With several replicas, an in-process schedule needs a `lock`. Without one every replica runs every tick.
 8. This package imports no queue or lock runtime. `durable` and `lock` are structural ports; lock outcome types come from their canonical definitions. `@arki/queue` and `@arki/lock` plug in.
 9. The main entry stays free of timers and the logger. The runtime lives in `@arki/schedule/runtime`.

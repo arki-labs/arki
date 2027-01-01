@@ -170,7 +170,7 @@ Debug logs use the `arki:schedule` category. Show them with `DEBUG=arki:schedule
 - **Many missed durable ticks become one run.** A durable schedule keeps one pending tick. When a worker returns, it runs once, then the next tick is set from now.
 - **Several replicas run the same in-process tick** unless the schedule has a `lock`. `dot explain` prints `NO LOCK — runs on every replica`.
 - **Durable delivery is at least once.** A stalled worker can cause redelivery. Use an idempotency key for external effects.
-- **A durable name cannot contain `:`.** BullMQ forbids it in a queue name. `defineSchedule` throws `ARKI_SCHEDULE_E001`.
+- **A durable name cannot contain `:`.** BullMQ forbids it in a queue name. A literal name with `:` and `durable: true` does not compile. A plain `string` name is checked when defined: `defineSchedule` throws `ARKI_SCHEDULE_E001`.
 - **A run that outlasts its interval can overlap the next tick on another replica,** because the next tick is queued when the current one starts. `overlap: 'skip'` covers one process only.
 - **`every` takes `s`, `m` or `h`.** `'0s'` and other zero or malformed intervals throw `ARKI_SCHEDULE_E001`.
 - **A renamed or removed durable schedule leaves its old scheduler in Redis** with one pending job and no worker. Remove it with `removeJobScheduler`.

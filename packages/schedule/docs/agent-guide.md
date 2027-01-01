@@ -37,7 +37,7 @@ Use `cronRouterFor` from `@arki/schedule/orpc`. See [Schedules in a Dot app](ref
 
 - A refusal is `refused`. Switch on `status` exhaustively.
 - The runtime does not retry. A durable backend redelivers, so effects need idempotency keys.
-- A durable name cannot contain `:`.
+- A durable name cannot contain `:`. A literal name with `:` and `durable: true` does not compile. A plain `string` name is checked when defined.
 - Two replicas run the same in-process tick unless a `lock` is set. `dot explain` prints `NO LOCK — runs on every replica`.
 - `schedule({ clock: 'host' })` arms no timers and allows no durable schedule (`ARKI_SCHEDULE_E007`).
 - Supply the context builder's generic through `initSchedule.context<Ctx>()`, not `defineSchedule<Ctx>(...)`. A lone generic stops inference of the rest.
