@@ -9,6 +9,9 @@
  * Most are thrown as a {@link DateError}, which is a `RangeError`. Mixed kinds
  * and wrong types are thrown as a {@link DateTypeError}, which is a `TypeError`.
  * Both carry `code` and `remediation`.
+ *
+ * `ARKI_DATE_E020` and `ARKI_DATE_E023` are retired: a day a zone skipped and a
+ * weekday a month lacks are returned failures now (`NotRepresentable`, `NoSuchDay`).
  */
 
 /** Stable error codes of `@arki/date`. */
@@ -147,14 +150,7 @@ export const DATE_ERROR_CODES = {
    */
   noProgress: 'ARKI_DATE_E019',
   /**
-   * `toPickerDate` got a day that the zone skipped, so no native `Date` shows it.
-   *
-   * @fix Use another basis (`local` or `utc`), or pick the next day that exists in the zone.
-   * @verify bun run test -- src/errors.test.ts
-   */
-  notRepresentable: 'ARKI_DATE_E020',
-  /**
-   * An oRPC or SuperJSON codec got a wire value that is not ISO text.
+   * An oRPC or SuperJSON codec got a wire value that is not text, or text that does not parse as the announced type.
    *
    * @fix Register the same `@arki/date/orpc` serializers on both the client and the server.
    * @verify bun run test -- src/errors.test.ts
@@ -167,13 +163,6 @@ export const DATE_ERROR_CODES = {
    * @verify bun run test -- src/errors.test.ts
    */
   numberCoercion: 'ARKI_DATE_E022',
-  /**
-   * `nthWeekdayOfMonth` asked for a day the month does not have, such as a fifth Monday.
-   *
-   * @fix Ask for the last one with `n = -1`, or check another month.
-   * @verify bun run test -- src/errors.test.ts
-   */
-  noSuchDay: 'ARKI_DATE_E023',
   /**
    * A value in a calendar other than ISO 8601 reached a call defined only for the ISO calendar.
    *

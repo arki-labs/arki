@@ -3,10 +3,17 @@ import { describe, expect, it } from 'vitest';
 import { orThrow } from '@arki/failure';
 
 import { instant, plainDate, zoned } from './core.js';
-import { InvalidNativeDate, UnknownTimeZone } from './failures.js';
-import { fromDate, fromPickerDate as fromPickerDateResult, systemTimeZone, toDate, toPickerDate } from './interop.js';
+import { InvalidNativeDate, NotRepresentable, UnknownTimeZone } from './failures.js';
+import {
+  fromDate,
+  fromPickerDate as fromPickerDateResult,
+  systemTimeZone,
+  toDate,
+  toPickerDate as toPickerDateResult,
+} from './interop.js';
 
 const fromPickerDate = (...args: Parameters<typeof fromPickerDateResult>) => orThrow(fromPickerDateResult(...args));
+const toPickerDate = (...args: Parameters<typeof toPickerDateResult>) => orThrow(toPickerDateResult(...args));
 
 describe('fromDate / toDate', () => {
   it('keeps the instant and returns a fresh mutable Date', () => {
@@ -47,10 +54,12 @@ describe('fromPickerDate / toPickerDate', () => {
     expect(fromPickerDate(new Date(8.64e15), { basis: 'utc' }).toString()).toBe('+275760-09-13');
     const zone = fromPickerDateResult(new Date(0), { basis: 'zone', timeZone: 'Mars/Olympus' });
     expect(UnknownTimeZone.is(zone) && zone.data.timeZone).toBe('Mars/Olympus');
-    // Samoa skipped 2011-12-30 entirely
-    expect(() => toPickerDate(plainDate('2011-12-30'), { basis: 'zone', timeZone: 'Pacific/Apia' })).toThrow(
-      RangeError,
-    );
+    // Samoa skipped 2011-12-30 entirely: a returned failure, not a throw.
+    const skipped = toPickerDateResult(plainDate('2011-12-30'), { basis: 'zone', timeZone: 'Pacific/Apia' });
+    expect(NotRepresentable.is(skipped) && skipped.code).toBe('date.not_representable');
+    expect(NotRepresentable.is(skipped) && skipped.data.date).toBe('2011-12-30');
+    // The day before and after exist.
+    expect(toPickerDate(plainDate('2011-12-31'), { basis: 'zone', timeZone: 'Pacific/Apia' })).toBeInstanceOf(Date);
   });
 });
 

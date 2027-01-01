@@ -22,7 +22,7 @@ import type SuperJSON from 'superjson';
 
 import type { Duration, Instant, PlainDate, PlainDateTime, ZonedDateTime } from './types.js';
 import { isDuration, isInstant, isPlainDate, isPlainDateTime, isZonedDateTime, Temporal } from './types.js';
-import { DATE_ERROR_CODES, DateTypeError } from './errors.js';
+import { DATE_ERROR_CODES, DateError, DateTypeError } from './errors.js';
 
 type TemporalValue = Instant | ZonedDateTime | PlainDate | PlainDateTime | Duration;
 
@@ -79,10 +79,12 @@ const CODECS: readonly Codec[] = [
 ];
 
 /**
- * Wire text to a Temporal value. Bad wire text throws `TypeError` or `RangeError`.
- * This is a foreign boundary: the oRPC and SuperJSON `deserialize` hooks have no
- * failure channel, so the framework turns the throw into its own error for the
- * caller. Text read from a user belongs in `parseISO`, `parseDate` or `parseDuration`, which return failures.
+ * Wire text to a Temporal value. A wire value that is not text throws `DateTypeError`, and text
+ * that does not parse as the announced type throws `DateError`, both `ARKI_DATE_E021`.
+ * This hook throws on purpose, not returns: oRPC's `deserialize` contract says to throw on a
+ * mismatch, and whatever it returns is put in the payload as the value itself. A returned failure
+ * would reach the caller typed as an `Instant`. The framework turns the throw into its own error.
+ * Text read from a user belongs in `parseISO`, `parseDate` or `parseDuration`, which return failures.
  */
 function decode(codec: Codec, serialized: unknown): TemporalValue {
   if (typeof serialized !== 'string') {
@@ -92,7 +94,16 @@ function decode(codec: Codec, serialized: unknown): TemporalValue {
       'Register the same serializers on the client and the server.',
     );
   }
-  return codec.parse(serialized);
+  try {
+    return codec.parse(serialized);
+  } catch (error) {
+    throw new DateError(
+      DATE_ERROR_CODES.invalidWireValue,
+      `${codec.name}: the wire text is not a valid ${codec.name}`,
+      'Register the same serializers on the client and the server.',
+      { cause: error },
+    );
+  }
 }
 
 /** oRPC `customJsonSerializers` for every Temporal type. Pass the same list to `RPCHandler` and `RPCLink`. */

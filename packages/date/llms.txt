@@ -5,7 +5,7 @@
 ## Import paths
 
 <!-- llms:start -->
-- `@arki/date`: Date and time math on Temporal values: constructors, arithmetic, calendar, intervals, business days, formatting, parsing and relative text. `DATE_ERROR_CODES`, `DATE_TEXT_OPERATIONS`, `DATE_TEXT_REASONS`, `DEFAULT_BUSINESS_CALENDAR`, `DEFAULT_WEEKEND`, `DateError`, `DateTypeError`, `DateValue`, `ISO_WEEK`, `InvalidDateText`, `InvalidNativeDate`, `NATIVE_DATE_REASONS`; and 230 more.
+- `@arki/date`: Date and time math on Temporal values: constructors, arithmetic, calendar, intervals, business days, formatting, parsing and relative text. `DATE_ERROR_CODES`, `DATE_TEXT_OPERATIONS`, `DATE_TEXT_REASONS`, `DEFAULT_BUSINESS_CALENDAR`, `DEFAULT_WEEKEND`, `DateError`, `DateTypeError`, `DateValue`, `ISO_WEEK`, `InvalidDateText`, `InvalidNativeDate`, `NATIVE_DATE_REASONS`; and 234 more.
 - `@arki/date/types`: Shared vocabulary for @arki/date. `ISO_WEEK`, `SUNDAY_WEEK`, `Temporal`, `isDuration`, `isInstant`, `isPlainDate`, `isPlainDateTime`, `isPoint`, `isZonedDateTime`, `kindOf`; types `Amount`, `AmountFor`; and 28 more.
 - `@arki/date/core`: Construction and parsing. `fromMillis`, `fromUnix`, `instant`, `parseISO`, `plainDate`, `plainDateTime`, `toISO`, `toInstant`, `toMillis`, `toPlainDate`, `toUnix`, `zoned`; and 2 more.
 - `@arki/date/interop`: The native `Date` boundary. `fromDate`, `fromPickerDate`, `systemTimeZone`, `toDate`, `toPickerDate`; types `DateBasis`.

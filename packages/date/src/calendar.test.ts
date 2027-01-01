@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { orThrow } from '@arki/failure';
+
 import {
   age,
   calendarDaysBetween,
@@ -20,6 +22,7 @@ import {
   weeksInYear,
 } from './calendar.js';
 import { plainDate, zoned } from './core.js';
+import { NoSuchDay } from './failures.js';
 import { ISO_WEEK, SUNDAY_WEEK } from './types.js';
 
 describe('calendar facts', () => {
@@ -85,16 +88,24 @@ describe('calendarDaysBetween / age', () => {
 
 describe('nthWeekdayOfMonth / lastWeekdayOfMonth', () => {
   it('counts from the start and from the end', () => {
-    expect(nthWeekdayOfMonth(2026, 5, 1, 5).toString()).toBe('2026-05-01'); // May 1 2026 is a Friday
-    expect(nthWeekdayOfMonth(2026, 5, 2, 5).toString()).toBe('2026-05-08');
-    expect(nthWeekdayOfMonth(2026, 5, 1, 1).toString()).toBe('2026-05-04');
-    expect(nthWeekdayOfMonth(2026, 5, -1, 7).toString()).toBe('2026-05-31');
+    expect(orThrow(nthWeekdayOfMonth(2026, 5, 1, 5)).toString()).toBe('2026-05-01'); // May 1 2026 is a Friday
+    expect(orThrow(nthWeekdayOfMonth(2026, 5, 2, 5)).toString()).toBe('2026-05-08');
+    expect(orThrow(nthWeekdayOfMonth(2026, 5, 1, 1)).toString()).toBe('2026-05-04');
+    expect(orThrow(nthWeekdayOfMonth(2026, 5, -1, 7)).toString()).toBe('2026-05-31');
     expect(lastWeekdayOfMonth(2026, 2, 5).toString()).toBe('2026-02-27');
-    expect(nthWeekdayOfMonth(2026, 5, 5, 5).toString()).toBe('2026-05-29'); // five Fridays in May 2026
+    expect(orThrow(nthWeekdayOfMonth(2026, 5, 5, 5)).toString()).toBe('2026-05-29'); // five Fridays in May 2026
   });
 
-  it('rejects a weekday the month does not have that many of', () => {
-    expect(() => nthWeekdayOfMonth(2026, 5, 5, 1)).toThrow(/no weekday 1 number 5/);
+  it('returns NoSuchDay for a weekday the month does not have that many of', () => {
+    // May 2026 has four Mondays, and February 2026 four Fridays counted from the end.
+    const fifthMonday = nthWeekdayOfMonth(2026, 5, 5, 1);
+    expect(NoSuchDay.is(fifthMonday) && fifthMonday.code).toBe('date.no_such_day');
+    expect(NoSuchDay.is(fifthMonday) && fifthMonday.data).toEqual({ year: 2026, month: 5, n: 5, weekday: 1 });
+    const fifthLastFriday = nthWeekdayOfMonth(2026, 2, -5, 5);
+    expect(NoSuchDay.is(fifthLastFriday) && fifthLastFriday.code).toBe('date.no_such_day');
+  });
+
+  it('still throws for a bad argument of your own', () => {
     expect(() => nthWeekdayOfMonth(2026, 13, 1, 1)).toThrow(RangeError);
     expect(() => nthWeekdayOfMonth(2026, 5, 0, 1)).toThrow(RangeError);
   });

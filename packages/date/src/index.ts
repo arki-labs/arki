@@ -19,6 +19,8 @@ export {
   InvalidDateText,
   InvalidNativeDate,
   NATIVE_DATE_REASONS,
+  NoSuchDay,
+  NotRepresentable,
   UnknownTimeZone,
 } from './failures.js';
 export type {
@@ -27,6 +29,8 @@ export type {
   InvalidDateTextData,
   InvalidNativeDateData,
   NativeDateReason,
+  NoSuchDayData,
+  NotRepresentableData,
   UnknownTimeZoneData,
 } from './failures.js';
 export * from './relative.js';

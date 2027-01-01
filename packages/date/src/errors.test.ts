@@ -31,7 +31,6 @@ import {
   relative,
   subDuration,
   Temporal,
-  toPickerDate,
   toUnits,
   zoned,
 } from './index.js';
@@ -194,25 +193,16 @@ describe('thrown codes', () => {
     expectRange(() => each(month, { days: 0 }), DATE_ERROR_CODES.noProgress);
   });
 
-  it('notRepresentable', () => {
-    expectRange(
-      () => toPickerDate(plainDate('2011-12-30'), { basis: 'zone', timeZone: 'Pacific/Apia' }),
-      DATE_ERROR_CODES.notRepresentable,
-    );
-  });
-
   it('invalidWireValue', () => {
     const serializer = new StandardRPCJsonSerializer({ customJsonSerializers: temporalJsonSerializers });
     expectType(() => serializer.deserialize({ at: 42 }, [[100, 'at']]), DATE_ERROR_CODES.invalidWireValue);
+    // Text that is not the announced type is coded too, and stays a RangeError.
+    expectRange(() => serializer.deserialize({ at: 'not a date' }, [[100, 'at']]), DATE_ERROR_CODES.invalidWireValue);
   });
 
   it('numberCoercion', () => {
     const value = date('2026-05-20T10:00:00Z', { timeZone: BUC });
     expectType(() => Number(value), DATE_ERROR_CODES.numberCoercion);
-  });
-
-  it('noSuchDay', () => {
-    expectRange(() => nthWeekdayOfMonth(2026, 5, 5, 1), DATE_ERROR_CODES.noSuchDay);
   });
 
   it('nonIsoCalendar', () => {

@@ -8,7 +8,7 @@ The long form of [llms.txt](../llms.txt). When they disagree, `src/index.ts` win
 2. Pure functions, one subpath per module. `date(...)` from `/fluent` wraps a `ZonedDateTime` for chains.
 3. A `Date` is an instant that pretends to be a calendar date. Convert at the edge with `fromDate`, `toDate`, `fromPickerDate` and `toPickerDate`.
 4. Time comes from a `Clock` you pass. The zone comes from an argument.
-5. Parsers return, builders throw. `parse*` and `fromPickerDate` return a typed failure for bad outside input. Builders throw `RangeError` on a bad value of your own. The package's own throws carry a stable `code` (see Errors).
+5. Parsers return, builders throw. `parse*` and `fromPickerDate` return a typed failure for bad outside input. `toPickerDate` and `nthWeekdayOfMonth` return one for a day that does not exist. Builders throw `RangeError` on a bad value of your own. The package's own throws carry a stable `code` (see Errors).
 
 ## Task map
 
@@ -81,6 +81,8 @@ if (String(add(plainDate('2026-01-31'), { months: 1 })) !== '2026-02-28') throw 
 | `date.invalid_text`        | `InvalidDateText`: a parser refused the text. `data.reason` says why.  | Ask for the text again or use another pattern.                |
 | `date.invalid_native_date` | `InvalidNativeDate`: `fromPickerDate` got an Invalid Date.             | Reject the value or ask for another date.                     |
 | `date.unknown_time_zone`   | `UnknownTimeZone`: a parser got a zone name the runtime does not know. | Ask for an IANA name or an offset.                            |
+| `date.not_representable`   | `NotRepresentable`: `toPickerDate` got a day the zone skipped.         | Show the next day that exists, or use another basis.          |
+| `date.no_such_day`         | `NoSuchDay`: `nthWeekdayOfMonth` asked for a day the month lacks.      | Use `n = -1` (`lastWeekdayOfMonth`), or check another month.  |
 | `RangeError`               | A Temporal builder got a bad value of your own (month 13, an unknown zone), or `reject` was chosen. It has no code. | Fix the value, or read outside text with a `parse*` function. |
 
 ### Thrown codes
@@ -108,10 +110,8 @@ Mistakes in how the package is used throw with a stable `code` from `DATE_ERROR_
 | `ARKI_DATE_E017` | `runtimeUnsupported`   | The runtime's `Intl` lacks a feature the call needs.                                       | Use a fuller runtime or a polyfill, or the call that needs less.  |
 | `ARKI_DATE_E018` | `tooManyItems`         | An iteration passed `maxItems`.                                                            | Raise `maxItems` or use a larger step.                            |
 | `ARKI_DATE_E019` | `noProgress`           | An iteration step does not move forward.                                                   | Give the step a positive field.                                   |
-| `ARKI_DATE_E020` | `notRepresentable`     | `toPickerDate` got a day the zone skipped.                                                 | Use another basis, or a day that exists.                          |
-| `ARKI_DATE_E021` | `invalidWireValue`     | An oRPC codec got a wire value that is not ISO text.                                       | Register the same serializers on client and server.               |
+| `ARKI_DATE_E021` | `invalidWireValue`     | An oRPC codec got a wire value that is not text, or text of the wrong type.               | Register the same serializers on client and server.               |
 | `ARKI_DATE_E022` | `numberCoercion`       | A `DateValue` was turned into a number.                                                    | Read `toInstant().epochMilliseconds`.                             |
-| `ARKI_DATE_E023` | `noSuchDay`            | `nthWeekdayOfMonth` asked for a day the month lacks.                                       | Use `n = -1` for the last one.                                    |
 | `ARKI_DATE_E024` | `nonIsoCalendar`       | A non-ISO calendar value reached an ISO-only call.                                         | Convert with `withCalendar('iso8601')`.                           |
 | `ARKI_DATE_E025` | `internal`             | An internal check failed. It is a bug in `@arki/date`.                                     | Report the call and its inputs.                                   |
 

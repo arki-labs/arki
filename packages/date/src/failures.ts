@@ -1,7 +1,8 @@
 /**
- * The expected failures of reading outside input: text that is not a date,
- * a native `Date` that cannot be a calendar date, a time-zone name the
- * runtime does not know. Match on `code` or with `Def.is`, never on the message.
+ * The expected failures of this package: text that is not a date, a native
+ * `Date` that cannot be a calendar date, a time-zone name the runtime does not
+ * know, a day a zone skipped and a weekday a month does not have. Match on
+ * `code` or with `Def.is`, never on the message.
  *
  * Failure data carries no more than the reason, the operation and a bounded
  * copy of the text, so it is safe to log and to send over the wire.
@@ -160,3 +161,64 @@ export function unknownTimeZone(timeZone: string): UnknownTimeZone {
   const { input, truncated } = boundedInput(timeZone);
   return UnknownTimeZone({ timeZone: input, truncated });
 }
+
+/** The data of {@link NotRepresentable}. */
+export type NotRepresentableData = Readonly<{ date: string }>;
+
+/** The data of {@link NoSuchDay}. */
+export type NoSuchDayData = Readonly<{ year: number; month: number; n: number; weekday: number }>;
+
+function validateNotRepresentable(value: unknown): StandardSchemaV1.Result<NotRepresentableData> {
+  const data = readObject(value);
+  if (data !== undefined && typeof data.date === 'string' && data.date.length <= MAX_INPUT_LENGTH) {
+    return { value: { date: data.date } };
+  }
+  return { issues: [{ message: 'Expected a bounded ISO date.' }] };
+}
+
+function validateNoSuchDay(value: unknown): StandardSchemaV1.Result<NoSuchDayData> {
+  const data = readObject(value);
+  const year = data?.year;
+  const month = data?.month;
+  const n = data?.n;
+  const weekday = data?.weekday;
+  if (
+    typeof year === 'number' &&
+    typeof month === 'number' &&
+    typeof n === 'number' &&
+    typeof weekday === 'number' &&
+    [year, month, n, weekday].every(part => Number.isInteger(part))
+  ) {
+    return { value: { year, month, n, weekday } };
+  }
+  return { issues: [{ message: 'Expected an integer year, month, n and weekday.' }] };
+}
+
+/** `toPickerDate` got a day the zone skipped, so no native `Date` shows it in that basis. `data.date` is the ISO date.
+ * @fix Show the next day that exists in the zone, or use another basis (`local` or `utc`).
+ * @verify bun run test -- src/interop.test.ts
+ */
+export const NotRepresentable = defineFailure('date.not_representable', {
+  status: 422,
+  data: dataSchema(validateNotRepresentable),
+  message: ({ date }) => `${date} cannot be shown as a Date in this basis: the zone skipped that day.`,
+  remediation: 'Use another basis, or pick a day that exists in the zone.',
+});
+
+/** A {@link NotRepresentable} failure value. */
+export type NotRepresentable = ReturnType<typeof NotRepresentable>;
+
+/** `nthWeekdayOfMonth` asked for a day the month does not have, such as a fifth Monday. `data` holds the four arguments.
+ * @fix Ask for the last one with `n = -1` (`lastWeekdayOfMonth`), or check another month.
+ * @verify bun run test -- src/calendar.test.ts
+ */
+export const NoSuchDay = defineFailure('date.no_such_day', {
+  status: 422,
+  data: dataSchema(validateNoSuchDay),
+  message: ({ year, month, n, weekday }) =>
+    `${year}-${String(month).padStart(2, '0')} has no weekday ${weekday} number ${n}.`,
+  remediation: 'Use n = -1 for the last one, or check another month.',
+});
+
+/** A {@link NoSuchDay} failure value. */
+export type NoSuchDay = ReturnType<typeof NoSuchDay>;

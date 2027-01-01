@@ -11,6 +11,7 @@ import { resolveLocale } from './internal/locale.js';
 import { startOfWeekDate } from './internal/week.js';
 import { ISO_WEEK, Temporal } from './types.js';
 import { DATE_ERROR_CODES, DateError } from './errors.js';
+import { NoSuchDay } from './failures.js';
 
 const JDN_2000_01_01 = 2_451_545;
 
@@ -152,9 +153,21 @@ function assertMonth(year: number, month: number, operation: string): void {
 /**
  * The n-th `weekday` of a month: `nthWeekdayOfMonth(2026, 5, 2, 5)` is the
  * second Friday of May 2026. Negative `n` counts from the end (`-1` = last).
- * A `RangeError` when the month has no such day (a fifth Monday, say).
+ * Returns `NoSuchDay` when the month has no such day (a fifth Monday, say).
  */
-export function nthWeekdayOfMonth(year: number, month: number, n: number, weekday: Weekday): PlainDate {
+export function nthWeekdayOfMonth(year: number, month: number, n: number, weekday: Weekday) {
+  const result = nthWeekdayCandidate(year, month, n, weekday);
+  if (result.month !== month || result.year !== year) return NoSuchDay({ year, month, n, weekday });
+  return result;
+}
+
+/** The last `weekday` of a month: `nthWeekdayOfMonth(year, month, -1, weekday)`. Every month has one, so it never fails. */
+export function lastWeekdayOfMonth(year: number, month: number, weekday: Weekday): PlainDate {
+  return nthWeekdayCandidate(year, month, -1, weekday);
+}
+
+/** The day `n` weekdays from the month's start or end; it lies past the month when the month has no such day. */
+function nthWeekdayCandidate(year: number, month: number, n: number, weekday: Weekday): PlainDate {
   assertMonth(year, month, 'nthWeekdayOfMonth');
   if (!Number.isInteger(n) || n === 0 || Math.abs(n) > 5)
     throw new DateError(
@@ -172,20 +185,7 @@ export function nthWeekdayOfMonth(year: number, month: number, n: number, weekda
   const last = first.with({ day: first.daysInMonth });
   const anchor = n > 0 ? first : last;
   const forward = n > 0 ? (weekday - anchor.dayOfWeek + 7) % 7 : -((anchor.dayOfWeek - weekday + 7) % 7);
-  const result = anchor.add({ days: forward + (Math.abs(n) - 1) * 7 * Math.sign(n) });
-  if (result.month !== month || result.year !== year) {
-    throw new DateError(
-      DATE_ERROR_CODES.noSuchDay,
-      `nthWeekdayOfMonth: ${year}-${String(month).padStart(2, '0')} has no weekday ${weekday} number ${n}`,
-      'Use n = -1 for the last one, or check another month.',
-    );
-  }
-  return result;
-}
-
-/** The last `weekday` of a month: `nthWeekdayOfMonth(year, month, -1, weekday)`. */
-export function lastWeekdayOfMonth(year: number, month: number, weekday: Weekday): PlainDate {
-  return nthWeekdayOfMonth(year, month, -1, weekday);
+  return anchor.add({ days: forward + (Math.abs(n) - 1) * 7 * Math.sign(n) });
 }
 
 /** `'western'` (Gregorian computus) or `'orthodox'` (Julian computus, shown on the ISO calendar). */

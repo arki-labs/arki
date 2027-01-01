@@ -6,17 +6,19 @@ Date and time math on Temporal values, with one arithmetic policy. Read [docs/ag
 
 ## Laws
 
-1. Values are Temporal's own types: `PlainDate`, `PlainDateTime`, `ZonedDateTime`, `Instant`, `Duration`. The package adds no parallel classes. The only shape it adds is `Interval<T> = { start, end }`.
+A law marked *(types)* does not compile when broken. `src/laws.test-d.ts` proves it, and says which laws only the runtime holds.
+
+1. Values are Temporal's own types: `PlainDate`, `PlainDateTime`, `ZonedDateTime`, `Instant`, `Duration`. The package adds no parallel classes. The only shape it adds is `Interval<T> = { start, end }`. *(types: builders return Temporal's own types)*
 2. No hidden now. Time comes from an `@arki/clock` `Clock` that the caller passes. Never call `Date.now()` or `new Date()` for logic in `src/`.
-3. No hidden zone. A zone-less string is never guessed into a zone. Functions that need a zone take it as an argument. `systemTimeZone()` is the only door to the runtime zone, and it says so.
+3. No hidden zone. A zone-less string is never guessed into a zone. Functions that need a zone take it as an argument. `systemTimeZone()` is the only door to the runtime zone, and it says so. *(types: `inZone` needs its zone argument)*
 4. Overflow clamps by default and `{ overflow: 'reject' }` throws. Every function that does arithmetic follows that one rule.
-5. Calendar units move the wall clock and exact units move the instant. `diff` counts calendar units and `diffElapsed` counts exact time. A function states which.
+5. Calendar units move the wall clock and exact units move the instant. `diff` counts calendar units and `diffElapsed` counts exact time. A function states which. *(types: which units a kind takes)*
 6. Intervals are half-open: `[start, end)`. Touching intervals do not overlap. `union` never bridges a gap.
 7. Iteration is lazy and bounded. More than `maxItems` throws. Nothing truncates silently.
-8. Parsers return, builders throw. Outside input goes through `parseISO`, `parseDate`, `parseDateTime`, `parseZoned` or `fromPickerDate`: they return the value or a typed failure (`InvalidDateText`, `InvalidNativeDate`, `UnknownTimeZone` in `src/failures.ts`) and never throw on bad input. Builders (`plainDate`, `plainDateTime`, `instant`, `zoned`, `fromUnix`, `inZone`) take the caller's own values, a zone name included, and throw `RangeError` on a bad one. A bad pattern is a bug and throws. Mixed kinds throw `TypeError`. There are no `try*` functions.
+8. Parsers return, builders throw. Outside input goes through `parseISO`, `parseDate`, `parseDateTime`, `parseZoned` or `fromPickerDate`: they return the value or a typed failure (`InvalidDateText`, `InvalidNativeDate`, `UnknownTimeZone` in `src/failures.ts`) and never throw on bad input. Builders (`plainDate`, `plainDateTime`, `instant`, `zoned`, `fromUnix`, `inZone`) take the caller's own values, a zone name included, and throw `RangeError` on a bad one. A bad pattern is a bug and throws. Mixed kinds throw `TypeError`. There are no `try*` functions. `toPickerDate` and `nthWeekdayOfMonth` return `NotRepresentable` and `NoSuchDay` for a day that does not exist. *(types: a returned failure must be narrowed, and `diff` of mixed kinds does not compile)*
 9. The default locale is `en-US`, so a server and a client render the same text. A caller passes its own locale.
 10. The runtime floor is `ECMAScript` plus `Intl`. `temporal-polyfill` supplies `Temporal` where the engine has none. No `node:*` import in portable entries.
-11. The optional subpaths (`zod`, `react`, `orpc`, `tanstack`) keep their peers optional and are not re-exported from the root.
+11. The optional subpaths (`zod`, `react`, `orpc`, `tanstack`) keep their peers optional and are not re-exported from the root. *(types: not re-exported)*
 12. The token formatter and `parseISO` stay differential-tested against date-fns. A change to either needs a new row in the comparison.
 13. Never write benchmark numbers by hand. `bun run bench --write-readme` writes them from an idle machine. A run on a busy machine prints "Not publishable" and nobody quotes it.
 

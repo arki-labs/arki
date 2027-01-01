@@ -119,7 +119,9 @@ Parsers return a failure value for bad outside text. Builders throw for a bad va
 | `InvalidDateText` from `parseISO`, `parseDate`, `parseDateTime`, `parseZoned` | `date.invalid_text` | The text does not match. `data.reason` says why (`no_match`, `invalid_date`, `not_iso`, ...). `data.input` is the text cut to 64 characters. | Show the user an error. |
 | `InvalidNativeDate` from `fromPickerDate` | `date.invalid_native_date` | The `Date` is an Invalid Date. | Treat the picker value as empty. |
 | `UnknownTimeZone` from a parser | `date.unknown_time_zone` | The zone name is unknown. | Check names with `isValidTimeZone`. |
-| `DateError` (a `RangeError`) | `ARKI_DATE_E001` to `ARKI_DATE_E025` | A mistake of your own: a zone-less string given to `zoned`, a reversed range, a bad number, an unknown format token, a time token on a `PlainDate`. | Read `error.remediation`, then fix the call. |
+| `NotRepresentable` from `toPickerDate` | `date.not_representable` | The zone skipped that day, so no `Date` shows it. `data.date` is the ISO date. | Show the next day, or use another basis. |
+| `NoSuchDay` from `nthWeekdayOfMonth` | `date.no_such_day` | The month has no such day, such as a fifth Monday. `data` holds the four arguments. | Use `n = -1` (`lastWeekdayOfMonth`), or another month. |
+| `DateError` (a `RangeError`) | `ARKI_DATE_E001` to `ARKI_DATE_E025` (no `E020`, `E023`) | A mistake of your own: a zone-less string given to `zoned`, a reversed range, a bad number, an unknown format token, a time token on a `PlainDate`. | Read `error.remediation`, then fix the call. |
 | `DateTypeError` (a `TypeError`) | `ARKI_DATE_E001`, `ARKI_DATE_E002`, `ARKI_DATE_E021`, `ARKI_DATE_E022`, `ARKI_DATE_E025` | Mixed kinds, such as a `PlainDate` compared with an `Instant`. A missing zone argument. | Convert one side first. |
 | `RangeError` from Temporal | none | A bad value Temporal refuses: month 13, `2026-02-30`, an unknown time zone. `{ overflow: 'reject' }` or `{ disambiguation: 'reject' }` turned a clamp or a DST choice into an error. `startOf` or `endOf` leave Temporal's range. | Fix the value. |
 

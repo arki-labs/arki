@@ -8,9 +8,8 @@
 import type { UnknownTimeZone } from './failures.js';
 import type { Instant, PlainDate, Timeline } from './types.js';
 import { instant, plainDate } from './core.js';
-import { InvalidNativeDate, unknownTimeZone } from './failures.js';
+import { InvalidNativeDate, NotRepresentable, unknownTimeZone } from './failures.js';
 import { isValidTimeZone } from './internal/system-zone.js';
-import { DATE_ERROR_CODES, DateError } from './errors.js';
 
 /** The instant a `Date` represents. */
 export function fromDate(value: Date): Instant {
@@ -59,10 +58,10 @@ function pickerFields(value: Date, basis: DateBasis): PlainDate {
 
 /**
  * A `Date` whose fields in the stated basis show the given calendar date
- * (first valid time of that day). Throws if the day does not exist in that
- * basis (a zone that skipped the date).
+ * (first valid time of that day). Returns `NotRepresentable` when the day does
+ * not exist in that basis (a zone that skipped the date, such as Samoa's 2011-12-30).
  */
-export function toPickerDate(value: PlainDate, basis: DateBasis = LOCAL): Date {
+export function toPickerDate(value: PlainDate, basis: DateBasis = LOCAL) {
   let result: Date;
   switch (basis.basis) {
     case 'local': {
@@ -80,13 +79,7 @@ export function toPickerDate(value: PlainDate, basis: DateBasis = LOCAL): Date {
       break;
     }
   }
-  if (!pickerFields(result, basis).equals(value)) {
-    throw new DateError(
-      DATE_ERROR_CODES.notRepresentable,
-      `${value.toString()} cannot be represented as a Date in the ${basis.basis} basis`,
-      'Use another basis, or pick a day that exists in the zone.',
-    );
-  }
+  if (!pickerFields(result, basis).equals(value)) return NotRepresentable({ date: value.toString() });
   return result;
 }
 

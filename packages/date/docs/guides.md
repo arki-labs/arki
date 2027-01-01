@@ -148,6 +148,6 @@ Values travel as ISO / RFC 9557 text, so a `ZonedDateTime` keeps its zone and an
 
 ## Pickers and `Date`
 
-`fromDate(d)` keeps the **instant**. `fromPickerDate(d, { basis: 'local' })` keeps the **calendar fields** the picker showed (`new Date(2026, 0, 31)` → `2026-01-31`). They are different on purpose; `toPickerDate` round-trips and throws for a day the zone skipped.
+`fromDate(d)` keeps the **instant**. `fromPickerDate(d, { basis: 'local' })` keeps the **calendar fields** the picker showed (`new Date(2026, 0, 31)` → `2026-01-31`). They are different on purpose; `toPickerDate` round-trips and returns `NotRepresentable` for a day the zone skipped.
 
 
