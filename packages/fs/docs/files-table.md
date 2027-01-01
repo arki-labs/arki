@@ -152,7 +152,7 @@ before the delete.
 | `verify`           | `'head'`   | `'hash'` also downloads the object and stores its SHA-256 (holds it in memory) |
 | `policy`           | owner only | `canCreate`, `canRead`, `canRemove`                                            |
 
-Pass the root Drizzle database, never a transaction. Storage I/O never runs inside one.
+Pass the root Drizzle database, never a transaction. Storage I/O never runs inside one. A transaction passed to `fileStorage` does not compile.
 
 ## Guarantees
 

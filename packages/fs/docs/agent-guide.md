@@ -44,6 +44,7 @@ Six steps. The full, typechecked wiring is in `examples/files/server.ts` and `ex
 - **Never use `exists()` or an ETag as proof.** `exists()` returns failures on backend refusal/outage; only missing objects return `false`. ETags differ by store.
 - **Never call storage I/O inside a database transaction.** A rolled-back insert would leave a live URL with
   no row; a delete inside a transaction removes bytes before the commit. There is no `withTx` on purpose.
+  `fileStorage(tx, ...)` does not compile: `FilesDb` takes only the root database.
 - **Emit "file attached" after `confirmUpload` returns**, not in the same transaction. For a business delete,
   call `storage.remove` from a journal effect after commit; the sweep covers a late effect.
 - **Do not use the local adapter for uploads.** `fileStorage` refuses it. Use MinIO or a dev R2 bucket.

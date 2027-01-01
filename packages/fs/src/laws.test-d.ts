@@ -6,7 +6,6 @@
  * Not held by types:
  * - law 1, no URL before the row commits, `ready` only after the server read the object: an order of I/O, a runtime behaviour;
  * - law 3, beyond "results carry their failures": TypeScript does not type what a function throws;
- * - law 5, the root database only: a Drizzle transaction is a subtype of the root database type, so it still fits `FilesDb`;
  * - law 6, an unconfirmed write is `StorageWriteUncertain` and never retried: which failure a write returns is a runtime choice;
  * - law 7, `exists()` is no proof and `deleting` never goes back to `ready`: a row state machine held by SQL guards;
  * - law 8, nothing private in logs and telemetry: what a string holds is not in the types;
@@ -16,15 +15,22 @@
  */
 import { describe, it } from 'vitest';
 
+import type { AnyRelations } from 'drizzle-orm';
+import type { LibSQLDatabase } from 'drizzle-orm/libsql';
+import type { PgAsyncDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
+
 import type { IdOf } from '@arki/contracts';
 import { defineId } from '@arki/contracts';
 import { pgColumns } from '@arki/db/pg';
+import { sqliteColumns } from '@arki/db/sqlite';
 import { isFailure } from '@arki/failure';
 
 import type { UploadTicket } from './files/schemas.ts';
 import type { FileId } from './files/types.ts';
 import type { FileStorage } from './pg/index.ts';
-import { filesTable } from './pg/index.ts';
+import type { SignedUploadAdapter } from './storage/types.ts';
+import { filesTable, fileStorage } from './pg/index.ts';
+import { filesTable as sqliteFilesTable, fileStorage as sqliteFileStorage } from './sqlite/index.ts';
 
 // Compile-time only: tsc checks this file, vitest does not run it.
 const userId = defineId('usr_');
@@ -32,6 +38,11 @@ const filesOfUsers = filesTable(pgColumns(), { owner: userId });
 declare const storage: FileStorage<typeof filesOfUsers>;
 declare const alice: IdOf<typeof userId>;
 declare const id: FileId;
+declare const adapter: SignedUploadAdapter;
+declare const pgDb: PgAsyncDatabase<PgQueryResultHKT, AnyRelations>;
+declare const libsqlDb: LibSQLDatabase<AnyRelations>;
+const sqliteFiles = sqliteFilesTable(sqliteColumns(), { owner: userId });
+const limits = { maxSize: 1_000_000, allowedMime: ['image/*'] };
 
 describe('the laws the compiler holds', () => {
   it('law 2: a client asks for an upload by MIME type and size, and names a file by its FileId, never by a key', async () => {
@@ -69,5 +80,20 @@ describe('the laws the compiler holds', () => {
       code === 'fs.file_denied',
     ];
     void probes;
+  });
+
+  it('law 5: `fileStorage` takes the root database, and a transaction does not compile', async () => {
+    fileStorage(pgDb, adapter, { files: filesOfUsers, bucket: 'uploads', limits });
+    sqliteFileStorage(libsqlDb, adapter, { files: sqliteFiles, bucket: 'uploads', limits });
+    await pgDb.transaction(async tx => {
+      // @ts-expect-error -- a Postgres transaction has `rollback()`: storage I/O never runs inside one
+      fileStorage(tx, adapter, { files: filesOfUsers, bucket: 'uploads', limits });
+      await Promise.resolve();
+    });
+    await libsqlDb.transaction(async tx => {
+      // @ts-expect-error -- a libSQL transaction has `rollback()` (and no `batch`): storage I/O never runs inside one
+      sqliteFileStorage(tx, adapter, { files: sqliteFiles, bucket: 'uploads', limits });
+      await Promise.resolve();
+    });
   });
 });

@@ -13,7 +13,7 @@ import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import { and, eq, ne, sql } from 'drizzle-orm';
 
 import type { FileStatements, StatementConfig } from '../lifecycle/statements.js';
-import type { FileStorage, FileStorageOptions } from '../lifecycle/storage.js';
+import type { FileStorage, FileStorageOptions, RootDbOnly } from '../lifecycle/storage.js';
 import type { FilesTable } from '../lifecycle/table.js';
 import type { SignedUploadAdapter } from '../storage/types.js';
 import { createFileStorage } from '../lifecycle/storage.js';
@@ -22,9 +22,10 @@ import { sqliteNowMs as nowMs } from '@arki/db/sqlite';
 
 /**
  * The root Drizzle database (`createLibsqlDb` from `@arki/db/libsql`). Pass the
- * root handle, never a transaction: storage I/O must not run inside one.
+ * root handle, never a transaction: storage I/O must not run inside one. A
+ * transaction does not compile here (law 5).
  */
-export type FilesDb = LibSQLDatabase<AnyRelations>;
+export type FilesDb = LibSQLDatabase<AnyRelations> & RootDbOnly;
 
 function sqliteStatements<T extends FilesTable<'sqlite'>>(
   db: FilesDb,

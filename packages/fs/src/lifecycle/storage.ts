@@ -40,6 +40,15 @@ export type FilePolicy<T extends FilesTable> = {
   canRemove?: (file: FileRow<T>, actor: OwnerOf<T>) => boolean | Promise<boolean>;
 };
 
+/**
+ * Added to each dialect's `FilesDb` so only the root database fits. A Drizzle
+ * transaction has `rollback()`, a method, so it cannot match this optional
+ * string property: passing one to `fileStorage` is a compile error that names law 5.
+ */
+export type RootDbOnly = {
+  readonly rollback?: 'fs law 5: fileStorage takes the root database, never a transaction';
+};
+
 export type FileStorageOptions<T extends FilesTable> = {
   files: T;
   /** Stable binding name stored in every row, e.g. `'uploads'`. Rows of another binding are invisible. */

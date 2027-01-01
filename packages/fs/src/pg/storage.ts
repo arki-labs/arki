@@ -11,7 +11,7 @@ import type { PgAsyncDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import { and, eq, ne, sql } from 'drizzle-orm';
 
 import type { FileStatements, StatementConfig } from '../lifecycle/statements.js';
-import type { FileStorage, FileStorageOptions } from '../lifecycle/storage.js';
+import type { FileStorage, FileStorageOptions, RootDbOnly } from '../lifecycle/storage.js';
 import type { FilesTable } from '../lifecycle/table.js';
 import type { SignedUploadAdapter } from '../storage/types.js';
 import { createFileStorage } from '../lifecycle/storage.js';
@@ -19,9 +19,10 @@ import { claimDue } from './cleanup.js';
 
 /**
  * The root Drizzle database (`PgAsyncDatabase`, as in `@arki/journal`). Pass the
- * root handle, never a transaction: storage I/O must not run inside one.
+ * root handle, never a transaction: storage I/O must not run inside one. A
+ * transaction does not compile here (law 5).
  */
-export type FilesDb = PgAsyncDatabase<PgQueryResultHKT, AnyRelations>;
+export type FilesDb = PgAsyncDatabase<PgQueryResultHKT, AnyRelations> & RootDbOnly;
 
 function pgStatements<T extends FilesTable<'pg'>>(db: FilesDb, table: T, config: StatementConfig): FileStatements<T> {
   const files: FilesTable<'pg'> = table;
