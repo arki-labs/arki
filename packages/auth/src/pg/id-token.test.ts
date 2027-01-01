@@ -6,9 +6,13 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { isFailure } from '@arki/failure';
+import { captureSpans } from '@arki/testing/otel';
+
 import type { AuthDefinition } from '../definition.js';
 import { failingStore, sharedStore } from '../__fixtures__/rate-limit-store.js';
 import { authTables } from '../__fixtures__/tables.js';
+import { UnexpectedEngineAnswer } from '../boundary-failures.js';
 import { defineAuth } from '../definition.js';
 import { AUTH_ERROR_CODES } from '../errors.js';
 import { testAuth } from '../testing/index.js';
@@ -97,7 +101,7 @@ describe('auth.signInWithIdToken', () => {
     try {
       const idToken = await googleIdToken(google, {});
       const session = await auth.signInWithIdToken({ provider: 'google', idToken, headers: new Headers() });
-      if (session === null) throw new Error('expected the token to be accepted');
+      if (session === null || isFailure(session)) throw new Error('expected the token to be accepted');
       expect(session.principal.user.email).toBe('ada@notes.test');
       expect(session.principal.via).toBe('bearer');
 
@@ -111,17 +115,23 @@ describe('auth.signInWithIdToken', () => {
     }
   });
 
-  it('throws ARKI_AUTH_E013 when the engine answers with a status that is not a refusal', async () => {
+  it('returns UnexpectedEngineAnswer when the engine answers with a status that is not a refusal', async () => {
     // An app hook that crashes makes the engine answer 403 `validation_failed`: not a wrong token, so not `null`.
-    const { auth, dispose } = await testAuth(definition, {
+    using spans = captureSpans();
+    const { auth, db, dispose } = await testAuth(definition, {
       tables: authTables,
       on: { beforeUserCreate: crashingHook },
     });
     try {
       const idToken = await googleIdToken(google, {});
-      await expect(auth.signInWithIdToken({ provider: 'google', idToken, headers: new Headers() })).rejects.toThrow(
-        expect.objectContaining({ code: AUTH_ERROR_CODES.engineResponse, status: 500 }),
-      );
+      const answer = await auth.signInWithIdToken({ provider: 'google', idToken, headers: new Headers() });
+      expect(UnexpectedEngineAnswer.is(answer) && answer.code).toBe('auth.unexpected_engine_answer');
+      expect(UnexpectedEngineAnswer.is(answer) && answer.data).toEqual({ status: 403 });
+      expect(UnexpectedEngineAnswer.is(answer) && answer.status).toBe(500);
+      // Nothing was signed in.
+      expect(await db.select().from(authTables.Session)).toHaveLength(0);
+      // The span still records the code, as it did for the throw.
+      expect(spans.named('auth.sign_in_with_id_token').attributes['failure.code']).toBe('auth.unexpected_engine_answer');
     } finally {
       await dispose();
     }
@@ -212,7 +222,7 @@ describe('auth.signInWithIdToken rate limit', () => {
     try {
       const idToken = await googleIdToken(google, {});
       for (let attempt = 0; attempt < 3; attempt++) {
-        await auth.signInWithIdToken({ provider: 'google', idToken, headers: from('203.0.113.7') });
+        expect(isFailure(await auth.signInWithIdToken({ provider: 'google', idToken, headers: from('203.0.113.7') }))).toBe(false);
       }
       expect(certFetches).toBe(3);
       const refused = auth.signInWithIdToken({ provider: 'google', idToken, headers: from('203.0.113.7') });
@@ -238,7 +248,7 @@ describe('auth.signInWithIdToken rate limit', () => {
       const idToken = await googleIdToken(google, {});
       for (let attempt = 0; attempt < 3; attempt++) {
         const headers = from('203.0.113.7', { 'x-forwarded-for': `198.51.100.${attempt}` });
-        await auth.signInWithIdToken({ provider: 'google', idToken, headers });
+        expect(isFailure(await auth.signInWithIdToken({ provider: 'google', idToken, headers }))).toBe(false);
       }
       const spoofed = from('203.0.113.7', { 'x-forwarded-for': '198.51.100.99' });
       await expect(auth.signInWithIdToken({ provider: 'google', idToken, headers: spoofed })).rejects.toMatchObject({
@@ -259,7 +269,7 @@ describe('auth.signInWithIdToken rate limit', () => {
       const idToken = await googleIdToken(google, {});
       for (let attempt = 0; attempt < 3; attempt++) {
         const headers = new Headers({ 'x-forwarded-for': `198.51.100.${attempt}` });
-        await auth.signInWithIdToken({ provider: 'google', idToken, headers });
+        expect(isFailure(await auth.signInWithIdToken({ provider: 'google', idToken, headers }))).toBe(false);
       }
       const forged = new Headers({ [CLIENT_KEY_HEADER]: '198.51.100.99', 'x-forwarded-for': '198.51.100.99' });
       await expect(auth.signInWithIdToken({ provider: 'google', idToken, headers: forged })).rejects.toMatchObject({
@@ -278,7 +288,7 @@ describe('auth.signInWithIdToken rate limit', () => {
       const idToken = await googleIdToken(google, {});
       const from = (clientAddress: string) =>
         auth.signInWithIdToken({ provider: 'google', idToken, headers: new Headers(), clientAddress });
-      for (let attempt = 0; attempt < 3; attempt++) await from('203.0.113.7');
+      for (let attempt = 0; attempt < 3; attempt++) expect(isFailure(await from('203.0.113.7'))).toBe(false);
       await expect(from('203.0.113.7')).rejects.toMatchObject({ code: AUTH_ERROR_CODES.rateLimited });
       await expect(from('203.0.113.8')).resolves.not.toBeNull();
     } finally {

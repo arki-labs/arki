@@ -172,6 +172,8 @@ Workspaces: `principal.workspace` is only the selection. The loader checks membe
 A native app signs in with the platform SDK (Sign in with Apple, Google Sign-In) and gets an id token. The backend trades it for a session:
 
 ```ts
+import { isFailure } from '@arki/failure';
+
 import { auth } from './fixture.ts';
 
 export async function signInWithApple(request: Request, idToken: string, nonce: string): Promise<Response> {
@@ -180,6 +182,8 @@ export async function signInWithApple(request: Request, idToken: string, nonce: 
   }
   const session = await auth.signInWithIdToken({ provider: 'apple', idToken, nonce, headers: request.headers });
   if (session === null) return Response.json({ error: 'Sign-in failed.' }, { status: 401 });
+  // UnexpectedEngineAnswer: a server fault, such as a crashing app hook. Nothing was signed in.
+  if (isFailure(session)) return Response.json({ error: 'Sign-in is unavailable.' }, { status: session.status });
   // The app keeps session.token and sends `Authorization: Bearer <token>`.
   return Response.json({ token: session.token, userId: session.principal.user.id });
 }
@@ -191,6 +195,7 @@ export async function signInWithApple(request: Request, idToken: string, nonce: 
 - Apple's native tokens name the app's bundle id as audience: set `runtime().providers.apple.appBundleIdentifier`. Without it the audience checked is `clientId` (the web Services ID).
 - It needs `sessions: { bearer: true }`. Without it the call throws `ARKI_AUTH_E001`.
 - `null` means refused: a token that fails a check, no email from the provider, an unverified email, or an existing user while `account.linking` is off. Nothing is written.
+- The failure `UnexpectedEngineAnswer` (`auth.unexpected_engine_answer`, 500, data `{ status }`) means the engine answered in a way the package does not expect: a status that is not a refusal (a crashing `beforeUserCreate` hook makes it 403), or a success with no bearer token. Nothing is signed in.
 - `beforeUserCreate`, `sessionCreating`, `userCreated` and `signIn`/`signInFailed` run as for any sign-in. A `sessionCreating` refusal throws its `AuthError`.
 - It is rate limited like sign-in: the same `rateLimit` store, rule and `runtime().clientIp.header` as the HTTP routes. Over the limit it throws `ARKI_AUTH_E429` (with `retryAfter` seconds) before the token is checked, and fires `signInFailed` with `'rateLimited'`. A failing store throws `ARKI_AUTH_E503`.
 

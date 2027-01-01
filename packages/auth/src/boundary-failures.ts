@@ -116,6 +116,23 @@ export const PasswordResetRefused = /* @__PURE__ */ defineFailure('auth.password
   message: 'Password reset was refused.',
 });
 
+/**
+ * The auth engine answered an id-token sign-in in a way the package does not expect: a status that
+ * is not a refusal (a crashing app hook, such as `beforeUserCreate`, makes it answer 403), or a
+ * success with no usable bearer token. `status` is the engine's HTTP status. A server fault, not
+ * the user's: nothing was signed in.
+ * @fix Read the engine logs for that status. Check the app hooks (`beforeUserCreate`, `sessionCreating`) do not throw, and that `sessions.bearer` is on.
+ * @verify bun run test -- src/pg/id-token.test.ts
+ */
+export const UnexpectedEngineAnswer = /* @__PURE__ */ defineFailure('auth.unexpected_engine_answer', {
+  status: 500,
+  data: z.object({ status: z.number().int() }),
+  message: 'The sign-in could not be completed.',
+});
+
+/** A {@link UnexpectedEngineAnswer} failure value. */
+export type UnexpectedEngineAnswer = ReturnType<typeof UnexpectedEngineAnswer>;
+
 /** Definitions for route.failures, errorMap and client revival. */
 export const AUTH_FAILURES = [
   AuthenticationRequired,

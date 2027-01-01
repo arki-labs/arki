@@ -53,6 +53,7 @@ export {
   SignUpRefused,
   PASSWORD_RESET_FAILURE_REASONS,
   PasswordResetRefused,
+  UnexpectedEngineAnswer,
   resolvePrincipal,
   requirePrincipal,
   checkPrincipal,

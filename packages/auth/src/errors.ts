@@ -1,8 +1,8 @@
 /**
  * Stable error codes. Boot mistakes (`E001`–`E003`, `E007`, `E009`, `E011`) throw while the auth is built; `E008`
- * and `E012` are policy bugs; `E013` is an engine answer the package does not expect; `E014`–`E017` come from the
- * testing helpers; `E018` is a sign-in form asked for a method its client lacks; the rest are request-time
- * failures that the transports turn into their wire shape.
+ * and `E012` are policy bugs; `E014`–`E017` come from the testing helpers; `E018` is a sign-in form asked for a method its client lacks; the rest are request-time
+ * failures that the transports turn into their wire shape. `E013` is retired: an unexpected engine answer to an
+ * id-token sign-in is the returned failure `UnexpectedEngineAnswer` now.
  */
 export const AUTH_ERROR_CODES = {
   /**
@@ -96,14 +96,6 @@ export const AUTH_ERROR_CODES = {
    */
   policyUnknown: 'ARKI_AUTH_E012',
   /**
-   * The auth engine answered an id-token sign-in in a way the package does not expect: a status that is not a
-   * refusal, or a success with no usable bearer token.
-   *
-   * @fix Check the engine logs for the status in the message, and that `sessions.bearer` is on and the provider keys are right.
-   * @verify bun run test -- src/pg/id-token.test.ts
-   */
-  engineResponse: 'ARKI_AUTH_E013',
-  /**
    * An `IntegrationTester` was used before it was ready: a property or method before `setup()`, or `getCaller()`
    * before `asUser()`, `asGuest()`, `asModerator()` or `asAdmin()`.
    *
@@ -188,7 +180,6 @@ const STATUS_BY_CODE: Readonly<Record<AuthErrorCode, number>> = {
   ARKI_AUTH_E010: 500,
   ARKI_AUTH_E011: 500,
   ARKI_AUTH_E012: 500,
-  ARKI_AUTH_E013: 500,
   ARKI_AUTH_E014: 500,
   ARKI_AUTH_E015: 500,
   ARKI_AUTH_E016: 500,

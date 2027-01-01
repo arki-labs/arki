@@ -32,6 +32,7 @@ import type {
   SessionValues,
   SignInFailure,
 } from './types.js';
+import { UnexpectedEngineAnswer } from '../boundary-failures.js';
 import { ID_TOKEN_METHODS, isIdTokenMethod, isSocialMethod, resolveDefinition } from '../definition.js';
 import { AUTH_ERROR_CODES, AuthError, isAuthError } from '../errors.js';
 import { log } from '../log.js';
@@ -93,9 +94,13 @@ export type Auth<D extends AuthDefinition, T extends AuthTables> = {
    * token that fails verification (signature, audience, issuer, age, nonce), no email from the
    * provider, an unverified email, or an existing user while `account.linking` is off. Needs
    * `sessions: { bearer: true }` (`ARKI_AUTH_E001` otherwise). Rate limited like the sign-in routes:
-   * `ARKI_AUTH_E429` over the limit, `ARKI_AUTH_E503` when the store fails.
+   * `ARKI_AUTH_E429` over the limit, `ARKI_AUTH_E503` when the store fails. Returns the failure
+   * `UnexpectedEngineAnswer` (`auth.unexpected_engine_answer`) when the engine answers in a way the
+   * package does not expect, such as a crashing `beforeUserCreate` hook.
    */
-  readonly signInWithIdToken: (input: IdTokenSignIn<D>) => Promise<IdTokenSession<PrincipalFor<D, T>> | null>;
+  readonly signInWithIdToken: (
+    input: IdTokenSignIn<D>,
+  ) => Promise<IdTokenSession<PrincipalFor<D, T>> | null | UnexpectedEngineAnswer>;
   /**
    * A one-time magic link that signs in as the user with `email`, handed back instead of mailed.
    * For operator tools (impersonation, support), never for the user's own sign-in: whoever opens
@@ -723,7 +728,7 @@ export function buildAuth<D extends AuthDefinition, T extends AuthTables>(
   const supportsIdToken = (provider: SocialMethod): provider is IdTokenMethodsOf<D> =>
     isIdTokenMethod(provider) && resolved.methods.includes(provider) && !offProviders.includes(provider);
 
-  async function signInWithIdToken(input: IdTokenSignIn<D>): Promise<IdTokenSession<P> | null> {
+  async function signInWithIdToken(input: IdTokenSignIn<D>) {
     const { provider, idToken, nonce, headers, clientAddress } = input;
     // Read as a plain string: a caller without the types can pass anything.
     const name: string = provider;
@@ -771,18 +776,17 @@ export function buildAuth<D extends AuthDefinition, T extends AuthTables>(
         });
       }
       if (reason === 'credentials' || reason === 'unverified') return refused(reason);
-      throw new AuthError(
-        AUTH_ERROR_CODES.engineResponse,
-        `[@arki/auth] The engine answered an id-token sign-in with ${response.status}${typeof code === 'string' ? ` ${code}` : ''}.`,
-      );
+      log.warn('The engine answered an id-token sign-in with {status} {code}', {
+        status: response.status,
+        code: typeof code === 'string' ? code : 'no code',
+      });
+      return UnexpectedEngineAnswer({ status: response.status });
     }
     const token = response.headers.get('set-auth-token');
     const signedIn = token === null ? null : await principal(new Headers({ authorization: `Bearer ${token}` }));
     if (token === null || signedIn === null) {
-      throw new AuthError(
-        AUTH_ERROR_CODES.engineResponse,
-        '[@arki/auth] The engine accepted the id token but returned no usable bearer token.',
-      );
+      log.warn('The engine accepted an id token but returned no usable bearer token');
+      return UnexpectedEngineAnswer({ status: response.status });
     }
     await replaceSession(signedInBefore, signedIn);
     if (!isFailure(requestId)) await emit.signIn({ principal: signedIn, method: provider, requestId });

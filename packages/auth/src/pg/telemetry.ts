@@ -1,6 +1,6 @@
 import { context, ROOT_CONTEXT, SpanStatusCode, trace } from '@opentelemetry/api';
 
-import { UnexpectedDefect } from '@arki/failure';
+import { isFailure, UnexpectedDefect } from '@arki/failure';
 
 import { isAuthError } from '../errors.js';
 
@@ -32,6 +32,12 @@ export async function observeAuth<T>(name: string, run: () => T | Promise<T>): P
     if (result instanceof Response) {
       observeSafely(() => span?.setAttribute('http.response.status_code', result.status));
       if (result.status >= 500) observeSafely(() => span?.setStatus({ code: SpanStatusCode.ERROR }));
+    }
+    // A returned failure is recorded like a thrown one. Read as `unknown`: `T` is open here.
+    const outcome: unknown = result;
+    if (isFailure(outcome)) {
+      observeSafely(() => span?.setAttribute('failure.code', outcome.code));
+      if (outcome.status >= 500) observeSafely(() => span?.setStatus({ code: SpanStatusCode.ERROR }));
     }
     return result;
   } catch (error) {

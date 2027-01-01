@@ -613,7 +613,7 @@ Spans (OpenTelemetry API only; nothing is exported until the app configures an S
 | --- | --- | --- |
 | `auth.handler` | each request to `auth.handler(request)` | `http.response.status_code`; `failure.code` when it throws |
 | `auth.principal` | each session read, `auth.principal(headers)` | `failure.code` when it throws |
-| `auth.sign_in_with_id_token` | each native sign-in, `auth.signInWithIdToken(input)` | `failure.code` when it throws |
+| `auth.sign_in_with_id_token` | each native sign-in, `auth.signInWithIdToken(input)` | `failure.code` when it throws or returns a failure |
 | `auth.observer.<event>` | each call of an app observer: `userCreated`, `signIn`, `signInFailed`, `passwordChanged`, `signOut`, `sessionCreated` | `failure.code` when the observer throws |
 
 The status is error for a 5xx response or a throw. Credentials, cookies, emails, user ids and event payloads are never attributes. A reporter fault cannot change or repeat authentication. Each span is a child of the active span, so under Dot it nests under the unit or usecase that called auth (`src/dot-telemetry.test.ts`). Observer code can start its own spans under the observer's span.
@@ -640,7 +640,6 @@ Auth failures are thrown as `AuthError` with a stable code. Handle each by its a
 | `ARKI_AUTH_E010` | `socketAddressMissing` | `clientIp: { from: 'socket' }` in production and no socket address on the request       | 500                    |
 | `ARKI_AUTH_E011` | `sealKeyInvalid`      | A seal key does not parse: `runtime().sealTokens` at boot, or the key given to `sealToken`/`unsealToken` | boot, or throws at the call |
 | `ARKI_AUTH_E012` | `policyUnknown`       | A policy name is not `group.action`, or the policy tree does not define it                   | 500, a bug             |
-| `ARKI_AUTH_E013` | `engineResponse`      | The engine answered an id-token sign-in with a status that is not a refusal, or no bearer token | 500                 |
 | `ARKI_AUTH_E014` | `testingNotReady`     | An `IntegrationTester` was used before `setup()`, or `getCaller()` before a caller was picked | tests only             |
 | `ARKI_AUTH_E015` | `testingUnknownTable` | `IntegrationTester.seed` got a key that names no table in the schema                         | tests only             |
 | `ARKI_AUTH_E016` | `testingExpectation`  | `lastLink` found no mail with a link, or `assertValidId` got a bad id                        | tests only             |
@@ -656,6 +655,8 @@ Transport guards use canonical failures: `auth.unauthenticated` (401, including 
 `resolvePrincipal`, `requirePrincipal`, `checkPrincipal` and `authorizePolicy` return values or their exact inferred canonical failures. `AUTH_PRINCIPAL_FAILURES` and `AUTH_POLICY_FAILURES` provide narrower declaration sets. Missing and hidden subjects use the same `ResourceMissing` definition, message and data. `isAuthBoundaryFailure(value)` is a type guard for exactly those canonical failures. Use it on the result of a guard so the success type stays narrow instead of widening to `Failure`.
 
 `SignInRefused` is the failure a refused sign-in returns (401, `auth.sign_in_refused`); its data is `{ reason }` and nothing else from the server.
+
+`UnexpectedEngineAnswer` is what `auth.signInWithIdToken` returns when the engine answers in a way the package does not expect (500, `auth.unexpected_engine_answer`): a status that is not a refusal, such as the 403 a crashing `beforeUserCreate` hook causes, or a success with no bearer token. Its data is `{ status }`, the engine's HTTP status. Check it with `UnexpectedEngineAnswer.is(result)` and answer 500.
 
 `SIGN_IN_FAILURE_REASONS` lists every `reason`: `credentials`, `unverified`, `rateLimited` and `unknown`.
 

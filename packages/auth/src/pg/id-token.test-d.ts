@@ -6,6 +6,7 @@
 import { describe, expectTypeOf, it } from 'vitest';
 
 import type { sessionTables } from '../__fixtures__/session-tables.js';
+import type { UnexpectedEngineAnswer } from '../boundary-failures.js';
 import type { AuthDefinition, SocialMethod } from '../definition.js';
 import type { Auth } from './build.js';
 import type { IdTokenSession, PrincipalFor } from './types.js';
@@ -20,19 +21,19 @@ declare const method: SocialMethod;
 const headers = new Headers();
 
 describe('signInWithIdToken', () => {
-  it('takes an enabled id-token method and returns the bearer token with the principal', () => {
+  it('takes an enabled id-token method and returns the bearer token with the principal, null or the failure', () => {
     expectTypeOf(auth.signInWithIdToken({ provider: 'google', idToken: 't', headers })).toEqualTypeOf<
-      Promise<IdTokenSession<PrincipalFor<GamesDefinition, Tables>> | null>
+      Promise<IdTokenSession<PrincipalFor<GamesDefinition, Tables>> | null | UnexpectedEngineAnswer>
     >();
   });
 
   it('refuses a disabled provider and one without id tokens', () => {
     // @ts-expect-error `apple` is not enabled by this definition
-    void auth.signInWithIdToken({ provider: 'apple', idToken: 't', headers });
+    expectTypeOf(auth.signInWithIdToken({ provider: 'apple', idToken: 't', headers }));
     // @ts-expect-error GitHub is enabled but issues no id tokens
-    void auth.signInWithIdToken({ provider: 'github', idToken: 't', headers });
+    expectTypeOf(auth.signInWithIdToken({ provider: 'github', idToken: 't', headers }));
     // @ts-expect-error a definition without social methods has no id-token provider at all
-    void passwordAuth.signInWithIdToken({ provider: 'google', idToken: 't', headers });
+    expectTypeOf(passwordAuth.signInWithIdToken({ provider: 'google', idToken: 't', headers }));
   });
 
   it('narrows through supportsIdToken', () => {
