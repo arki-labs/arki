@@ -419,6 +419,8 @@ A bug in your code (a throw from a custom `embed` or an `onProgress` callback) t
 
 A throw from a custom `embed` or an `onProgress` callback is a bug in that code, not a failure value. `embedMany` stops the other chunks and rethrows it.
 
+One error is thrown with a code. `fromArkiEmbedder` (in `./testing`) throws an `EmbeddingsError` with code `ARKI_EMBEDDINGS_E001` when its embedder returns a failure, because the `@arki/testing/ai` judge can only take vectors. The failure is `error.cause`.
+
 ## Limits
 
 - **A request is one provider call of at most `maxBatch` inputs and `maxBatchTokens` tokens.** `embedMany` splits larger work for you. One input that alone costs more than `maxBatchTokens` is refused with `InputTooLong` before any request is sent.

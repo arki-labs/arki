@@ -9,6 +9,7 @@ import { cosine as judgeCosine } from '@arki/testing/ai';
 
 import { embed, embedMany } from '../embed.js';
 import { createEmbedder } from '../embedder.js';
+import { EMBEDDINGS_ERROR_CODES, EmbeddingsError } from '../index.js';
 import { Cancelled, InvalidOutput, RateLimited } from '../failures.js';
 import { echoTexts, stubModel } from '../tests/stub-model.js';
 import { cosine, norm } from '../vector.js';
@@ -166,5 +167,21 @@ describe('fromArkiEmbedder', () => {
     const failing = fakeEmbedder({ dimensions: 8, failures: { bad: RateLimited({}) } });
 
     await expect(fromArkiEmbedder(failing).embed(['bad'])).rejects.toThrow(/rate limiting/);
+  });
+
+  it('throws ARKI_EMBEDDINGS_E001 with the failure as cause, so an agent can fix it by code', async () => {
+    const failing = fakeEmbedder({ dimensions: 8, failures: { bad: RateLimited({}) } });
+
+    const error: unknown = await fromArkiEmbedder(failing)
+      .embed(['bad'])
+      .then(
+        () => null,
+        (error_: unknown) => error_,
+      );
+
+    expect(error).toBeInstanceOf(EmbeddingsError);
+    expect(error instanceof EmbeddingsError && error.code).toBe(EMBEDDINGS_ERROR_CODES.judgeEmbedFailed);
+    expect(error instanceof EmbeddingsError && error.code).toBe('ARKI_EMBEDDINGS_E001');
+    expect(error instanceof EmbeddingsError && isFailure(error.cause) && error.cause.code).toBe('embeddings.rate_limited');
   });
 });

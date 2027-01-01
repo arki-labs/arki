@@ -4,17 +4,19 @@ AGENTS.md = laws, docs/agent-guide.md = tasks, llms.txt = map.
 
 ## Laws
 
+A law marked *(types)* does not compile when broken. `src/laws.test-d.ts` proves it, and says which laws only the runtime holds.
+
 1. An expected refusal is a returned failure, never a throw. The owned resilience middleware returns UnexpectedDefect for final callback or policy defects. Other custom callback boundaries still retain their existing throwing API pending migration.
 2. Every provider answer goes through the output check in `src/embedder.ts` (count, dimensions, finite numbers, non-zero norm). A model record's `embedTexts` returns raw vectors and never validates them itself.
-3. `embedMany` is all or nothing. Never return partial vectors from a failed batch.
+3. `embedMany` is all or nothing. Never return partial vectors from a failed batch. *(types: a failed result has no `vectors`)*
 4. The root imports no provider SDK, no `process.env` and no `node:*`. A provider SDK is an optional peer, loaded on the first call, and a missing one is `ModelUnavailable { reason: 'peer-missing' }`.
-5. The package reads no environment variables and creating a model never touches the network. Apps pass keys and URLs to `createXModel`. A revision the provider reports later (Ollama's digest) is read on the first call.
+5. The package reads no environment variables and creating a model never touches the network. Apps pass keys and URLs to `createXModel`. A revision the provider reports later (Ollama's digest) is read on the first call. *(types: a hosted model's `apiKey` is a required option)*
 6. Vectors from different spaces are never mixed. `EmbeddingSpace` holds everything that must match; a change to a prompt changes `instructionVersion`, so it is a new space.
 7. The library never changes input text. Normalising is the caller's job, and the cache key must hash the exact text sent.
 8. A new failure is defined once in `src/failures.ts` with `defineFailure`, with JSDoc `@fix` and `@verify`, and listed in `EMBED_FAILURES`.
 9. Types are written once. A model record's facts live in `EmbeddingModel`; do not restate them in an adapter.
 10. `fakeEmbedder` is not semantic. Never assert ranking by meaning against it.
-11. Every public options object has a Standard Schema (`embedOptionsSchema`, `cohereRerankerOptionsSchema`, and so on). A factory returns `ConfigurationFailure` on bad options; a per-call option throws through `assert`. Read one as JSON Schema with `schema['~standard'].jsonSchema.input({ target: 'draft-2020-12' })`.
+11. Every public options object has a Standard Schema (`embedOptionsSchema`, `cohereRerankerOptionsSchema`, and so on). A factory returns `ConfigurationFailure` on bad options; a per-call option throws through `assert`. Read one as JSON Schema with `schema['~standard'].jsonSchema.input({ target: 'draft-2020-12' })`. *(types: a factory's result must be checked for `ConfigurationFailure`)*
 
 ## Changing this package
 

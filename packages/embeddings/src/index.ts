@@ -42,6 +42,10 @@ export {
   isEmbedFailure,
 } from './failures.js';
 export type { EmbedFailure } from './failures.js';
+/** Stable codes of what this package throws; each has `@fix` and `@verify` in its JSDoc. */
+export { EMBEDDINGS_ERROR_CODES, EmbeddingsError } from './errors.js';
+/** The code of an `EmbeddingsError`. */
+export type { EmbeddingsErrorCode } from './errors.js';
 export { isSameSpace, resolveSpace, spaceId } from './space.js';
 export { createEmbedder } from './embedder.js';
 export { embed, embedMany } from './embed.js';

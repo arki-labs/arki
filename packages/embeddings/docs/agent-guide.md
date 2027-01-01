@@ -177,7 +177,13 @@ export async function top10(query: string, candidates: readonly { readonly id: s
 
 ### Errors (thrown)
 
-None are defined. This package throws only what a caller's own `embed`, `onProgress`, `text` or stream source throws (`embedStream` errors the stream with it), and an invariant error when a `./transformers` record is used after `dispose()`.
+A thrown error with a code is an `EmbeddingsError`. Match on `error.code`, never on the message. Each code is in `EMBEDDINGS_ERROR_CODES`.
+
+| Code                   | When                                                                                        | What to do                                                                  |
+| ---------------------- | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `ARKI_EMBEDDINGS_E001` | The embedder behind `fromArkiEmbedder` returned a failure. `error.cause` is that failure.   | Fix the failure named by `error.cause.code`, or give the judge `fakeEmbedder`. |
+
+Apart from that, this package throws only what a caller's own `embed`, `onProgress`, `text` or stream source throws (`embedStream` errors the stream with it), and an invariant error when a `./transformers` record is used after `dispose()`.
 
 ## Verify
 
