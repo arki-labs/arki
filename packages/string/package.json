@@ -139,6 +139,7 @@
     "dist/**",
     "src/**",
     "!src/**/*.test.*",
+    "!src/**/*.test-d.ts",
     "!src/**/*.spec.*",
     "!src/**/tests/**",
     "!src/**/test/**",
