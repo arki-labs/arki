@@ -51,4 +51,8 @@ export { closeDb } from './close.js';
 export { createDb } from './factory.js';
 export { getDbConnectionOptions, getDbConnectionParams } from './connection-options.js';
 export { DB_COMPOSITION_ERROR_CODES, DbCompositionError, composeSchema, createUnitOfWork } from './composition.js';
+/** Stable codes of a mistake in the options of `listenOnPool`, and the `RangeError` that carries them. */
+export { DB_LISTEN_ERROR_CODES, DbListenError } from './listen-errors.js';
+/** The code of a `DbListenError`. */
+export type { DbListenErrorCode } from './listen-errors.js';
 export type { ComposedSchema, TransactionalDb, UnitOfWork, UnitOfWorkScopes } from './composition.js';

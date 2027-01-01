@@ -1,6 +1,6 @@
 import { context, metrics, ROOT_CONTEXT, SpanStatusCode, trace } from '@opentelemetry/api';
 
-import { isFailure, isFault, UnexpectedDefect } from '@arki/failure';
+import { invariant, isFailure, isFault, UnexpectedDefect } from '@arki/failure';
 
 /** Application-owned reporting cannot change resource ownership or its outcome. */
 function report<T>(observe: () => T): T | undefined {
@@ -71,7 +71,8 @@ export function observeDbSyncOperation<T>(name: string, run: () => T): T {
       if ('value' in terminal) return terminal.value;
       throw terminal.error;
     }
-    if (running) throw new Error('Reentrant synchronous database observation.');
+    // Only a broken context manager re-enters, inside `report`, which swallows this throw.
+    invariant(!running, () => 'a context manager re-entered a synchronous database observation');
     running = true;
     try {
       const value = run();

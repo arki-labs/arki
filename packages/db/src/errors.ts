@@ -12,6 +12,10 @@ import { findDatabaseError } from './sql-state.js';
 export type { DatabaseErrorFacts } from './sql-state.js';
 /** The SQL-standard SQLSTATE (and constraint, on Postgres) of a database error, on either dialect. */
 export { findDatabaseError } from './sql-state.js';
+/** Stable codes of a mistake in the options of `listenOnPool`, and the `RangeError` that carries them. */
+export { DB_LISTEN_ERROR_CODES, DbListenError } from './listen-errors.js';
+/** The code of a `DbListenError`. */
+export type { DbListenErrorCode } from './listen-errors.js';
 
 /** SQLSTATE `unique_violation`. */
 const UNIQUE_VIOLATION = '23505';

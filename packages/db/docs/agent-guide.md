@@ -216,6 +216,10 @@ ID column metadata uses `ContractsError` code `ARKI_CONTRACTS_E008` when a Drizz
 
 `isDbTransactionError(error, code?)` narrows an unknown error.
 
+`listenOnPool` throws a `DbListenError` (a `RangeError`) with `ARKI_DB_LISTEN_E001` when `retryMs` or `healthMs` is not a positive, finite number. Pass a number above 0, or leave the option out. `DB_LISTEN_ERROR_CODES` lists the code.
+
+An internal check of this package that fails throws `ARKI_FAILURE_E008` from `@arki/failure`. That is a bug in `@arki/db` (or a broken OpenTelemetry context manager), not in your code.
+
 ## Ambiguous commit recovery
 
 The connection can drop after PostgreSQL committed but before the client
@@ -276,7 +280,8 @@ Never silence it with an alias or `as`: the effect still runs twice.
 - `onState('ready')` runs after every successful `LISTEN`. `onState('disconnected')` runs once per lost client: an `error`, an `end`, or a `select 1` health check with no answer within `healthMs`.
 - A lost client is released once (destroyed, never reused) and replaced every `retryMs`. Notifications sent in between are lost. Treat `disconnected` as a gap.
 - Stop runs `UNLISTEN` and closes the client. It never hands it back: its handlers stay on it.
-- If the first connection or `LISTEN` fails, the start resolves to `ListenUnavailable` (`db.listen_unavailable`; the raw pool error is its private `cause`) and nothing retries: call the start again. A throwing `onState` observer is logged at DEBUG and never fails the start or drops the client.
+- If the first connection or `LISTEN` fails, or the connection dies while `LISTEN` runs, the start resolves to `ListenUnavailable` (`db.listen_unavailable`; the raw pool or connection error is its private `cause`) and nothing retries: call the start again.
+- A bad `retryMs` or `healthMs` throws `ARKI_DB_LISTEN_E001` when you call `listenOnPool`. A throwing `onState` observer is logged at DEBUG and never fails the start or drops the client.
 - Tests: `src/pg-listen.test.ts` (scripted pool), `src/pg-listen.pg.test.ts` (Postgres 16).
 
 ## Verify

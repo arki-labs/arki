@@ -12,9 +12,10 @@
  *
  * Typed by shape, so this file imports no driver.
  */
-import { defineFailure } from '@arki/failure';
+import { defineFailure, isFailure } from '@arki/failure';
 import { getLogger } from '@arki/log';
 
+import { DB_LISTEN_ERROR_CODES, DbListenError } from './listen-errors.js';
 import { observeDbOperation } from './runtime-local-telemetry.js';
 import { unrefTimer } from './timers.js';
 
@@ -64,7 +65,11 @@ function toError(error: unknown): Error {
 
 function positive(name: string, value: number): number {
   if (!Number.isFinite(value) || value <= 0) {
-    throw new RangeError(`listenOnPool(): ${name} must be a positive number of milliseconds, got ${value}`);
+    throw new DbListenError(
+      DB_LISTEN_ERROR_CODES.invalidDuration,
+      `listenOnPool(): ${name} must be a positive number of milliseconds, got ${value}`,
+      `Pass a ${name} above 0, or leave it out for its default.`,
+    );
   }
   return value;
 }
@@ -106,23 +111,34 @@ export function listenOnPool(
       if (stopped || retry !== undefined) return;
       retry = setTimeout(() => {
         retry = undefined;
-        connect().catch((error: unknown) => {
-          debugListen.debug('{channel}: reconnect failed: {reason}', { channel, reason: toError(error).message });
-          schedule();
-        });
+        connect().then(
+          outcome => {
+            if (outcome === undefined) return;
+            debugListen.debug('{channel}: reconnect lost its connection during LISTEN', { channel });
+            schedule();
+          },
+          (error: unknown) => {
+            debugListen.debug('{channel}: reconnect failed: {reason}', { channel, reason: toError(error).message });
+            schedule();
+          },
+        );
       }, retryMs);
       unrefTimer(retry);
     };
 
-    const connect = async (): Promise<void> => {
+    /** Resolves once `LISTEN` holds, or to {@link ListenUnavailable} when the connection died during it. */
+    const connect = async () => {
       const client = await pool.connect();
       /** Read by the handlers and after awaits, so a field rather than a narrowed local. */
-      const clientState: { released: boolean; health?: ReturnType<typeof setInterval> } = { released: false };
+      const clientState: { released: boolean; lostBy?: Error; health?: ReturnType<typeof setInterval> } = {
+        released: false,
+      };
 
       /** Releases the client the first time only; true when this call did it. */
       const drop = (error?: Error): boolean => {
         if (clientState.released) return false;
         clientState.released = true;
+        clientState.lostBy = error;
         if (clientState.health !== undefined) clearInterval(clientState.health);
         if (current?.client === client) current = undefined;
         client.release(error ?? true);
@@ -153,7 +169,8 @@ export function listenOnPool(
         drop(toError(error));
         throw error;
       }
-      if (clientState.released) throw new Error(`listen ${channel}: the connection was lost during LISTEN`);
+      // The connection died while LISTEN ran: an outcome, with the error that ended it as the private cause.
+      if (clientState.released) return ListenUnavailable({ cause: clientState.lostBy });
       if (stopped) {
         drop();
         return;
@@ -178,10 +195,12 @@ export function listenOnPool(
 
       debugListen.debug('{channel}: listening', { channel });
       notify('ready');
+      return;
     };
 
     try {
-      await connect();
+      const started = await connect();
+      if (isFailure(started)) return started;
     } catch (error) {
       return ListenUnavailable({ cause: error });
     }

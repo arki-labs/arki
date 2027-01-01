@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { orThrow } from '@arki/failure';
 
 import type { ListenClient, ListenPool } from './pg-listen.js';
+import { DB_LISTEN_ERROR_CODES } from './listen-errors.js';
 import { listenOnPool, ListenUnavailable } from './pg-listen.js';
 
 type Notification = { readonly channel: string; readonly payload?: string };
@@ -297,5 +298,51 @@ describe('listenOnPool', () => {
   it('refuses a non-positive retryMs or healthMs', () => {
     expect(() => listenOnPool(scriptedPool(), 'ch', { retryMs: 0 })).toThrow(RangeError);
     expect(() => listenOnPool(scriptedPool(), 'ch', { healthMs: Number.NaN })).toThrow(RangeError);
+    expect(() => listenOnPool(scriptedPool(), 'ch', { retryMs: -1 })).toThrow(
+      expect.objectContaining({ code: 'ARKI_DB_LISTEN_E001', remediation: expect.any(String) }),
+    );
+    expect(() => listenOnPool(scriptedPool(), 'ch', { healthMs: Number.POSITIVE_INFINITY })).toThrow(
+      expect.objectContaining({ code: DB_LISTEN_ERROR_CODES.invalidDuration }),
+    );
+  });
+
+  // Why: a connection that dies while LISTEN runs is an outcome like a failed LISTEN. The start
+  // resolves to the typed failure, with the error that ended the connection as its private cause.
+  it('a first LISTEN whose connection dies resolves to db.listen_unavailable with that error as cause', async () => {
+    const first = scriptedClient(() => {
+      first.fail(new Error('socket reset'));
+      return Promise.resolve();
+    });
+    const states: string[] = [];
+    const started = await listenOnPool(scriptedPool(first), 'ch', { onState: state => states.push(state) })(
+      ignorePayload,
+    );
+    expect(ListenUnavailable.is(started)).toBe(true);
+    expect(started).toMatchObject({ cause: expect.objectContaining({ message: 'socket reset' }) });
+    expect(first.releases).toEqual([new Error('socket reset')]);
+    expect(states).toEqual([]);
+  });
+
+  it('a reconnect whose connection dies during LISTEN tries again', async () => {
+    const first = scriptedClient();
+    const second = scriptedClient(() => {
+      second.end();
+      return Promise.resolve();
+    });
+    const third = scriptedClient();
+    const states: string[] = [];
+    const stop = await orThrow(
+      listenOnPool(scriptedPool(first, second, third), 'ch', {
+        retryMs: 10,
+        onState: state => states.push(state),
+      })(ignorePayload),
+    );
+    first.fail(new Error('gone'));
+    await vi.advanceTimersByTimeAsync(10);
+    expect(second.releases).toEqual([new Error('the listen connection ended')]);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(third.queries).toEqual(['LISTEN "ch"']);
+    expect(states).toEqual(['ready', 'disconnected', 'ready']);
+    await stop();
   });
 });

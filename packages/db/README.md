@@ -171,7 +171,7 @@ A thrown error means your setup is wrong (a bad option, a missing `DB_URL`). Exp
 | `DataDirInUse` | `db.local_data_dir_in_use` | Another process owns this PGlite directory. | Close it, or use another directory. |
 | `SessionNeedsDirectUrl` | `db.session_needs_direct_url` | A session feature got a pooled URL. | Set `DB_DIRECT_URL`. |
 
-Thrown codes (`ARKI_DB_TX_E001` to `E007`, `ARKI_DB_PLUGIN_E001` to `E005`) have one row each in [docs/failures.md](docs/failures.md), with the fix.
+Thrown codes (`ARKI_DB_TX_E001` to `E007`, `ARKI_DB_PLUGIN_E001` to `E005`, `ARKI_DB_LISTEN_E001`) have one row each in [docs/failures.md](docs/failures.md), with the fix.
 
 ## Limits
 

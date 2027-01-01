@@ -82,6 +82,7 @@ A thrown error means your setup is wrong. `DbTransactionError` and the plugin er
 | `ARKI_DB_PLUGIN_E003` | `reader(repo, [name])` named something that is not a method of the repository. | List only method names of the repository. |
 | `ARKI_DB_PLUGIN_E004` | `sessionPool.connect()` ran on a known transaction pooler with no direct URL. | Set `DB_DIRECT_URL`, or pass `directUrl` to `db()`. |
 | `ARKI_DB_PLUGIN_E005` | A `postgres:` URL went to the libSQL plugin, or a SQLite URL to the pg plugin. | Use the plugin that matches the URL. |
+| `ARKI_DB_LISTEN_E001` | `listenOnPool` got a `retryMs` or `healthMs` that is not a positive, finite number. It is a `DbListenError`, a `RangeError`. | Pass a number above 0, or leave the option out. |
 
 ## Upgrade notes
 
