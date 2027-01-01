@@ -41,6 +41,11 @@ export type ThemeConfig = {
   readonly extension: Extension;
 };
 
+/** The theme `getTheme` falls back to for an unknown id. */
+const githubDarkTheme = {
+  id: 'github-dark', label: 'GitHub Dark', variant: 'dark', bg: '#0d1117', fg: '#c9d1d9', extension: githubDark,
+} satisfies ThemeConfig;
+
 export const themes: readonly ThemeConfig[] = [
   // ── Light ──────────────────────────────────────────────────────────────────
   { id: 'github-light', label: 'GitHub Light', variant: 'light', bg: '#ffffff', fg: '#24292e', extension: githubLight },
@@ -49,7 +54,7 @@ export const themes: readonly ThemeConfig[] = [
   { id: 'quietlight',   label: 'Quiet Light',   variant: 'light', bg: '#f5f5f5', fg: '#333333', extension: quietlight },
   { id: 'vscode-light', label: 'VS Code Light', variant: 'light', bg: '#ffffff', fg: '#000000', extension: vscodeLight },
   // ── Dark ───────────────────────────────────────────────────────────────────
-  { id: 'github-dark',  label: 'GitHub Dark',   variant: 'dark',  bg: '#0d1117', fg: '#c9d1d9', extension: githubDark },
+  githubDarkTheme,
   { id: 'dracula',      label: 'Dracula',        variant: 'dark',  bg: '#282a36', fg: '#f8f8f2', extension: dracula },
   { id: 'tokyo-night',  label: 'Tokyo Night',    variant: 'dark',  bg: '#1a1b26', fg: '#a9b1d6', extension: tokyoNight },
   { id: 'nord',         label: 'Nord',           variant: 'dark',  bg: '#2e3440', fg: '#d8dee9', extension: nord },
@@ -68,5 +73,5 @@ export const themeMap = new Map<EditorThemeId, ThemeConfig>(
  * if the ID is not found.
  */
 export function getTheme(id: EditorThemeId): ThemeConfig {
-  return themeMap.get(id) ?? (themes.find((t) => t.id === 'github-dark') as ThemeConfig);
+  return themeMap.get(id) ?? githubDarkTheme;
 }
