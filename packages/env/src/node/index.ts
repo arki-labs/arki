@@ -44,5 +44,7 @@ export {
   RotationIncomplete,
   UnrepresentableValue,
 } from './errors.js';
+export { ENV_ERROR_CODES, EnvError } from '../core/errors.js';
+export type { EnvErrorCode } from '../core/errors.js';
 export { envPrivateKeySchema, envPublicKeySchema, parsePrivateKey, parsePublicKey } from './key-schemas.js';
 export type { EnvPrivateKey, EnvPublicKey } from './key-schemas.js';

@@ -96,6 +96,7 @@ const app = await defineApp('pizzeria')
 | ------------------------- | ------------------------------------------- | -------------------------------------------------------------------- |
 | `Error` from `defineEnv`  | A variable failed its schema on first read. | Read the `path: message` lines. Fix the variables.                   |
 | `ARKI_ENV_PLUGIN_E001`    | The Dot plugin found a bad env at boot.     | Set the listed variables before booting. Do not skip validation.     |
+| `ARKI_ENV_E001`           | `import '@arki/env/node/register'` could not load the env files. It throws `EnvError`; the `cause` is the `EnvFilesFailed` failure. | Fix each file and key problem listed in the message. |
 | `env.missing_private_key` | Encrypted values and no private key.        | Export the `DOTENV_PRIVATE_KEY_<ENV>` named, or `dot env keys pull`. |
 | `env.decryption_failed`   | A value did not decrypt.                    | `dot env explain <KEY>`; set it again with `dot env set --stdin`.    |
 | `env.reference_failed`    | A reference did not resolve.                | Sign in to the provider CLI named in the message.                    |

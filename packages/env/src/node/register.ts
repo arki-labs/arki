@@ -6,13 +6,16 @@
  * import '@arki/env/node/register';
  * ```
  *
- * Fails the import with every problem listed (names only, never values).
+ * Fails the import with `EnvError` (`ARKI_ENV_E001`) and every problem listed (names only, never values).
  */
 import { isFailure, orThrow } from '@arki/failure';
 
+import { ENV_ERROR_CODES, EnvError } from '../core/errors.js';
 import { EnvFilesFailed } from './errors.js';
 import { formatEnvFilesErrors, loadEnvFiles } from './load.js';
 
 const report = loadEnvFiles();
-if (EnvFilesFailed.is(report)) throw new Error(formatEnvFilesErrors(report), { cause: report });
+if (EnvFilesFailed.is(report)) {
+  throw new EnvError(ENV_ERROR_CODES.envFilesFailed, formatEnvFilesErrors(report), 'Fix each listed file and key problem, then start the process again.', { cause: report });
+}
 if (isFailure(report)) orThrow(report);
