@@ -4,6 +4,7 @@
     "node_modules",
     "dist",
     "**/*.test.ts",
+    "**/*.test-d.ts",
     "**/*.spec.ts",
     "src/test-support.ts",
     "src/service-test-support.ts",

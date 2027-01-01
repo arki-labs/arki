@@ -373,6 +373,7 @@
     "src/**",
     "!src/**/*.test.*",
     "!src/**/*.spec.*",
+    "!src/**/*.test-d.ts",
     "!src/**/__tests__/**",
     "!src/**/*test-support.ts",
     "!src/hostile-input/**",
