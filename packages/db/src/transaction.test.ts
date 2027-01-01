@@ -449,7 +449,7 @@ it('a failed rollback with 40001 does not replay a returned business failure', a
   expect(runs).toBe(1);
 });
 
-it.each(['40001', '40P01'] as const)('a business failure whose code is %s stays on the value channel', async code => {
+it.each(['40001', '40P01'])('a business failure whose code is %s stays on the value channel', async code => {
   const failure = defineFailure(code)();
   const { db, configs } = scriptedDb();
   expect(await runTransaction(db, () => Promise.resolve(failure), { retries: 1 })).toBe(failure);
