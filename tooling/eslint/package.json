@@ -63,7 +63,6 @@
     "eslint-plugin-jsx-a11y": "catalog:",
     "eslint-plugin-playwright": "catalog:",
     "eslint-plugin-react": "catalog:",
-    "eslint-plugin-react-compiler": "catalog:",
     "eslint-plugin-react-hooks": "catalog:",
     "eslint-plugin-regexp": "catalog:",
     "eslint-plugin-tailwindcss": "catalog:",
@@ -72,7 +71,6 @@
     "eslint-plugin-turbo": "catalog:",
     "eslint-plugin-unicorn": "catalog:",
     "eslint-plugin-unused-imports": "catalog:",
-    "eslint-plugin-vitest": "catalog:",
     "typescript-eslint": "catalog:",
     "vite-plugin-eslint": "catalog:build-tools"
   },
