@@ -294,11 +294,11 @@ Change the values under `:root` and `.dark` in `src/styles.css`. Any shadcn-comp
 
 ## Failure behaviour
 
-A bug in how you compose components throws a plain `Error`. Bad styling setup shows as wrong colours and never throws. Components never return failure values.
+A bug in how you compose components throws a `UiError` with a stable `code`. Bad styling setup shows as wrong colours and never throws. Components never return failure values.
 
 | Failure | Code | When | What you do |
 | --- | --- | --- | --- |
-| Plain `Error` from `useFormField`, `useSidebar` and the hooks of `Chart`, `Carousel`, `ControlGroup`, `Timeline` | none | A compound part renders outside its parent (for example `useSidebar` outside `SidebarProvider`). | Fix the component tree. Do not catch the error. |
+| `UiError` (from `@arki/ui/errors`) from `useFormField`, `useSidebar` and the hooks of `Chart`, `Carousel`, `ControlGroup`, `Timeline` | `ARKI_UI_E001` | A compound part renders outside its parent (for example `useSidebar` outside `SidebarProvider`). | Fix the component tree. Do not catch the error. |
 | Wrong or missing colours | none | A token is missing, or the `@source` line does not reach `@arki/ui/src`. | Check the `@source` path and that every token in step 1 exists. |
 | `useTheme()` returns `theme: undefined` and a `setTheme` that does nothing | none | No `ThemeProvider` above the component. `Toaster` then uses `system`. | Wrap the app in `ThemeProvider`. |
 | Theme falls back silently | none | `localStorage` is blocked (writes drop, the theme lasts until reload). A stored name is not in `themes` (becomes `defaultTheme`). System detection is missing or throws (`system` becomes `light`). | Pass every theme name in `themes`. |
@@ -332,7 +332,7 @@ There is no root import. Every component is its own subpath: `@arki/ui/button`, 
 | `@arki/ui/dropdown-menu`, `@arki/ui/context-menu`, `@arki/ui/menubar`, `@arki/ui/navigation-menu`, `@arki/ui/breadcrumb`, `@arki/ui/pagination`, `@arki/ui/tabs`, `@arki/ui/sidebar` | Menus and navigation. |
 | `@arki/ui/card`, `@arki/ui/glass-card`, `@arki/ui/panel`, `@arki/ui/surface`, `@arki/ui/separator`, `@arki/ui/scroll-area`, `@arki/ui/resizable`, `@arki/ui/tool-panels`, `@arki/ui/aspect-ratio`, `@arki/ui/accordion`, `@arki/ui/collapsible` | Layout and surfaces. |
 | `@arki/ui/table`, `@arki/ui/chart`, `@arki/ui/badge`, `@arki/ui/avatar`, `@arki/ui/alert`, `@arki/ui/callout`, `@arki/ui/progress`, `@arki/ui/skeleton`, `@arki/ui/spinners`, `@arki/ui/timeline`, `@arki/ui/carousel`, `@arki/ui/calendar`, `@arki/ui/katex` | Data display. |
-| `@arki/ui/cn`, `@arki/ui/utils`, `@arki/ui/slot`, `@arki/ui/as-child`, `@arki/ui/scroll-to-top`, `@arki/ui/copy-text` | Helpers. `utils` is an alias of `cn`. `copy-text` copies a string to the clipboard. |
+| `@arki/ui/cn`, `@arki/ui/utils`, `@arki/ui/slot`, `@arki/ui/as-child`, `@arki/ui/scroll-to-top`, `@arki/ui/copy-text`, `@arki/ui/errors` | Helpers. `utils` is an alias of `cn`. `copy-text` copies a string to the clipboard. `errors` holds `UI_ERROR_CODES`, `UiErrorCode` and `UiError`. |
 | `@arki/ui/styles/animations.css`, `@arki/ui/styles/nav.css` | Optional CSS: animations, and the page crossfade. |
 | `@arki/ui/theme`, `@arki/ui/theme/script` | `ThemeProvider` and `useTheme`; and `themeScript` for the page head. |
 | `@arki/ui/hooks/debounce`, `@arki/ui/hooks/local-storage`, `@arki/ui/hooks/media-query`, `@arki/ui/hooks/hotkeys`, `@arki/ui/hooks/copy-to-clipboard`, `@arki/ui/hooks/timeout`, `@arki/ui/hooks/toggle`, `@arki/ui/hooks/pagination`, `@arki/ui/hooks/async-memo`, `@arki/ui/hooks/is-client`, `@arki/ui/hooks/long-press`, `@arki/ui/hooks/touch`, `@arki/ui/hooks/use-viewport`, `@arki/ui/hooks/use-swipe-gesture`, `@arki/ui/hooks/use-touch-feedback` | React hooks. |

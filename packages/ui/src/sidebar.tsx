@@ -12,6 +12,7 @@ import { useIsMobile, useIsTablet } from './hooks/media-query.js';
 
 import { Button } from './button.js';
 import { cn } from './cn.js';
+import { UI_ERROR_CODES, UiError } from './errors.js';
 import { Slot } from './slot.js';
 import { Input } from './input.js';
 import { Separator } from './separator.js';
@@ -55,7 +56,7 @@ function useSidebar() {
   const context = React.useContext(SidebarContext);
   if (!context) {
     sidebarLog.debug('useSidebar: ERROR - no context found, throwing error');
-    throw new Error('useSidebar must be used within a SidebarProvider.');
+    throw new UiError(UI_ERROR_CODES.missingParent, 'useSidebar must be used within a SidebarProvider.');
   }
 
   sidebarLog.debug('useSidebar: context retrieved successfully', {

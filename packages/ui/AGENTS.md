@@ -4,12 +4,14 @@ AGENTS.md = laws, docs/agent-guide.md = tasks, llms.txt = map.
 
 ## Laws
 
-1. One component, one file, one subpath. A new component gets `src/<name>.tsx` and an `exports` row in `package.json`. There is no root import.
+A law marked *(types)* does not compile when broken. `src/laws.test-d.ts` proves it, and says which laws only the runtime holds.
+
+1. One component, one file, one subpath. A new component gets `src/<name>.tsx` and an `exports` row in `package.json`. There is no root import. *(types: no root import)*
 2. Style only with semantic tokens (`bg-background`, `text-muted-foreground`, `border-border`). Never write a raw colour, a Tailwind palette colour (`blue-500`) or a design-system-specific name.
 3. Never mix two themes in one app. Components must look right with any shadcn-compatible theme without changes.
 4. Do not extend the token contract without founder confirmation. A component that needs a new token stops and asks.
 5. Build on `@base-ui/react` primitives. Variants use `class-variance-authority`. Merge classes with `cn` from `src/cn.ts`.
-6. A compound part that needs its parent throws a plain `Error` that names the parent. Do not return a silent default.
+6. A compound part that needs its parent throws a `UiError` with code `ARKI_UI_E001` (from `@arki/ui/errors`) that names the parent. Do not return a silent default.
 7. Hooks and components with state start with `'use client'`.
 8. Never delete an exported component. This package is a general-purpose product.
 9. Use `@arki/ui/theme` (this package) for theme state, `@arki/icons` for icons, `@arki/ui/hooks/*` (this package) for hooks. Do not copy them in.

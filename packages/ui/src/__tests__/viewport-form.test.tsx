@@ -42,6 +42,7 @@ describe('useFormField', () => {
   it('names <Form> as the missing parent outside one, not a TypeError', () => {
     const quiet = vi.spyOn(console, 'error').mockReturnValue();
     expect(() => render(<Probe />)).toThrow('useFormField should be used within <Form>');
+    expect(() => render(<Probe />)).toThrow(expect.objectContaining({ code: 'ARKI_UI_E001' }));
     quiet.mockRestore();
   });
 });

@@ -9,6 +9,7 @@ import { ArrowLeft, ArrowRight } from '@arki/icons/phosphor';
 
 import { Button } from './button.js';
 import { cn } from './cn.js';
+import { UI_ERROR_CODES, UiError } from './errors.js';
 
 type CarouselApi = UseEmblaCarouselType[1];
 type UseCarouselParameters = Parameters<typeof useEmblaCarousel>;
@@ -37,7 +38,7 @@ function useCarousel() {
   const context = React.useContext(CarouselContext);
 
   if (!context) {
-    throw new Error('useCarousel must be used within a <Carousel />');
+    throw new UiError(UI_ERROR_CODES.missingParent, 'useCarousel must be used within a <Carousel />');
   }
 
   return context;

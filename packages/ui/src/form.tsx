@@ -8,6 +8,7 @@ import { useId } from 'react';
 import { Controller, FormProvider, useFormContext, useFormState } from 'react-hook-form';
 
 import { cn } from './cn.js';
+import { UI_ERROR_CODES, UiError } from './errors.js';
 import { Label } from './label.js';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './tooltip.js';
 
@@ -42,10 +43,10 @@ const useFormField = () => {
   const formContext: ReturnType<typeof useFormContext> | null = useFormContext();
 
   if (!formContext) {
-    throw new Error('useFormField should be used within <Form>');
+    throw new UiError(UI_ERROR_CODES.missingParent, 'useFormField should be used within <Form>');
   }
   if (!fieldContext) {
-    throw new Error('useFormField should be used within <FormField>');
+    throw new UiError(UI_ERROR_CODES.missingParent, 'useFormField should be used within <FormField>');
   }
   const formState = useFormState({ name: fieldContext.name });
   const fieldState = formContext.getFieldState(fieldContext.name, formState);

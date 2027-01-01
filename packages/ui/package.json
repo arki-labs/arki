@@ -43,6 +43,12 @@
       "browser": "./dist/src/copy-text.js",
       "default": "./dist/src/copy-text.js"
     },
+    "./errors": {
+      "types": "./dist/src/errors.d.ts",
+      "import": "./dist/src/errors.js",
+      "browser": "./dist/src/errors.js",
+      "default": "./dist/src/errors.js"
+    },
     "./accordion": {
       "types": "./dist/src/accordion.d.ts",
       "import": "./dist/src/accordion.js",
@@ -772,6 +778,7 @@
     "src/**",
     "!src/**/*.test.*",
     "!src/**/*.spec.*",
+    "!src/**/*.test-d.ts",
     "!src/**/tests/**",
     "!src/**/test/**",
     "!src/**/__tests__/**",

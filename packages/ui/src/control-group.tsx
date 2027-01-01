@@ -1,6 +1,7 @@
 /** Control group: joins related inputs and buttons into one bar. */
 import * as React from 'react';
 import { cn } from './cn.js';
+import { UI_ERROR_CODES, UiError } from './errors.js';
 import { Slot } from './slot.js';
 
 const ControlGroupContext = React.createContext<Pick<ControlGroupProps, 'orientation'>>({
@@ -11,7 +12,7 @@ function useControlGroupContext() {
   const context = React.useContext(ControlGroupContext);
 
   if (!context) {
-    throw new Error('useControlGroup must be used within a <ControlGroup />');
+    throw new UiError(UI_ERROR_CODES.missingParent, 'useControlGroup must be used within a <ControlGroup />');
   }
 
   return context;

@@ -150,7 +150,11 @@ Create `src/<name>.tsx` with a one-line summary comment first. Wrap a Base UI pr
 
 ## Errors
 
-This package defines no error codes. The compound hooks throw a plain `Error` whose message names the missing parent.
+The compound hooks throw a `UiError` from `@arki/ui/errors`. It has `code` and `remediation`, and the message names the missing parent. Match on `code`, never on the message.
+
+| Code | When | Fix |
+| --- | --- | --- |
+| `ARKI_UI_E001` | A compound part renders outside its parent: `useFormField` outside `<Form>` or `<FormField>`, `useSidebar` outside `SidebarProvider`, or a part of `Chart`, `Carousel`, `ControlGroup` or `Timeline` outside its root. | Render the part inside the parent the message names. Do not catch the error. |
 
 ## Verify
 

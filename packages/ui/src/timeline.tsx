@@ -2,6 +2,7 @@
 import * as React from 'react';
 
 import { cn } from './cn.js';
+import { UI_ERROR_CODES, UiError } from './errors.js';
 
 type TimelineContext = {
   orientation: 'horizontal' | 'vertical';
@@ -12,7 +13,7 @@ const TimelineContext = React.createContext<TimelineContext | null>(null);
 function useTimeline() {
   const context = React.useContext(TimelineContext);
   if (!context) {
-    throw new Error('useTimeline must be used within a <Timeline />.');
+    throw new UiError(UI_ERROR_CODES.missingParent, 'useTimeline must be used within a <Timeline />.');
   }
 
   return context;
