@@ -2,7 +2,7 @@ import { init as initCuid } from '@paralleldrive/cuid2';
 import { z } from 'zod';
 
 import type { FailureOf } from '@arki/failure';
-import { isFailure, UnexpectedDefect } from '@arki/failure';
+import { invariant, isFailure, UnexpectedDefect } from '@arki/failure';
 
 import { is, recordSchema } from '@arki/schema';
 import { CONTRACTS_ERROR_CODES, ContractsError, RandomSourceUnavailable } from './errors.js';
@@ -239,20 +239,25 @@ function observeProviderResult(value: unknown): void {
  */
 let activeDraw: ((bytes: Uint32Array) => unknown) | undefined;
 
+/** A provider that broke the Web Crypto protocol: the private `cause` of an `UnexpectedDefect`. */
+function brokenProvider(message: string): ContractsError {
+  return new ContractsError(CONTRACTS_ERROR_CODES.brokenRandomProvider, message);
+}
+
 /** cuid2's `random`: a float in [0, 1) from the active Web Crypto provider, or a thrown protocol violation. */
 function secureRandom(): number {
   const draw = activeDraw;
-  if (draw === undefined) throw new TypeError('Random draw outside of an id generation.');
+  invariant(draw !== undefined, () => 'a random draw ran outside of an id generation');
   const bytes = new Uint32Array(1);
   const result: unknown = draw(bytes);
   if (result !== bytes) {
     // A broken synchronous provider may still return rejected asynchronous work.
     // Observe it without delaying this protocol failure or exposing its private cause.
     observeProviderResult(result);
-    throw new TypeError('Random provider returned a different buffer.');
+    throw brokenProvider('Random provider returned a different buffer.');
   }
   const value = bytes[0];
-  if (value === undefined) throw new TypeError('Random provider detached its buffer.');
+  if (value === undefined) throw brokenProvider('Random provider detached its buffer.');
   return value / 4_294_967_296;
 }
 
@@ -311,12 +316,12 @@ function createRandomBody(length: number, firstAlphabet: string, alphabet: strin
         // A broken synchronous provider may still return rejected asynchronous work.
         // Observe it without delaying this protocol failure or exposing its private cause.
         observeProviderResult(result);
-        return UnexpectedDefect({ cause: new TypeError('Random provider returned a different buffer.') });
+        return UnexpectedDefect({ cause: brokenProvider('Random provider returned a different buffer.') });
       }
       for (let index = 0; index < batchSize; index++) {
         const byte = bytes[index];
         if (byte === undefined)
-          return UnexpectedDefect({ cause: new TypeError('Random provider detached its buffer.') });
+          return UnexpectedDefect({ cause: brokenProvider('Random provider detached its buffer.') });
         const characters = out.length === 0 ? firstAlphabet : alphabet;
         const limit = 256 - (256 % characters.length);
         if (byte >= limit) continue;
@@ -324,7 +329,7 @@ function createRandomBody(length: number, firstAlphabet: string, alphabet: strin
         if (out.length === length) return out;
       }
     }
-    return UnexpectedDefect({ cause: new Error('Random provider exhausted the rejection sampling budget.') });
+    return UnexpectedDefect({ cause: brokenProvider('Random provider exhausted the rejection sampling budget.') });
   } catch (error) {
     observeProviderResult(error);
     return UnexpectedDefect({ cause: error });
@@ -344,13 +349,13 @@ function createUuidBody(): string | IdGenerationFailure {
       const result: unknown = Reflect.apply(getRandomValues, source, [bytes]);
       if (result !== bytes) {
         observeProviderResult(result);
-        return UnexpectedDefect({ cause: new TypeError('Random provider returned a different buffer.') });
+        return UnexpectedDefect({ cause: brokenProvider('Random provider returned a different buffer.') });
       }
       let hex = '';
       for (let index = 0; index < 16; index++) {
         const byte = bytes[index];
         if (byte === undefined)
-          return UnexpectedDefect({ cause: new TypeError('Random provider detached its buffer.') });
+          return UnexpectedDefect({ cause: brokenProvider('Random provider detached its buffer.') });
         // RFC 9562: retain random bits except the UUID-v4 version and variant.
         const value =
           index === 6 ? (byte & 0b0000_1111) | 0b0100_0000 : index === 8 ? (byte & 0b0011_1111) | 0b1000_0000 : byte;
@@ -364,7 +369,7 @@ function createUuidBody(): string | IdGenerationFailure {
     }
     // Observe asynchronous protocol violations while returning the synchronous failure.
     observeProviderResult(result);
-    return UnexpectedDefect({ cause: new TypeError('Random UUID provider returned an invalid UUID v4.') });
+    return UnexpectedDefect({ cause: brokenProvider('Random UUID provider returned an invalid UUID v4.') });
   } catch (error) {
     observeProviderResult(error);
     return UnexpectedDefect({ cause: error });

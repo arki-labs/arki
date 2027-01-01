@@ -124,6 +124,7 @@ Static misuse throws `ContractsError` (a `TypeError`). Cursor codecs return `Inv
 | `ARKI_CONTRACTS_E009` | `defineId` got a missing, empty or non-string domain kind. | Supply one non-empty literal domain name. |
 | `ARKI_CONTRACTS_E010` | `defineId` got an unsupported generation format. | Use `'uuid'`, omit format, or supply `{ alphabet, length }`: 2–256 distinct non-surrogate UTF-16 characters and integer length 1–256. |
 | `ARKI_CONTRACTS_E007` | The value carries no operation.                             | Pass a `createOrpcUtils` leaf or an `operations()` result. |
+| `ARKI_CONTRACTS_E011` | The Web Crypto provider broke its protocol. It is never thrown to you: it is the private `cause` of the `UnexpectedDefect` that `create()` returns. | Install a provider whose `getRandomValues` fills and returns the buffer it is given, and whose `randomUUID` returns a UUID v4. |
 
 | Definition | Meaning | What to do |
 | --- | --- | --- |

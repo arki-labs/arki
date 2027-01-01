@@ -217,7 +217,11 @@ describe('ID generation failures', () => {
     },
   ])('rejects foreign provider output %s without iterating it', output => {
     vi.stubGlobal('crypto', { getRandomValues: () => output });
-    expect(UnexpectedDefect.is(storyId.create())).toBe(true);
+    const result = storyId.create();
+    expect(UnexpectedDefect.is(result)).toBe(true);
+    if (!isFailure(result)) throw new Error('Expected a generation defect');
+    expect(result.cause).toMatchObject({ code: 'ARKI_CONTRACTS_E011' });
+    expect(result.cause).toBeInstanceOf(TypeError);
   });
 
   it('observes rejected asynchronous provider output while returning a synchronous defect', async () => {
@@ -259,6 +263,17 @@ describe('ID generation failures', () => {
     expect(orThrow(storyId.create())).toMatch(/^sty_a[a-z0-9]{23}$/);
   });
 
+  it.each([
+    ['bounded', defineId('', { kind: 'laws.bounded', format: { alphabet: 'abc', length: 4 } })],
+    ['uuid', defineId('', { kind: 'laws.uuid', format: 'uuid' })],
+  ])('names a broken provider by ARKI_CONTRACTS_E011 on the %s path', (_path, id) => {
+    vi.stubGlobal('crypto', { getRandomValues: () => null });
+    const result = id.create();
+    expect(UnexpectedDefect.is(result)).toBe(true);
+    if (!isFailure(result)) throw new Error('Expected a generation defect');
+    expect(result.cause).toMatchObject({ code: 'ARKI_CONTRACTS_E011' });
+  });
+
   it('refuses detached buffers rather than publishing a partial ID', () => {
     vi.stubGlobal('crypto', {
       getRandomValues(bytes: Uint8Array) {
@@ -268,7 +283,10 @@ describe('ID generation failures', () => {
         return bytes;
       },
     });
-    expect(UnexpectedDefect.is(storyId.create())).toBe(true);
+    const result = storyId.create();
+    expect(UnexpectedDefect.is(result)).toBe(true);
+    if (!isFailure(result)) throw new Error('Expected a generation defect');
+    expect(result.cause).toMatchObject({ code: 'ARKI_CONTRACTS_E011' });
   });
 
   it('roundtrips only registered canonical generation failures and omits private causes', () => {

@@ -337,6 +337,7 @@ Schema `parse` calls throw a `ZodError` as Zod does. Use `safeParse` for input f
 | `ARKI_CONTRACTS_E005` | legacy reserved exception code | Cursor input now returns `InvalidCursor`.              |
 | `ARKI_CONTRACTS_E006` | `operations`, `createOrpcUtils` | A contract key contains "." or uses a reserved name.   |
 | `ARKI_CONTRACTS_E007` | `operationOf`                   | The value carries no operation.                        |
+| `ARKI_CONTRACTS_E011` | `create()` of an id, as the private `cause` of `UnexpectedDefect` | The Web Crypto provider broke its protocol (another buffer, a detached buffer, no usable entropy, no UUID v4). |
 
 Cursor codecs return `contracts.invalid_cursor` or `contracts.invalid_cursor_value`, plus canonical `schema.validator_defect` / `failure.unexpected_defect` for unexpected faults. Causes stay private. These pure codecs need no separate OTel span; the calling query or transport owns the operation span.
 

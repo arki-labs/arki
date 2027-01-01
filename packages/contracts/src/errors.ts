@@ -78,6 +78,15 @@ export const CONTRACTS_ERROR_CODES = {
    * @verify bun run test -- src/ids.test.ts
    */
   invalidIdFormat: 'ARKI_CONTRACTS_E010',
+  /**
+   * The Web Crypto provider broke its protocol: `getRandomValues` returned a different buffer, detached the
+   * buffer, or gave too little usable entropy within the sampling budget, or `randomUUID` returned no UUID v4. ID generation returns `UnexpectedDefect`
+   * with this error as its private `cause`.
+   *
+   * @fix Install a Web Crypto provider whose `getRandomValues` fills and returns the exact buffer it is given, and whose `randomUUID` returns a UUID v4.
+   * @verify bun run test -- src/ids.test.ts
+   */
+  brokenRandomProvider: 'ARKI_CONTRACTS_E011',
 } as const;
 
 /** The code of a {@link ContractsError}. */
@@ -96,6 +105,8 @@ const REMEDIATIONS: Record<ContractsErrorCode, string> = {
   ARKI_CONTRACTS_E009: 'Supply a non-empty literal domain name, such as billing.refund.',
   ARKI_CONTRACTS_E010:
     "Use format: 'uuid', omit format, or supply { alphabet, length } with 2–256 distinct non-surrogate UTF-16 characters and an integer length of 1–256.",
+  ARKI_CONTRACTS_E011:
+    'Install a Web Crypto provider whose getRandomValues fills and returns the exact buffer it is given, and whose randomUUID returns a UUID v4.',
 };
 
 /** A coded failure of an `@arki/contracts` function. */
