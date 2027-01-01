@@ -7,9 +7,9 @@ Never write benchmark numbers by hand and never run a publish profile on a busy 
 ## Import paths
 
 <!-- llms:start -->
-- `@arki/bench`: @arki/bench: what a benchmark file needs, to define suites and groups. `collectLosses`, `compare`, `defineSuite`, `metric`, `renderLosses`, `scenario`, `size`; types `BenchResult`, `Block`, `Budget`, `CaseBuilder`, `CaseResult`; and 27 more.
-- `@arki/bench/core`: @arki/bench/core: the portable engine. `BLOCKING_WARNINGS`, `DEFAULT_SEED`, `MIN_COMPARISON_BLOCKS`, `PROFILE_BUDGETS`, `SpecError`, `assessResult`, `collectLosses`, `compare`, `compareBlocks`, `compareMedians`, `compareRuns`, `createRandom`; and 47 more.
-- `@arki/bench/node`: @arki/bench/node: the host side. `checkReadme`, `collectProvenance`, `createSizeRunner`, `runFile`, `writeReadme`; types `RunFileOptions`, `Runtime`.
+- `@arki/bench`: what a benchmark file needs, to define suites and groups. `BENCH_ERROR_CODES`, `BenchError`, `BenchRangeError`, `BenchTypeError`, `collectLosses`, `compare`, `defineSuite`, `metric`, `renderLosses`, `scenario`, `size`; types `BenchErrorCode`; and 32 more.
+- `@arki/bench/core`: the portable engine. `BENCH_ERROR_CODES`, `BLOCKING_WARNINGS`, `BenchError`, `BenchRangeError`, `BenchTypeError`, `DEFAULT_SEED`, `MIN_COMPARISON_BLOCKS`, `PROFILE_BUDGETS`, `SpecError`, `assessResult`, `collectLosses`, `compare`; and 52 more.
+- `@arki/bench/node`: the host side. `checkReadme`, `collectProvenance`, `createSizeRunner`, `runFile`, `writeReadme`; types `RunFileOptions`, `Runtime`.
 <!-- llms:end -->
 
 ## Start here

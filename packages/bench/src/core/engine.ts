@@ -54,6 +54,7 @@ import type {
   Summary,
   Warning,
 } from './types.js';
+import { BENCH_ERROR_CODES, BenchError, BenchRangeError, BenchTypeError } from '../errors.js';
 import { SpecError, specHash, validateSuite, workHash } from './spec.js';
 import {
   compareBlocks,
@@ -457,7 +458,7 @@ function checkBudget(budget: Budget): void {
   if (!Number.isInteger(budget.metricRepeats) || budget.metricRepeats < 1) {
     problems.push('budget.metricRepeats must be an integer ≥ 1.');
   }
-  if (problems.length > 0) throw new RangeError(problems.join(' '));
+  if (problems.length > 0) throw new BenchRangeError(BENCH_ERROR_CODES.invalidRunOption, problems.join(' '), 'Use the range the message names, or leave the option out to use the default.');
 }
 
 // ---------------------------------------------------------------------------
@@ -487,7 +488,9 @@ return async function timed() { k = k + 1 === n ? 0 : k + 1; sink(await target.r
 function createTimed(mode: Mode, target: Runnable, states: readonly unknown[]): () => unknown {
   // eslint-disable-next-line @typescript-eslint/no-implied-eval -- per-case code generation is the point (see above); the body is a constant, never user input
   const factory: unknown = new Function('target', 'states', 'sink', mode === 'async' ? ASYNC_BODY : SYNC_BODY);
-  if (!isTimedFactory(factory)) throw new TypeError('Function constructor did not return a function.');
+  if (!isTimedFactory(factory)) {
+    throw new BenchTypeError(BENCH_ERROR_CODES.internal, 'Function constructor did not return a function.', 'This is a bug in @arki/bench. Report the command and the suite as an issue on arki-labs/arki.');
+  }
   return factory(target, states, do_not_optimize);
 }
 
@@ -538,7 +541,12 @@ async function timeBlock(
           )
         : await pending;
   } catch (error) {
-    throw new Error(`${context.where} failed while timing: ${describeError(error)}`, { cause: error });
+    throw new BenchError(
+      BENCH_ERROR_CODES.caseFailed,
+      `${context.where} failed while timing: ${describeError(error)}`,
+      'Fix the case so it runs on every input, or raise timeoutMs for slow async work.',
+      { cause: error },
+    );
   }
   return { ns: stats.avg * stats.ticks, ops: stats.ticks };
 }
@@ -756,7 +764,13 @@ async function probe(
 ): Promise<void> {
   for (let index = 0; index < inputs; index++) {
     const outcome = await callCase(group, key, spec, copies.fresh(index), mode, timeoutMs);
-    if (!outcome.ok) throw new Error(`Group "${group}", case "${key}" failed on input ${index}: ${outcome.error}`);
+    if (!outcome.ok) {
+      throw new BenchError(
+        BENCH_ERROR_CODES.caseFailed,
+        `Group "${group}", case "${key}" failed on input ${index}: ${outcome.error}`,
+        'Fix the case so it runs on every input, or raise timeoutMs for slow async work.',
+      );
+    }
   }
 }
 
@@ -1066,8 +1080,10 @@ async function runMetric(suite: SuiteSpec, group: MetricSpec, context: RunContex
     for (const key of shuffle(keys, random)) {
       const value = await group.cases[key]!.collect();
       if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
-        throw new TypeError(
+        throw new BenchTypeError(
+          BENCH_ERROR_CODES.invalidMetricValue,
           `Group "${group.id}", case "${key}": collect() returned ${formatValue(value)}; it must return a finite number ≥ 0 (a metric is a cost: lower is better).`,
+          'Return the cost as a finite number ≥ 0.',
         );
       }
       observations.get(key)!.push({ process: context.process, block: repeat, ns: value, ops: 1 });
@@ -1274,7 +1290,7 @@ export async function runSuite(suite: SuiteSpec, options: RunOptions = {}): Prom
   const budget: Budget = { ...PROFILE_BUDGETS[profile], ...options.budget };
   checkBudget(budget);
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
-  if (!(timeoutMs > 0)) throw new RangeError('timeoutMs must be > 0.');
+  if (!(timeoutMs > 0)) throw new BenchRangeError(BENCH_ERROR_CODES.invalidRunOption, 'timeoutMs must be > 0.', 'Use the range the message names, or leave the option out to use the default.');
 
   const groups: GroupSpec[] = [];
   for (const group of suite.groups) {

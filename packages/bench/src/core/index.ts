@@ -15,6 +15,7 @@ export {
   workHash,
   SpecError,
 } from './spec.js';
+export { BENCH_ERROR_CODES, BenchError, BenchRangeError, BenchTypeError, type BenchErrorCode } from '../errors.js';
 export { assessResult, BLOCKING_WARNINGS, PROFILE_BUDGETS, runSuite } from './engine.js';
 export { collectLosses } from './losses.js';
 export {

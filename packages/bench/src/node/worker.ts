@@ -29,6 +29,8 @@ function isResolverModule(value: unknown): value is ResolverModule {
 async function registerResolver(): Promise<void> {
   const extension = import.meta.url.endsWith('.ts') ? 'ts' : 'js';
   const loaded: unknown = await import(new URL(`ts-resolver.${extension}`, import.meta.url).href);
+  // A plain Error on purpose: until the resolver is registered, no other module of this package can load from
+  // source, so the coded errors in ../errors are out of reach. The host reports this as a BenchRunError.
   if (!isResolverModule(loaded)) throw new Error('ts-resolver does not export registerTypeScriptResolver.');
   loaded.registerTypeScriptResolver();
 }
@@ -51,8 +53,14 @@ async function main(): Promise<number> {
     await registerResolver();
     const host = await import('./run.js');
     const request: unknown = JSON.parse(process.argv[2] ?? '');
-    if (!host.isWorkerRequest(request))
-      throw new Error('The worker expects one JSON argument: { file, root, options }.');
+    if (!host.isWorkerRequest(request)) {
+      const { BENCH_ERROR_CODES, BenchError } = await import('../errors.js');
+      throw new BenchError(
+        BENCH_ERROR_CODES.internal,
+        'The worker expects one JSON argument: { file, root, options }.',
+        'This is a bug in @arki/bench. Report the command and the suite as an issue on arki-labs/arki.',
+      );
+    }
     const result = await host.measureInThisProcess(request.file, request.root, {
       ...host.toRunOptions(request.options),
       onProgress: event => process.stderr.write(`${host.PROTOCOL.progress}${JSON.stringify(event)}\n`),

@@ -37,6 +37,7 @@ import { compareBlocks, summarize, summarizeValues } from '../core/stats.js';
 import { findDeclaredNode, withNodeVersionCheck } from './node-version.js';
 import { applyLoadCheck, collectProvenance, currentLoad } from './provenance.js';
 import { parseResult } from './result-schema.js';
+import { BENCH_ERROR_CODES, BenchError, BenchRangeError } from '../errors.js';
 import { BenchRunError } from './run-error.js';
 import { createSizeRunner } from './size.js';
 import { registerTypeScriptResolver } from './ts-resolver.js';
@@ -467,7 +468,9 @@ function mergeGroup(group: GroupResult, peers: readonly (GroupResult | undefined
 export function mergeProcessResults(results: readonly BenchResult[], options: { maxCv?: number } = {}): BenchResult {
   const [first] = results;
   const last = results.at(-1);
-  if (!first || !last) throw new Error('mergeProcessResults needs at least one result.');
+  if (!first || !last) {
+    throw new BenchError(BENCH_ERROR_CODES.internal, 'mergeProcessResults needs at least one result.', 'This is a bug in @arki/bench. Report the command and the suite as an issue on arki-labs/arki.');
+  }
   if (results.length === 1) return first;
 
   const groups = first.groups.map(group =>
@@ -501,7 +504,7 @@ export function mergeProcessResults(results: readonly BenchResult[], options: { 
  */
 export function combineRuntimes(results: readonly BenchResult[], missing: readonly Warning[]): BenchResult {
   const [first] = results;
-  if (!first) throw new Error('combineRuntimes needs at least one result.');
+  if (!first) throw new BenchError(BENCH_ERROR_CODES.internal, 'combineRuntimes needs at least one result.', 'This is a bug in @arki/bench. Report the command and the suite as an issue on arki-labs/arki.');
   const warnings = [
     ...results.flatMap(item => item.warnings.map(warning => ({ ...warning, runtime: item.environment.runtime.name }))),
     ...missing,
@@ -552,7 +555,11 @@ export async function runFile(file: string, options: RunFileOptions = {}): Promi
     ...runOptions
   } = options;
   if (!Number.isInteger(processes) || processes < 1) {
-    throw new RangeError(`processes must be a whole number of at least 1, got ${String(processes)}.`);
+    throw new BenchRangeError(
+      BENCH_ERROR_CODES.invalidRunOption,
+      `processes must be a whole number of at least 1, got ${String(processes)}.`,
+      'Pass processes as a whole number ≥ 1, or leave it out.',
+    );
   }
   const suitePath = path.resolve(cwd, file);
   if (!existsSync(suitePath)) throw new BenchRunError(`Benchmark file not found: ${suitePath}`);

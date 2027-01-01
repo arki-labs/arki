@@ -475,6 +475,7 @@ A bad suite throws. A rough measurement does not throw: it returns a result mark
 | `runtime-missing` warning | A runtime named in `--runtime` is not installed. | Install it, or drop it from `--runtime`. The run never silently uses another runtime. |
 | Exit code 1 | `check`, `--ci`, a regression or a publishable loss failed. | Read the printed reason. See [Commands](#commands). |
 | Exit code 2 | The command line is wrong. | Run the command with `--help`. |
+| `BenchError`, `BenchRangeError` or `BenchTypeError` thrown, with a `code` from `BENCH_ERROR_CODES` | A stats call got bad samples (`ARKI_BENCH_E001`), a run option is out of range (`E002`), a metric returned no valid cost (`E003`), a case threw or hung (`E004`), or an internal check failed (`E005`). | Read `remediation`. Match on `code`, never on the message. |
 
 
 ## Observability

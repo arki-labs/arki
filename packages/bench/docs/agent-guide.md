@@ -68,6 +68,13 @@ export default defineSuite({
 | `unstable`              | The spread is above the profile limit          | Re-run on a quiet machine          |
 | `runtime-missing`       | A requested runtime or Node path was not found | Install it or fix the path         |
 | `node-version-mismatch` | The Node that ran is not the project's target  | Use `--node <path>`                |
+| `ARKI_BENCH_E001`       | A stats call got no samples or a bad one       | Pass samples as a run makes them   |
+| `ARKI_BENCH_E002`       | A run option is out of range                   | Use the range the message names    |
+| `ARKI_BENCH_E003`       | A metric `collect()` returned no valid cost    | Return a finite number ≥ 0         |
+| `ARKI_BENCH_E004`       | A case threw or hung on an input               | Fix the case; read `cause`         |
+| `ARKI_BENCH_E005`       | An internal check failed                       | Report it as a bug                 |
+
+Other mistakes throw a `BenchError`, `BenchRangeError` or `BenchTypeError`. Each has a stable `code` from `BENCH_ERROR_CODES` and a `remediation`. Match on `code`, never on the message.
 
 ## Verify
 

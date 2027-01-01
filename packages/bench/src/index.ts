@@ -8,3 +8,5 @@ export { compare, defineSuite, metric, scenario, size } from './core/spec.js';
 export { collectLosses } from './core/losses.js';
 export { renderLosses } from './core/report/losses.js';
 export type * from './core/types.js';
+// Coded errors: match on `code`, never on the message.
+export { BENCH_ERROR_CODES, BenchError, BenchRangeError, BenchTypeError, type BenchErrorCode } from './errors.js';

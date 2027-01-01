@@ -27,6 +27,7 @@ import type {
   RunComparison,
   Summary,
 } from './types.js';
+import { BENCH_ERROR_CODES, BenchRangeError } from '../errors.js';
 
 /** Seed used when the caller gives none, so results stay reproducible by default. */
 export const DEFAULT_SEED = 1_592_639_052; /* 0x5EEDBE4C */
@@ -155,14 +156,23 @@ function hashString(text: string): number {
 type Design = { readonly processes: readonly { readonly ns: Float64Array; readonly ops: Float64Array }[] };
 
 function toDesign(blocks: readonly Block[], caller: string): Design {
-  if (blocks.length === 0) throw new RangeError(`${caller}: no blocks to summarize.`);
+  if (blocks.length === 0)
+    throw new BenchRangeError(BENCH_ERROR_CODES.invalidSamples, `${caller}: no blocks to summarize.`, 'Pass at least one sample, with finite ns ≥ 0 and ops > 0, as a run produces them.');
   const byProcess = new Map<number, { ns: number[]; ops: number[] }>();
   for (const block of blocks) {
     if (!Number.isFinite(block.ns) || block.ns < 0) {
-      throw new RangeError(`${caller}: block ${block.process}/${block.block} has invalid ns ${block.ns}.`);
+      throw new BenchRangeError(
+        BENCH_ERROR_CODES.invalidSamples,
+        `${caller}: block ${block.process}/${block.block} has invalid ns ${block.ns}.`,
+        'Pass at least one sample, with finite ns ≥ 0 and ops > 0, as a run produces them.',
+      );
     }
     if (!Number.isFinite(block.ops) || block.ops <= 0) {
-      throw new RangeError(`${caller}: block ${block.process}/${block.block} has invalid ops ${block.ops}.`);
+      throw new BenchRangeError(
+        BENCH_ERROR_CODES.invalidSamples,
+        `${caller}: block ${block.process}/${block.block} has invalid ops ${block.ops}.`,
+        'Pass at least one sample, with finite ns ≥ 0 and ops > 0, as a run produces them.',
+      );
     }
     let column = byProcess.get(block.process);
     if (!column) {
@@ -335,9 +345,21 @@ function medianRank(n: number): number {
  * or identical values from a deterministic metric, give [v, v].
  */
 export function summarizeValues(values: readonly number[], _options: { seed?: number } = {}): Summary {
-  if (values.length === 0) throw new RangeError('summarizeValues: no values to summarize.');
+  if (values.length === 0) {
+    throw new BenchRangeError(
+      BENCH_ERROR_CODES.invalidSamples,
+      'summarizeValues: no values to summarize.',
+      'Pass at least one finite value.',
+    );
+  }
   for (const value of values) {
-    if (!Number.isFinite(value)) throw new RangeError(`summarizeValues: invalid value ${value}.`);
+    if (!Number.isFinite(value)) {
+      throw new BenchRangeError(
+        BENCH_ERROR_CODES.invalidSamples,
+        `summarizeValues: invalid value ${value}.`,
+        'Pass only finite values.',
+      );
+    }
   }
   const sorted = Float64Array.from(values).sort();
   const n = sorted.length;
