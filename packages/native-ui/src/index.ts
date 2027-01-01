@@ -12,6 +12,10 @@
 // Utilities
 // ============================================
 export { cn } from './lib/cn.js';
+/** Stable error codes of `@arki/native-ui`, and the `RangeError` that carries them. */
+export { NATIVE_UI_ERROR_CODES, NativeUiError } from './errors.js';
+/** The code of a `NativeUiError`. */
+export type { NativeUiErrorCode } from './errors.js';
 export {
   getInitials,
   truncate,

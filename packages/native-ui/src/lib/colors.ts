@@ -2,6 +2,11 @@
  * Color utilities and theme constants for React Native UI
  */
 
+import { NATIVE_UI_ERROR_CODES, NativeUiError } from '../errors.js';
+
+export { NATIVE_UI_ERROR_CODES, NativeUiError } from '../errors.js';
+export type { NativeUiErrorCode } from '../errors.js';
+
 /**
  * Checks if a color string is a valid hex color
  * @param color - Color string to validate
@@ -15,12 +20,16 @@ type Rgba = { r: number; g: number; b: number; a: number };
 
 /**
  * Reads `#rgb`, `#rrggbb` or `#rrggbbaa` (the forms `isValidHexColor` accepts) into channels.
- * `a` is 0-1. Throws `RangeError` for any other text: these helpers build colors from
+ * `a` is 0-1. Throws a `NativeUiError` (a `RangeError`, code `ARKI_NATIVE_UI_E001`) for any other text: these helpers build colors from
  * developer-written values, so a bad value is a bug in the caller, not input to recover from.
  */
 function readHex(hex: string): Rgba {
   if (!isValidHexColor(hex)) {
-    throw new RangeError(`Expected a hex color like #abc, #aabbcc or #aabbccdd, got "${hex}"`);
+    throw new NativeUiError(
+      NATIVE_UI_ERROR_CODES.invalidHexColor,
+      `Expected a hex color like #abc, #aabbcc or #aabbccdd, got "${hex}"`,
+      'Pass a hex color, or check the text first with isValidHexColor.',
+    );
   }
   const digits = hex.slice(1);
   const full = digits.length === 3 ? [...digits].map((digit) => digit + digit).join('') : digits;
@@ -39,7 +48,7 @@ const toHexPair = (channel: number): string => channel.toString(16).padStart(2, 
  * @param hex - `#rgb`, `#rrggbb` or `#rrggbbaa`
  * @param alpha - Alpha value (0-1); multiplied with the alpha pair of an 8-digit hex
  * @returns RGBA color string
- * @throws RangeError when `hex` is not a hex color (see `isValidHexColor`)
+ * @throws NativeUiError (a `RangeError`) `ARKI_NATIVE_UI_E001` when `hex` is not a hex color (see `isValidHexColor`)
  */
 export function hexToRgba(hex: string, alpha = 1): string {
   const { r, g, b, a } = readHex(hex);
@@ -51,11 +60,18 @@ export function hexToRgba(hex: string, alpha = 1): string {
  * @param hex - `#rgb`, `#rrggbb` or `#rrggbbaa`
  * @param percent - Percentage to lighten (0-100)
  * @returns Lightened `#rrggbb` color (`#rrggbbaa` when the input had an alpha pair)
- * @throws RangeError when `hex` is not a hex color (see `isValidHexColor`), or when `percent` is not finite
+ * @throws NativeUiError (a `RangeError`) `ARKI_NATIVE_UI_E001` when `hex` is not a hex color (see `isValidHexColor`),
+ *   or `ARKI_NATIVE_UI_E002` when `percent` is not finite
  */
 export function lightenColor(hex: string, percent: number): string {
   const { r, g, b } = readHex(hex);
-  if (!Number.isFinite(percent)) throw new RangeError(`Expected a finite percent, got ${String(percent)}`);
+  if (!Number.isFinite(percent)) {
+    throw new NativeUiError(
+      NATIVE_UI_ERROR_CODES.invalidPercent,
+      `Expected a finite percent, got ${String(percent)}`,
+      'Pass a finite percent, such as a number from 0 to 100.',
+    );
+  }
   const amount = Math.round(2.55 * percent);
   const shift = (channel: number): string => toHexPair(Math.min(255, Math.max(0, channel + amount)));
   const alphaPair = hex.length === 9 ? hex.slice(7) : '';
@@ -67,7 +83,8 @@ export function lightenColor(hex: string, percent: number): string {
  * @param hex - `#rgb`, `#rrggbb` or `#rrggbbaa`
  * @param percent - Percentage to darken (0-100)
  * @returns Darkened `#rrggbb` color (`#rrggbbaa` when the input had an alpha pair)
- * @throws RangeError when `hex` is not a hex color (see `isValidHexColor`), or when `percent` is not finite
+ * @throws NativeUiError (a `RangeError`) `ARKI_NATIVE_UI_E001` when `hex` is not a hex color (see `isValidHexColor`),
+ *   or `ARKI_NATIVE_UI_E002` when `percent` is not finite
  */
 export function darkenColor(hex: string, percent: number): string {
   return lightenColor(hex, -percent);

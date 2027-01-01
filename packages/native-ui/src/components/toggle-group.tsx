@@ -1,6 +1,7 @@
 import { Icon } from './icon.js';
 import { TextClassContext } from './text.js';
 import { toggleVariants } from './toggle.js';
+import { NATIVE_UI_ERROR_CODES, NativeUiError } from '../errors.js';
 import { cn } from '../lib/cn.js';
 import * as ToggleGroupPrimitive from '@rn-primitives/toggle-group';
 import type { VariantProps } from 'class-variance-authority';
@@ -37,8 +38,10 @@ function ToggleGroup({
 function useToggleGroupContext() {
   const context = React.useContext(ToggleGroupContext);
   if (context === null) {
-    throw new Error(
-      'ToggleGroup compound components cannot be rendered outside the ToggleGroup component'
+    throw new NativeUiError(
+      NATIVE_UI_ERROR_CODES.outsideToggleGroup,
+      'ToggleGroup compound components cannot be rendered outside the ToggleGroup component',
+      'Render every ToggleGroupItem inside a ToggleGroup.'
     );
   }
   return context;

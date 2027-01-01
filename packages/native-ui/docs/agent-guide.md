@@ -51,7 +51,15 @@ Read `llms.txt` first for the map. This guide is the detail. When this guide and
 
 ## Errors
 
-This package has no error codes. Helpers do not throw on normal input, and `isValidHexColor` returns a boolean. A bad prop on a component is a type error.
+Helpers do not throw on normal input, and `isValidHexColor` returns a boolean. A bad prop on a component is a type error.
+
+A misuse throws a `NativeUiError`. It is a `RangeError` with a stable `code` and a `remediation`. Match on `code`, never on the message. `NATIVE_UI_ERROR_CODES` lists them. Import it from the root or from `@arki/native-ui/lib/colors`.
+
+| Code                  | When                                                                      | What to do                                                  |
+| --------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `ARKI_NATIVE_UI_E001` | `hexToRgba`, `lightenColor` or `darkenColor` got text that is not a hex color. | Pass `#rgb`, `#rrggbb` or `#rrggbbaa`. Check outside text with `isValidHexColor` first. |
+| `ARKI_NATIVE_UI_E002` | `lightenColor` or `darkenColor` got a percent that is `NaN` or `Infinity`. | Pass a finite percent, such as 0 to 100.                     |
+| `ARKI_NATIVE_UI_E003` | A `ToggleGroupItem` was rendered outside a `ToggleGroup`.                 | Render every item inside a `ToggleGroup`.                   |
 
 | Symptom                                             | Cause                             | What to do                                            |
 | --------------------------------------------------- | --------------------------------- | ----------------------------------------------------- |

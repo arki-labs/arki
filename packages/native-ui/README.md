@@ -234,11 +234,13 @@ export const classes = cn('px-2 py-1', false && 'hidden', 'px-4'); // 'py-1 px-4
 
 ## Failure behaviour
 
-Helpers throw `RangeError` when you give them text that is not a hex colour, and components follow React Native: bad props are a type error, not a runtime failure.
+Helpers throw a `NativeUiError` when you give them text that is not a hex colour. It is a `RangeError` with a stable `code`; match on the code, never on the message. Components follow React Native: bad props are a type error, not a runtime failure.
 
 | Failure | Code | When | What you do |
 | --- | --- | --- | --- |
-| `RangeError` from `hexToRgba`, `lightenColor`, `darkenColor` in `@arki/native-ui/lib/colors` | none | The text is not a hex colour. `lightenColor` and `darkenColor` also throw for a percent that is not finite (`NaN`, `Infinity`). | Check the value first with `isValidHexColor`, which returns a boolean. |
+| `NativeUiError` from `hexToRgba`, `lightenColor`, `darkenColor` in `@arki/native-ui/lib/colors` | `ARKI_NATIVE_UI_E001` | The text is not a hex colour. | Check the value first with `isValidHexColor`, which returns a boolean. |
+| `NativeUiError` from `lightenColor`, `darkenColor` | `ARKI_NATIVE_UI_E002` | The percent is not finite (`NaN`, `Infinity`). | Pass a finite percent, such as 0 to 100. |
+| `NativeUiError` from `ToggleGroupItem` | `ARKI_NATIVE_UI_E003` | The item is rendered outside a `ToggleGroup`. | Render every item inside a `ToggleGroup`. |
 | Unstyled or invisible components | none | `global.css` lacks the tokens, the `@source` line does not reach `@arki/native-ui/dist`, or the entry file does not import `global.css`. | Redo the Quick start steps. |
 | Overlay does not appear | none | No `<PortalHost />` in the root component. | Render `<PortalHost />` once at the end of the root. |
 

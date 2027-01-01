@@ -35,7 +35,8 @@ const throwsRange = (run) => {
     run();
     return "no throw";
   } catch (error) {
-    return error instanceof RangeError ? "RangeError" : "other";
+    // The stable code, not the message, names the mistake.
+    return error instanceof RangeError ? `RangeError ${error.code}` : "other";
   }
 };
 
@@ -60,11 +61,11 @@ const checks = [
   ["lighten reads #rgb", lightenColor("#abc", 10), "#c4d5e6"],
   ["lighten keeps the alpha pair", lightenColor("#ff000080", 10), "#ff1a1a80"],
   ["darken reads #rgb", darkenColor("#abc", 10), "#91a2b3"],
-  ["lighten refuses non-hex text", throwsRange(() => lightenColor("zzz", 10)), "RangeError"],
-  ["darken refuses text without #", throwsRange(() => darkenColor("aabbcc", 10)), "RangeError"],
-  ["hex to rgba refuses non-hex text", throwsRange(() => hexToRgba("red")), "RangeError"],
-  ["lighten refuses a NaN percent", throwsRange(() => lightenColor("#336699", Number.NaN)), "RangeError"],
-  ["darken refuses an infinite percent", throwsRange(() => darkenColor("#336699", Number.POSITIVE_INFINITY)), "RangeError"],
+  ["lighten refuses non-hex text", throwsRange(() => lightenColor("zzz", 10)), "RangeError ARKI_NATIVE_UI_E001"],
+  ["darken refuses text without #", throwsRange(() => darkenColor("aabbcc", 10)), "RangeError ARKI_NATIVE_UI_E001"],
+  ["hex to rgba refuses non-hex text", throwsRange(() => hexToRgba("red")), "RangeError ARKI_NATIVE_UI_E001"],
+  ["lighten refuses a NaN percent", throwsRange(() => lightenColor("#336699", Number.NaN)), "RangeError ARKI_NATIVE_UI_E002"],
+  ["darken refuses an infinite percent", throwsRange(() => darkenColor("#336699", Number.POSITIVE_INFINITY)), "RangeError ARKI_NATIVE_UI_E002"],
   [
     "lighten and darken are inverse at the ends",
     `${lightenColor("#000000", 100)}/${darkenColor("#ffffff", 100)}`,

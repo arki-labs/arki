@@ -215,6 +215,7 @@
     "dist/**",
     "src/**",
     "!src/**/*.test.*",
+    "!src/**/*.test-d.ts",
     "!dist/**/*.test.*",
     "README.md",
     "docs/**",

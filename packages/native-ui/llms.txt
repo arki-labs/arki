@@ -5,7 +5,7 @@
 ## Import paths
 
 <!-- llms:start -->
-- `@arki/native-ui`: @arki/native-ui. `Accordion`, `AccordionContent`, `AccordionItem`, `AccordionTrigger`, `Alert`, `AlertDescription`, `AlertDialog`, `AlertDialogAction`, `AlertDialogCancel`, `AlertDialogContent`, `AlertDialogDescription`, `AlertDialogFooter`; and 136 more.
+- `@arki/native-ui`: @arki/native-ui. `Accordion`, `AccordionContent`, `AccordionItem`, `AccordionTrigger`, `Alert`, `AlertDescription`, `AlertDialog`, `AlertDialogAction`, `AlertDialogCancel`, `AlertDialogContent`, `AlertDialogDescription`, `AlertDialogFooter`; and 139 more.
 - `@arki/native-ui/components/accordion`: `Accordion`, `AccordionContent`, `AccordionItem`, `AccordionTrigger`.
 - `@arki/native-ui/components/alert`: `Alert`, `AlertDescription`, `AlertTitle`.
 - `@arki/native-ui/components/alert-dialog`: `AlertDialog`, `AlertDialogAction`, `AlertDialogCancel`, `AlertDialogContent`, `AlertDialogDescription`, `AlertDialogFooter`, `AlertDialogHeader`, `AlertDialogOverlay`, `AlertDialogPortal`, `AlertDialogTitle`, `AlertDialogTrigger`.
@@ -39,7 +39,7 @@
 - `@arki/native-ui/components/toggle-group`: `ToggleGroup`, `ToggleGroupIcon`, `ToggleGroupItem`.
 - `@arki/native-ui/components/tooltip`: `Tooltip`, `TooltipContent`, `TooltipTrigger`.
 - `@arki/native-ui/lib/cn`: `cn`.
-- `@arki/native-ui/lib/colors`: Color utilities and theme constants for React Native UI. `darkenColor`, `hexToRgba`, `isValidHexColor`, `lightenColor`.
+- `@arki/native-ui/lib/colors`: Color utilities and theme constants for React Native UI. `NATIVE_UI_ERROR_CODES`, `NativeUiError`, `darkenColor`, `hexToRgba`, `isValidHexColor`, `lightenColor`; types `NativeUiErrorCode`.
 - `@arki/native-ui/lib/utils`: Utility functions for React Native UI components. `debounce`, `formatFileSize`, `getInitials`, `truncate`; types `Debounced`.
 <!-- llms:end -->
 
