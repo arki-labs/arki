@@ -9,7 +9,7 @@ A law marked *(types)* does not compile when broken. `src/laws.test-d.ts` proves
 1. Types come from the contract and the procedure. Nothing is written at the call site of `createOrpcUtils`, `useKeysetQuery` or `useOptimisticMutation`. *(types: a wrong input or cache edit does not compile)*
 2. The contract module handed to `createOrpcUtils` is browser-safe: contracts, schemas and model files only.
 3. `createOrpcUtils` fails loud on a contract key it would shadow.
-4. `useOptimisticMutation`'s `apply` only records edits. It is synchronous. An async `apply` throws.
+4. `useOptimisticMutation`'s `apply` only records edits. It is synchronous. An async `apply` throws. *(types: an `apply` that returns a Promise)*
 5. Optimistic rollback restores only values this mutation still owns, and only in the local cache.
 6. Error reporting is opt-in by DSN. A missing or malformed DSN disables it without an error.
 7. `./error-reporting/bridge` imports no `@sentry/*` package, and `./error-reporting/client` imports `@sentry/react` only with a dynamic `import()` after the DSN check, so an app that never opts in does not download the SDK.

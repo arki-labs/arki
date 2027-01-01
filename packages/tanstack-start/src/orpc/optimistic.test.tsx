@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Backend, Post, Reaction } from './__fixtures__/posts';
 import { createBackend, deferred, servePosts } from './__fixtures__/posts';
 import { keysetKey, keysetOptions } from './keyset';
+import type { Cache } from './optimistic';
 import { useOptimisticMutation } from './optimistic';
 import { TANSTACK_START_ERROR_CODES } from '../errors';
 
@@ -39,6 +40,13 @@ afterEach(() => {
   cleanup();
   queryClient.clear();
 });
+
+// A literal async apply does not compile (law 4). One already typed `=> void` still can be async.
+// eslint-disable-next-line @typescript-eslint/no-misused-promises -- an async apply on purpose: the hook must refuse it
+const asyncApply: (cache: Cache) => void = async cache => {
+  cache.invalidate(orpc.posts);
+  await Promise.resolve();
+};
 
 describe('useOptimisticMutation', () => {
   it('shows the edit before the server answers, then refetches the exact key on success', async () => {
@@ -153,17 +161,7 @@ describe('useOptimisticMutation', () => {
   });
 
   it('an async apply is refused at run time and sends no request', async () => {
-    const { result } = renderHook(
-      () =>
-        useOptimisticMutation(orpc.posts.react, {
-          // eslint-disable-next-line @typescript-eslint/no-misused-promises -- an async apply on purpose: the hook must refuse it
-          apply: async cache => {
-            cache.invalidate(orpc.posts);
-            await Promise.resolve();
-          },
-        }),
-      { wrapper },
-    );
+    const { result } = renderHook(() => useOptimisticMutation(orpc.posts.react, { apply: asyncApply }), { wrapper });
 
     let error: unknown;
     await act(() => result.current.mutateAsync({ id: 'p1' }).catch((error_: unknown) => (error = error_)));

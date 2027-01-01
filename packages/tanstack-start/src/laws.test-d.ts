@@ -7,7 +7,7 @@
  * - law 1, beyond inputs and edits: that nobody writes a type at the call site is a review rule;
  * - law 2, a browser-safe contract module: an import graph, not a type;
  * - law 3, a contract key the utils would shadow: refused at run time by `operations()`;
- * - law 4, a synchronous `apply`: an async function still fits a `void` return, so the runtime refuses it (`ARKI_TANSTACK_START_E003`);
+ * - law 4, beyond a literal apply: a function already typed `=> void` may still be async, so the runtime refuses it (`ARKI_TANSTACK_START_E003`);
  * - law 5, rollback restores only owned values: a runtime behaviour;
  * - law 6, a missing or malformed DSN disables error reporting: a runtime behaviour;
  * - law 7, no `@sentry/*` import before the DSN check: an import graph, held by the bundle tests;
@@ -50,6 +50,31 @@ describe('the laws the compiler holds', () => {
         // @ts-expect-error -- `rename` takes no `body`, so its input has none
         void input.body;
       },
+    });
+  });
+
+  it('law 4: `apply` is synchronous, so an async apply does not compile', () => {
+    useOptimisticMutation(orpc.posts.rename, {
+      apply: (cache, input) => cache.update(orpc.posts.get, { id: input.id }, current => current),
+    });
+    // A sync apply may return something else; only a Promise is refused.
+    useOptimisticMutation(orpc.posts.rename, {
+      apply: (cache, input) =>
+        [input.id].map(id => {
+          cache.update(orpc.posts.get, { id }, current => current);
+          return id;
+        }),
+    });
+    useOptimisticMutation(orpc.posts.rename, {
+      // @ts-expect-error -- `apply` only records edits; async work belongs in the procedure
+      apply: async (cache, input) => {
+        await Promise.resolve();
+        cache.update(orpc.posts.get, { id: input.id }, current => current);
+      },
+    });
+    useOptimisticMutation(orpc.posts.rename, {
+      // @ts-expect-error -- a Promise on any branch is refused too
+      apply: (_cache, input) => (input.id === '' ? undefined : Promise.resolve()),
     });
   });
 

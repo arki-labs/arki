@@ -73,7 +73,7 @@ console.log(withForwardedProto(proxied).url);
 - `useKeysetQuery` guards SSR on `loadingFirstPage`, not on `isLoading`.
 - `loadMore` does nothing unless `status` is `canLoadMore`. It never rejects.
 - Do not use `useOptimisticMutation` and `useOfflineMutation` for one action. The action is sent twice.
-- `apply` must be synchronous.
+- `apply` must be synchronous. An `async` apply, or one that returns a Promise, does not compile.
 - Call the error-reporting init before the router and business imports. Order matters.
 - `withForwardedProto` trusts `X-Forwarded-Proto` as sent.
 - The PWA setup precaches from `.output/public`. Read `precache N entries` in the build log. Zero means the glob found nothing.

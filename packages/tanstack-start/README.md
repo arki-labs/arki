@@ -215,7 +215,7 @@ const create = useOptimisticMutation(orpc.posts.create, {
 
 1. Cancels the touched queries, reads every snapshot and computes **every** replacement first. An
    edit that throws writes nothing and sends no request. An unloaded query is skipped (never created)
-   but still refetched. `apply` must be synchronous; an async one is refused at run time.
+   but still refetched. `apply` must be synchronous; an async one does not compile, and one typed `=> void` that is async anyway is refused at run time.
 2. Writes them all. In development the snapshot is frozen, so editing it in place throws.
 3. On error, restores each snapshot in reverse — **only where the cache still holds the value this
    mutation wrote** (a `null` snapshot included). If something replaced it since, that stays.

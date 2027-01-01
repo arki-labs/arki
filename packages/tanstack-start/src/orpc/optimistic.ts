@@ -50,8 +50,21 @@ export type Cache = {
   invalidate(utils: GeneralUtils<unknown>): void;
 };
 
-export type OptimisticOptions<TInput, TOutput, TError> = {
-  readonly apply: (cache: Cache, input: TInput) => void;
+/** The type an `apply` that returns a Promise must have to compile. No Promise has it, so the compiler shows this message. */
+type AsyncApplyRefused = {
+  readonly 'tanstack-start law 4: apply is synchronous and only records cache edits. Do async work in the procedure, not in apply.': never;
+};
+
+/**
+ * What `apply` returns: anything but a Promise (or another thenable). An `async` apply
+ * does not compile. A function already typed `=> void` may still be async at run time;
+ * the hook refuses that one (`ARKI_TANSTACK_START_E003`).
+ */
+type SyncApplied<TApplied> = TApplied &
+  ([Extract<TApplied, PromiseLike<unknown>>] extends [never] ? unknown : AsyncApplyRefused);
+
+export type OptimisticOptions<TInput, TOutput, TError, TApplied = void> = {
+  readonly apply: (cache: Cache, input: TInput) => SyncApplied<TApplied>;
   readonly onSuccess?: (output: TOutput, input: TInput) => void;
   readonly onError?: (error: TError, input: TInput) => void;
 };
@@ -123,10 +136,10 @@ function isThenable(value: unknown): boolean {
  * Mutation options with optimistic edits. `useOptimisticMutation` is this
  * plus `useQueryClient`; use this one outside React or to add options.
  */
-export function optimisticMutationOptions<TInput, TOutput, TError>(
+export function optimisticMutationOptions<TInput, TOutput, TError, TApplied>(
   queryClient: QueryClient,
   utils: ProcedureUtils<OptionalContext, TInput, TOutput, TError>,
-  options: OptimisticOptions<TInput, TOutput, TError>,
+  options: OptimisticOptions<TInput, TOutput, TError, TApplied>,
 ): UseMutationOptions<TOutput, TError, TInput, OptimisticContext> {
   const mutationKey = utils.mutationKey();
 
@@ -211,9 +224,9 @@ export function optimisticMutationOptions<TInput, TOutput, TError>(
  * });
  * ```
  */
-export function useOptimisticMutation<TInput, TOutput, TError>(
+export function useOptimisticMutation<TInput, TOutput, TError, TApplied>(
   utils: ProcedureUtils<OptionalContext, TInput, TOutput, TError>,
-  options: OptimisticOptions<TInput, TOutput, TError>,
+  options: OptimisticOptions<TInput, TOutput, TError, TApplied>,
 ): UseMutationResult<TOutput, TError, TInput, OptimisticContext> {
   const queryClient = useQueryClient();
   return useMutation(optimisticMutationOptions(queryClient, utils, options), queryClient);
