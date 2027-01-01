@@ -55,6 +55,7 @@
     "dist/**",
     "src/**",
     "!src/**/*.test.*",
+    "!src/**/*.test-d.ts",
     "README.md",
     "docs/**",
     "llms.txt",
