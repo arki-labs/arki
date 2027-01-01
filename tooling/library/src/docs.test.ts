@@ -282,6 +282,26 @@ describe('Now-tier doc rules', () => {
     ]);
   });
 
+  it('wants a law check for every law tagged *(types)*, and a tag for every law check', () => {
+    // Why: the tag promises that breaking the law does not compile; only a check in laws.test-d.ts keeps that promise.
+    const agents = readFileSync(path.join(FIXTURE, 'AGENTS.md'), 'utf8').replace(
+      '## Laws\n',
+      '## Laws\n\n1. Match on the code. *(types: `isError()` takes the code)*\n2. Await every write.\n3. Events are frozen,\n   all the way down. *(types)*\n\nNot a law *(types)*\n',
+    );
+    const dir = docPackage({ 'AGENTS.md': agents });
+    expect(errorsOf(dir)).toEqual([
+      'DOC_E024 the *(types)* laws in AGENTS.md differ from the law checks in src/laws.test-d.ts: law 1, law 3 tagged, no check in src/laws.test-d.ts',
+    ]);
+    mkdirSync(path.join(dir, 'src'));
+    writeFileSync(
+      path.join(dir, 'src/laws.test-d.ts'),
+      "it('law 1: a typo does not compile', () => {});\nit('law 2: awaited', () => {});\nit(\n  'law 3: frozen', () => {});\n",
+    );
+    expect(errorsOf(dir)).toEqual([
+      'DOC_E024 the *(types)* laws in AGENTS.md differ from the law checks in src/laws.test-d.ts: law 2 checked in src/laws.test-d.ts, not tagged',
+    ]);
+  });
+
   it('bans soft words in prose but not in code', () => {
     // Why: claims like "just" and "easy" promise what the code does not prove.
     const body = `${readme}\nIt is simply easy. Use \`just\` here.\n\n\`\`\`ts\nconst might = 1;\n\`\`\`\n`;

@@ -18,7 +18,8 @@
  * (guide sections; `dot explain/doctor --json` for a `./dot` export),
  * DOC_E012 (`files` ships the docs), DOC_E013 (a `test:docs` script),
  * DOC_E014-E016 (CHANGELOG.md, LICENSE, AGENTS.md exist), DOC_E017 (README H2s,
- * `README_SECTIONS`), DOC_E018 (AGENTS.md role line and sections), DOC_E019
+ * `README_SECTIONS`), DOC_E018 (AGENTS.md role line and sections), DOC_E024
+ * (a check in `src/laws.test-d.ts` for each `*(types)*` law, and no other), DOC_E019
  * (banned words in README, docs and llms.txt), SRC_E001 (the package's own
  * version as a string literal in `src/**`).
  * Warnings: DOC_W001 forward-looking words, DOC_W002 llms.txt over 60 lines.

@@ -42,6 +42,7 @@ export const DOC_RULES = {
   DOC_E021: 'dead link in a shipped doc',
   DOC_E022: 'README imports table differs from exports',
   DOC_E023: 'README shape',
+  DOC_E024: 'the *(types)* laws in AGENTS.md differ from the law checks in src/laws.test-d.ts',
   DOC_W001: 'forward-looking language',
   DOC_W002: 'llms.txt over 60 lines',
 } as const;
@@ -510,6 +511,50 @@ function docsFiles(dir: string): string[] {
     .toSorted();
 }
 
+/** The start of a numbered law: `3. `. */
+const LAW_START = /^(\d+)\.\s/;
+/** A law that ends with `*(types)*` or `*(types: <which part>)*`. */
+const TYPES_TAG = /\*\(types(?::.*)?\)\*$/;
+/** A check in `src/laws.test-d.ts`: `it('law 3: ...'`. */
+const LAW_CHECK = /\bit\(\s*['"`]law (\d+):/g;
+const LAWS_TEST = 'src/laws.test-d.ts';
+
+function lawList(laws: number[]): string {
+  return laws.map(law => `law ${String(law)}`).join(', ');
+}
+
+/**
+ * DOC_E024: a law the compiler holds has a check that proves it, and a check proves a
+ * tagged law. The tag promises "this does not compile when broken"; without the check
+ * nothing keeps that promise, and a check for an untagged law hides a law that lost its tag.
+ */
+export function lawChecks(dir: string, agents: string): string[] {
+  // A law may wrap over several lines: it runs until the next law or a blank line.
+  const laws: { number: number; text: string }[] = [];
+  let current: { number: number; text: string } | undefined;
+  for (const raw of h2Sections(agents).get('Laws') ?? []) {
+    const line = raw.trim();
+    const start = LAW_START.exec(line)?.[1];
+    if (start !== undefined) {
+      current = { number: Number(start), text: line };
+      laws.push(current);
+    } else if (line === '') {
+      current = undefined;
+    } else if (current !== undefined) {
+      current.text = `${current.text} ${line}`;
+    }
+  }
+  const tagged = laws.filter(law => TYPES_TAG.test(law.text)).map(law => law.number);
+  const source = readIfExists(path.join(dir, LAWS_TEST));
+  const checked = source === undefined ? [] : [...source.matchAll(LAW_CHECK)].map(match => Number(match[1]));
+  const unchecked = tagged.filter(law => !checked.includes(law));
+  const untagged = [...new Set(checked)].filter(law => !tagged.includes(law));
+  return [
+    ...(unchecked.length > 0 ? [message('DOC_E024', `: ${lawList(unchecked)} tagged, no check in ${LAWS_TEST}`)] : []),
+    ...(untagged.length > 0 ? [message('DOC_E024', `: ${lawList(untagged)} checked in ${LAWS_TEST}, not tagged`)] : []),
+  ];
+}
+
 function checkAgents(text: string): string[] {
   const errors: string[] = [];
   const first = splitLines(text).find(line => line.trim() !== '');
@@ -541,7 +586,7 @@ export function checkDocs(dir: string, manifest: Manifest): CheckResult {
   if (!existsSync(path.join(dir, 'LICENSE'))) errors.push(message('DOC_E015'));
   const agents = readIfExists(path.join(dir, 'AGENTS.md'));
   if (agents === undefined) errors.push(message('DOC_E016'));
-  else errors.push(...checkAgents(agents));
+  else errors.push(...checkAgents(agents), ...lawChecks(dir, agents));
   for (const file of docsFiles(dir)) errors.push(...bannedWords(file, readFileSync(path.join(dir, file), 'utf8')));
 
   const llms = readIfExists(path.join(dir, LLMS));
