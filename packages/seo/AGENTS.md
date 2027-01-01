@@ -6,8 +6,10 @@ SEO building blocks for web apps: metadata, robots.txt, sitemap.xml and llms.txt
 
 ## Laws
 
+A law marked *(types)* does not compile when broken. `src/laws.test-d.ts` proves it, and says which laws only the runtime holds.
+
 1. The root entry has no React and no required peer. React code lives in `./react` and `./tanstack-start`.
-2. The builders are pure. They return strings or `Response` objects and never throw for one bad entry.
+2. The builders are pure. They return strings or `Response` objects and never throw for one bad entry. *(types: a builder returns a `string` or a `Response`, never a Promise)*
 3. A sitemap entry with an invalid `Date` is listed without `<lastmod>`.
 4. Text put into XML is escaped. `JsonLdScript` escapes `<` so data cannot close the script tag.
 5. `React`, `@arki/ui`, `@arki/icons` and `@tanstack/react-router` are optional peers. Only the entries that use them import them.
