@@ -107,9 +107,12 @@ export type JobBuilderDef<TContext, TContextOut, TMeta extends QueueMeta, TFailu
   ): JobBuilderDef<TContext, TContextOut2, TMeta, TFailure | TNextFailure>;
 
   /**
-   * Set the job name (starts the chainable builder)
+   * Set the job name (starts the chainable builder). A job name is its queue name, so a
+   * literal with ':' does not compile; the runtime checks the full pattern.
    */
-  name(name: string): JobBuilderNeedsInput<TContext, TContextOut, TMeta, TFailure>;
+  name<const TName extends string>(
+    name: TName extends `${string}:${string}` ? never : TName,
+  ): JobBuilderNeedsInput<TContext, TContextOut, TMeta, TFailure>;
 };
 
 /**

@@ -46,7 +46,9 @@ describe('job builder guards', () => {
   // WHY: a job name is its queue name. BullMQ throws on ":" and pg-boss allows only
   // letters, digits and _ - . /, so a bad name must fail where it is written, not at start-up.
   it('rejects a job name with a character a queue name cannot hold, naming the allowed ones', () => {
-    const error = thrown(() => q.job.name('orders:process'));
+    // A literal with ':' does not compile (see laws.test-d.ts); a name held in a `string` reaches this guard.
+    const name = ['orders', 'process'].join(':');
+    const error = thrown(() => q.job.name(name));
     expectCode(error, QUEUE_DEFINITION_ERROR_CODES.invalidJobName);
     expect(error).toHaveProperty('message', expect.stringContaining('letters, digits, "_", "-", "." and "/"'));
   });
