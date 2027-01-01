@@ -4,10 +4,12 @@ AGENTS.md = laws, docs/agent-guide.md = tasks, llms.txt = map.
 
 ## Laws
 
+A law marked *(types)* does not compile when broken. `src/laws.test-d.ts` proves it, and says which laws only the runtime holds.
+
 1. Libraries log, apps configure. A library calls `getLogger('arki:<name>')` and never `configure()`. Only an app entry configures.
 2. The core has zero dependencies and uses web-standard globals only. Node code lives in `src/node`, OpenTelemetry code in `src/otel`.
 3. Importing does nothing: no env read, no output, no listener. Work happens when a function is called.
-4. Values stay fields. Write `log.info('user {userId} signed in', { userId })`, never a template literal. Formatters render the template after redaction.
+4. Values stay fields. Write `log.info('user {userId} signed in', { userId })`, never a template literal. Formatters render the template after redaction. *(types: a placeholder needs its field)*
 5. Logging never throws into the code that logs. A failing sink loses only its own copy. Only setup mistakes throw `LogError`.
 6. A rule for a category replaces its parent's rule. It never adds, so no record is written twice.
 7. Never log secrets. Add `redact([...])` to `processors` for every field that can hold one.
