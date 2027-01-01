@@ -7,7 +7,8 @@
  * - law 1, a handler passes `ctx.job.id` as its idempotency key: TypeScript cannot force a value to be used;
  * - law 2, a refusal is returned, not thrown: TypeScript does not type what a function throws;
  * - law 3, beyond a written-in-place literal: a `JobsOptions` value that holds `attempts` still fits `bullmqOptions`;
- * - law 5, versioning the name: it is a naming choice; a colon in a `string` variable is caught at runtime only;
+ * - law 5, no colon in a job name: `.name()` takes any `string`, and the builder throws `ARKI_QUEUE_E020`
+ *   (a type that refuses a literal ':' breaks every generic wrapper that passes a name through);
  * - law 7, plain JSON: the args are the job's input type, and the runtime refuses what is not JSON;
  * - law 9, `next()` once and no substituted `output`: a call count and a replaced field are not in the types;
  * - law 10, a flow is a tree: `dependsOn` is a list of strings, checked when the flow is built (`ARKI_QUEUE_E017`);
@@ -64,12 +65,6 @@ describe('the laws the compiler holds', () => {
     if (isFailure(triggered) || isFailure(enqueued)) return;
     const ids: readonly QueueJobId[] = [triggered, enqueued];
     void [unchecked, uncheckedToo, ids];
-  });
-
-  it('law 5: a job name has no colon', () => {
-    q.job.name('mail.welcome.v2');
-    // @ts-expect-error -- a job name is its queue name, and a queue name cannot hold ':'
-    q.job.name('mail:welcome');
   });
 
   it('law 6: runAfter and runAt take the caller transaction, never the root database', async () => {
